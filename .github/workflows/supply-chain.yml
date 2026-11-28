@@ -1,6 +1,8 @@
 name: supply-chain
 
 on:
+  push:
+    branches: [dev]
   schedule:
     - cron: "17 6 * * 1" # Mondays 06:00 UTC
   workflow_dispatch:
