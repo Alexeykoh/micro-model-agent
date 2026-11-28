@@ -1,0 +1,21 @@
+#!/bin/sh
+# Supply-chain guard: package.json and bun.lock must agree before a commit.
+# Wired via core.hooksPath=.githooks (installed by scripts/install-hooks.ts,
+# triggered from the `prepare` script on `bun install`). Deterministic: no
+# registry calls, so it works offline and takes milliseconds.
+
+if ! command -v bun >/dev/null 2>&1; then
+  echo "pre-commit: 'bun' not found — skipping lockfile check" >&2
+  exit 0
+fi
+
+if [ ! -f package.json ] || [ ! -f bun.lock ]; then
+  exit 0
+fi
+
+if ! bun run scripts/check-lockfile.ts; then
+  echo "pre-commit: lockfile drift. Run 'bun install' and stage bun.lock." >&2
+  exit 1
+fi
+
+exit 0

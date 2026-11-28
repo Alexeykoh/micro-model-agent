@@ -1,0 +1,27 @@
+{
+  "GHSA-834v-8h66-3h79": {
+    "package": "happy-dom",
+    "reason": "dev-only DOM emulator used by vitest; not shipped in release artifacts",
+    "expires": "2026-12-31"
+  },
+  "GHSA-c8p4-j97h-3vg8": {
+    "package": "happy-dom",
+    "reason": "dev-only DOM emulator used by vitest; not shipped in release artifacts",
+    "expires": "2026-12-31"
+  },
+  "GHSA-2v37-7h3g-55p8": {
+    "package": "nanoid",
+    "reason": "dev-only transitive via vite/postcss; not shipped in release artifacts",
+    "expires": "2026-12-31"
+  },
+  "GHSA-68fv-2mgg-jv7q": {
+    "package": "source-map-js",
+    "reason": "dev-only transitive via vitest/storybook; not shipped in release artifacts",
+    "expires": "2026-12-31"
+  },
+  "GHSA-587h-7wmj-h5pm": {
+    "package": "vite",
+    "reason": "dev-only build tool; not shipped in release artifacts",
+    "expires": "2026-12-31"
+  }
+}
