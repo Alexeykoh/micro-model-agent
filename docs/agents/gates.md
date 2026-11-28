@@ -41,6 +41,8 @@ bun test tests/arch         # один набор
 | XSS/HTML-стоки во фронтенде | `tests/webui-xss-guard.test.ts` |
 | Бета: версия < 1.0.0 | `tests/version-beta.test.ts` |
 | Ссылки в Markdown резолвятся | `tests/docs-link-check.test.ts` |
+| package.json ↔ bun.lock согласованы (supply-chain) | `tests/check-lockfile.test.ts`, pre-commit `.githooks/pre-commit` |
+| High/critical advisory без причины и срока не игнорируется | `tests/check-audit.test.ts`, CI `supply-chain` |
 
 ## Где что лежит
 
@@ -64,7 +66,9 @@ bun test tests/arch         # один набор
 | `bun run quality` (локально и CI) | typecheck, frontend typecheck, `check:arch`, Biome, fallow |
 | CI `quality` | плюс coverage **87% funcs / 90% lines**, `evals:check`, `tests/replay` |
 | CI `quality-posix` | `tests/arch`, `tests/core`, `tests/tools` на Linux |
+| CI `supply-chain` (еженедельно + вручную) | `bun audit --json` + `scripts/check-audit.ts`, guard `scripts/check-lockfile.ts` |
 | pre-push на `master`/`main` | `bun run quality && bun test` (обход `--no-verify`) |
+| pre-commit | `scripts/check-lockfile.ts`: согласованность package.json и bun.lock (без сети) |
 
 Coverage-порог — `scripts/coverage-check.ts`. Это значит: локально зелёные `bun test` и `quality`
 не гарантируют зелёный CI — проверяй затронутые гейты и покрытие.
