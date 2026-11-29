@@ -1,3 +1,5 @@
+import { clipUntrusted } from "../../../tools/web-content";
+
 /**
  * Тег класса `file-content` (спека §4.8). Результат тула, прочитавшего путь под
  * `providerBlockGlobs`, помечается sentinel'ом: guard на egress снимает тег для
@@ -40,5 +42,5 @@ export function untagFileContent(value: string): string {
  */
 export function visibleFileContent(value: string, cap?: number): string {
   if (isTaggedFileContent(value)) return FILE_CONTENT_MASK;
-  return cap === undefined ? value : value.slice(0, cap);
+  return cap === undefined ? value : clipUntrusted(value, cap);
 }

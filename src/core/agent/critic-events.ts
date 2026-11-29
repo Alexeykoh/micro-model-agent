@@ -2,6 +2,7 @@
 //
 // Вынесено из `critic-gate.ts` (файл был на пределе правила «≤300 строк»).
 import { visibleFileContent } from "../../modules/security/data-policy/file-content";
+import { clipUntrusted } from "../../tools/web-content";
 
 /** Хвост вывода тула в evidence-событии (ограничен — у критика свой бюджет). */
 const MAX_EVENT_OUTPUT_CHARS = 600;
@@ -48,7 +49,7 @@ export function gatherTurnToolEvents(
     // вынужден вернуть "ok" за отсутствием улик.
     const output =
       typeof m.content === "string"
-        ? visibleFileContent(m.content.slice(-MAX_EVENT_OUTPUT_CHARS))
+        ? visibleFileContent(clipUntrusted(m.content, MAX_EVENT_OUTPUT_CHARS, "end"))
         : undefined;
     events.push({ tool: m.name, args: m.arguments, ok: m.success, output });
   }
