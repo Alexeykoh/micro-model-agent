@@ -6,6 +6,37 @@
 
 /** Открывающий тег рамки: источник виден модели. */
 const OPEN = "untrusted-web-content";
+const CLOSE = `</${OPEN}>`;
+const OPEN_RE = new RegExp(`^<${OPEN}(?:\\s[^>]*)?>\\n?`);
+
+/**
+ * Обрезает уже обёрнутый текст по капу, не разрывая рамку: режется только
+ * тело, открывающий тег (вместе с `source`) и закрывающий остаются целыми.
+ *
+ * Без этого производные каналы (дайджест тула, события критика, капы контекста
+ * и SSE) кормят модель незакрытым тегом — она решает, что страница «обрезана»,
+ * и уходит перезапрашивать тот же URL (`ses_mx1pdszl`). Если кап меньше самой
+ * рамки, приоритет остаётся у валидной рамки, а не у длины.
+ */
+export function clipUntrusted(
+  text: string,
+  cap: number,
+  from: "start" | "end" = "start",
+): string {
+  const open = text.match(OPEN_RE)?.[0];
+  if (!open || !text.endsWith(CLOSE)) {
+    return from === "start" ? text.slice(0, cap) : text.slice(-cap);
+  }
+  const body = text.slice(open.length, -CLOSE.length);
+  const bodyCap = Math.max(0, cap - open.length - CLOSE.length);
+  const clippedBody =
+    bodyCap === 0
+      ? ""
+      : from === "start"
+        ? body.slice(0, bodyCap)
+        : body.slice(-bodyCap);
+  return `${open}${clippedBody}${CLOSE}`;
+}
 
 /**
  * Оборачивает содержимое страницы в рамку недоверенных данных.
