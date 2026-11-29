@@ -216,9 +216,10 @@ export class PluginManager extends PluginHooks {
     this.syncGatePeers();
   }
 
-  /** Заменили инстанс: пересобрать только записи и тулы, без веера peers. */
+  /** Заменили инстанс: пересобрать записи, тулы и кэш настроек, без веера peers. */
   private afterToolsChange(): void {
     this.invalidateRecords();
+    this.settings.invalidate();
     this.toolSync.sync();
   }
 
@@ -288,8 +289,10 @@ export class PluginManager extends PluginHooks {
     return this.settings.get(name);
   }
 
-  /** Сбросить кэш настроек (правка файла из REST или смена реестра). */
+  /** Сбросить кэш настроек здесь и у менеджеров, делящих гейт. */
   invalidateSettings(name?: string): void {
     this.settings.invalidate(name);
+    if (this.followsGate) return;
+    for (const peer of this.gate.peers) if (peer !== this) peer.settings.invalidate(name);
   }
 }
