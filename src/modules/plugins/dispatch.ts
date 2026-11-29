@@ -4,13 +4,22 @@
 // дедуп/вкл-выкл/записи, а хуков — пятнадцать. Активные плагины и host-мост
 // приходят провайдерами, поэтому менеджер может менять набор в рантайме, не
 // пересоздавая диспетчер.
-import type { AgentPlugin, HostBridge, PluginHookContext, TurnSummary } from "../types";
+import type {
+  AgentPlugin,
+  HostBridge,
+  PluginHookContext,
+  PluginSettingsAccess,
+  TurnSummary,
+} from "../types";
 import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
 import type { PluginLog } from "./log";
 
 /** Откуда диспетчер берёт текущий активный набор. */
 export type PluginsProvider = () => AgentPlugin[];
+
+/** Откуда диспетчер берёт доступ к эффективным настройкам плагинов. */
+export type PluginSettingsProvider = () => PluginSettingsAccess;
 
 /**
  * Гоняет (возможно асинхронный) хук плагина с изоляцией ошибок. Синхронные
@@ -50,6 +59,7 @@ export class PluginDispatcher {
     private readonly active: PluginsProvider,
     private readonly log: PluginLog,
     private bridgeHost: HostBridge | null = null,
+    private readonly settingsProvider?: PluginSettingsProvider,
   ) {}
 
   /** REPL регистрирует мост один раз (см. `PluginManager.setHostBridge`). */
@@ -57,13 +67,20 @@ export class PluginDispatcher {
     this.bridgeHost = bridge;
   }
 
-  /** Подмешивает host-мост в хук-контекст (значение вызывающего побеждает). */
-  private withHost<T>(ctx: T): T {
+  /**
+   * Подмешивает host-мост и доступ к настройкам (значение вызывающего побеждает).
+   */
+  private withExtras<T extends object>(ctx: T): T {
     if (!ctx || typeof ctx !== "object") return ctx;
-    if (!this.bridgeHost || (ctx as Record<string, unknown>).hostBridge !== undefined) {
-      return ctx;
+    const raw = ctx as Record<string, unknown>;
+    let out = ctx;
+    if (this.bridgeHost && raw.hostBridge === undefined) {
+      out = { ...(out as object), hostBridge: this.bridgeHost } as T;
     }
-    return { ...(ctx as object), hostBridge: this.bridgeHost } as T;
+    if (this.settingsProvider && raw.settings === undefined) {
+      out = { ...(out as object), settings: this.settingsProvider() } as T;
+    }
+    return out;
   }
 
   /**
@@ -71,7 +88,7 @@ export class PluginDispatcher {
    * циклов сводятся к одной строке на хук.
    */
   private fanout(rawCtx: PluginHookContext, hook: string, invoke: (plugin: AgentPlugin, ctx: PluginHookContext) => void): void {
-    const ctx = this.withHost(rawCtx);
+    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       safeInvoke(this.log, plugin, hook, () => invoke(plugin, ctx));
     }
@@ -91,7 +108,7 @@ export class PluginDispatcher {
    * Возвращает false при блокировке, true при разрешении.
    */
   async runOnBeforeTool(rawCtx: PluginHookContext, call: ToolCall): Promise<boolean> {
-    const ctx = this.withHost(rawCtx);
+    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onBeforeTool) {
         try {
@@ -112,7 +129,7 @@ export class PluginDispatcher {
 
   /** Хук после тула: отдаёт вызов и результат всем плагинам. */
   async runOnAfterTool(rawCtx: PluginHookContext, call: ToolCall, result: ToolResult): Promise<void> {
-    const ctx = this.withHost(rawCtx);
+    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onAfterTool) {
         try {
@@ -128,7 +145,7 @@ export class PluginDispatcher {
 
   /** Хук ошибки агента: рассылает ошибку всем плагинам. */
   async runOnError(rawCtx: PluginHookContext, error: Error): Promise<void> {
-    const ctx = this.withHost(rawCtx);
+    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onError) {
         try {
@@ -177,7 +194,7 @@ export class PluginDispatcher {
   /** Прогоняет текстовый чанк через трансформы; возвращает (возможно заменённый) чанк. */
   runOnText(rawCtx: PluginHookContext, chunk: string): string {
     let out = chunk;
-    const ctx = this.withHost(rawCtx);
+    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onText) {
         const next = safeInvoke(this.log, plugin, "onText", () => plugin.onText!(ctx, out));
@@ -190,7 +207,7 @@ export class PluginDispatcher {
   /** Прогоняет мета-чанк через трансформы; возвращает (возможно заменённый) чанк. */
   runOnMeta(rawCtx: PluginHookContext, chunk: string): string {
     let out = chunk;
-    const ctx = this.withHost(rawCtx);
+    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onMeta) {
         const next = safeInvoke(this.log, plugin, "onMeta", () => plugin.onMeta!(ctx, out));

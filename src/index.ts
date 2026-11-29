@@ -22,6 +22,7 @@ export type {
   PluginPermission,
   PluginProvides,
   PluginSettingDef,
+  PluginSettingsAccess,
   PluginSettingType,
   TurnSummary,
 } from "./modules/types";

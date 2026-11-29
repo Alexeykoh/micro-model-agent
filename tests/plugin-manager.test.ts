@@ -140,7 +140,10 @@ describe("PluginManager", () => {
     pm.register({ name: "thinker", onAfterThink: hook });
 
     pm.runOnAfterThink({} as any, { type: "text", content: "hi" });
-    expect(hook).toHaveBeenCalledWith({} as any, { type: "text", content: "hi" });
+    expect(hook).toHaveBeenCalledWith(
+      expect.objectContaining({ settings: expect.objectContaining({ get: expect.any(Function) }) }),
+      { type: "text", content: "hi" },
+    );
   });
 
   it("should dispatch onPhase", () => {
@@ -149,7 +152,10 @@ describe("PluginManager", () => {
     pm.register({ name: "phase", onPhase: hook });
 
     pm.runOnPhase({} as any, "thinking");
-    expect(hook).toHaveBeenCalledWith({} as any, "thinking");
+    expect(hook).toHaveBeenCalledWith(
+      expect.objectContaining({ settings: expect.objectContaining({ get: expect.any(Function) }) }),
+      "thinking",
+    );
   });
 
   it("should dispatch onToolStart and onToolEnd", () => {
@@ -163,8 +169,11 @@ describe("PluginManager", () => {
     pm.runOnToolStart({} as any, call as any);
     pm.runOnToolEnd({} as any, call as any, result as any, 42);
 
-    expect(start).toHaveBeenCalledWith({} as any, call);
-    expect(end).toHaveBeenCalledWith({} as any, call, result, 42);
+    const withSettings = expect.objectContaining({
+      settings: expect.objectContaining({ get: expect.any(Function) }),
+    });
+    expect(start).toHaveBeenCalledWith(withSettings, call);
+    expect(end).toHaveBeenCalledWith(withSettings, call, result, 42);
   });
 
   it("should pipe onText transforms in priority order", () => {
