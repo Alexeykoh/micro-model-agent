@@ -78,7 +78,7 @@ export async function performWebBrowse(
 
     let content: string;
     if (stripped.length > maxChars) {
-      content = stripped.slice(0, maxChars) + t("file.truncated");
+      content = stripped.slice(0, maxChars);
     } else {
       content = stripped;
     }
@@ -88,10 +88,10 @@ export async function performWebBrowse(
         contentLines.slice(0, MAX_PREVIEW_LINES).join("\n") +
         `\n... (${contentLines.length - MAX_PREVIEW_LINES} more lines)`;
     }
-    const truncated =
-      stripped.length > maxChars || fullLines > MAX_PREVIEW_LINES
-        ? t("file.truncated").trim()
-        : "";
+    const isTruncated = stripped.length > maxChars || fullLines > MAX_PREVIEW_LINES;
+    // Маркер после превью: в усекаемом хвосте он терялся на многострочных страницах.
+    const truncated = isTruncated ? t("file.truncated").trim() : "";
+    if (isTruncated) content += t("file.truncated");
 
     return {
       success: true,
