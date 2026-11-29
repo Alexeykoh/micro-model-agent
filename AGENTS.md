@@ -132,6 +132,11 @@ docker compose -f deploy/docker-test/compose.yml up -d --build
   `priority=LOW|MEDIUM|HIGH|CRITICAL`, тип `type=REGULAR|URGENT`, категория и т.д.) и заполняй
   кастомные поля: сначала `customFields.list`, затем `customFields.setValues`
   (`params.values` по `key` или id поля); обязательные (`required`) поля не оставляй пустыми.
+  В проекте `mma` обязательны `tip` (Standalone/Enterprise) и `tip_zadachi` — `MULTI_SELECT`
+  с вариантами `Web UI`, `Backend`, `Core`, `Prompt`, `LSP`, `MCP`, `Plugins`, `CLI UI`,
+  `Security`, `Service/API`, `Docs/Spec`, `Tests/CI`, `Build/Release`; указывай по затронутой
+  части проекта (для правки веба — `Web UI`), при нескольких частях — несколько значений.
+  Проверяй актуальный список через `customFields.list`.
 
 **Каналы версий — обязательно для каждой версии.** Версии не смешиваются: у каждого канала своя
 ветка и свой тип тега. `pre` — не линия разработки, а **пересоздаваемый указатель** на текущий
