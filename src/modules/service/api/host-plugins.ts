@@ -181,6 +181,7 @@ async function settingsPut(
     }
     return true;
   }
+  s.deps.plugins?.invalidateSettings(name);
   sendJson(res, 200, { ok: true, name, ...out });
   return true;
 }

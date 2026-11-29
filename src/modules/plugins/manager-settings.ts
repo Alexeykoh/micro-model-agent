@@ -12,8 +12,9 @@ export class ManagerSettings implements PluginSettingsAccess {
     this.store = new PluginSettingsStore(find);
   }
 
+  /** Копия: один кэшированный объект не должен правиться плагинами на месте. */
   get(name: string): Record<string, unknown> {
-    return this.store.getEffective(name);
+    return { ...this.store.getEffective(name) };
   }
 
   /** Сбросить кэш (смена реестра или правка файла настроек извне). */

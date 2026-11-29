@@ -69,6 +69,7 @@ export class PluginDispatcher {
 
   /**
    * Подмешивает host-мост и доступ к настройкам (значение вызывающего побеждает).
+   * Контекст копируется: мутации плагина не видны вызывающему.
    */
   private withExtras<T extends object>(ctx: T): T {
     if (!ctx || typeof ctx !== "object") return ctx;
