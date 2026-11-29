@@ -107,6 +107,11 @@ export interface WebPluginManager {
    * отвечают `503 plugins_unavailable`.
    */
   getPlugin?(name: string): AgentPlugin | null;
+  /**
+   * Сбросить кэш эффективных настроек после PUT. Опционален для старых стабов;
+   * без него менеджер может отдать устаревшие значения в хуки плагинов.
+   */
+  invalidateSettings?(name?: string): void;
 }
 
 /** Минимальный вид тула для панели Tools (реестр ядра удовлетворяет структурно). */

@@ -49,13 +49,15 @@ AgentPlugin.settingsSchema?: PluginSettingDef[];
 `GET` отдаёт секреты как `""` + список `hasSecrets`; `PUT` с пустым секретом
 оставляет хранимое (контракт MCP env/headers).
 
-### 3. Рантайм — волна 2 (не входит)
+### 3. Рантайм — волна 2 (ветка `feat/plugin-settings-wiring`)
 
-`PluginSettingsStore.getEffective()` готов и покрыт тестами, но `ctx.settings`
-и `PluginManager.getSettings()` **не провязаны**: `manager.ts` стоит ровно на
-потолке правила 6 (300 строк, гейт `tests/arch/file-size.test.ts`), и честная
-интеграция (провайдер + инвалидация + делегаты ≈ +27 строк) требует сначала
-выделить кусок менеджера в отдельный файл. Это отдельная ветка.
+`PluginSettingsStore.getEffective()` провязан в рантайм: `PluginManager.getSettings(name)`
+отдаёт эффективные значения, а диспетчер подмешивает `{ settings: { get(name) } }`
+в хук-контекст (значение вызывающего побеждает, как у `hostBridge`). Кэш стора
+сбрасывается при смене реестра и после `PUT /api/plugins/:name/settings`
+(опциональный `WebPluginManager.invalidateSettings`). `manager.ts` уложен в
+лимит правила 6 (300 строк) выделением `manager-records.ts` и типа гейта в
+`manager-types.ts`. Гейт: `tests/plugin-settings-wiring.test.ts`.
 
 ### 4. REST (`settings-api.ts`, handler-map, без `if`-цепочек)
 

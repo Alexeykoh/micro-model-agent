@@ -72,7 +72,8 @@ export function handlePluginSettingsUpdate(
 ): void {
   const name = settingsName(param);
   const store = s.plugins ? storeOf(s) : null;
-  if (!s.plugins || !store) {
+  const plugins = s.plugins;
+  if (!plugins || !store) {
     sendJson(res, 503, { error: "plugins_unavailable" });
     return;
   }
@@ -94,6 +95,7 @@ export function handlePluginSettingsUpdate(
         } else sendJson(res, 400, { ok: false, error: out.error });
         return;
       }
+      plugins.invalidateSettings?.(name);
       sendJson(res, 200, { ok: true, name, ...out });
       broadcast({ type: "plugins", ts: Date.now() }, s);
     })

@@ -113,9 +113,18 @@ export interface PluginSettingDef {
 }
 
 /**
+ * Доступ к эффективным настройкам плагинов (дефолты + свой файл) из хук-контекста.
+ * Подмешивается диспетчером как `ctx.settings`; значение вызывающего побеждает.
+ */
+export interface PluginSettingsAccess {
+  /** Эффективные значения плагина по имени; пустой объект — настроек нет. */
+  get(name: string): Record<string, unknown>;
+}
+
+/**
  * Контекстный пакет хук-контекста плагинов. Поля задают вызывающие стороны
  * (агент и диспетчер ядра), плагин читает известные ему ключи через
- * структурные подтипы (напр. execution'а `ExecutionThinkContext`).
+ * структурные подтипы (напр. `ctx.settings.get(this.name)`).
  */
 export type PluginHookContext = Record<string, unknown>;
 
