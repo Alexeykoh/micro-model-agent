@@ -27,6 +27,10 @@ import { attachEgressTurn } from "./egress-turn";
 import { readBody, requestError, scrubError, sendJson, parseMessageBody } from "../util";
 import type { ClientTz } from "../../../core/prompt-facts";
 import { t } from "../../../i18n/index";
+import { applyInitContext } from "../../onboarding/init-run";
+
+/** Внутренний флаг веб-команды `/init`: ход с ограничениями онбординга. */
+export type WebTurnOptions = HostBridgeSubmitOptions & { init?: boolean };
 
 /**
  * Стартует ход в уже зарезервированном слоте сессии: спавн/подъём её раннера.
@@ -39,6 +43,7 @@ function startTurn(
   text: string,
   images: string[],
   token: object,
+  init: boolean,
 ): void {
   const sessionId = target ?? "";
   let runner: SessionRunner;
@@ -49,7 +54,7 @@ function startTurn(
     pushState(s, target);
     throw err;
   }
-  runRunnerTurn(s, runner, text, images, sessionId, token);
+  runRunnerTurn(s, runner, text, images, sessionId, token, init);
 }
 
 /**
@@ -64,6 +69,7 @@ function runRunnerTurn(
   images: string[],
   sessionId: string,
   token: object,
+  init: boolean,
 ): void {
   for (const url of images) {
     runner.contextManager.addPendingImage({ type: "image_url", image_url: { url } });
@@ -103,7 +109,15 @@ function runRunnerTurn(
   if (runner.toolCtx && s.subagentRuns) {
     runner.toolCtx.subagentRuns = s.subagentRuns.sink((ev) => broadcast(ev, s));
   }
-  runAgent.run(text).catch((err: unknown) => {
+  // INV-I2: ограничения /init живут ровно один ход и снимаются в finally,
+  // даже если ход прерван или агент упал.
+  const restoreInit =
+    init && runner.toolCtx && s.workspace
+      ? applyInitContext(runner.agent, runner.toolCtx, s.workspace)
+      : null;
+  const turn = runAgent.run(text);
+  if (restoreInit) void turn.finally(restoreInit).catch(() => {});
+  turn.catch((err: unknown) => {
     // Ход не дошёл до turn_end — агрегат DLP отбрасываем, чтобы он не попал
     // в следующий ход этой сессии.
     if (dlpEnabled) endEgressTurn(sessionId);
@@ -139,7 +153,7 @@ export function finishTurn(
   const token = reserveBusy(s, id);
   pushState(s, id);
   try {
-    startTurn(s, id, next.text, next.images, token);
+    startTurn(s, id, next.text, next.images, token, false);
   } catch {
     // Спавн упал после резерва (сессия испарилась): слот уже отпущен
     // в startTurn, запись дропнута — сообщаем владельцу в ленту.
@@ -183,15 +197,12 @@ export type SubmitOutcome =
 function dispatchTurn(
   s: SessionStore & RuntimeState & ConfigStore & HttpTransport & SseTransport & WorkspaceStore,
   parsed: { text: string; images: string[]; target: string; clientTz?: ClientTz },
+  init: boolean,
 ): SubmitOutcome {
   const { text, images, target, clientTz } = parsed;
-  // Часовой пояс клиента — в пул до ветвления (B18b): и прямой ход, и дренаж
-  // очереди читают последний присланный; latest wins.
   if (clientTz) s.pool.setClientTz(target, clientTz);
-  // Слоты независимы: занятость — только по своему.
-  const blocked = s.pool.isBusy(target);
-  if (blocked) {
-    // Слот занят: сообщение встаёт в очередь входящих вместо `409 busy`.
+  if (s.pool.isBusy(target) && init) return { ok: false, status: 409, error: "busy" };
+  if (s.pool.isBusy(target)) {
     const queued = s.pool.enqueue(target, text, images, target);
     if (queued === null) return { ok: false, status: 429, error: "queue_full" };
     pushState(s, target);
@@ -206,7 +217,7 @@ function dispatchTurn(
   const token = reserveBusy(s, target);
   pushState(s, target);
   try {
-    startTurn(s, target, text, images, token);
+    startTurn(s, target, text, images, token, init);
   } catch {
     return { ok: false, status: 500, error: "spawn_failed" };
   }
@@ -220,7 +231,7 @@ function dispatchTurn(
 export async function submitTurnFromHost(
   s: SessionStore & RuntimeState & ConfigStore & HttpTransport & SseTransport & WorkspaceStore,
   text: string,
-  opts: HostBridgeSubmitOptions = {},
+  opts: WebTurnOptions = {},
 ): Promise<SubmitOutcome> {
   const parsed = validatePost(s, {
     text,
@@ -229,7 +240,7 @@ export async function submitTurnFromHost(
     ...(opts.clientTz ? { clientTz: opts.clientTz } : {}),
   });
   if ("error" in parsed) return { ok: false, status: parsed.status, error: parsed.error };
-  return dispatchTurn(s, parsed);
+  return dispatchTurn(s, parsed, opts.init === true);
 }
 
 export function handleMessagePost(
