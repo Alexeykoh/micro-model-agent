@@ -74,6 +74,7 @@ const RULES: readonly Rule[] = [
       "src/core/agent/loop-setup.ts",
       "src/core/bootstrap/agent-phase.ts",
       "src/core/bootstrap/session-runner-wiring.ts",
+      "src/modules/execution/module.ts",
     ],
   },
   {
@@ -97,11 +98,56 @@ const GOAL_MARKER_RE = /\b(?:GoalVerifier|goalVerifier|goal_verifier|goalGate)\b
 const GOAL_DECISION_RE =
   /\bfinalAnswerAccepted\b|\brunFinalGates\b|\brunForcedFinal\b|\bstopReason\s*=|\bsuccess\s*:\s*true\b|\b\w*(?:audit|critic|hallucination)\w*\s*\??\.\s*evaluate\s*\(|\bkind\s*:\s*["'](?:break|continue|return)["']/gi;
 
-/** Комментарии не исполняются: затираем их, сохраняя длины строк и номера. */
+/**
+ * Комментарии не исполняются: затираем их пробелами, сохраняя длины строк и
+ * номера. Строки ('...', "...", `...`) не трогаем — `//` внутри строки не
+ * комментарий (иначе `"a//b"; state.finalAnswerAccepted = true` прячет нарушение).
+ */
 export function stripComments(text: string): string {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
-    .replace(/(^|[^:])\/\/.*$/gm, (m) => m.replace(/[^\n]/g, " "));
+  let out = "";
+  let quote: "'" | '"' | "`" | null = null;
+  let lineComment = false;
+  let blockComment = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (lineComment) {
+      if (ch === "\n" || ch === "\r") {
+        lineComment = false;
+        out += ch;
+      } else out += " ";
+      continue;
+    }
+    if (blockComment) {
+      if (ch === "*" && next === "/") {
+        out += "  ";
+        i++;
+        blockComment = false;
+      } else out += ch === "\n" || ch === "\r" ? ch : " ";
+      continue;
+    }
+    if (quote) {
+      out += ch;
+      if (ch === "\\" && next !== undefined) {
+        out += next;
+        i++;
+      } else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      out += "  ";
+      i++;
+      lineComment = true;
+    } else if (ch === "/" && next === "*") {
+      out += "  ";
+      i++;
+      blockComment = true;
+    } else if (ch === "'" || ch === '"' || ch === "`") {
+      quote = ch;
+      out += ch;
+    } else out += ch;
+  }
+  return out;
 }
 
 /** Чистый сканер: пригоден и для репо, и для синтетических фикстур. */
@@ -151,29 +197,38 @@ function scanSrc(): ScanFile[] {
   return files;
 }
 
+/** Порядок evaluates по callee, без привязки к жёстко заданным именам полей. */
 function gateSequence(rel: string): string[] {
-  const text = readFileSync(join(ROOT, rel), "utf-8");
-  return [...text.matchAll(/\b(hallucinationGate|criticGate|auditGate)\.evaluate\s*\(/g)].map(
-    (match) => match[1],
-  );
+  const code = stripComments(readFileSync(join(ROOT, rel), "utf-8"));
+  return [...code.matchAll(/\b(\w+)\s*\??\.\s*evaluate\s*\(/g)].map((match) => match[1]);
 }
 
-function awaitCount(files: readonly ScanFile[], name: string): number {
-  const pattern = new RegExp(`\\bawait\\s+${name}\\s*\\(`, "g");
-  return files.reduce((sum, file) => sum + (file.text.match(pattern)?.length ?? 0), 0);
+/** Вызовы по callee; объявления `function name(` не считаем. */
+function callCount(files: readonly ScanFile[], name: string): number {
+  const calls = new RegExp(`\\b${name}\\s*\\(`, "g");
+  const definitions = new RegExp(`function\\s+${name}\\s*\\(`, "g");
+  return files.reduce((sum, file) => {
+    const code = stripComments(file.text);
+    return sum + (code.match(calls)?.length ?? 0) - (code.match(definitions)?.length ?? 0);
+  }, 0);
 }
 
 describe("INV-22: один путь проверки хода", () => {
   it("финальные гейты идут в одном порядке и вызываются один раз", () => {
-    expect(gateSequence("src/core/agent/loop-gates.ts")).toEqual([
+    const loopGates = "src/core/agent/loop-gates.ts";
+    const loopFinal = "src/core/agent/loop-final.ts";
+    expect(gateSequence(loopGates), `порядок гейтов в ${loopGates}`).toEqual([
       "hallucinationGate",
       "criticGate",
       "auditGate",
     ]);
-    expect(gateSequence("src/core/agent/loop-final.ts")).toEqual(["criticGate", "auditGate"]);
+    expect(gateSequence(loopFinal), `порядок гейтов в ${loopFinal}`).toEqual([
+      "criticGate",
+      "auditGate",
+    ]);
     const files = scanSrc();
-    expect(awaitCount(files, "runFinalGates")).toBe(1);
-    expect(awaitCount(files, "runForcedFinal")).toBe(1);
+    expect(callCount(files, "runFinalGates"), "единственный вызов runFinalGates в src").toBe(1);
+    expect(callCount(files, "runForcedFinal"), "единственный вызов runForcedFinal в src").toBe(1);
   });
 
   it("в src нет второго пути проверки", () => {
@@ -228,6 +283,20 @@ describe("INV-22: один путь проверки хода", () => {
     ]);
     expect(new Set(findings.map((f) => f.rule))).toEqual(
       new Set(["gate-evaluate", "goal-decision", "stop-reason-write"]),
+    );
+  });
+
+  it("строка с // не прячет второй путь", () => {
+    const findings = findSecondPath([
+      {
+        path: "src/modules/execution/goal-string-comment.ts",
+        text: [
+          'const note = "a//b"; state.finalAnswerAccepted = true; return { kind: "break" };',
+        ].join("\n"),
+      },
+    ]);
+    expect(new Set(findings.map((f) => f.rule))).toEqual(
+      new Set(["acceptance-write", "goal-decision"]),
     );
   });
 
