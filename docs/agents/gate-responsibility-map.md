@@ -1,9 +1,9 @@
 # Карта ответственности гейтов (INV-22)
 
 Живая карта: кто именно решает, что ход завершён, а кто только поставляет улики.
-Норматика: [architecture v2](../specs/2026-10-12-architecture-v2-design.md) (INV-22) ·
-[схемы петли](../specs/2026-10-12-architecture-v2-schematics.md) · [гейты](./gates.md) ·
-[зачем это нужно](../development/2026-11-19-harness-borrow-matrix.md).
+Норматика: [architecture v2](../specs/2026-10-12-architecture-v2-design.md) (INV-22, включая
+расширение про единый вердикт) · [схемы петли](../specs/2026-10-12-architecture-v2-schematics.md) ·
+[гейты](./gates.md) · [зачем это нужно](../development/2026-11-19-harness-borrow-matrix.md).
 
 Документ не меняет контракт: он фиксирует существующую ответственность и ставит гвард на
 появление второго пути проверки до того, как в волне P1 будет добавлен persistent Goal.
@@ -31,9 +31,13 @@
 | --- | --- | --- | --- | --- |
 | Проверка галлюцинаций | `HallucinationGate.evaluate()` (`src/core/agent/hallucination-gate.ts`), вызов в `loop-gates.ts` | финальный текст, заявления об успехе, состояние файлов | `block` / `warn` / `retry` / `exit` / `accept` | не закрывает шаги плана и не оценивает выполнение цели |
 | Critic | `CriticGate.evaluate()` (`src/core/agent/critic-gate.ts`), вызовы в `loop-gates.ts` и `loop-final.ts`; провайдер — `modules/critic` | evidence-pack: задача, план, тулы хода, текст ответа | `pass` / `retry` / `degraded` | не пишет `finalAnswerAccepted`, не запускает свои тесты/tsc как авторитет; read-only тулы идут через `ToolExecutor` |
-| Audit | `AuditGate.evaluate()` (`src/core/agent/audit-gate.ts`), вызовы в `loop-gates.ts` и `loop-final.ts`; шов `finalAudit` / `prepareFinalAudit` / `commitFinalAudit` из `src/modules/execution/final-audit.ts` | план, файлы, tests, typecheck, pending-шаги | `pass` / `reject` / `exhausted` | не меняет порядок гейтов; эффекты применяет только при принятом вердикте (S17) |
-| Verify шага | `StepVerifier` и тул `verify` (`src/modules/execution/verifier.ts`) | `file-exists:`, `file-modified:`, `test:`, `typecheck:`, `success_criteria:` | улика о конкретном шаге плана | не принимает и не отклоняет ход, не задаёт retry-бюджет финала |
+| Audit | `AuditGate.evaluate()` (`src/core/agent/audit-gate.ts`), вызовы в `loop-gates.ts` и `loop-final.ts`; шов `finalAudit` / `prepareFinalAudit` / `commitFinalAudit` объявлен в `src/core/agent/deps.ts`, вайринг — `src/core/bootstrap/agent-phase.ts` / `session-runner-wiring.ts`, реализации — `src/modules/execution/module.ts`; `final-audit.ts` даёт `computeFinalAudit` / `applyFinalAuditEffects` / `runFinalAudit` и типы `PreparedAudit` / `AuditEffects` | план, файлы, tests, typecheck, pending-шаги | `pass` / `reject` / `exhausted` | не меняет порядок гейтов; эффекты применяет только при принятом вердикте (S17) |
+| Verify шага | `StepVerifier` и тул `verify` (`src/modules/execution/verifier.ts`) | префиксы критериев: `file-exists:`, `file-modified:`, `substring-in-file:`, `command-exit-0:` | улика о конкретном шаге плана | не принимает и не отклоняет ход, не задаёт retry-бюджет финала |
 | Goal (план P1, ещё не реализован) | будущий модуль в `src/modules/execution/`, **поставщик улики** в шов `finalAudit` | цель между ходами из план-хранилища, критерии, артефакты | `goal_verifier_degraded` / улики о невыполненных критериях | не вызывает `*.evaluate()` гейтов, не пишет `finalAnswerAccepted`, не меняет `stopReason`, не создаёт свой `continue`/`break` и свой вердикт принятия |
+
+Прогоны `test` / `typecheck` — не префиксы критериев шага: их запускает `runFinalAudit`
+через `audit-runners`; `success_criteria:` тоже не префикс. Улика шага (`StepVerifier`) и
+прогон аудита — разные уровни, и вторая не подменяет первую.
 
 Принятие ответа — одна точка: после audit-вердикта `pass` в `loop-gates.ts` (или записи в
 `loop-final.ts`). `finalAnswerAccepted = true` допустимо только в трёх местах: быстрый выход
