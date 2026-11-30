@@ -35,6 +35,7 @@ import { MemoryStore } from "../../modules/memory/store";
 import { setMemoryEncryptor } from "../../modules/memory/at-rest";
 import { SessionFileEncryptor } from "../../modules/security/session-encryption";
 import type { PromptBlock } from "../types";
+import { subscribeMcpDiscovery } from "./mcp-discovery-sync";
 import { readMmaVersion } from "../version";
 import { preloadRemoteInstructions } from "./remote-instructions";
 import { isOneShotMode, registerBuiltinPlugin, shouldAutocreateSession } from "./state";
@@ -85,6 +86,15 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
     input.config.security?.network,
   );
   const promptBlocks = buildStaticPromptBlocks(input, moduleHost, core.execModule);
+  // MCP-блок собран до discovery: обновляем его и тулы по резолву,
+  // не задерживая первый ответ (GC9TGK).
+  subscribeMcpDiscovery({
+    mcp: core.mcpModule,
+    toolRegistry: input.toolRegistry,
+    promptBlocks,
+    deferred: input.deferredBoot,
+    logger: input.logger,
+  });
   // Read-only CLI-команды (config show, session list, doctor, plugins list …)
   // не запускают агента: «будет суммаризован перед первым запуском» — ложь.
   // shouldAutocreateSession — тот же гейт, что запрещает им создавать сессию

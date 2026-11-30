@@ -151,10 +151,6 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
   },
   "src/core/agent/turn-run.ts": { count: 1, reason: "фоновая запись, не блокирует ход" },
   "src/tools/mcp-call.ts": { count: 1, reason: "disconnect MCP-клиента при уборке — best-effort" },
-  "src/modules/mcp/module.ts": {
-    count: 1,
-    reason: "disconnect MCP-клиента при уборке — best-effort",
-  },
   "src/modules/webui/chat/actions-api.ts": {
     count: 2,
     reason: "UI: команда/индексация fire-and-forget, ошибка не блокирует чат",
