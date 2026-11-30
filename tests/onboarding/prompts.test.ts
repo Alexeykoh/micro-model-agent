@@ -22,9 +22,18 @@ describe("onboarding prompts", () => {
 
   it("init prompt is workspace-neutral and guards AGENTS.md authoring", () => {
     expect(INIT_SYSTEM_PROMPT).toContain("AGENTS.md");
+    expect(INIT_SYSTEM_PROMPT).not.toMatch(/programmer|software engineer/i);
     expect(INIT_SYSTEM_PROMPT).toMatch(/improve it in place/i);
     expect(INIT_SYSTEM_PROMPT).toMatch(/confirm/i);
     expect(INIT_SYSTEM_PROMPT).toMatch(/do not run shell commands/i);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/TODO:/);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/200 lines/);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/language of the existing AGENTS\.md/);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/do not create the file/);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/re-read the file/);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/Bad:/);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/Good:/);
+    expect(INIT_SYSTEM_PROMPT).toMatch(/never copy its commands/);
   });
 
   it("init tool list is exact and ordered", () => {
