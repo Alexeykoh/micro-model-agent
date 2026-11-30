@@ -9,8 +9,6 @@ export interface SlotView {
   root: HTMLDivElement;
   stage: HTMLDivElement;
   canvas: HTMLCanvasElement;
-  mascotWrap: HTMLElement;
-  mascotCanvas: HTMLCanvasElement;
   lever: HTMLButtonElement;
   balance: HTMLElement;
   bet: HTMLElement;
@@ -53,17 +51,15 @@ export function buildView(handlers: SlotHandlers): SlotView {
   const canvas = document.createElement("canvas");
   canvas.className = "slot-canvas";
   canvas.setAttribute("aria-label", t("web.slot.title"));
-  const mascotWrap = el("div", "slot-mascot");
-  const mascotCanvas = document.createElement("canvas");
-  mascotCanvas.className = "slot-mascot-canvas";
-  mascotWrap.appendChild(mascotCanvas);
+  // The lever is drawn on the canvas together with the mascot; this button is
+  // only its accessible, keyboard-reachable hit target.
   const lever = el("button", "slot-lever") as HTMLButtonElement;
   lever.type = "button";
   lever.title = t("web.slot.lever");
   lever.setAttribute("aria-label", t("web.slot.lever"));
   lever.appendChild(icon("refresh"));
   lever.addEventListener("click", handlers.onSpin);
-  stage.append(canvas, mascotWrap, lever);
+  stage.append(canvas, lever);
 
   const status = el("div", "slot-status");
   status.setAttribute("aria-live", "polite");
@@ -105,7 +101,7 @@ export function buildView(handlers: SlotHandlers): SlotView {
     if (e.target === root) handlers.onClose();
   });
   document.body.appendChild(root);
-  return { root, stage, canvas, mascotWrap, mascotCanvas, lever, balance, bet, status, less, more, spin };
+  return { root, stage, canvas, lever, balance, bet, status, less, more, spin };
 }
 
 export function paintSlot(view: SlotView, balance: number, bet: number): void {
