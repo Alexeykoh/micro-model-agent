@@ -10,7 +10,7 @@ import type {
   WorkspaceStore,
 } from "../state";
 import { readBody, requestError, sendJson, parseMessageBody } from "../util";
-import { extractSessionId, activeSessionOf, validatePost } from "./session-post";
+import { extractSessionId, activeSessionOf } from "./session-post";
 import { submitTurnFromHost, type SubmitOutcome } from "./turns";
 
 /** Единый маппинг исхода хода в HTTP (пустой ввод — no-op с подсказкой). */
