@@ -244,7 +244,9 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
     slog,
     onMeta,
   });
-  if (timings) timings.audit = Date.now() - auditStarted;
+  // Одна семантика с `audit.duration` и логом: чистое время работы аудита,
+  // а не только ожидание после критика (иначе UI показывал бы «0 мс»).
+  if (timings) timings.audit = inp.auditGate.lastWorkMs?.() ?? Date.now() - auditStarted;
   if (auditVerdict === null || auditVerdict.action === "pass") {
     inp.draft?.flush();
     recordAccepted();

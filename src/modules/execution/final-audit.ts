@@ -38,7 +38,13 @@ export interface AuditEffects {
   /** Какой план писать: активный трекер или последний завершённый. */
   target: "active" | "completed" | null;
   /** Шаги, которые evidence-based автозакрытие предложило закрыть. */
-  updates: Array<{ id: number; status: PlanStep["status"]; note?: string }>;
+  updates: Array<{
+    id: number;
+    /** Снимок исходного состояния — защита от re-plan между prepare и commit. */
+    from: { status: PlanStep["status"]; note?: string };
+    status: PlanStep["status"];
+    note?: string;
+  }>;
   /** Новое значение skip-бюджета, если спекулятивный прогон его списывал. */
   skipRemaining?: number;
 }
@@ -55,14 +61,22 @@ function noEffects(): AuditEffects {
 
 /** Копия плана для read-only фазы: аудит видит автозакрытие, живой план — нет. */
 function cloneForAudit(plan: Plan): Plan {
-  return { ...plan, steps: plan.steps.map((step) => ({ ...step })) };
+  return {
+    ...plan,
+    steps: plan.steps.map((step) => ({
+      ...step,
+      ...(step.subtasks ? { subtasks: step.subtasks.map((sub) => ({ ...sub })) } : {}),
+    })),
+  };
 }
 
 function collectUpdates(before: Plan, after: Plan): AuditEffects["updates"] {
   return after.steps.flatMap((step, i) => {
     const prev = before.steps[i];
     if (!prev || (prev.status === step.status && prev.note === step.note)) return [];
-    return [{ id: step.id, status: step.status, note: step.note }];
+    return [
+      { id: step.id, from: { status: prev.status, note: prev.note }, status: step.status, note: step.note },
+    ];
   });
 }
 
@@ -248,7 +262,8 @@ export function applyFinalAuditEffects(d: FinalAuditHost, effects: AuditEffects)
   if (!plan) return;
   for (const update of effects.updates) {
     const step = plan.steps.find((s) => s.id === update.id);
-    if (!step) continue;
+    // Шаг переписан между prepare и commit (re-plan) — свежую запись не затираем.
+    if (!step || step.status !== update.from.status || step.note !== update.from.note) continue;
     step.status = update.status;
     step.note = update.note;
   }
