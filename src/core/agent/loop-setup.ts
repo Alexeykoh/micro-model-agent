@@ -138,7 +138,12 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     recovery,
   });
   const hallucinationGate = new HallucinationGate(hallucinationDetector);
-  const auditGate = new AuditGate(deps.finalAudit);
+  const auditGate = new AuditGate(
+    deps.finalAudit,
+    deps.prepareFinalAudit && deps.commitFinalAudit
+      ? { prepare: deps.prepareFinalAudit, commit: deps.commitFinalAudit }
+      : undefined,
+  );
   // Частичные/легаси конфиги могут не иметь домена `critic` — считаем выключенным.
   const criticConfig = {
     enabled: config.critic?.enabled ?? false,

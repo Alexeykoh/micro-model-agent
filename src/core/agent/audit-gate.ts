@@ -9,6 +9,7 @@ import { announceRetract, auditRetractInfo } from "./draft-retract";
 import { noticeAfter } from "./slow-notice";
 import { AUDIT_SLOW_NOTICE_MS } from "../../config/timeouts";
 import type { LoopState } from "./loop-state";
+import type { AuditEffects, PreparedAudit } from "../../modules/execution/final-audit";
 
 /** Результат финального аудита: покрытие плана и недостающие файлы. */
 export interface FinalAuditResult {
@@ -62,23 +63,55 @@ export interface AuditGateDeps {
  * Исчерпание повторов (MAX_AUDIT_RETRIES или упор в лимит итераций)
  * переводит цикл в состояние auditFailed → success:false.
  */
-/** Исход спекулятивного прогона: ошибка дойдёт до `evaluate`, не исчезнет. */
-type AuditAttempt =
-  | { ok: true; value: FinalAuditResult | null }
-  | { ok: false; error: unknown };
+/**
+ * Read-only подготовка аудита (S17): `prepare` не мутирует план и skip-бюджет,
+ * `commit` применяет накопленные эффекты, когда вердикт принят.
+ */
+export interface AuditSpeculation {
+  prepare: () => Promise<PreparedAudit>;
+  commit: (effects: AuditEffects) => void;
+}
+
+/** Исход прогона: ошибка дойдёт до `evaluate`, не исчезнет. */
+type AuditAttempt = { ok: true; value: PreparedAudit } | { ok: false; error: unknown };
+
+interface AttemptHandle {
+  promise: Promise<AuditAttempt>;
+  /** Момент фактического завершения работы — база для честного work-тайминга. */
+  finished: { at?: number };
+}
 
 export class AuditGate {
   /** Спекулятивный прогон, поднятый критиком (S17); вердикт применяет `evaluate`. */
-  private pending: { promise: Promise<AuditAttempt>; started: number } | null = null;
+  private pending: { handle: AttemptHandle; started: number } | null = null;
 
-  constructor(private readonly finalAudit: (() => Promise<FinalAuditResult | null>) | undefined) {}
+  constructor(
+    private readonly finalAudit: (() => Promise<FinalAuditResult | null>) | undefined,
+    private readonly speculation?: AuditSpeculation,
+  ) {}
+
+  /** Read-only prepare, а при отсутствии шва — обёртка над старым inline-путем. */
+  private prepareRun(): (() => Promise<PreparedAudit>) | undefined {
+    if (this.speculation) return this.speculation.prepare;
+    const run = this.finalAudit;
+    if (!run) return undefined;
+    return async () => ({ result: await run(), effects: { target: null, updates: [] } });
+  }
 
   /** Оборачивает результат так, чтобы reject не стал unhandled rejection. */
-  private attempt(run: () => Promise<FinalAuditResult | null>): Promise<AuditAttempt> {
-    return Promise.resolve().then(run).then(
-      (value) => ({ ok: true, value }),
-      (error: unknown) => ({ ok: false, error }),
+  private attempt(run: () => Promise<PreparedAudit>): AttemptHandle {
+    const finished: { at?: number } = {};
+    const promise: Promise<AuditAttempt> = Promise.resolve().then(run).then(
+      (value) => {
+        finished.at = Date.now();
+        return { ok: true, value };
+      },
+      (error: unknown) => {
+        finished.at = Date.now();
+        return { ok: false, error };
+      },
     );
+    return { promise, finished };
   }
 
   /**
@@ -87,9 +120,9 @@ export class AuditGate {
    */
   start(): void {
     if (this.pending) return;
-    const run = this.finalAudit;
-    if (!run) return;
-    this.pending = { promise: this.attempt(run), started: Date.now() };
+    const prepare = this.prepareRun();
+    if (!prepare) return;
+    this.pending = { handle: this.attempt(prepare), started: Date.now() };
   }
 
   /** Отбрасывает спекулятивный результат: критик решил переспросить модель. */
@@ -102,8 +135,8 @@ export class AuditGate {
    * @param deps состояние цикла и окружение; @returns вердикт либо null (аудит не настроен).
    */
   async evaluate(deps: AuditGateDeps): Promise<AuditVerdict | null> {
-    const run = this.finalAudit;
-    if (!run) return null;
+    const prepare = this.prepareRun();
+    if (!prepare) return null;
     // Финальный аудит может гонять тесты и tsc — в ленте это не должно
     // выглядеть как зависший ход (A15): одна строка, только если реально ждём.
     const stopNotice = noticeAfter(AUDIT_SLOW_NOTICE_MS, () =>
@@ -111,16 +144,30 @@ export class AuditGate {
     );
     const pending = this.pending;
     this.pending = null;
+    const handle = pending?.handle ?? this.attempt(prepare);
     const started = pending?.started ?? Date.now();
-    let audit: FinalAuditResult | null;
+    const evaluateAt = Date.now();
+    let audit: FinalAuditResult | null = null;
+    let workMs = 0;
+    let waitMs = 0;
     try {
-      const attempt = await (pending?.promise ?? this.attempt(run));
+      const attempt = await handle.promise;
       if (!attempt.ok) throw attempt.error;
-      audit = attempt.value;
+      const prepared = attempt.value;
+      audit = prepared.result;
+      // Вердикт принят — только теперь применяем отложенные мутации плана.
+      if (pending && this.speculation) this.speculation.commit(prepared.effects);
     } finally {
       stopNotice();
+      // work — реальная работа аудита; wait — блокировка после решения критика.
+      // Не смешиваем их: ожидание критика не должно приписываться аудиту (S17).
+      workMs = (handle.finished.at ?? Date.now()) - started;
+      waitMs = Date.now() - evaluateAt;
+      deps.logger.diagnostic(
+        "info",
+        `audit timing: work=${workMs}ms wait=${waitMs}ms mode=${pending ? "speculative" : "inline"}`,
+      );
     }
-    const durationMs = Date.now() - started;
     if (!audit || audit.passed) {
       // INV-15: скип/кэш/неокончательный тест-прогон обязаны быть видны в
       // журнале даже при вердикте «принят» (спека 2026-10-30).
@@ -128,7 +175,7 @@ export class AuditGate {
         deps.slog.logAudit(
           audit.summary,
           deps.iteration,
-          durationMs,
+          workMs,
           audit.testNote,
           audit.typecheck ?? undefined,
         );
@@ -138,7 +185,7 @@ export class AuditGate {
 
     const { state, logger, contextManager } = deps;
     state.iterAuditRejection = true;
-    logger.diagnostic("warn", `Final audit incomplete: ${audit.summary} (${durationMs}ms)`);
+    logger.diagnostic("warn", `Final audit incomplete: ${audit.summary} (${workMs}ms)`);
 
     const steps = audit.pendingSteps.slice(0, 5).join("; ") || "—";
     contextManager.addMessage({
@@ -151,7 +198,7 @@ export class AuditGate {
     deps.slog.logAudit(
       audit.summary,
       deps.iteration,
-      durationMs,
+      workMs,
       audit.testNote ?? undefined,
       audit.typecheck ?? undefined,
     );

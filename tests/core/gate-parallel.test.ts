@@ -12,6 +12,7 @@ import { CriticGate } from "../../src/core/agent/critic-gate";
 import { runFinalGates, type GatesInput } from "../../src/core/agent/loop-gates";
 import { createLoopState } from "../../src/core/agent/loop-state";
 import type { FinalAuditResult } from "../../src/core/agent/audit-gate";
+import type { AuditEffects } from "../../src/modules/execution/final-audit";
 
 const okVerdict: CriticVerdict = { status: "ok", summary: "fine", issues: [] };
 const concernVerdict: CriticVerdict = {
@@ -169,5 +170,101 @@ describe("S17: параллельные critic и audit", () => {
     expect(outcome.kind).toBe("continue");
     expect(t.state.auditRetries).toBe(0);
     expect(t.slog.logAudit).not.toHaveBeenCalled();
+  });
+
+  it("discard не применяет эффекты аудита к плану и skip-бюджету", async () => {
+    const t = harness();
+    // Имитация старого runFinalAudit: спекулятивный вызов сразу мутирует состояние.
+    const plan = {
+      steps: [{ id: 1, description: "step", status: "pending" as const }],
+    };
+    const budget = { skips: 1 };
+    const finalAudit = vi.fn(async (): Promise<FinalAuditResult> => {
+      plan.steps[0].status = "done";
+      budget.skips--;
+      return auditPass;
+    });
+    const effects: AuditEffects = {
+      target: "active",
+      updates: [{ id: 1, status: "done", note: "auto-closed" }],
+      skipRemaining: 0,
+    };
+    const prepare = vi.fn(async () => ({ result: auditPass, effects }));
+    const commit = vi.fn((applied: AuditEffects) => {
+      for (const u of applied.updates) {
+        const step = plan.steps.find((s) => s.id === u.id);
+        if (step) step.status = u.status;
+      }
+      budget.skips = applied.skipRemaining ?? budget.skips;
+    });
+    const auditGate = new AuditGate(finalAudit, { prepare, commit });
+    const criticGate = new CriticGate({
+      enabled: true,
+      maxCalls: 4,
+      maxRepairCycles: 1,
+      verify: async () => concernVerdict,
+      onBeforeVerify: () => auditGate.start(),
+      buildPack: () => ({ task: "", changedFiles: [], commands: [], toolDigest: "" }),
+    });
+
+    const outcome = await runFinalGates(t.host, makeInput(t, criticGate, auditGate));
+
+    expect(outcome.kind).toBe("continue");
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(finalAudit).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+    expect(plan.steps[0].status).toBe("pending");
+    expect(budget.skips).toBe(1);
+  });
+
+  it("логирует работу аудита отдельно от ожидания после критика", async () => {
+    const t = harness();
+    let markStarted = (): void => {};
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const prepare = vi.fn(async () => {
+      markStarted();
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+      return {
+        result: { ...auditPass, testNote: "real test run" },
+        effects: { target: null, updates: [] } as AuditEffects,
+      };
+    });
+    const auditGate = new AuditGate(async () => auditPass, {
+      prepare,
+      commit: vi.fn(),
+    });
+    const criticGate = new CriticGate({
+      enabled: true,
+      maxCalls: 4,
+      maxRepairCycles: 1,
+      verify: async () => {
+        await Promise.race([
+          started,
+          new Promise<void>((resolve) => setTimeout(resolve, 300)),
+        ]);
+        // Критик дольше аудита: к моменту evaluate аудит уже завершён.
+        await new Promise<void>((resolve) => setTimeout(resolve, 80));
+        return okVerdict;
+      },
+      onBeforeVerify: () => auditGate.start(),
+      buildPack: () => ({ task: "", changedFiles: [], commands: [], toolDigest: "" }),
+    });
+
+    await runFinalGates(t.host, makeInput(t, criticGate, auditGate));
+
+    const diag = (
+      t.host.logger.diagnostic as ReturnType<typeof vi.fn>
+    ).mock.calls.map((c: unknown[]) => String(c[1] ?? ""));
+    const timing = diag.find((line) => line.includes("audit timing:"));
+    expect(timing).toContain("mode=speculative");
+    const work = Number(/work=(\d+)ms/.exec(timing ?? "")?.[1] ?? -1);
+    const wait = Number(/wait=(\d+)ms/.exec(timing ?? "")?.[1] ?? -1);
+    expect(work).toBeGreaterThanOrEqual(40);
+    expect(wait).toBeLessThan(30);
+    // В session.jsonl уходит фактическое work-время, а не «critic + аудит».
+    const loggedDuration = (t.slog.logAudit as ReturnType<typeof vi.fn>).mock.calls[0]?.[2];
+    expect(Math.abs(loggedDuration - work)).toBeLessThanOrEqual(5);
   });
 });
