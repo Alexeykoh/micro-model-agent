@@ -144,6 +144,8 @@ export interface ModulesPhaseInput {
   hallucinationDetector: HallucinationDetector;
   /** Критичный systemInfo-блок (из фазы workspace). */
   systemInfoPrompt: PromptBlock;
+  /** Реестр фоновых шагов старта (GC9TGK); опционален для прямых вызовов фазы. */
+  deferredBoot?: import("./deferred-boot").DeferredBoot;
 }
 
 /** Итог фазы модулей: реестр, exec-модуль, промпт-блоки и ленивый health-check. */

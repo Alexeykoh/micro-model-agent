@@ -8,7 +8,10 @@
  */
 import { ModelLoader, probeProviderContext } from "../../llm/model-loader";
 import { publishContextProbe } from "../agent/provider-probes";
-import { probeStartupCapabilities } from "./provider-capabilities";
+import { startStartupCapabilitiesProbe } from "./provider-capabilities";
+import { scheduleStartupReasoningProbe } from "./provider-reasoning-probe";
+import type { DiscoveredCapabilities } from "../agent/provider-probes";
+import type { DeferredBoot } from "./deferred-boot";
 import { join as joinDir } from "path";
 import type { ContextProbeResult } from "../../llm/model-loader";
 import { buildActiveProvider } from "../../modules/providers/factory";
@@ -68,6 +71,7 @@ export async function setupProviderPhase(
   config: AppConfig,
   logger: Logger,
   dir: string,
+  deferred?: DeferredBoot,
 ): Promise<ProviderPhase> {
   // Память моделей провайдера — домен провайдеров (INV-19): слой конфига лишь
   // вызывает зарегистрированный апплер. Ставим один раз на bootstrap.
@@ -121,13 +125,16 @@ export async function setupProviderPhase(
   // Тот же путь, что `refreshCapabilitiesProbe` при свитче: native/декларативные
   // capabilities + эмпирический выключатель reasoning (хостед-шлюзы его не
   // декларируют, а строгие серверы на неизвестный effort отвечают 400).
-  const nativeProbe = hasModel
-    ? await probeStartupCapabilities(probeEndpoint, config.model, {
+  // Native discovery не в ожидаемом пути (GC9TGK): старт берёт verdict из кэша,
+  // сеть уходит в фон. Холодную модель догоняет retryReasoningDiscovery (INV-R2/R8).
+  const capabilities = hasModel
+    ? startStartupCapabilitiesProbe(probeEndpoint, config.model, {
         probeOffSwitch: config.reasoning?.mode !== "none",
       }, capabilitiesRef)
-    : { reachable: false };
-  if (nativeProbe.capabilities) capabilitiesRef.probe = nativeProbe.capabilities;
-  capabilitiesRef.reachable = nativeProbe.reachable === true;
+    : { cached: { reachable: false }, promise: Promise.resolve({ reachable: false }) };
+  if (!hasModel) capabilitiesRef.reachable = false;
+  const capabilitiesPromise = capabilities.promise;
+  deferred?.run("probeModel", capabilitiesPromise, logger);
 
   // Значение на старте. Проба резолвится фоном — если пользователь успел
   // сменить contextWindow раньше (веб-UI до приземления пробы), побеждает его
@@ -140,6 +147,12 @@ export async function setupProviderPhase(
       return null;
     }
     try {
+      // Проба контекста фоновая; внутри ждём сетевую пробу возможностей,
+      // чтобы не дублировать запрос и использовать её длину.
+      const nativeProbe: DiscoveredCapabilities = await capabilitiesPromise.then(
+        (probe) => probe,
+        () => ({ reachable: false }),
+      );
       const lmContext =
         nativeProbe.contextLength !== undefined && nativeProbe.model
           ? { model: nativeProbe.model, actual: nativeProbe.contextLength }
@@ -228,59 +241,14 @@ export async function setupProviderPhase(
     levels: capabilitiesRef.probe?.reasoningLevels ?? modelOverride?.reasoningLevels,
   });
 
-  // Reasoning-проба — ФОНОМ (B2). Раньше блокировала bootstrap лишним LLM
-  // round-trip на каждый запуск; теперь агент потребляет её лениво перед первым
-  // LLM-вызовом (тот же паттерн, что стартовый health-check), а до резолва
-  // механизм считается НЕ прошедшим. 24h TTL диск-кэша в probe.ts и так
-  // бережёт стабильный бэкенд от перепроверок.
-  let reasoningProbePromise: Promise<boolean> = Promise.resolve(false);
-  if (
-    config.model.trim() &&
-    config.reasoning &&
-    config.reasoning.mode !== "none" &&
-    reasoningStrategy !== "none"
-  ) {
-    reasoningProbePromise = (async () => {
-      try {
-        const { probeReasoningSupportCached } = await import("../../modules/reasoning/probe");
-        const passed = await probeReasoningSupportCached(
-          llmProvider,
-          reasoningStrategy,
-          capabilitiesRef.probe?.reasoningOff === true,
-          probeEndpoint.baseUrl ?? "",
-          config.model,
-          capabilitiesRef.probe?.reasoningLevels,
-        );
-        logger.logSilent(
-          "info",
-          t("env.reasoning_probe", {
-            strategy: reasoningStrategy,
-            result: passed === true ? t("env.reasoning_respected") : t("env.reasoning_ignored"),
-          }),
-        );
-        // null (транзиентка) — фолбэк «не пройдено» на эту сессию.
-        return passed === true;
-      } catch (e) {
-        // INV-15: проба упала — это не «reasoning не поддерживается», а
-        // «не смогли проверить». Молчаливый `false` здесь означал бы то же
-        // самое, что и реальный отрицательный ответ пробы.
-        logger.logSilent(
-          "warn",
-          t("env.reasoning_probe_failed", {
-            strategy: reasoningStrategy,
-            error: e instanceof Error ? e.message : String(e),
-          }),
-        );
-        return false;
-      }
-    })();
-  }
-
-  // Проба живёт в общем боксе (INV-R2): и main-агент, и раннеры/субагенты
-  // читают ОДНО живое значение, а `restartReasoningProbe` при свитче
-  // переключает его на новую пару — новый раннер не наследует вердикт
-  // прошлого бэкенда.
-  capabilitiesRef.reasoningProbe = () => reasoningProbePromise;
+  const reasoningProbePromise = scheduleStartupReasoningProbe({
+    config,
+    llmProvider,
+    capabilitiesRef,
+    reasoningStrategy,
+    probeBaseUrl: probeEndpoint.baseUrl ?? "",
+    logger,
+  });
 
   return {
     probeEndpoint,

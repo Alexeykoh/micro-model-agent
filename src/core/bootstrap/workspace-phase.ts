@@ -28,6 +28,7 @@ import { t } from "../../i18n/index";
 import { homedir } from "os";
 import type { AppConfig } from "../../config/types";
 import type { Logger } from "../../logger/app-logger";
+import type { DeferredBoot } from "./deferred-boot";
 import type { PromptBlock } from "../types";
 import { globalMmaDir, projectMmaDir } from "../../config/paths";
 
@@ -92,6 +93,7 @@ export async function setupWorkspacePhase(
   projectDir: string | undefined,
   profile: UserProfile,
   explicitKeys: ReadonlySet<string>,
+  deferred?: DeferredBoot,
 ): Promise<WorkspacePhase> {
   const baseDir = resolveBaseDir(projectDir);
 
@@ -126,21 +128,32 @@ export async function setupWorkspacePhase(
     promptMapMode: isExplicitLargeProfile(config) ? "full" : "stub",
     logger: logger.child("indexer"),
   });
-  try {
-    // Строим (или грузим из кэша) индекс проекта. На большом workspace первый
-    // обход подвисает старт без вывода — анонсируем оба конца, чтобы тишина
-    // была объяснена.
+  // Индекс уходит в фон (GC9TGK): обход большого workspace раньше блокировал
+  // первый ответ UI на секунды. buildIndex идемпотентен (один buildPromise),
+  // карта подтягивается лениво тулом `project_map` и хуком onSessionStart —
+  // старт ничего не теряет, ждёт его только тот, кому он реально нужен.
+  const startIndexBuild = (): Promise<void> => {
     logger.info(t("env.indexing"));
-    const index = await indexerModule.buildIndex();
-    if (index) {
-      logger.info(t("env.indexed", { files: String(index.files.length) }));
-    } else {
-      logger.warn(t("env.indexing_failed", { error: "no index produced" }));
-    }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    logger.warn(t("env.indexing_failed", { error: msg }));
-  }
+    return indexerModule.buildIndex().then(
+      (index) => {
+        if (index) {
+          logger.info(t("env.indexed", { files: String(index.files.length) }));
+        } else {
+          logger.warn(t("env.indexing_failed", { error: "no index produced" }));
+        }
+      },
+      (err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.warn(t("env.indexing_failed", { error: msg }));
+      },
+    );
+  };
+  // Асинхронный старт: даже синхронная часть чтения кэша/сигнатуры дерева
+  // не попадает в путь первого ответа (setImmediate — после текущего I/O).
+  const indexBuild = new Promise<void>((resolve) => {
+    setImmediate(() => resolve(startIndexBuild()));
+  });
+  deferred?.run("buildIndex", indexBuild, logger);
 
   const skillsLoader = new SkillsLoader();
   const builtinDir = resolveBuiltinSkillsDir(import.meta.dirname);

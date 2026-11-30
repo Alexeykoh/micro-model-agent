@@ -27,17 +27,23 @@ export class MCPModule implements AgentModule {
   private serverConfigs: Map<string, MCPServerConfig> = new Map();
   private discovered: DiscoveredTool[] = [];
   private initialized = false;
+  /** Фоновая discovery тулов (GC9TGK): init больше её не ждёт. */
+  private discoveryPromise: Promise<void> | undefined;
   /** Серверы с упавшим первичным discovery — не ретраятся. */
   private failedServers: Set<string> = new Set();
 
   constructor(
     private config: AppConfig,
-    /** Логгер bootstrap-модуля: привязан к каталогам, иначе warn не персистится. */
     private logger?: Logger,
   ) {}
 
   getFailedServers(): string[] {
     return [...this.failedServers];
+  }
+
+  /** Промис фоновой discovery: bootstrap обновляет по нему набор тулов (GC9TGK). */
+  getDiscoveryPromise(): Promise<void> | undefined {
+    return this.discoveryPromise;
   }
   /** Честный health: упавшие серверы → degraded (INV-6). */
   health(): { status: "ok" | "degraded" | "failed"; reason?: string } {
@@ -78,12 +84,11 @@ export class MCPModule implements AgentModule {
       this.serverConfigs.set(serverName, registry.get(serverName)!);
     }
 
-    // Discovery ДО снапшота тул-дефиниций вызывающим. Раньше был
-    // fire-and-forget, и `collectToolDefinitions()` при bootstrap отрабатывал
-    // раньше, чем серверы успевали подключиться, — настоящие MCP-тулы не
-    // регистрировались. Discovery ограничен (таймаут на сервер, серверы
-    // параллельно) и best-effort: падения оставляют ленивый плейсхолдер "connect".
-    await this.discoverAllTools();
+    // Discovery в фон (GC9TGK): setImmediate убирает из пути старта даже спавн.
+    // До резолва видны плейсхолдеры "connect", набор тулов обновит bootstrap.
+    this.discoveryPromise = new Promise<void>((resolve) => {
+      setImmediate(() => resolve(this.discoverAllTools()));
+    });
   }
 
   /** Параллельный discovery каждого сервера (таймаут DISCOVERY_TIMEOUT_MS). */
@@ -135,12 +140,8 @@ export class MCPModule implements AgentModule {
     );
   }
 
-  /**
-   * Гарантировать коннект конкретного сервера и discovery его тулов.
-   * Лениво вызывается на первом обращении к тулу сервера.
-   */
+  /** Гарантировать коннект сервера и discovery его тулов на первом обращении. */
   private async ensureConnected(serverName: string): Promise<MCPClient | null> {
-    // Уже подключён?
     const existing = this.connections.get(serverName);
     if (existing?.isConnected()) return existing;
 
