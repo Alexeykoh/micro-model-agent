@@ -226,7 +226,6 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SlotSceneState):
   }
   waitLights(ctx, p, state);
   lever(ctx, p, state.pull);
-  mascot(ctx, p, state);
   loseEffect(ctx, p, state);
   // No stripe across the reels: the centred symbol is the result, and a line
   // through it only hid the art. Tiny edge ticks keep the row position readable.
@@ -246,6 +245,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SlotSceneState):
   }
   px(ctx, 16, H - 26, 80, 8, p.surface);
   px(ctx, W - 96, H - 26, 80, 8, p.surface);
+  // MMART is the actor: always the very last layer, never tinted by a flash
+  // or crossed by a sparkle. Its mood colours are painted here, on top.
+  mascot(ctx, p, state);
 }
 
 function refreshPaletteOrFallback(): Palette {
