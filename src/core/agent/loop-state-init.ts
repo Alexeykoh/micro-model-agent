@@ -14,7 +14,10 @@ import {
 import { createArtifactChurnState } from "./artifact-progress";
 import { resetWebRepeat } from "./web-repeat";
 
-export function createLoopState(softToolBudget: number = SOFT_TOOL_BUDGET): LoopState {
+export function createLoopState(
+  softToolBudget: number = SOFT_TOOL_BUDGET,
+  softToolBudgetCeiling: number = softToolBudget,
+): LoopState {
   resetWebRepeat();
   return {
     iteration: 0,
@@ -93,6 +96,8 @@ export function createLoopState(softToolBudget: number = SOFT_TOOL_BUDGET): Loop
     blockedClaimCycles: 0,
     toolCallsThisTurn: 0,
     softToolBudget,
+    softToolBudgetCeiling,
+    softBudgetNudged: false,
     reasoningDegradationLogged: false,
     toolcallHintLogged: false,
     mutationsSinceCritic: 0,

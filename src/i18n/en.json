@@ -240,6 +240,7 @@
   "critic.degraded_retry": "Verification did not complete (degraded). Before answering, repeat the step with its check: call plan_step status=done with the required check, or state honestly that the result is NOT verified. Do not repeat the same answer without verification.",
   "blocked.claim_reanswer": "Your answer describes a blocked request but changes the exact advice. Quote this line verbatim: {canonical}",
   "exec.finalize_soft_budget": "Tool budget for this turn is reached. Stop investigating and give a final answer now: what is done, what was verified, and what remains unverified. Do not call tools.",
+  "exec.soft_budget_converge": "Most of this turn's tool budget is spent. Wrap up the current task now: make only the remaining essential tool calls, then give the final answer. Do not start a new investigation.",
   "tool.subagent_queued": "Sub-agent task queued: {task}",
   "tool.subagent_artifact": "Sub-agent completed. Full result saved to artifact: {path}\nIterations: {iterations}\nSummary:\n{summary}",
   "tool.pipeline_started": "Pipeline \"{name}\" execution started. Pipeline engine is a stub — run dispatched.",

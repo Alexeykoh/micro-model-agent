@@ -1711,10 +1711,11 @@ describe("Agent", () => {
     });
     const agent = new Agent(deps);
     const result = await agent.run("hello");
-    // A cooldown of >= 3 iterations means at most ~7 forced compactions in
-    // 20 iterations, NOT one per iteration (which was the death spiral).
-    expect(compactCalls).toBeLessThanOrEqual(7);
-    expect(result.iterationCount).toBe(20);
+    // KE5QXH: продуктивные вызовы теперь не обрываются мягким бюджетом на
+    // 20-м вызове — ход доходит до жёсткого капа 27. При cooldown ≥ 3 это
+    // не больше 9 компакций, NOT one per iteration (which was the death spiral).
+    expect(compactCalls).toBeLessThanOrEqual(9);
+    expect(result.iterationCount).toBe(27);
   });
 
   it("returns success:false when the final audit is still failing after retries", async () => {
