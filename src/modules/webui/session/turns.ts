@@ -123,7 +123,10 @@ function runRunnerTurn(
       ? applyInitContext(runner.agent, runner.toolCtx, s.workspace)
       : null;
   const turn = runAgent.run(text);
-  if (restoreInit) void turn.finally(restoreInit).catch(() => {});
+  if (restoreInit)
+    void turn.finally(restoreInit).catch((err) => {
+      s.logger?.logSilent("debug", `[webui] init scope restore failed: ${String(err)}`);
+    });
   turn.catch((err: unknown) => {
     // Ход не дошёл до turn_end — агрегат DLP отбрасываем, чтобы он не попал
     // в следующий ход этой сессии.
