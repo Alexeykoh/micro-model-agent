@@ -34,6 +34,8 @@ export interface WebUiAssets {
   metallicaLogo?: string;
   /** Пакет дополнительных тем (`/themes.css`): neon/paper/contrast + сезоны. */
   cssThemes?: string;
+  /** Пакет архетипных тем (`/archetype-themes.css`): console-геометрия, 21 тема. */
+  cssArchetypeThemes?: string;
   js: string;
   /** Bootstrap темы и splash-failsafe (`/theme.js`) — вместо инлайн-<script> в HTML. */
   themeJs?: string;

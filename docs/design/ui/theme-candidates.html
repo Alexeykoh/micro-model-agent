@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f0f10">
+<title>MMA Web UI — Theme Archetypes (Console Demo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body.console { color-scheme: dark;
+  --bg:#0a0a0b;--fg:#d0cecc;--panel:#0f0f10;--surface:#121213;
+  --input-surface:#121213;--inp-bg:#0f0f10;--inp-border:#2a2a2b;--inp-focus:#8a8686;
+  --border:#1f1f20;--border-2:#262627;--muted:#b6b3b0;--dim-a:#8a8686;--dim-b:#6a6666;
+  --accent:#d0cecc;--accent-bg:#171718;--green:#86d992;--red:#f0837a;--yellow:#e8c46a;
+  --cyan:#6fd0e6;--hover-bg:#171718;--u-fg:#e9e7e5;--u-bg:#141415;
+  --u-border:#3a3a3b;--ans:#b6b3b0;--ans-bg:rgba(255,255,255,0.03);--think:#8a8686;
+}
+body.console, body.console *, body.console *::before, body.console *::after {
+  font-family:"IBM Plex Mono",ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace !important;
+  border-radius:0 !important; box-shadow:none !important; box-sizing:border-box;
+}
+html,body{margin:0;background:var(--bg);color:var(--fg);}
+.page{max-width:1640px;margin:0 auto;padding:24px;}
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:20px;}
+h1{margin:0;font-size:20px;font-weight:600;letter-spacing:.02em;}
+.sub{color:var(--muted);font-size:12px;margin-top:6px;max-width:980px;line-height:1.55;}
+.controls{display:flex;gap:8px;flex-wrap:wrap;}
+.btn{background:var(--panel);color:var(--fg);border:1px solid var(--border-2);padding:8px 12px;font-size:12px;cursor:pointer;}
+.btn:hover{background:var(--hover-bg);border-color:var(--inp-focus);}
+.btn.active{color:var(--accent);border-color:var(--inp-focus);background:var(--accent-bg);}
+.stats{color:var(--dim-a);font-size:12px;margin-bottom:16px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:16px;}
+.card{border:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;min-width:0;}
+.card-h{padding:12px 14px;border-bottom:1px solid var(--border);}
+.card-title{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;}
+.idx{color:var(--dim-b);font-size:12px;}
+.name{font-size:14px;font-weight:600;}
+.id{color:var(--dim-a);font-size:11px;border:1px solid var(--border-2);padding:1px 6px;background:var(--surface);}
+.card-archetype{color:var(--accent);font-size:11px;margin-top:6px;text-transform:uppercase;letter-spacing:.04em;}
+.card-mood{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.5;min-height:3em;}
+.swatches{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px;}
+.sw-row{display:flex;gap:6px;align-items:center;}
+.sw-l{width:38px;color:var(--dim-b);font-size:11px;}
+.sw{width:18px;height:18px;border:1px solid var(--border-2);display:inline-block;}
+.preview{padding:12px 14px;background:var(--bg);}
+.p-chrome{border:1px solid var(--border);background:var(--bg);color:var(--fg);}
+.p-bar{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--panel);font-size:11px;}
+.p-dot{width:8px;height:8px;background:var(--green);display:inline-block;}
+.p-title{font-weight:600;}
+.p-pill{color:var(--accent);background:var(--accent-bg);padding:1px 6px;border:1px solid var(--border-2);}
+.p-sp{flex:1;}
+.p-meta{color:var(--dim-a);}
+.p-body{padding:10px;display:flex;flex-direction:column;gap:8px;}
+.p-msg{padding:8px 10px;border:1px solid var(--border);}
+.p-user{background:var(--u-bg);color:var(--u-fg);border-color:var(--u-border);}
+.p-ai{background:var(--ans-bg);color:var(--ans);}
+.p-role{display:block;font-size:10px;color:var(--dim-a);margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;}
+.p-txt{font-size:12px;line-height:1.5;}
+.p-txt code{color:var(--accent);background:var(--accent-bg);padding:0 4px;border:1px solid var(--border-2);}
+.p-think{display:block;color:var(--think);margin-bottom:4px;}
+.p-status{display:flex;gap:12px;font-size:11px;padding:2px 2px 0;color:var(--dim-a);flex-wrap:wrap;}
+.p-ok{color:var(--green);} .p-warn{color:var(--yellow);} .p-err{color:var(--red);} .p-dim{color:var(--dim-b);margin-left:auto;}
+.p-composer{display:flex;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--border);background:var(--panel);}
+.p-caret{color:var(--dim-b);}
+.p-inp{flex:1;color:var(--dim-b);font-size:12px;border:1px solid var(--inp-border);background:var(--inp-bg);padding:6px 8px;}
+.p-send{color:var(--accent);font-size:11px;border:1px solid var(--border-2);padding:6px 8px;background:var(--surface);}
+.card-actions{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;}
+.btn-mode{font-size:11px;padding:6px 10px;}
+.note{margin-top:18px;padding:12px 14px;border:1px solid var(--border);color:var(--muted);font-size:12px;line-height:1.55;}
+@media (max-width:520px){.grid{grid-template-columns:1fr;}.page{padding:14px;}}
+.preview[data-theme="phosphor-green"][data-mode="dark"]{--bg:#020402;--fg:#9fca9f;--panel:#050805;--surface:#081008;--input-surface:#050805;--inp-bg:#050805;--inp-border:#163016;--inp-focus:#53ff53;--border:#102410;--border-2:#163016;--border-3:#102410;--muted:#74a874;--dim-a:#5e8e5e;--dim-b:#3f663f;--dim-c:#3f663f;--accent:#53ff53;--accent-bg:#0a1a0a;--green:#53ff53;--green-fill:#53ff53;--red:#ff6b57;--err:#ff6b57;--red-strong:#ff6b57;--yellow:#b8d46a;--purple:#7fbf7f;--cyan:#7fffb0;--hover-bg:#0c180c;--hover-bg-2:#0c180c;--u-fg:#c8f0c8;--u-bg:#0a1a0a;--u-border:#245424;--ans:#90b890;--ans-bg:rgba(83,255,83,0.035);--think:#5e8e5e;--cmdout:#74a874;--meta:#5e8e5e;--args:#5e8e5e;--scroll-thumb:#163016;--scroll-thumb-hover:#3f663f;--stab-thumb:#163016;--pipe:#163016;--rule:#163016;--sec-h:#5e8e5e;--sec-h-hover:#53ff53;--stab-fg:#3f663f;--toggle-off:#102410;--toggle-knob:#5e8e5e;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="phosphor-green"][data-mode="light"]{--bg:#f2f8f2;--fg:#142614;--panel:#ffffff;--surface:#e4efe4;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#b7ccb7;--inp-focus:#187018;--border:#ccdbcc;--border-2:#b7ccb7;--border-3:#ccdbcc;--muted:#355a35;--dim-a:#547454;--dim-b:#738f73;--dim-c:#738f73;--accent:#187018;--accent-bg:#dcede0;--green:#187018;--green-fill:#187018;--red:#b3261e;--err:#b3261e;--red-strong:#b3261e;--yellow:#7a6700;--purple:#4e6a4e;--cyan:#1f7a58;--hover-bg:#e0ece0;--hover-bg-2:#e0ece0;--u-fg:#142614;--u-bg:#dcede0;--u-border:#96b596;--ans:#244024;--ans-bg:rgba(24,112,24,0.04);--think:#547454;--cmdout:#355a35;--meta:#547454;--args:#547454;--scroll-thumb:#b7ccb7;--scroll-thumb-hover:#738f73;--stab-thumb:#b7ccb7;--pipe:#b7ccb7;--rule:#b7ccb7;--sec-h:#547454;--sec-h-hover:#187018;--stab-fg:#738f73;--toggle-off:#ccdbcc;--toggle-knob:#547454;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="phosphor-amber"][data-mode="dark"]{--bg:#060402;--fg:#e6b96a;--panel:#0c0804;--surface:#120d05;--input-surface:#0c0804;--inp-bg:#0c0804;--inp-border:#3d2b0a;--inp-focus:#ffb020;--border:#2a1d07;--border-2:#3d2b0a;--border-3:#2a1d07;--muted:#c79a4a;--dim-a:#9c7834;--dim-b:#6f5422;--dim-c:#6f5422;--accent:#ffb020;--accent-bg:#1a1204;--green:#ffcc66;--green-fill:#ffcc66;--red:#ff5f56;--err:#ff5f56;--red-strong:#ff5f56;--yellow:#ffb020;--purple:#d4a050;--cyan:#d8b070;--hover-bg:#171004;--hover-bg-2:#171004;--u-fg:#ffdca0;--u-bg:#1a1204;--u-border:#5a4010;--ans:#d4aa5e;--ans-bg:rgba(255,176,32,0.04);--think:#9c7834;--cmdout:#c79a4a;--meta:#9c7834;--args:#9c7834;--scroll-thumb:#3d2b0a;--scroll-thumb-hover:#6f5422;--stab-thumb:#3d2b0a;--pipe:#3d2b0a;--rule:#3d2b0a;--sec-h:#9c7834;--sec-h-hover:#ffb020;--stab-fg:#6f5422;--toggle-off:#2a1d07;--toggle-knob:#9c7834;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="phosphor-amber"][data-mode="light"]{--bg:#fffaf1;--fg:#2b1b04;--panel:#ffffff;--surface:#f4ead6;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#dcc79a;--inp-focus:#8a5a00;--border:#e8dcc3;--border-2:#dcc79a;--border-3:#e8dcc3;--muted:#5c4214;--dim-a:#7a6030;--dim-b:#988050;--dim-c:#988050;--accent:#8a5a00;--accent-bg:#f3e4c2;--green:#7a6200;--green-fill:#7a6200;--red:#b3261e;--err:#b3261e;--red-strong:#b3261e;--yellow:#8a5a00;--purple:#7a5830;--cyan:#6e6030;--hover-bg:#f1e6cd;--hover-bg-2:#f1e6cd;--u-fg:#2b1b04;--u-bg:#f0e1bc;--u-border:#c4a86a;--ans:#3b2a10;--ans-bg:rgba(138,90,0,0.04);--think:#7a6030;--cmdout:#5c4214;--meta:#7a6030;--args:#7a6030;--scroll-thumb:#dcc79a;--scroll-thumb-hover:#988050;--stab-thumb:#dcc79a;--pipe:#dcc79a;--rule:#dcc79a;--sec-h:#7a6030;--sec-h-hover:#8a5a00;--stab-fg:#988050;--toggle-off:#e8dcc3;--toggle-knob:#7a6030;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="ibm-3270"][data-mode="dark"]{--bg:#000814;--fg:#7df9ff;--panel:#001022;--surface:#001833;--input-surface:#001022;--inp-bg:#001022;--inp-border:#0b3d66;--inp-focus:#00d8ff;--border:#062b4d;--border-2:#0b3d66;--border-3:#062b4d;--muted:#66cfe0;--dim-a:#4aa8be;--dim-b:#2f7488;--dim-c:#2f7488;--accent:#00d8ff;--accent-bg:#002244;--green:#57ff7a;--green-fill:#57ff7a;--red:#ff5f6d;--err:#ff5f6d;--red-strong:#ff5f6d;--yellow:#ffe66d;--purple:#ff8cff;--cyan:#7df9ff;--hover-bg:#001e3c;--hover-bg-2:#001e3c;--u-fg:#b8ffff;--u-bg:#002244;--u-border:#1a6688;--ans:#7ad0dd;--ans-bg:rgba(0,216,255,0.05);--think:#4aa8be;--cmdout:#66cfe0;--meta:#4aa8be;--args:#4aa8be;--scroll-thumb:#0b3d66;--scroll-thumb-hover:#2f7488;--stab-thumb:#0b3d66;--pipe:#0b3d66;--rule:#0b3d66;--sec-h:#4aa8be;--sec-h-hover:#00d8ff;--stab-fg:#2f7488;--toggle-off:#062b4d;--toggle-knob:#4aa8be;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="ibm-3270"][data-mode="light"]{--bg:#f4fbff;--fg:#00243d;--panel:#ffffff;--surface:#dfeff8;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#9fc4da;--inp-focus:#006a9e;--border:#bfd7e8;--border-2:#9fc4da;--border-3:#bfd7e8;--muted:#1f5670;--dim-a:#3f7088;--dim-b:#648ca0;--dim-c:#648ca0;--accent:#006a9e;--accent-bg:#d4eaf6;--green:#007a3d;--green-fill:#007a3d;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6500;--purple:#7a3f8f;--cyan:#006a9e;--hover-bg:#dcebf5;--hover-bg-2:#dcebf5;--u-fg:#00243d;--u-bg:#d0e6f4;--u-border:#7fb0ca;--ans:#10384d;--ans-bg:rgba(0,106,158,0.04);--think:#3f7088;--cmdout:#1f5670;--meta:#3f7088;--args:#3f7088;--scroll-thumb:#9fc4da;--scroll-thumb-hover:#648ca0;--stab-thumb:#9fc4da;--pipe:#9fc4da;--rule:#9fc4da;--sec-h:#3f7088;--sec-h-hover:#006a9e;--stab-fg:#648ca0;--toggle-off:#bfd7e8;--toggle-knob:#3f7088;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="dos-norton"][data-mode="dark"]{--bg:#001a66;--fg:#d8f0ff;--panel:#002080;--surface:#002a99;--input-surface:#001f7a;--inp-bg:#001f7a;--inp-border:#3a66cc;--inp-focus:#ffe45c;--border:#1f4db3;--border-2:#3a66cc;--border-3:#1f4db3;--muted:#b8d8ff;--dim-a:#8fb6ff;--dim-b:#6a92e0;--dim-c:#6a92e0;--accent:#ffe45c;--accent-bg:#0030a8;--green:#7dffb0;--green-fill:#7dffb0;--red:#ff8080;--err:#ff8080;--red-strong:#ff8080;--yellow:#ffe45c;--purple:#c8b8ff;--cyan:#7df0ff;--hover-bg:#0030a0;--hover-bg-2:#0030a0;--u-fg:#ffffff;--u-bg:#0033aa;--u-border:#6a92e0;--ans:#d0e8ff;--ans-bg:rgba(255,228,92,0.06);--think:#8fb6ff;--cmdout:#b8d8ff;--meta:#8fb6ff;--args:#8fb6ff;--scroll-thumb:#3a66cc;--scroll-thumb-hover:#6a92e0;--stab-thumb:#3a66cc;--pipe:#3a66cc;--rule:#3a66cc;--sec-h:#8fb6ff;--sec-h-hover:#ffe45c;--stab-fg:#6a92e0;--toggle-off:#1f4db3;--toggle-knob:#8fb6ff;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="dos-norton"][data-mode="light"]{--bg:#eef5ff;--fg:#10204a;--panel:#ffffff;--surface:#dde9ff;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#a8c0e8;--inp-focus:#0038a8;--border:#c4d4f0;--border-2:#a8c0e8;--border-3:#c4d4f0;--muted:#2f4878;--dim-a:#506898;--dim-b:#7088b4;--dim-c:#7088b4;--accent:#0038a8;--accent-bg:#d4e2ff;--green:#1a7a4a;--green-fill:#1a7a4a;--red:#b3261e;--err:#b3261e;--red-strong:#b3261e;--yellow:#8a6800;--purple:#5a58a8;--cyan:#006a88;--hover-bg:#dbe7fd;--hover-bg-2:#dbe7fd;--u-fg:#10204a;--u-bg:#d0defa;--u-border:#90acd8;--ans:#183060;--ans-bg:rgba(0,56,168,0.04);--think:#506898;--cmdout:#2f4878;--meta:#506898;--args:#506898;--scroll-thumb:#a8c0e8;--scroll-thumb-hover:#7088b4;--stab-thumb:#a8c0e8;--pipe:#a8c0e8;--rule:#a8c0e8;--sec-h:#506898;--sec-h-hover:#0038a8;--stab-fg:#7088b4;--toggle-off:#c4d4f0;--toggle-knob:#506898;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="matrix"][data-mode="dark"]{--bg:#000200;--fg:#7ecf7e;--panel:#020502;--surface:#040a04;--input-surface:#020502;--inp-bg:#020502;--inp-border:#123012;--inp-focus:#00ff41;--border:#0b220b;--border-2:#123012;--border-3:#0b220b;--muted:#5da85d;--dim-a:#4a844a;--dim-b:#2f5a2f;--dim-c:#2f5a2f;--accent:#00ff41;--accent-bg:#051405;--green:#00ff41;--green-fill:#00ff41;--red:#ff5a5a;--err:#ff5a5a;--red-strong:#ff5a5a;--yellow:#88cc44;--purple:#5fa85f;--cyan:#66ff99;--hover-bg:#071207;--hover-bg-2:#071207;--u-fg:#b8ffb8;--u-bg:#051405;--u-border:#1c4a1c;--ans:#72b872;--ans-bg:rgba(0,255,65,0.03);--think:#4a844a;--cmdout:#5da85d;--meta:#4a844a;--args:#4a844a;--scroll-thumb:#123012;--scroll-thumb-hover:#2f5a2f;--stab-thumb:#123012;--pipe:#123012;--rule:#123012;--sec-h:#4a844a;--sec-h-hover:#00ff41;--stab-fg:#2f5a2f;--toggle-off:#0b220b;--toggle-knob:#4a844a;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="matrix"][data-mode="light"]{--bg:#f3fbf3;--fg:#132613;--panel:#ffffff;--surface:#e3f0e3;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#b3ccb3;--inp-focus:#0a7a20;--border:#cadaca;--border-2:#b3ccb3;--border-3:#cadaca;--muted:#345834;--dim-a:#527452;--dim-b:#729072;--dim-c:#729072;--accent:#0a7a20;--accent-bg:#d9ecd9;--green:#0a7a20;--green-fill:#0a7a20;--red:#b3261e;--err:#b3261e;--red-strong:#b3261e;--yellow:#6a7a00;--purple:#4a6a4a;--cyan:#1a7a52;--hover-bg:#e0ede0;--hover-bg-2:#e0ede0;--u-fg:#132613;--u-bg:#d6e9d6;--u-border:#95b595;--ans:#224022;--ans-bg:rgba(10,122,32,0.04);--think:#527452;--cmdout:#345834;--meta:#527452;--args:#527452;--scroll-thumb:#b3ccb3;--scroll-thumb-hover:#729072;--stab-thumb:#b3ccb3;--pipe:#b3ccb3;--rule:#b3ccb3;--sec-h:#527452;--sec-h-hover:#0a7a20;--stab-fg:#729072;--toggle-off:#cadaca;--toggle-knob:#527452;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="red-alert"][data-mode="dark"]{--bg:#0b0b0c;--fg:#d2d0ce;--panel:#111112;--surface:#161617;--input-surface:#111112;--inp-bg:#111112;--inp-border:#3a2022;--inp-focus:#ff4d4d;--border:#242425;--border-2:#332022;--border-3:#242425;--muted:#b2afac;--dim-a:#8a8784;--dim-b:#666462;--dim-c:#666462;--accent:#ff4d4d;--accent-bg:#201214;--green:#7fbf8a;--green-fill:#7fbf8a;--red:#ff4d4d;--err:#ff4d4d;--red-strong:#ff4d4d;--yellow:#d4b25a;--purple:#b8a0a0;--cyan:#8fa8a8;--hover-bg:#1a1a1b;--hover-bg-2:#1a1a1b;--u-fg:#eceae8;--u-bg:#171718;--u-border:#4a3a3c;--ans:#b8b5b2;--ans-bg:rgba(255,77,77,0.035);--think:#8a8784;--cmdout:#b2afac;--meta:#8a8784;--args:#8a8784;--scroll-thumb:#332022;--scroll-thumb-hover:#666462;--stab-thumb:#332022;--pipe:#332022;--rule:#332022;--sec-h:#8a8784;--sec-h-hover:#ff4d4d;--stab-fg:#666462;--toggle-off:#242425;--toggle-knob:#8a8784;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="red-alert"][data-mode="light"]{--bg:#fbf8f8;--fg:#1d1717;--panel:#ffffff;--surface:#f1ecec;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#d8bcbc;--inp-focus:#c62828;--border:#e2d6d6;--border-2:#d8bcbc;--border-3:#e2d6d6;--muted:#4a3e3e;--dim-a:#6a5c5c;--dim-b:#8a7c7c;--dim-c:#8a7c7c;--accent:#c62828;--accent-bg:#f6dddd;--green:#2f7a45;--green-fill:#2f7a45;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6700;--purple:#705050;--cyan:#506060;--hover-bg:#efe8e8;--hover-bg-2:#efe8e8;--u-fg:#1d1717;--u-bg:#f2dada;--u-border:#c49a9a;--ans:#302626;--ans-bg:rgba(198,40,40,0.04);--think:#6a5c5c;--cmdout:#4a3e3e;--meta:#6a5c5c;--args:#6a5c5c;--scroll-thumb:#d8bcbc;--scroll-thumb-hover:#8a7c7c;--stab-thumb:#d8bcbc;--pipe:#d8bcbc;--rule:#d8bcbc;--sec-h:#6a5c5c;--sec-h-hover:#c62828;--stab-fg:#8a7c7c;--toggle-off:#e2d6d6;--toggle-knob:#6a5c5c;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="medical"][data-mode="dark"]{--bg:#061012;--fg:#d0ecef;--panel:#0a181b;--surface:#0f2024;--input-surface:#0a181b;--inp-bg:#0a181b;--inp-border:#1f444c;--inp-focus:#4fd1c5;--border:#163238;--border-2:#1f444c;--border-3:#163238;--muted:#98c2c8;--dim-a:#709ca4;--dim-b:#4f747c;--dim-c:#4f747c;--accent:#4fd1c5;--accent-bg:#0f282a;--green:#58d68d;--green-fill:#58d68d;--red:#ff6b6b;--err:#ff6b6b;--red-strong:#ff6b6b;--yellow:#ffd166;--purple:#8ecae6;--cyan:#4fd1c5;--hover-bg:#13262a;--hover-bg-2:#13262a;--u-fg:#e6fbfd;--u-bg:#0f282a;--u-border:#2a6268;--ans:#a8ccd2;--ans-bg:rgba(79,209,197,0.04);--think:#709ca4;--cmdout:#98c2c8;--meta:#709ca4;--args:#709ca4;--scroll-thumb:#1f444c;--scroll-thumb-hover:#4f747c;--stab-thumb:#1f444c;--pipe:#1f444c;--rule:#1f444c;--sec-h:#709ca4;--sec-h-hover:#4fd1c5;--stab-fg:#4f747c;--toggle-off:#163238;--toggle-knob:#709ca4;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="medical"][data-mode="light"]{--bg:#f4fcfc;--fg:#102628;--panel:#ffffff;--surface:#e3f2f3;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#b8d8da;--inp-focus:#0a7c78;--border:#cce4e6;--border-2:#b8d8da;--border-3:#cce4e6;--muted:#315658;--dim-a:#507678;--dim-b:#709698;--dim-c:#709698;--accent:#0a7c78;--accent-bg:#d7efee;--green:#1b7f5a;--green-fill:#1b7f5a;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6700;--purple:#3f78a0;--cyan:#0a7c78;--hover-bg:#dfeff0;--hover-bg-2:#dfeff0;--u-fg:#102628;--u-bg:#d3ebea;--u-border:#92c0be;--ans:#18383a;--ans-bg:rgba(10,124,120,0.04);--think:#507678;--cmdout:#315658;--meta:#507678;--args:#507678;--scroll-thumb:#b8d8da;--scroll-thumb-hover:#709698;--stab-thumb:#b8d8da;--pipe:#b8d8da;--rule:#b8d8da;--sec-h:#507678;--sec-h-hover:#0a7c78;--stab-fg:#709698;--toggle-off:#cce4e6;--toggle-knob:#507678;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="blueprint"][data-mode="dark"]{--bg:#07182b;--fg:#dcecff;--panel:#0a2038;--surface:#0d2845;--input-surface:#0a2038;--inp-bg:#0a2038;--inp-border:#28507a;--inp-focus:#7cc7ff;--border:#1c3d60;--border-2:#28507a;--border-3:#1c3d60;--muted:#aecdde;--dim-a:#7ea6c0;--dim-b:#5a809a;--dim-c:#5a809a;--accent:#7cc7ff;--accent-bg:#10304d;--green:#88d498;--green-fill:#88d498;--red:#ff8080;--err:#ff8080;--red-strong:#ff8080;--yellow:#ffd166;--purple:#a8c0ff;--cyan:#7cc7ff;--hover-bg:#112d4a;--hover-bg-2:#112d4a;--u-fg:#eef8ff;--u-bg:#10304d;--u-border:#3a6894;--ans:#bfd6e6;--ans-bg:rgba(124,199,255,0.045);--think:#7ea6c0;--cmdout:#aecdde;--meta:#7ea6c0;--args:#7ea6c0;--scroll-thumb:#28507a;--scroll-thumb-hover:#5a809a;--stab-thumb:#28507a;--pipe:#28507a;--rule:#28507a;--sec-h:#7ea6c0;--sec-h-hover:#7cc7ff;--stab-fg:#5a809a;--toggle-off:#1c3d60;--toggle-knob:#7ea6c0;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="blueprint"][data-mode="light"]{--bg:#f5faff;--fg:#10253c;--panel:#ffffff;--surface:#e2eef8;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#b4cee2;--inp-focus:#005f99;--border:#cde0ee;--border-2:#b4cee2;--border-3:#cde0ee;--muted:#355870;--dim-a:#557890;--dim-b:#7596ac;--dim-c:#7596ac;--accent:#005f99;--accent-bg:#d8ebf7;--green:#1f7a52;--green-fill:#1f7a52;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6700;--purple:#4f6ea8;--cyan:#005f99;--hover-bg:#deebf6;--hover-bg-2:#deebf6;--u-fg:#10253c;--u-bg:#d4e8f5;--u-border:#94b8d0;--ans:#1a3850;--ans-bg:rgba(0,95,153,0.04);--think:#557890;--cmdout:#355870;--meta:#557890;--args:#557890;--scroll-thumb:#b4cee2;--scroll-thumb-hover:#7596ac;--stab-thumb:#b4cee2;--pipe:#b4cee2;--rule:#b4cee2;--sec-h:#557890;--sec-h-hover:#005f99;--stab-fg:#7596ac;--toggle-off:#cde0ee;--toggle-knob:#557890;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="thermal"][data-mode="dark"]{--bg:#0a0908;--fg:#efe2cf;--panel:#12100e;--surface:#181512;--input-surface:#12100e;--inp-bg:#12100e;--inp-border:#4a3420;--inp-focus:#ff8a3d;--border:#2e241a;--border-2:#4a3420;--border-3:#2e241a;--muted:#d4bea0;--dim-a:#a89070;--dim-b:#7a6850;--dim-c:#7a6850;--accent:#ff8a3d;--accent-bg:#24160c;--green:#7bdff2;--green-fill:#7bdff2;--red:#ff5a3c;--err:#ff5a3c;--red-strong:#ff5a3c;--yellow:#ffcc4d;--purple:#ff9f68;--cyan:#7bdff2;--hover-bg:#1c1814;--hover-bg-2:#1c1814;--u-fg:#fff0de;--u-bg:#24160c;--u-border:#6a4628;--ans:#dcc8aa;--ans-bg:rgba(255,138,61,0.045);--think:#a89070;--cmdout:#d4bea0;--meta:#a89070;--args:#a89070;--scroll-thumb:#4a3420;--scroll-thumb-hover:#7a6850;--stab-thumb:#4a3420;--pipe:#4a3420;--rule:#4a3420;--sec-h:#a89070;--sec-h-hover:#ff8a3d;--stab-fg:#7a6850;--toggle-off:#2e241a;--toggle-knob:#a89070;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="thermal"][data-mode="light"]{--bg:#fffaf4;--fg:#2a1a10;--panel:#ffffff;--surface:#f5eadc;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#e0c4a8;--inp-focus:#c45000;--border:#eadccb;--border-2:#e0c4a8;--border-3:#eadccb;--muted:#5a4028;--dim-a:#7a6048;--dim-b:#9a8068;--dim-c:#9a8068;--accent:#c45000;--accent-bg:#f8e0cc;--green:#007a8a;--green-fill:#007a8a;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#9a6700;--purple:#a05020;--cyan:#007a8a;--hover-bg:#f3e6d4;--hover-bg-2:#f3e6d4;--u-fg:#2a1a10;--u-bg:#f5dcc6;--u-border:#cca078;--ans:#382416;--ans-bg:rgba(196,80,0,0.04);--think:#7a6048;--cmdout:#5a4028;--meta:#7a6048;--args:#7a6048;--scroll-thumb:#e0c4a8;--scroll-thumb-hover:#9a8068;--stab-thumb:#e0c4a8;--pipe:#e0c4a8;--rule:#e0c4a8;--sec-h:#7a6048;--sec-h-hover:#c45000;--stab-fg:#9a8068;--toggle-off:#eadccb;--toggle-knob:#7a6048;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="night-ops"][data-mode="dark"]{--bg:#050704;--fg:#a8b89a;--panel:#090c08;--surface:#0d120c;--input-surface:#090c08;--inp-bg:#090c08;--inp-border:#243020;--inp-focus:#7fa35a;--border:#182018;--border-2:#243020;--border-3:#182018;--muted:#879878;--dim-a:#6d8060;--dim-b:#526046;--dim-c:#526046;--accent:#7fa35a;--accent-bg:#121a10;--green:#7fa35a;--green-fill:#7fa35a;--red:#c46a5a;--err:#c46a5a;--red-strong:#c46a5a;--yellow:#b0a060;--purple:#8a987a;--cyan:#7ea88a;--hover-bg:#10160e;--hover-bg-2:#10160e;--u-fg:#c8d8ba;--u-bg:#121a10;--u-border:#304028;--ans:#98a88a;--ans-bg:rgba(127,163,90,0.04);--think:#6d8060;--cmdout:#879878;--meta:#6d8060;--args:#6d8060;--scroll-thumb:#243020;--scroll-thumb-hover:#526046;--stab-thumb:#243020;--pipe:#243020;--rule:#243020;--sec-h:#6d8060;--sec-h-hover:#7fa35a;--stab-fg:#526046;--toggle-off:#182018;--toggle-knob:#6d8060;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="night-ops"][data-mode="light"]{--bg:#f7f9f4;--fg:#1c2418;--panel:#ffffff;--surface:#ebf0e4;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#c4ceb8;--inp-focus:#4f7030;--border:#d6deca;--border-2:#c4ceb8;--border-3:#d6deca;--muted:#425038;--dim-a:#607058;--dim-b:#809078;--dim-c:#809078;--accent:#4f7030;--accent-bg:#e0ead4;--green:#4f7030;--green-fill:#4f7030;--red:#a04030;--err:#a04030;--red-strong:#a04030;--yellow:#7a7030;--purple:#607058;--cyan:#3f7050;--hover-bg:#e8eee0;--hover-bg-2:#e8eee0;--u-fg:#1c2418;--u-bg:#dde6d0;--u-border:#a4b494;--ans:#283420;--ans-bg:rgba(79,112,48,0.04);--think:#607058;--cmdout:#425038;--meta:#607058;--args:#607058;--scroll-thumb:#c4ceb8;--scroll-thumb-hover:#809078;--stab-thumb:#c4ceb8;--pipe:#c4ceb8;--rule:#c4ceb8;--sec-h:#607058;--sec-h-hover:#4f7030;--stab-fg:#809078;--toggle-off:#d6deca;--toggle-knob:#607058;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="paper-tape"][data-mode="dark"]{--bg:#171411;--fg:#e8e0d0;--panel:#1f1b17;--surface:#27221d;--input-surface:#1f1b17;--inp-bg:#1f1b17;--inp-border:#54483c;--inp-focus:#d35a4a;--border:#3d342b;--border-2:#54483c;--border-3:#3d342b;--muted:#d0c4b0;--dim-a:#a89880;--dim-b:#847868;--dim-c:#847868;--accent:#d35a4a;--accent-bg:#2e201d;--green:#9cc490;--green-fill:#9cc490;--red:#d35a4a;--err:#d35a4a;--red-strong:#d35a4a;--yellow:#d4b870;--purple:#c0a898;--cyan:#98b8b0;--hover-bg:#2b2620;--hover-bg-2:#2b2620;--u-fg:#f4ecdc;--u-bg:#2e201d;--u-border:#6a5848;--ans:#ddd0c0;--ans-bg:rgba(211,90,74,0.04);--think:#a89880;--cmdout:#d0c4b0;--meta:#a89880;--args:#a89880;--scroll-thumb:#54483c;--scroll-thumb-hover:#847868;--stab-thumb:#54483c;--pipe:#54483c;--rule:#54483c;--sec-h:#a89880;--sec-h-hover:#d35a4a;--stab-fg:#847868;--toggle-off:#3d342b;--toggle-knob:#a89880;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="paper-tape"][data-mode="light"]{--bg:#f7f3ea;--fg:#201c16;--panel:#fffdf8;--surface:#efe7d8;--input-surface:#fffdf8;--inp-bg:#fffdf8;--inp-border:#d4c4a8;--inp-focus:#a83024;--border:#e2d8c8;--border-2:#d4c4a8;--border-3:#e2d8c8;--muted:#544838;--dim-a:#746858;--dim-b:#948878;--dim-c:#948878;--accent:#a83024;--accent-bg:#f3ddd8;--green:#3f7040;--green-fill:#3f7040;--red:#a83024;--err:#a83024;--red-strong:#a83024;--yellow:#8a6800;--purple:#705848;--cyan:#3f6860;--hover-bg:#ece3d2;--hover-bg-2:#ece3d2;--u-fg:#201c16;--u-bg:#f0dad4;--u-border:#c4a090;--ans:#302820;--ans-bg:rgba(168,48,36,0.04);--think:#746858;--cmdout:#544838;--meta:#746858;--args:#746858;--scroll-thumb:#d4c4a8;--scroll-thumb-hover:#948878;--stab-thumb:#d4c4a8;--pipe:#d4c4a8;--rule:#d4c4a8;--sec-h:#746858;--sec-h-hover:#a83024;--stab-fg:#948878;--toggle-off:#e2d8c8;--toggle-knob:#746858;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="hacker-noir"][data-mode="dark"]{--bg:#050505;--fg:#d8d8d8;--panel:#0b0b0b;--surface:#111111;--input-surface:#0b0b0b;--inp-bg:#0b0b0b;--inp-border:#303030;--inp-focus:#baff2a;--border:#1f1f1f;--border-2:#303030;--border-3:#1f1f1f;--muted:#b0b0b0;--dim-a:#888888;--dim-b:#626262;--dim-c:#626262;--accent:#baff2a;--accent-bg:#141a08;--green:#baff2a;--green-fill:#baff2a;--red:#ff5f5f;--err:#ff5f5f;--red-strong:#ff5f5f;--yellow:#d8d86a;--purple:#a8a8a8;--cyan:#98d8d8;--hover-bg:#161616;--hover-bg-2:#161616;--u-fg:#f0f0f0;--u-bg:#141414;--u-border:#444444;--ans:#c8c8c8;--ans-bg:rgba(186,255,42,0.035);--think:#888888;--cmdout:#b0b0b0;--meta:#888888;--args:#888888;--scroll-thumb:#303030;--scroll-thumb-hover:#626262;--stab-thumb:#303030;--pipe:#303030;--rule:#303030;--sec-h:#888888;--sec-h-hover:#baff2a;--stab-fg:#626262;--toggle-off:#1f1f1f;--toggle-knob:#888888;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="hacker-noir"][data-mode="light"]{--bg:#fbfbfb;--fg:#141414;--panel:#ffffff;--surface:#efefef;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#cbcbcb;--inp-focus:#4a7a00;--border:#dddddd;--border-2:#cbcbcb;--border-3:#dddddd;--muted:#3a3a3a;--dim-a:#5a5a5a;--dim-b:#7a7a7a;--dim-c:#7a7a7a;--accent:#4a7a00;--accent-bg:#e8f2d0;--green:#4a7a00;--green-fill:#4a7a00;--red:#b3261e;--err:#b3261e;--red-strong:#b3261e;--yellow:#7a6700;--purple:#5a5a5a;--cyan:#2f6a6a;--hover-bg:#ececec;--hover-bg-2:#ececec;--u-fg:#141414;--u-bg:#e6e6e6;--u-border:#a8a8a8;--ans:#242424;--ans-bg:rgba(74,122,0,0.04);--think:#5a5a5a;--cmdout:#3a3a3a;--meta:#5a5a5a;--args:#5a5a5a;--scroll-thumb:#cbcbcb;--scroll-thumb-hover:#7a7a7a;--stab-thumb:#cbcbcb;--pipe:#cbcbcb;--rule:#cbcbcb;--sec-h:#5a5a5a;--sec-h-hover:#4a7a00;--stab-fg:#7a7a7a;--toggle-off:#dddddd;--toggle-knob:#5a5a5a;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="industrial"][data-mode="dark"]{--bg:#101110;--fg:#ddd8ce;--panel:#171816;--surface:#1d1f1c;--input-surface:#171816;--inp-bg:#171816;--inp-border:#45483f;--inp-focus:#f2c14e;--border:#30322c;--border-2:#45483f;--border-3:#30322c;--muted:#c0b8aa;--dim-a:#989082;--dim-b:#726c62;--dim-c:#726c62;--accent:#f2c14e;--accent-bg:#252218;--green:#74b06b;--green-fill:#74b06b;--red:#d95c4a;--err:#d95c4a;--red-strong:#d95c4a;--yellow:#f2c14e;--purple:#a8a090;--cyan:#88a8a0;--hover-bg:#21231f;--hover-bg-2:#21231f;--u-fg:#f2ece0;--u-bg:#252218;--u-border:#5a5648;--ans:#ccc4b6;--ans-bg:rgba(242,193,78,0.04);--think:#989082;--cmdout:#c0b8aa;--meta:#989082;--args:#989082;--scroll-thumb:#45483f;--scroll-thumb-hover:#726c62;--stab-thumb:#45483f;--pipe:#45483f;--rule:#45483f;--sec-h:#989082;--sec-h-hover:#f2c14e;--stab-fg:#726c62;--toggle-off:#30322c;--toggle-knob:#989082;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="industrial"][data-mode="light"]{--bg:#faf9f5;--fg:#222018;--panel:#ffffff;--surface:#efede4;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#d0cab8;--inp-focus:#8a6800;--border:#ddd8cc;--border-2:#d0cab8;--border-3:#ddd8cc;--muted:#4e4a40;--dim-a:#6e685c;--dim-b:#8e887c;--dim-c:#8e887c;--accent:#8a6800;--accent-bg:#f3e8c4;--green:#3f7a3a;--green-fill:#3f7a3a;--red:#b04030;--err:#b04030;--red-strong:#b04030;--yellow:#8a6800;--purple:#706858;--cyan:#4f7068;--hover-bg:#ece9de;--hover-bg-2:#ece9de;--u-fg:#222018;--u-bg:#efe2be;--u-border:#b8aa84;--ans:#302c22;--ans-bg:rgba(138,104,0,0.04);--think:#6e685c;--cmdout:#4e4a40;--meta:#6e685c;--args:#6e685c;--scroll-thumb:#d0cab8;--scroll-thumb-hover:#8e887c;--stab-thumb:#d0cab8;--pipe:#d0cab8;--rule:#d0cab8;--sec-h:#6e685c;--sec-h-hover:#8a6800;--stab-fg:#8e887c;--toggle-off:#ddd8cc;--toggle-knob:#6e685c;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="oceanic"][data-mode="dark"]{--bg:#041018;--fg:#cde8ea;--panel:#071a24;--surface:#0b2430;--input-surface:#071a24;--inp-bg:#071a24;--inp-border:#1f4f5a;--inp-focus:#53d8c6;--border:#153a44;--border-2:#1f4f5a;--border-3:#153a44;--muted:#96c2c6;--dim-a:#6c98a0;--dim-b:#4a7078;--dim-c:#4a7078;--accent:#53d8c6;--accent-bg:#0d282c;--green:#53d8a0;--green-fill:#53d8a0;--red:#ff7a70;--err:#ff7a70;--red-strong:#ff7a70;--yellow:#e0c870;--purple:#8cb8d0;--cyan:#53d8c6;--hover-bg:#0e2832;--hover-bg-2:#0e2832;--u-fg:#e4f8fa;--u-bg:#0d282c;--u-border:#2a686c;--ans:#b0d4d8;--ans-bg:rgba(83,216,198,0.04);--think:#6c98a0;--cmdout:#96c2c6;--meta:#6c98a0;--args:#6c98a0;--scroll-thumb:#1f4f5a;--scroll-thumb-hover:#4a7078;--stab-thumb:#1f4f5a;--pipe:#1f4f5a;--rule:#1f4f5a;--sec-h:#6c98a0;--sec-h-hover:#53d8c6;--stab-fg:#4a7078;--toggle-off:#153a44;--toggle-knob:#6c98a0;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="oceanic"][data-mode="light"]{--bg:#f4fcfc;--fg:#10282c;--panel:#ffffff;--surface:#e0f1f2;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#b2d2d4;--inp-focus:#0a7870;--border:#c8e2e4;--border-2:#b2d2d4;--border-3:#c8e2e4;--muted:#30585c;--dim-a:#50787c;--dim-b:#70989c;--dim-c:#70989c;--accent:#0a7870;--accent-bg:#d2eeea;--green:#1a7a5a;--green-fill:#1a7a5a;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6700;--purple:#3f7890;--cyan:#0a7870;--hover-bg:#dceeee;--hover-bg-2:#dceeee;--u-fg:#10282c;--u-bg:#cfeae6;--u-border:#90c0ba;--ans:#18383c;--ans-bg:rgba(10,120,112,0.04);--think:#50787c;--cmdout:#30585c;--meta:#50787c;--args:#50787c;--scroll-thumb:#b2d2d4;--scroll-thumb-hover:#70989c;--stab-thumb:#b2d2d4;--pipe:#b2d2d4;--rule:#b2d2d4;--sec-h:#50787c;--sec-h-hover:#0a7870;--stab-fg:#70989c;--toggle-off:#c8e2e4;--toggle-knob:#50787c;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="ember"][data-mode="dark"]{--bg:#0c0705;--fg:#ead8c8;--panel:#140d09;--surface:#1b120d;--input-surface:#140d09;--inp-bg:#140d09;--inp-border:#4a3020;--inp-focus:#ff7a2f;--border:#332218;--border-2:#4a3020;--border-3:#332218;--muted:#d0b49e;--dim-a:#a88870;--dim-b:#7c6452;--dim-c:#7c6452;--accent:#ff7a2f;--accent-bg:#24140c;--green:#8bc07a;--green-fill:#8bc07a;--red:#ff4d3a;--err:#ff4d3a;--red-strong:#ff4d3a;--yellow:#ffbf47;--purple:#d09070;--cyan:#d0a888;--hover-bg:#1f1610;--hover-bg-2:#1f1610;--u-fg:#fff0e4;--u-bg:#24140c;--u-border:#664030;--ans:#dec4ae;--ans-bg:rgba(255,122,47,0.04);--think:#a88870;--cmdout:#d0b49e;--meta:#a88870;--args:#a88870;--scroll-thumb:#4a3020;--scroll-thumb-hover:#7c6452;--stab-thumb:#4a3020;--pipe:#4a3020;--rule:#4a3020;--sec-h:#a88870;--sec-h-hover:#ff7a2f;--stab-fg:#7c6452;--toggle-off:#332218;--toggle-knob:#a88870;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="ember"][data-mode="light"]{--bg:#fff9f5;--fg:#281810;--panel:#ffffff;--surface:#f5eae0;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#dec4b0;--inp-focus:#c24800;--border:#eaded2;--border-2:#dec4b0;--border-3:#eaded2;--muted:#5a4030;--dim-a:#7a6050;--dim-b:#9a8070;--dim-c:#9a8070;--accent:#c24800;--accent-bg:#f8dec8;--green:#4a7a38;--green-fill:#4a7a38;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6700;--purple:#8a5840;--cyan:#7a6050;--hover-bg:#f3e6da;--hover-bg-2:#f3e6da;--u-fg:#281810;--u-bg:#f4dac2;--u-border:#c8a080;--ans:#382418;--ans-bg:rgba(194,72,0,0.04);--think:#7a6050;--cmdout:#5a4030;--meta:#7a6050;--args:#7a6050;--scroll-thumb:#dec4b0;--scroll-thumb-hover:#9a8070;--stab-thumb:#dec4b0;--pipe:#dec4b0;--rule:#dec4b0;--sec-h:#7a6050;--sec-h-hover:#c24800;--stab-fg:#9a8070;--toggle-off:#eaded2;--toggle-knob:#7a6050;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="icebox"][data-mode="dark"]{--bg:#0a0f14;--fg:#dceaf2;--panel:#101820;--surface:#15202a;--input-surface:#101820;--inp-bg:#101820;--inp-border:#2e4658;--inp-focus:#7fd0e8;--border:#223444;--border-2:#2e4658;--border-3:#223444;--muted:#a8c0cc;--dim-a:#809aaa;--dim-b:#607888;--dim-c:#607888;--accent:#7fd0e8;--accent-bg:#142430;--green:#7ad4a8;--green-fill:#7ad4a8;--red:#ff8080;--err:#ff8080;--red-strong:#ff8080;--yellow:#e0c870;--purple:#98b8e0;--cyan:#7fd0e8;--hover-bg:#182630;--hover-bg-2:#182630;--u-fg:#edf8ff;--u-bg:#142430;--u-border:#3a6078;--ans:#b8ccd8;--ans-bg:rgba(127,208,232,0.04);--think:#809aaa;--cmdout:#a8c0cc;--meta:#809aaa;--args:#809aaa;--scroll-thumb:#2e4658;--scroll-thumb-hover:#607888;--stab-thumb:#2e4658;--pipe:#2e4658;--rule:#2e4658;--sec-h:#809aaa;--sec-h-hover:#7fd0e8;--stab-fg:#607888;--toggle-off:#223444;--toggle-knob:#809aaa;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="icebox"][data-mode="light"]{--bg:#f5fafc;--fg:#142430;--panel:#ffffff;--surface:#e6f0f4;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#bfd2dc;--inp-focus:#007090;--border:#d0e0e8;--border-2:#bfd2dc;--border-3:#d0e0e8;--muted:#385868;--dim-a:#587888;--dim-b:#7898a8;--dim-c:#7898a8;--accent:#007090;--accent-bg:#d6edf4;--green:#1a7a58;--green-fill:#1a7a58;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6700;--purple:#4870a0;--cyan:#007090;--hover-bg:#e2edf2;--hover-bg-2:#e2edf2;--u-fg:#142430;--u-bg:#d2eaf2;--u-border:#96bccc;--ans:#1c3848;--ans-bg:rgba(0,112,144,0.04);--think:#587888;--cmdout:#385868;--meta:#587888;--args:#587888;--scroll-thumb:#bfd2dc;--scroll-thumb-hover:#7898a8;--stab-thumb:#bfd2dc;--pipe:#bfd2dc;--rule:#bfd2dc;--sec-h:#587888;--sec-h-hover:#007090;--stab-fg:#7898a8;--toggle-off:#d0e0e8;--toggle-knob:#587888;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="synthwave"][data-mode="dark"]{--bg:#0b0814;--fg:#e8dcff;--panel:#120e20;--surface:#18132a;--input-surface:#120e20;--inp-bg:#120e20;--inp-border:#3a2d5c;--inp-focus:#ff4fd8;--border:#282044;--border-2:#3a2d5c;--border-3:#282044;--muted:#c4b0e0;--dim-a:#9882ba;--dim-b:#726294;--dim-c:#726294;--accent:#ff4fd8;--accent-bg:#241434;--green:#62e6a0;--green-fill:#62e6a0;--red:#ff5c7a;--err:#ff5c7a;--red-strong:#ff5c7a;--yellow:#ffd866;--purple:#b48cff;--cyan:#56d8ff;--hover-bg:#1c1630;--hover-bg-2:#1c1630;--u-fg:#f4ecff;--u-bg:#241434;--u-border:#54387a;--ans:#d0c0e8;--ans-bg:rgba(255,79,216,0.04);--think:#9882ba;--cmdout:#c4b0e0;--meta:#9882ba;--args:#9882ba;--scroll-thumb:#3a2d5c;--scroll-thumb-hover:#726294;--stab-thumb:#3a2d5c;--pipe:#3a2d5c;--rule:#3a2d5c;--sec-h:#9882ba;--sec-h-hover:#ff4fd8;--stab-fg:#726294;--toggle-off:#282044;--toggle-knob:#9882ba;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="synthwave"][data-mode="light"]{--bg:#fbf8ff;--fg:#201433;--panel:#ffffff;--surface:#efe7f8;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#d2c2e4;--inp-focus:#a8007a;--border:#e0d4f0;--border-2:#d2c2e4;--border-3:#e0d4f0;--muted:#4a385f;--dim-a:#6a587f;--dim-b:#8a789f;--dim-c:#8a789f;--accent:#a8007a;--accent-bg:#f5dced;--green:#1a7a58;--green-fill:#1a7a58;--red:#c62828;--err:#c62828;--red-strong:#c62828;--yellow:#8a6700;--purple:#6a3ab0;--cyan:#007a96;--hover-bg:#ece2f6;--hover-bg-2:#ece2f6;--u-fg:#201433;--u-bg:#f2d8ea;--u-border:#b8a0ca;--ans:#302048;--ans-bg:rgba(168,0,122,0.04);--think:#6a587f;--cmdout:#4a385f;--meta:#6a587f;--args:#6a587f;--scroll-thumb:#d2c2e4;--scroll-thumb-hover:#8a789f;--stab-thumb:#d2c2e4;--pipe:#d2c2e4;--rule:#d2c2e4;--sec-h:#6a587f;--sec-h-hover:#a8007a;--stab-fg:#8a789f;--toggle-off:#e0d4f0;--toggle-knob:#6a587f;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="forest-ops"][data-mode="dark"]{--bg:#0a100a;--fg:#cfdac7;--panel:#101810;--surface:#162016;--input-surface:#101810;--inp-bg:#101810;--inp-border:#344634;--inp-focus:#98b06a;--border:#263626;--border-2:#344634;--border-3:#263626;--muted:#a8b8a0;--dim-a:#849684;--dim-b:#627462;--dim-c:#627462;--accent:#98b06a;--accent-bg:#182418;--green:#98b06a;--green-fill:#98b06a;--red:#c07a6a;--err:#c07a6a;--red-strong:#c07a6a;--yellow:#c8b460;--purple:#9aa890;--cyan:#84b89a;--hover-bg:#192419;--hover-bg-2:#192419;--u-fg:#e4ecd8;--u-bg:#182418;--u-border:#445c44;--ans:#b8c4b0;--ans-bg:rgba(152,176,106,0.04);--think:#849684;--cmdout:#a8b8a0;--meta:#849684;--args:#849684;--scroll-thumb:#344634;--scroll-thumb-hover:#627462;--stab-thumb:#344634;--pipe:#344634;--rule:#344634;--sec-h:#849684;--sec-h-hover:#98b06a;--stab-fg:#627462;--toggle-off:#263626;--toggle-knob:#849684;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="forest-ops"][data-mode="light"]{--bg:#f7faf4;--fg:#1c261a;--panel:#ffffff;--surface:#ebf1e4;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#c4d0b8;--inp-focus:#5f7832;--border:#d6dec8;--border-2:#c4d0b8;--border-3:#d6dec8;--muted:#44503a;--dim-a:#647058;--dim-b:#849078;--dim-c:#849078;--accent:#5f7832;--accent-bg:#e3ecd0;--green:#4f7832;--green-fill:#4f7832;--red:#a04838;--err:#a04838;--red-strong:#a04838;--yellow:#7a7030;--purple:#627058;--cyan:#3f7858;--hover-bg:#e8efe0;--hover-bg-2:#e8efe0;--u-fg:#1c261a;--u-bg:#dfe8cc;--u-border:#a4b890;--ans:#283422;--ans-bg:rgba(95,120,50,0.04);--think:#647058;--cmdout:#44503a;--meta:#647058;--args:#647058;--scroll-thumb:#c4d0b8;--scroll-thumb-hover:#849078;--stab-thumb:#c4d0b8;--pipe:#c4d0b8;--rule:#c4d0b8;--sec-h:#647058;--sec-h-hover:#5f7832;--stab-fg:#849078;--toggle-off:#d6dec8;--toggle-knob:#647058;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="mono-ink"][data-mode="dark"]{--bg:#0a0a0a;--fg:#d4d4d4;--panel:#101010;--surface:#151515;--input-surface:#101010;--inp-bg:#101010;--inp-border:#343434;--inp-focus:#f0f0f0;--border:#242424;--border-2:#343434;--border-3:#242424;--muted:#b0b0b0;--dim-a:#8c8c8c;--dim-b:#686868;--dim-c:#686868;--accent:#f0f0f0;--accent-bg:#1c1c1c;--green:#cfcfcf;--green-fill:#cfcfcf;--red:#f0f0f0;--err:#f0f0f0;--red-strong:#f0f0f0;--yellow:#dcdcdc;--purple:#b8b8b8;--cyan:#c8c8c8;--hover-bg:#191919;--hover-bg-2:#191919;--u-fg:#f4f4f4;--u-bg:#1c1c1c;--u-border:#4a4a4a;--ans:#bebebe;--ans-bg:rgba(240,240,240,0.04);--think:#8c8c8c;--cmdout:#b0b0b0;--meta:#8c8c8c;--args:#8c8c8c;--scroll-thumb:#343434;--scroll-thumb-hover:#686868;--stab-thumb:#343434;--pipe:#343434;--rule:#343434;--sec-h:#8c8c8c;--sec-h-hover:#f0f0f0;--stab-fg:#686868;--toggle-off:#242424;--toggle-knob:#8c8c8c;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="mono-ink"][data-mode="light"]{--bg:#fafafa;--fg:#141414;--panel:#ffffff;--surface:#efefef;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#cfcfcf;--inp-focus:#101010;--border:#dddddd;--border-2:#cfcfcf;--border-3:#dddddd;--muted:#3e3e3e;--dim-a:#5e5e5e;--dim-b:#7e7e7e;--dim-c:#7e7e7e;--accent:#101010;--accent-bg:#e4e4e4;--green:#303030;--green-fill:#303030;--red:#101010;--err:#101010;--red-strong:#101010;--yellow:#505050;--purple:#585858;--cyan:#404040;--hover-bg:#ececec;--hover-bg-2:#ececec;--u-fg:#141414;--u-bg:#e4e4e4;--u-border:#aeaeae;--ans:#242424;--ans-bg:rgba(16,16,16,0.04);--think:#5e5e5e;--cmdout:#3e3e3e;--meta:#5e5e5e;--args:#5e5e5e;--scroll-thumb:#cfcfcf;--scroll-thumb-hover:#7e7e7e;--stab-thumb:#cfcfcf;--pipe:#cfcfcf;--rule:#cfcfcf;--sec-h:#5e5e5e;--sec-h-hover:#101010;--stab-fg:#7e7e7e;--toggle-off:#dddddd;--toggle-knob:#5e5e5e;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="signal-orange"][data-mode="dark"]{--bg:#0c0c0b;--fg:#d6d2cc;--panel:#121211;--surface:#181817;--input-surface:#121211;--inp-bg:#121211;--inp-border:#3a3228;--inp-focus:#ff8a1c;--border:#242422;--border-2:#332c24;--border-3:#242422;--muted:#b4aea6;--dim-a:#908a82;--dim-b:#6a6660;--dim-c:#6a6660;--accent:#ff8a1c;--accent-bg:#20160e;--green:#86b98a;--green-fill:#86b98a;--red:#e06a5a;--err:#e06a5a;--red-strong:#e06a5a;--yellow:#ffb454;--purple:#b0a090;--cyan:#90a8a0;--hover-bg:#1b1b1a;--hover-bg-2:#1b1b1a;--u-fg:#f0ece6;--u-bg:#20160e;--u-border:#5a4630;--ans:#bebab2;--ans-bg:rgba(255,138,28,0.04);--think:#908a82;--cmdout:#b4aea6;--meta:#908a82;--args:#908a82;--scroll-thumb:#332c24;--scroll-thumb-hover:#6a6660;--stab-thumb:#332c24;--pipe:#332c24;--rule:#332c24;--sec-h:#908a82;--sec-h-hover:#ff8a1c;--stab-fg:#6a6660;--toggle-off:#242422;--toggle-knob:#908a82;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="signal-orange"][data-mode="light"]{--bg:#fcfbf8;--fg:#1e1b18;--panel:#ffffff;--surface:#f1eee8;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#d8ccb8;--inp-focus:#c45500;--border:#e2ddd4;--border-2:#d8ccb8;--border-3:#e2ddd4;--muted:#4c463e;--dim-a:#6c665e;--dim-b:#8c867e;--dim-c:#8c867e;--accent:#c45500;--accent-bg:#f6e2cc;--green:#3f7a45;--green-fill:#3f7a45;--red:#b04030;--err:#b04030;--red-strong:#b04030;--yellow:#9a6a00;--purple:#74685a;--cyan:#567068;--hover-bg:#eeebe4;--hover-bg-2:#eeebe4;--u-fg:#1e1b18;--u-bg:#f2dec6;--u-border:#c4a07a;--ans:#302a24;--ans-bg:rgba(196,85,0,0.04);--think:#6c665e;--cmdout:#4c463e;--meta:#6c665e;--args:#6c665e;--scroll-thumb:#d8ccb8;--scroll-thumb-hover:#8c867e;--stab-thumb:#d8ccb8;--pipe:#d8ccb8;--rule:#d8ccb8;--sec-h:#6c665e;--sec-h-hover:#c45500;--stab-fg:#8c867e;--toggle-off:#e2ddd4;--toggle-knob:#6c665e;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="aura"][data-mode="dark"]{--bg:#15141b;--fg:#edecee;--panel:#1b1a22;--surface:#21202a;--input-surface:#1b1a22;--inp-bg:#1b1a22;--inp-border:#3b3847;--inp-focus:#a277ff;--border:#2d2b38;--border-2:#3b3847;--border-3:#2d2b38;--muted:#bdbcc7;--dim-a:#9a98a8;--dim-b:#6d6a7e;--dim-c:#6d6a7e;--accent:#a277ff;--accent-bg:#241f33;--green:#61ffca;--green-fill:#61ffca;--red:#ff6767;--err:#ff6767;--red-strong:#ff6767;--yellow:#ffca85;--purple:#a277ff;--cyan:#82e2ff;--hover-bg:#252331;--hover-bg-2:#252331;--u-fg:#f4f3f7;--u-bg:#241f33;--u-border:#4d3f73;--ans:#cdcad8;--ans-bg:rgba(162,119,255,0.05);--think:#9a98a8;--cmdout:#bdbcc7;--meta:#9a98a8;--args:#9a98a8;--scroll-thumb:#3b3847;--scroll-thumb-hover:#6d6a7e;--stab-thumb:#3b3847;--pipe:#3b3847;--rule:#3b3847;--sec-h:#9a98a8;--sec-h-hover:#a277ff;--stab-fg:#6d6a7e;--toggle-off:#2d2b38;--toggle-knob:#9a98a8;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+.preview[data-theme="aura"][data-mode="light"]{--bg:#f5f0ff;--fg:#2d2640;--panel:#ffffff;--surface:#ebe3fa;--input-surface:#ffffff;--inp-bg:#ffffff;--inp-border:#cfc0ea;--inp-focus:#7b5ae0;--border:#ddd2f2;--border-2:#cfc0ea;--border-3:#ddd2f2;--muted:#4d4266;--dim-a:#6d6287;--dim-b:#8d88a3;--dim-c:#8d88a3;--accent:#7b5ae0;--accent-bg:#e6daf8;--green:#2b8a57;--green-fill:#2b8a57;--red:#d94f4f;--err:#d94f4f;--red-strong:#d94f4f;--yellow:#b07a1a;--purple:#7b5ae0;--cyan:#2f78b8;--hover-bg:#e8def7;--hover-bg-2:#e8def7;--u-fg:#2d2640;--u-bg:#e2d5f5;--u-border:#b6a0d8;--ans:#3a3250;--ans-bg:rgba(123,90,224,0.05);--think:#6d6287;--cmdout:#4d4266;--meta:#6d6287;--args:#6d6287;--scroll-thumb:#cfc0ea;--scroll-thumb-hover:#8d88a3;--stab-thumb:#cfc0ea;--pipe:#cfc0ea;--rule:#cfc0ea;--sec-h:#6d6287;--sec-h-hover:#7b5ae0;--stab-fg:#8d88a3;--toggle-off:#ddd2f2;--toggle-knob:#6d6287;--shadow-menu:none;--shadow-dd:none;--shadow-modal:0 0 0 1px var(--border)}
+</style>
+</head>
+<body class="console">
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>MMA Web UI — 20 theme archetypes</h1>
+      <div class="sub">Пересобранное демо: не hue-swap, а архетипы. Оболочка строго в стилистике <code>mma-web-ui console</code> (IBM Plex Mono, sharp corners, no shadows, flat terminal register). У каждой темы свой хук, семантика статусов и характер превью.</div>
+    </div>
+    <div class="controls">
+      <button class="btn active" id="allDark" type="button">all dark</button>
+      <button class="btn" id="allLight" type="button">all light</button>
+    </div>
+  </div>
+  <div class="stats" id="stats">20 archetypes · dark/light pairs · console geometry · distinct semantic hooks</div>
+  <section class="grid" aria-label="Theme candidates">
+
+<article class="card" id="card-phosphor-green">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">01</span><span class="name">Phosphor Green</span><code class="id">phosphor-green</code></div>
+    <div class="card-archetype">P1 green CRT</div>
+    <div class="card-mood">Чёрный экран, яркий зелёный только на сигнале; текст — приглушённый фосфор. Ошибка — единственный тёплый разрыв.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#020402" title="bg: #020402"></span><span class="sw" style="background:#9fca9f" title="fg: #9fca9f"></span><span class="sw" style="background:#53ff53" title="accent: #53ff53"></span><span class="sw" style="background:#53ff53" title="green: #53ff53"></span><span class="sw" style="background:#ff6b57" title="red: #ff6b57"></span><span class="sw" style="background:#b8d46a" title="yellow: #b8d46a"></span><span class="sw" style="background:#7fffb0" title="cyan: #7fffb0"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f2f8f2" title="bg: #f2f8f2"></span><span class="sw" style="background:#142614" title="fg: #142614"></span><span class="sw" style="background:#187018" title="accent: #187018"></span><span class="sw" style="background:#187018" title="green: #187018"></span><span class="sw" style="background:#b3261e" title="red: #b3261e"></span><span class="sw" style="background:#7a6700" title="yellow: #7a6700"></span><span class="sw" style="background:#1f7a58" title="cyan: #1f7a58"></span></div></div>
+  <div class="preview" data-theme="phosphor-green" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">crt · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Запусти диагностику узла.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ scanning node…</span>Узел онлайн. Потерь пакетов нет. <code>ping: 0% loss</code></div></div>
+        <div class="p-status"><span class="p-ok">● ONLINE</span><span class="p-warn">▲ 0 WARN</span><span class="p-err">✕ 0 ERR</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="phosphor-green" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-phosphor-amber">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">02</span><span class="name">Phosphor Amber</span><code class="id">phosphor-amber</code></div>
+    <div class="card-archetype">P3 amber CRT</div>
+    <div class="card-mood">Почти монохромный янтарь: signal/ok/accent в одном спектре. Холодный цвет появляется только на ошибке.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#060402" title="bg: #060402"></span><span class="sw" style="background:#e6b96a" title="fg: #e6b96a"></span><span class="sw" style="background:#ffb020" title="accent: #ffb020"></span><span class="sw" style="background:#ffcc66" title="green: #ffcc66"></span><span class="sw" style="background:#ff5f56" title="red: #ff5f56"></span><span class="sw" style="background:#ffb020" title="yellow: #ffb020"></span><span class="sw" style="background:#d8b070" title="cyan: #d8b070"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fffaf1" title="bg: #fffaf1"></span><span class="sw" style="background:#2b1b04" title="fg: #2b1b04"></span><span class="sw" style="background:#8a5a00" title="accent: #8a5a00"></span><span class="sw" style="background:#7a6200" title="green: #7a6200"></span><span class="sw" style="background:#b3261e" title="red: #b3261e"></span><span class="sw" style="background:#8a5a00" title="yellow: #8a5a00"></span><span class="sw" style="background:#6e6030" title="cyan: #6e6030"></span></div></div>
+  <div class="preview" data-theme="phosphor-amber" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">amber · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Покажи последние события.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ reading buffer…</span>Буфер стабилен, аномалий не найдено. <code>buffer: 98% healthy</code></div></div>
+        <div class="p-status"><span class="p-ok">● STABLE</span><span class="p-warn">▲ 1 WARN</span><span class="p-err">✕ 0 ERR</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="phosphor-amber" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-ibm-3270">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">03</span><span class="name">IBM 3270</span><code class="id">ibm-3270</code></div>
+    <div class="card-archetype">Мейнфрейм-терминал</div>
+    <div class="card-mood">Синий мейнфрейм, циановый ввод, зелёные OK, красные ABEND. Семантика жёсткая и узнаваемая.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#000814" title="bg: #000814"></span><span class="sw" style="background:#7df9ff" title="fg: #7df9ff"></span><span class="sw" style="background:#00d8ff" title="accent: #00d8ff"></span><span class="sw" style="background:#57ff7a" title="green: #57ff7a"></span><span class="sw" style="background:#ff5f6d" title="red: #ff5f6d"></span><span class="sw" style="background:#ffe66d" title="yellow: #ffe66d"></span><span class="sw" style="background:#7df9ff" title="cyan: #7df9ff"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f4fbff" title="bg: #f4fbff"></span><span class="sw" style="background:#00243d" title="fg: #00243d"></span><span class="sw" style="background:#006a9e" title="accent: #006a9e"></span><span class="sw" style="background:#007a3d" title="green: #007a3d"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6500" title="yellow: #8a6500"></span><span class="sw" style="background:#006a9e" title="cyan: #006a9e"></span></div></div>
+  <div class="preview" data-theme="ibm-3270" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">3270 · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">QUERY JOB STATUS</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ tso/ispf…</span>JOB A1047 завершён успешно. <code>RC=0000</code></div></div>
+        <div class="p-status"><span class="p-ok">● RC 0000</span><span class="p-warn">▲ 1 HOLD</span><span class="p-err">✕ 0 ABEND</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="ibm-3270" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-dos-norton">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">04</span><span class="name">DOS Norton</span><code class="id">dos-norton</code></div>
+    <div class="card-archetype">Norton Commander blue</div>
+    <div class="card-mood">Синий TUI, яркий cyan, жёлтый как выбор/акцент. Ощущение файлового менеджера, не просто синяя тема.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#001a66" title="bg: #001a66"></span><span class="sw" style="background:#d8f0ff" title="fg: #d8f0ff"></span><span class="sw" style="background:#ffe45c" title="accent: #ffe45c"></span><span class="sw" style="background:#7dffb0" title="green: #7dffb0"></span><span class="sw" style="background:#ff8080" title="red: #ff8080"></span><span class="sw" style="background:#ffe45c" title="yellow: #ffe45c"></span><span class="sw" style="background:#7df0ff" title="cyan: #7df0ff"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#eef5ff" title="bg: #eef5ff"></span><span class="sw" style="background:#10204a" title="fg: #10204a"></span><span class="sw" style="background:#0038a8" title="accent: #0038a8"></span><span class="sw" style="background:#1a7a4a" title="green: #1a7a4a"></span><span class="sw" style="background:#b3261e" title="red: #b3261e"></span><span class="sw" style="background:#8a6800" title="yellow: #8a6800"></span><span class="sw" style="background:#006a88" title="cyan: #006a88"></span></div></div>
+  <div class="preview" data-theme="dos-norton" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">nc · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Скопируй конфиг в backup.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ copying…</span>Файл скопирован в /backup/config.yaml. <code>1 file copied</code></div></div>
+        <div class="p-status"><span class="p-ok">● DONE</span><span class="p-warn">▲ 0 SKIP</span><span class="p-err">✕ 0 FAIL</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="dos-norton" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-matrix">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">05</span><span class="name">Matrix</span><code class="id">matrix</code></div>
+    <div class="card-archetype">Digital rain terminal</div>
+    <div class="card-mood">Почти монохромный зелёный. Вторичные элементы растворяются, живой сигнал — редкий и яркий.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#000200" title="bg: #000200"></span><span class="sw" style="background:#7ecf7e" title="fg: #7ecf7e"></span><span class="sw" style="background:#00ff41" title="accent: #00ff41"></span><span class="sw" style="background:#00ff41" title="green: #00ff41"></span><span class="sw" style="background:#ff5a5a" title="red: #ff5a5a"></span><span class="sw" style="background:#88cc44" title="yellow: #88cc44"></span><span class="sw" style="background:#66ff99" title="cyan: #66ff99"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f3fbf3" title="bg: #f3fbf3"></span><span class="sw" style="background:#132613" title="fg: #132613"></span><span class="sw" style="background:#0a7a20" title="accent: #0a7a20"></span><span class="sw" style="background:#0a7a20" title="green: #0a7a20"></span><span class="sw" style="background:#b3261e" title="red: #b3261e"></span><span class="sw" style="background:#6a7a00" title="yellow: #6a7a00"></span><span class="sw" style="background:#1a7a52" title="cyan: #1a7a52"></span></div></div>
+  <div class="preview" data-theme="matrix" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">matrix · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Просканируй логи на аномалии.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ trace…</span>Найден 1 аномальный паттерн. <code>pattern: spike@03:14</code></div></div>
+        <div class="p-status"><span class="p-ok">● TRACE OK</span><span class="p-warn">▲ 1 ANOMALY</span><span class="p-err">✕ 0 FAIL</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="matrix" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-red-alert">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">06</span><span class="name">Red Alert</span><code class="id">red-alert</code></div>
+    <div class="card-archetype">Аварийный режим</div>
+    <div class="card-mood">Нейтральная база, красный только как сигнал: фокус, критика, ошибка. Спокойно, пока не случилось событие.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0b0b0c" title="bg: #0b0b0c"></span><span class="sw" style="background:#d2d0ce" title="fg: #d2d0ce"></span><span class="sw" style="background:#ff4d4d" title="accent: #ff4d4d"></span><span class="sw" style="background:#7fbf8a" title="green: #7fbf8a"></span><span class="sw" style="background:#ff4d4d" title="red: #ff4d4d"></span><span class="sw" style="background:#d4b25a" title="yellow: #d4b25a"></span><span class="sw" style="background:#8fa8a8" title="cyan: #8fa8a8"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fbf8f8" title="bg: #fbf8f8"></span><span class="sw" style="background:#1d1717" title="fg: #1d1717"></span><span class="sw" style="background:#c62828" title="accent: #c62828"></span><span class="sw" style="background:#2f7a45" title="green: #2f7a45"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6700" title="yellow: #8a6700"></span><span class="sw" style="background:#506060" title="cyan: #506060"></span></div></div>
+  <div class="preview" data-theme="red-alert" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">alert · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Проверь инциденты.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ checking alerts…</span>1 активный инцидент требует внимания. <code>incident: INC-204</code></div></div>
+        <div class="p-status"><span class="p-ok">● SYS UP</span><span class="p-warn">▲ 1 ALERT</span><span class="p-err">✕ 1 CRIT</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="red-alert" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-medical">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">07</span><span class="name">Medical</span><code class="id">medical</code></div>
+    <div class="card-archetype">Медицинский монитор</div>
+    <div class="card-mood">Клинический тёмный teal, чистые витальные сигналы. Читаемость важнее декора, тревога — дозированная.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#061012" title="bg: #061012"></span><span class="sw" style="background:#d0ecef" title="fg: #d0ecef"></span><span class="sw" style="background:#4fd1c5" title="accent: #4fd1c5"></span><span class="sw" style="background:#58d68d" title="green: #58d68d"></span><span class="sw" style="background:#ff6b6b" title="red: #ff6b6b"></span><span class="sw" style="background:#ffd166" title="yellow: #ffd166"></span><span class="sw" style="background:#4fd1c5" title="cyan: #4fd1c5"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f4fcfc" title="bg: #f4fcfc"></span><span class="sw" style="background:#102628" title="fg: #102628"></span><span class="sw" style="background:#0a7c78" title="accent: #0a7c78"></span><span class="sw" style="background:#1b7f5a" title="green: #1b7f5a"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6700" title="yellow: #8a6700"></span><span class="sw" style="background:#0a7c78" title="cyan: #0a7c78"></span></div></div>
+  <div class="preview" data-theme="medical" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">med · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Проверь метрики сервиса.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ vitals…</span>Все показатели в пределах нормы. <code>hr=72 bpm · spo2=99%</code></div></div>
+        <div class="p-status"><span class="p-ok">● STABLE</span><span class="p-warn">▲ 0 WATCH</span><span class="p-err">✕ 0 CRIT</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="medical" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-blueprint">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">08</span><span class="name">Blueprint</span><code class="id">blueprint</code></div>
+    <div class="card-archetype">Инженерный чертёж</div>
+    <div class="card-mood">Глубокий синий, бело-голубые линии, акцент как разметка. Минимум декоративного цвета, максимум структуры.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#07182b" title="bg: #07182b"></span><span class="sw" style="background:#dcecff" title="fg: #dcecff"></span><span class="sw" style="background:#7cc7ff" title="accent: #7cc7ff"></span><span class="sw" style="background:#88d498" title="green: #88d498"></span><span class="sw" style="background:#ff8080" title="red: #ff8080"></span><span class="sw" style="background:#ffd166" title="yellow: #ffd166"></span><span class="sw" style="background:#7cc7ff" title="cyan: #7cc7ff"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f5faff" title="bg: #f5faff"></span><span class="sw" style="background:#10253c" title="fg: #10253c"></span><span class="sw" style="background:#005f99" title="accent: #005f99"></span><span class="sw" style="background:#1f7a52" title="green: #1f7a52"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6700" title="yellow: #8a6700"></span><span class="sw" style="background:#005f99" title="cyan: #005f99"></span></div></div>
+  <div class="preview" data-theme="blueprint" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">draft · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Покажи схему модуля.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ drafting…</span>Схема собрана, зависимости отмечены. <code>ref: grid-A/12</code></div></div>
+        <div class="p-status"><span class="p-ok">● ALIGNED</span><span class="p-warn">▲ 1 NOTE</span><span class="p-err">✕ 0 FAULT</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="blueprint" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-thermal">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">09</span><span class="name">Thermal</span><code class="id">thermal</code></div>
+    <div class="card-archetype">Тепловизор</div>
+    <div class="card-mood">Тёмная база, статусы читаются как температура: холодный cyan → amber → горячий red. Акцент — жар.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0a0908" title="bg: #0a0908"></span><span class="sw" style="background:#efe2cf" title="fg: #efe2cf"></span><span class="sw" style="background:#ff8a3d" title="accent: #ff8a3d"></span><span class="sw" style="background:#7bdff2" title="green: #7bdff2"></span><span class="sw" style="background:#ff5a3c" title="red: #ff5a3c"></span><span class="sw" style="background:#ffcc4d" title="yellow: #ffcc4d"></span><span class="sw" style="background:#7bdff2" title="cyan: #7bdff2"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fffaf4" title="bg: #fffaf4"></span><span class="sw" style="background:#2a1a10" title="fg: #2a1a10"></span><span class="sw" style="background:#c45000" title="accent: #c45000"></span><span class="sw" style="background:#007a8a" title="green: #007a8a"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#9a6700" title="yellow: #9a6700"></span><span class="sw" style="background:#007a8a" title="cyan: #007a8a"></span></div></div>
+  <div class="preview" data-theme="thermal" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">thermal · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Покажи нагрузку кластера.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ sampling heat…</span>Нагрузка повышенная на node-3. <code>node-3: 86°C</code></div></div>
+        <div class="p-status"><span class="p-ok">● COOL</span><span class="p-warn">▲ WARM</span><span class="p-err">✕ HOT</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="thermal" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-night-ops">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">10</span><span class="name">Night Ops</span><code class="id">night-ops</code></div>
+    <div class="card-archetype">Night vision / ops</div>
+    <div class="card-mood">Очень тёмный оливково-чёрный, приглушённый зелёный. Низкая засветка, акцент не кричит, контроль важнее эффектов.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#050704" title="bg: #050704"></span><span class="sw" style="background:#a8b89a" title="fg: #a8b89a"></span><span class="sw" style="background:#7fa35a" title="accent: #7fa35a"></span><span class="sw" style="background:#7fa35a" title="green: #7fa35a"></span><span class="sw" style="background:#c46a5a" title="red: #c46a5a"></span><span class="sw" style="background:#b0a060" title="yellow: #b0a060"></span><span class="sw" style="background:#7ea88a" title="cyan: #7ea88a"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f7f9f4" title="bg: #f7f9f4"></span><span class="sw" style="background:#1c2418" title="fg: #1c2418"></span><span class="sw" style="background:#4f7030" title="accent: #4f7030"></span><span class="sw" style="background:#4f7030" title="green: #4f7030"></span><span class="sw" style="background:#a04030" title="red: #a04030"></span><span class="sw" style="background:#7a7030" title="yellow: #7a7030"></span><span class="sw" style="background:#3f7050" title="cyan: #3f7050"></span></div></div>
+  <div class="preview" data-theme="night-ops" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">ops · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Статус периметра.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ sweep…</span>Периметр чист. Датчики активны. <code>sensors: 12/12</code></div></div>
+        <div class="p-status"><span class="p-ok">● CLEAR</span><span class="p-warn">▲ 0 WATCH</span><span class="p-err">✕ 0 BREACH</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="night-ops" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-paper-tape">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">11</span><span class="name">Paper Tape</span><code class="id">paper-tape</code></div>
+    <div class="card-archetype">Телетайп / бумага</div>
+    <div class="card-mood">Светлая бумага, чернильный текст, красный как штамп. Светлая тема — основная, dark — как инверсная лента.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#171411" title="bg: #171411"></span><span class="sw" style="background:#e8e0d0" title="fg: #e8e0d0"></span><span class="sw" style="background:#d35a4a" title="accent: #d35a4a"></span><span class="sw" style="background:#9cc490" title="green: #9cc490"></span><span class="sw" style="background:#d35a4a" title="red: #d35a4a"></span><span class="sw" style="background:#d4b870" title="yellow: #d4b870"></span><span class="sw" style="background:#98b8b0" title="cyan: #98b8b0"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f7f3ea" title="bg: #f7f3ea"></span><span class="sw" style="background:#201c16" title="fg: #201c16"></span><span class="sw" style="background:#a83024" title="accent: #a83024"></span><span class="sw" style="background:#3f7040" title="green: #3f7040"></span><span class="sw" style="background:#a83024" title="red: #a83024"></span><span class="sw" style="background:#8a6800" title="yellow: #8a6800"></span><span class="sw" style="background:#3f6860" title="cyan: #3f6860"></span></div></div>
+  <div class="preview" data-theme="paper-tape" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">tty · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Распечатай сводку.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ typing…</span>Сводка готова к выдаче. <code>TTY: report-014.txt</code></div></div>
+        <div class="p-status"><span class="p-ok">● PRINTED</span><span class="p-warn">▲ 1 NOTE</span><span class="p-err">✕ 0 JAM</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="paper-tape" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-hacker-noir">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">12</span><span class="name">Hacker Noir</span><code class="id">hacker-noir</code></div>
+    <div class="card-archetype">Noir terminal</div>
+    <div class="card-mood">Чёрно-белая база, один кислотный акцент. Никакой радуги — только контраст и точечный сигнал.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#050505" title="bg: #050505"></span><span class="sw" style="background:#d8d8d8" title="fg: #d8d8d8"></span><span class="sw" style="background:#baff2a" title="accent: #baff2a"></span><span class="sw" style="background:#baff2a" title="green: #baff2a"></span><span class="sw" style="background:#ff5f5f" title="red: #ff5f5f"></span><span class="sw" style="background:#d8d86a" title="yellow: #d8d86a"></span><span class="sw" style="background:#98d8d8" title="cyan: #98d8d8"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fbfbfb" title="bg: #fbfbfb"></span><span class="sw" style="background:#141414" title="fg: #141414"></span><span class="sw" style="background:#4a7a00" title="accent: #4a7a00"></span><span class="sw" style="background:#4a7a00" title="green: #4a7a00"></span><span class="sw" style="background:#b3261e" title="red: #b3261e"></span><span class="sw" style="background:#7a6700" title="yellow: #7a6700"></span><span class="sw" style="background:#2f6a6a" title="cyan: #2f6a6a"></span></div></div>
+  <div class="preview" data-theme="hacker-noir" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">noir · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Найди утечку в конфиге.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ probing…</span>Найден открытый токен в .env.example. <code>LEAK: TOKEN=***</code></div></div>
+        <div class="p-status"><span class="p-ok">● SCAN OK</span><span class="p-warn">▲ 1 LEAK</span><span class="p-err">✕ 1 RISK</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="hacker-noir" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-industrial">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">13</span><span class="name">Industrial</span><code class="id">industrial</code></div>
+    <div class="card-archetype">Промышленный пульт</div>
+    <div class="card-mood">Графит, жёлтый как предупреждение, зелёный/красный только статус. Утилитарный, как панель управления.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#101110" title="bg: #101110"></span><span class="sw" style="background:#ddd8ce" title="fg: #ddd8ce"></span><span class="sw" style="background:#f2c14e" title="accent: #f2c14e"></span><span class="sw" style="background:#74b06b" title="green: #74b06b"></span><span class="sw" style="background:#d95c4a" title="red: #d95c4a"></span><span class="sw" style="background:#f2c14e" title="yellow: #f2c14e"></span><span class="sw" style="background:#88a8a0" title="cyan: #88a8a0"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#faf9f5" title="bg: #faf9f5"></span><span class="sw" style="background:#222018" title="fg: #222018"></span><span class="sw" style="background:#8a6800" title="accent: #8a6800"></span><span class="sw" style="background:#3f7a3a" title="green: #3f7a3a"></span><span class="sw" style="background:#b04030" title="red: #b04030"></span><span class="sw" style="background:#8a6800" title="yellow: #8a6800"></span><span class="sw" style="background:#4f7068" title="cyan: #4f7068"></span></div></div>
+  <div class="preview" data-theme="industrial" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">plc · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Проверь состояние линии.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ polling plc…</span>Линия B работает, есть предупреждение. <code>PLC: B/line-2</code></div></div>
+        <div class="p-status"><span class="p-ok">● RUN</span><span class="p-warn">▲ 1 WARN</span><span class="p-err">✕ 0 STOP</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="industrial" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-oceanic">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">14</span><span class="name">Oceanic</span><code class="id">oceanic</code></div>
+    <div class="card-archetype">Глубоководный сонар</div>
+    <div class="card-mood">Тёмный navy, sonar-green/cyan, глубина и спокойствие. Сигнал всплывает, шум остаётся на дне.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#041018" title="bg: #041018"></span><span class="sw" style="background:#cde8ea" title="fg: #cde8ea"></span><span class="sw" style="background:#53d8c6" title="accent: #53d8c6"></span><span class="sw" style="background:#53d8a0" title="green: #53d8a0"></span><span class="sw" style="background:#ff7a70" title="red: #ff7a70"></span><span class="sw" style="background:#e0c870" title="yellow: #e0c870"></span><span class="sw" style="background:#53d8c6" title="cyan: #53d8c6"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f4fcfc" title="bg: #f4fcfc"></span><span class="sw" style="background:#10282c" title="fg: #10282c"></span><span class="sw" style="background:#0a7870" title="accent: #0a7870"></span><span class="sw" style="background:#1a7a5a" title="green: #1a7a5a"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6700" title="yellow: #8a6700"></span><span class="sw" style="background:#0a7870" title="cyan: #0a7870"></span></div></div>
+  <div class="preview" data-theme="oceanic" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">sonar · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Проверь сонарные контакты.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ ping…</span>Контактов поблизости нет. <code>sonar: clear 500m</code></div></div>
+        <div class="p-status"><span class="p-ok">● CLEAR</span><span class="p-warn">▲ 0 CONTACT</span><span class="p-err">✕ 0 ALERT</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="oceanic" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-ember">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">15</span><span class="name">Ember</span><code class="id">ember</code></div>
+    <div class="card-archetype">Угли / жар</div>
+    <div class="card-mood">Почти чёрный, тёплый оранжевый акцент, красный только ошибка. Ощущение жара без неоновой кислотности.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0c0705" title="bg: #0c0705"></span><span class="sw" style="background:#ead8c8" title="fg: #ead8c8"></span><span class="sw" style="background:#ff7a2f" title="accent: #ff7a2f"></span><span class="sw" style="background:#8bc07a" title="green: #8bc07a"></span><span class="sw" style="background:#ff4d3a" title="red: #ff4d3a"></span><span class="sw" style="background:#ffbf47" title="yellow: #ffbf47"></span><span class="sw" style="background:#d0a888" title="cyan: #d0a888"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fff9f5" title="bg: #fff9f5"></span><span class="sw" style="background:#281810" title="fg: #281810"></span><span class="sw" style="background:#c24800" title="accent: #c24800"></span><span class="sw" style="background:#4a7a38" title="green: #4a7a38"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6700" title="yellow: #8a6700"></span><span class="sw" style="background:#7a6050" title="cyan: #7a6050"></span></div></div>
+  <div class="preview" data-theme="ember" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">ember · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Проверь температуру сервиса.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ reading gauges…</span>Температура в норме, тренд стабильный. <code>temp: 61°C nominal</code></div></div>
+        <div class="p-status"><span class="p-ok">● NOMINAL</span><span class="p-warn">▲ 1 WARM</span><span class="p-err">✕ 0 FIRE</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="ember" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-icebox">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">16</span><span class="name">Icebox</span><code class="id">icebox</code></div>
+    <div class="card-archetype">Холодный лабораторный</div>
+    <div class="card-mood">Светлая холодная база, стальной cyan/blue, высокая читаемость. Чисто, технически, без «белой простыни».</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0a0f14" title="bg: #0a0f14"></span><span class="sw" style="background:#dceaf2" title="fg: #dceaf2"></span><span class="sw" style="background:#7fd0e8" title="accent: #7fd0e8"></span><span class="sw" style="background:#7ad4a8" title="green: #7ad4a8"></span><span class="sw" style="background:#ff8080" title="red: #ff8080"></span><span class="sw" style="background:#e0c870" title="yellow: #e0c870"></span><span class="sw" style="background:#7fd0e8" title="cyan: #7fd0e8"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f5fafc" title="bg: #f5fafc"></span><span class="sw" style="background:#142430" title="fg: #142430"></span><span class="sw" style="background:#007090" title="accent: #007090"></span><span class="sw" style="background:#1a7a58" title="green: #1a7a58"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6700" title="yellow: #8a6700"></span><span class="sw" style="background:#007090" title="cyan: #007090"></span></div></div>
+  <div class="preview" data-theme="icebox" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">lab · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Проверь калибровку датчиков.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ calibrating…</span>Калибровка завершена, отклонений нет. <code>calibration: ±0.01</code></div></div>
+        <div class="p-status"><span class="p-ok">● CALIBRATED</span><span class="p-warn">▲ 0 DRIFT</span><span class="p-err">✕ 0 FAULT</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="icebox" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-synthwave">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">17</span><span class="name">Synthwave</span><code class="id">synthwave</code></div>
+    <div class="card-archetype">Synthwave, но console</div>
+    <div class="card-mood">Тёмный фиолетовый фон, magenta/cyan сигналы. Никакого glow/градиентного шума — только плоские токены.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0b0814" title="bg: #0b0814"></span><span class="sw" style="background:#e8dcff" title="fg: #e8dcff"></span><span class="sw" style="background:#ff4fd8" title="accent: #ff4fd8"></span><span class="sw" style="background:#62e6a0" title="green: #62e6a0"></span><span class="sw" style="background:#ff5c7a" title="red: #ff5c7a"></span><span class="sw" style="background:#ffd866" title="yellow: #ffd866"></span><span class="sw" style="background:#56d8ff" title="cyan: #56d8ff"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fbf8ff" title="bg: #fbf8ff"></span><span class="sw" style="background:#201433" title="fg: #201433"></span><span class="sw" style="background:#a8007a" title="accent: #a8007a"></span><span class="sw" style="background:#1a7a58" title="green: #1a7a58"></span><span class="sw" style="background:#c62828" title="red: #c62828"></span><span class="sw" style="background:#8a6700" title="yellow: #8a6700"></span><span class="sw" style="background:#007a96" title="cyan: #007a96"></span></div></div>
+  <div class="preview" data-theme="synthwave" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">synth · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Запусти ночной режим.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ switching profile…</span>Профиль активирован, каналы синхронны. <code>profile: neon-night</code></div></div>
+        <div class="p-status"><span class="p-ok">● SYNC</span><span class="p-warn">▲ 0 DRIFT</span><span class="p-err">✕ 0 DROP</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="synthwave" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-forest-ops">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">18</span><span class="name">Forest Ops</span><code class="id">forest-ops</code></div>
+    <div class="card-archetype">Field terminal</div>
+    <div class="card-mood">Тактический тёмный forest, десатурированный зелёный/песочный. Спокойный рабочий режим, не декоративный.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0a100a" title="bg: #0a100a"></span><span class="sw" style="background:#cfdac7" title="fg: #cfdac7"></span><span class="sw" style="background:#98b06a" title="accent: #98b06a"></span><span class="sw" style="background:#98b06a" title="green: #98b06a"></span><span class="sw" style="background:#c07a6a" title="red: #c07a6a"></span><span class="sw" style="background:#c8b460" title="yellow: #c8b460"></span><span class="sw" style="background:#84b89a" title="cyan: #84b89a"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f7faf4" title="bg: #f7faf4"></span><span class="sw" style="background:#1c261a" title="fg: #1c261a"></span><span class="sw" style="background:#5f7832" title="accent: #5f7832"></span><span class="sw" style="background:#4f7832" title="green: #4f7832"></span><span class="sw" style="background:#a04838" title="red: #a04838"></span><span class="sw" style="background:#7a7030" title="yellow: #7a7030"></span><span class="sw" style="background:#3f7858" title="cyan: #3f7858"></span></div></div>
+  <div class="preview" data-theme="forest-ops" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">field · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Сводка по маршруту.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ mapping…</span>Маршрут чист, задержек нет. <code>route: A-&gt;D / 14km</code></div></div>
+        <div class="p-status"><span class="p-ok">● CLEAR</span><span class="p-warn">▲ 0 DELAY</span><span class="p-err">✕ 0 BLOCK</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="forest-ops" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-mono-ink">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">19</span><span class="name">Mono Ink</span><code class="id">mono-ink</code></div>
+    <div class="card-archetype">Монохромная печать</div>
+    <div class="card-mood">Почти полная монохромия. Иерархия строится плотностью серого, а не цветом; акцент — инверсия/контраст.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0a0a0a" title="bg: #0a0a0a"></span><span class="sw" style="background:#d4d4d4" title="fg: #d4d4d4"></span><span class="sw" style="background:#f0f0f0" title="accent: #f0f0f0"></span><span class="sw" style="background:#cfcfcf" title="green: #cfcfcf"></span><span class="sw" style="background:#f0f0f0" title="red: #f0f0f0"></span><span class="sw" style="background:#dcdcdc" title="yellow: #dcdcdc"></span><span class="sw" style="background:#c8c8c8" title="cyan: #c8c8c8"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fafafa" title="bg: #fafafa"></span><span class="sw" style="background:#141414" title="fg: #141414"></span><span class="sw" style="background:#101010" title="accent: #101010"></span><span class="sw" style="background:#303030" title="green: #303030"></span><span class="sw" style="background:#101010" title="red: #101010"></span><span class="sw" style="background:#505050" title="yellow: #505050"></span><span class="sw" style="background:#404040" title="cyan: #404040"></span></div></div>
+  <div class="preview" data-theme="mono-ink" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">mono · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Сформируй отчёт.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ composing…</span>Отчёт сформирован без ошибок. <code>report: 12 sections</code></div></div>
+        <div class="p-status"><span class="p-ok">● DONE</span><span class="p-warn">▲ 0 NOTE</span><span class="p-err">✕ 0 ERR</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="mono-ink" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-signal-orange">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">20</span><span class="name">Signal Orange</span><code class="id">signal-orange</code></div>
+    <div class="card-archetype">Сигнальный orange</div>
+    <div class="card-mood">Нейтральный graphite, один индустриальный оранжевый акцент. Всё остальное тихое — сигнал невозможно пропустить.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#0c0c0b" title="bg: #0c0c0b"></span><span class="sw" style="background:#d6d2cc" title="fg: #d6d2cc"></span><span class="sw" style="background:#ff8a1c" title="accent: #ff8a1c"></span><span class="sw" style="background:#86b98a" title="green: #86b98a"></span><span class="sw" style="background:#e06a5a" title="red: #e06a5a"></span><span class="sw" style="background:#ffb454" title="yellow: #ffb454"></span><span class="sw" style="background:#90a8a0" title="cyan: #90a8a0"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#fcfbf8" title="bg: #fcfbf8"></span><span class="sw" style="background:#1e1b18" title="fg: #1e1b18"></span><span class="sw" style="background:#c45500" title="accent: #c45500"></span><span class="sw" style="background:#3f7a45" title="green: #3f7a45"></span><span class="sw" style="background:#b04030" title="red: #b04030"></span><span class="sw" style="background:#9a6a00" title="yellow: #9a6a00"></span><span class="sw" style="background:#567068" title="cyan: #567068"></span></div></div>
+  <div class="preview" data-theme="signal-orange" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">signal · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Проверь очередь задач.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ inspecting queue…</span>Очередь обработана, 1 задача ожидает. <code>queue: 1 pending</code></div></div>
+        <div class="p-status"><span class="p-ok">● READY</span><span class="p-warn">▲ 1 PENDING</span><span class="p-err">✕ 0 FAIL</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="signal-orange" type="button">toggle light/dark</button></div>
+</article>
+<article class="card" id="card-aura">
+  <header class="card-h">
+    <div class="card-title"><span class="idx">21</span><span class="name">Aura</span><code class="id">aura</code></div>
+    <div class="card-archetype">OpenCode Aura (порт)</div>
+    <div class="card-mood">Фиолетовый акцент Aura, мятный success, тёплый warning. Палитра OpenCode перенесена в console-геометрию MMA.</div>
+  </header>
+  <div class="swatches"><div class="sw-row"><span class="sw-l">dark</span><span class="sw" style="background:#15141b" title="bg: #15141b"></span><span class="sw" style="background:#edecee" title="fg: #edecee"></span><span class="sw" style="background:#a277ff" title="accent: #a277ff"></span><span class="sw" style="background:#61ffca" title="green: #61ffca"></span><span class="sw" style="background:#ff6767" title="red: #ff6767"></span><span class="sw" style="background:#ffca85" title="yellow: #ffca85"></span><span class="sw" style="background:#82e2ff" title="cyan: #82e2ff"></span></div><div class="sw-row"><span class="sw-l">light</span><span class="sw" style="background:#f5f0ff" title="bg: #f5f0ff"></span><span class="sw" style="background:#2d2640" title="fg: #2d2640"></span><span class="sw" style="background:#7b5ae0" title="accent: #7b5ae0"></span><span class="sw" style="background:#2b8a57" title="green: #2b8a57"></span><span class="sw" style="background:#d94f4f" title="red: #d94f4f"></span><span class="sw" style="background:#b07a1a" title="yellow: #b07a1a"></span><span class="sw" style="background:#2f78b8" title="cyan: #2f78b8"></span></div></div>
+  <div class="preview" data-theme="aura" data-mode="dark">
+    <div class="p-chrome">
+      <div class="p-bar"><span class="p-dot"></span><span class="p-title">mma web</span><span class="p-pill">session</span><span class="p-sp"></span><span class="p-meta">aura · 32k</span></div>
+      <div class="p-body">
+        <div class="p-msg p-user"><span class="p-role">you</span><div class="p-txt">Синхронизируй тему с OpenCode.</div></div>
+        <div class="p-msg p-ai"><span class="p-role">mma</span><div class="p-txt"><span class="p-think">◇ mapping tokens…</span>Тема Aura перенесена в console-регистр. <code>source: opencode/aura</code></div></div>
+        <div class="p-status"><span class="p-ok">● SYNCED</span><span class="p-warn">▲ 0 DRIFT</span><span class="p-err">✕ 0 ERR</span><span class="p-dim">12.4s</span></div>
+      </div>
+      <div class="p-composer"><span class="p-caret">›</span><span class="p-inp">Введите сообщение…</span><span class="p-send">send</span></div>
+    </div>
+  </div>
+  <div class="card-actions"><button class="btn btn-mode" data-target="aura" type="button">toggle light/dark</button></div>
+</article>
+  </section>
+  <div class="note">OpenCode Aura будет добавлена отдельной карточкой после уточнения/подтверждения палитры (см. чат).</div>
+</div>
+<script>
+(function(){
+  var previews=[].slice.call(document.querySelectorAll('.preview'));
+  var allDark=document.getElementById('allDark');
+  var allLight=document.getElementById('allLight');
+  function setAll(mode){
+    previews.forEach(function(p){ p.setAttribute('data-mode', mode); });
+    allDark.classList.toggle('active', mode==='dark');
+    allLight.classList.toggle('active', mode==='light');
+  }
+  allDark.addEventListener('click', function(){ setAll('dark'); });
+  allLight.addEventListener('click', function(){ setAll('light'); });
+  document.addEventListener('click', function(e){
+    var b=e.target.closest('.btn-mode');
+    if(!b) return;
+    var p=document.querySelector('.preview[data-theme="'+b.getAttribute('data-target')+'"]');
+    if(!p) return;
+    p.setAttribute('data-mode', p.getAttribute('data-mode')==='dark' ? 'light' : 'dark');
+  });
+})();
+</script>
+</body>
+</html>

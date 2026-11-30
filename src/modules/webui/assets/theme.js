@@ -17,7 +17,7 @@
     var locale = localStorage.getItem("mma-locale");
     if (locale === "en" || locale === "ru") document.documentElement.lang = locale;
     var ui = localStorage.getItem("mma-ui-theme") || "console";
-    var uiThemes = ["console", "groovebox", "neon", "paper", "contrast", "winter", "spring", "summer", "autumn", "metallica", "omarchy"];
+    var uiThemes = ["console", "groovebox", "neon", "paper", "contrast", "phosphor-green", "phosphor-amber", "ibm-3270", "dos-norton", "matrix", "red-alert", "medical", "blueprint", "thermal", "night-ops", "paper-tape", "hacker-noir", "industrial", "oceanic", "ember", "icebox", "synthwave", "forest-ops", "mono-ink", "signal-orange", "aura", "winter", "spring", "summer", "autumn", "metallica", "omarchy"];
     if (uiThemes.indexOf(ui) >= 0) document.body.classList.add(ui);
   } catch (e) { /* ignore */ }
 })();
