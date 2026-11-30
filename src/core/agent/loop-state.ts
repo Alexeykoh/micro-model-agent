@@ -211,6 +211,8 @@ export interface LoopState {
   blockedClaimCycles: number; // BCP-2: искажения каноничной подсказки блокировки.
   toolCallsThisTurn: number; // BCP-3: всего вызовов тулов в текущем ходе.
   softToolBudget: number; // Эффективный бюджет хода, выведенный из maxToolIterations.
+  softToolBudgetCeiling: number; // KE5QXH: потолок вызовов, который не расширяет прогресс.
+  softBudgetNudged: boolean; // KE5QXH: директива «завершайся» уже отправлена.
   /** LM-2: деградация reasoning-переговоров уже записана в этом ходе. */
   reasoningDegradationLogged: boolean;
   /** LM-4: совет по tool-call parser уже записан в этом ходе. */
