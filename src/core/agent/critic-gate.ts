@@ -78,6 +78,7 @@ export class CriticGate {
     deps.state.criticCalls++;
     deps.state.mutationsSinceCritic = 0;
 
+    this.opts.onBeforeVerify?.();
     const outcome = await runCriticVerify(deps, {
       verify: this.opts.verify,
       buildPack: this.opts.buildPack,

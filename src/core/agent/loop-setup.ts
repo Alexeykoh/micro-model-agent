@@ -201,6 +201,9 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
         });
       }),
     degradationReason: () => lastCriticDegradation,
+    // S17: аудит (тесты/tsc) стартует, пока критик ждёт LLM. Вердикт аудита
+    // применяется только после решения критика — в runFinalGates/forced final.
+    onBeforeVerify: () => auditGate.start(),
     buildPack: (d) =>
       buildEvidencePack({
         task: d.task,
