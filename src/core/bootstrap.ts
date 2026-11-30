@@ -18,6 +18,7 @@ import { setupWorkspacePhase } from "./bootstrap/workspace-phase";
 import { setupSessionPhase } from "./bootstrap/session-phase";
 import { setupModulesPhase } from "./bootstrap/modules-phase";
 import { DeferredBoot } from "./bootstrap/deferred-boot";
+import { applyLateCapabilities } from "./bootstrap/late-capabilities-apply";
 import { assembleAgent } from "./bootstrap/agent-phase";
 import {
   createSessionRunnerFactory,
@@ -211,6 +212,15 @@ export async function bootstrap(
     },
     workspace.toolRegistry,
   );
+
+  // Поздний резолв capabilities: deps и провайдер должны использовать живой
+  // verdict (INV-R8), а не снимок пресета. Старт ответа это не задерживает.
+  applyLateCapabilities({
+    agent,
+    config,
+    resolved: provider.reasoningProbePromise,
+    logger,
+  });
 
   // Наблюдаемость (INV-12/13): первый ответ уже возможен, хотя часть шагов ещё
   // в полёте — записываем и факт, и итоговые миллисекунды каждого из них.

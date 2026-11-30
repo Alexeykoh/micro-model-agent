@@ -142,12 +142,9 @@ export class MCPModule implements AgentModule {
       }),
     );
   }
-
-  /** Гарантировать коннект сервера и discovery его тулов на первом обращении. */
   private async ensureConnected(serverName: string): Promise<MCPClient | null> {
     const existing = this.connections.get(serverName);
     if (existing?.isConnected()) return existing;
-    // Упал при init — не ретраить.
     if (this.failedServers.has(serverName)) return null;
     const serverConfig = this.serverConfigs.get(serverName);
     if (!serverConfig) return null;
@@ -159,8 +156,12 @@ export class MCPModule implements AgentModule {
         return null;
       }
       const tools = await client.listTools();
+      // Teardown во время listTools — не пускаем клиента после dispose.
+      if (this.disposed) {
+        await this.dropClient(serverName, client);
+        return null;
+      }
       this.connections.set(serverName, client);
-      // Добавить новонайденные тулы (если ещё нет).
       for (const tool of tools) {
         const alreadyDiscovered = this.discovered.some(
           (d) => d.serverName === serverName && d.toolName === tool.name,
@@ -184,7 +185,6 @@ export class MCPModule implements AgentModule {
   }
 
   getSystemPromptBlock(): PromptBlock | null {
-    // Упавшие серверы не предлагаем: connect-плейсхолдера для них уже нет (INV-6).
     const available = [...this.serverConfigs.keys()].filter((name) => !this.failedServers.has(name));
     return buildMcpPromptBlock(available, this.discovered);
   }

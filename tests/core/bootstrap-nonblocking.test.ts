@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { DeferredBoot } from "../../src/core/bootstrap/deferred-boot";
+import { applyLateCapabilities, type LateCapabilitiesAgent } from "../../src/core/bootstrap/late-capabilities-apply";
+import { scheduleStartupReasoningProbe } from "../../src/core/bootstrap/provider-reasoning-probe";
+import { publishReasoningCaps, type CapsDeps } from "../../src/core/agent/reasoning-reprobe";
+import { getRememberedReasoningMechanism } from "../../src/modules/reasoning/probe";
+import { DEFAULTS } from "../../src/config/defaults";
+import type { AppConfig } from "../../src/config/types";
+import type { LLMProvider } from "../../src/llm/provider";
+import type { ProviderProbesBox } from "../../src/core/agent/deps";
+import type { DiscoveredCapabilities } from "../../src/core/agent/provider-probes";
 import {
   refreshMcpPromptBlock,
   subscribeMcpDiscovery,
@@ -88,16 +97,19 @@ describe("bootstrap heavy steps are deferred", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    // Второй промис никогда не резолвится: если бы он был принят в учёт,
-    // `boot.all()`/`await first` завис бы вместе с ним.
-    const never = new Promise<void>(() => {});
+    // Второй промис резолвится через 200 мс: если бы он был принят в учёт,
+    // boot.all() ждал бы его — тест упал бы по времени, а не завис.
+    const slowSecond = new Promise<void>((resolve) => setTimeout(resolve, 200));
     const first = boot.run("dup", gate);
-    const second = boot.run("dup", never);
+    const second = boot.run("dup", slowSecond);
 
     expect(second).toBe(first);
     expect(boot.snapshot()).toHaveLength(1);
     release?.();
+    const started = Date.now();
     await first;
+    await boot.all();
+    expect(Date.now() - started).toBeLessThan(100);
     expect(boot.pendingNames()).toEqual([]);
   });
 
@@ -176,6 +188,77 @@ describe("bootstrap heavy steps are deferred", () => {
     await boot.all();
 
     expect(spyLogger.warnings.some((message) => message.includes("registry boom"))).toBe(true);
+  });
+
+  it("applies late capabilities resolution to agent deps and the provider", async () => {
+    const config: AppConfig = {
+      ...DEFAULTS,
+      model: "late-model",
+      provider: {
+        ...DEFAULTS.provider,
+        active: "late",
+        entries: [{ type: "openai-compat", label: "late", baseUrl: "http://late.local/v1" }],
+      },
+      reasoning: { ...DEFAULTS.reasoning, mode: "none" },
+    };
+    const llmProvider: LLMProvider = {
+      model: config.model,
+      contextWindow: config.contextWindow,
+      async *chat() {},
+      countTokens: () => 0,
+      listModels: async () => [],
+    };
+    // Discovery приземлилась с резолвом, отличным от пресета openai-effort.
+    const resolved: DiscoveredCapabilities = {
+      reachable: true,
+      capabilities: {
+        reasoningStrategy: "prompt-tag",
+        reasoningOff: true,
+        reasoningLevels: ["high", "low"],
+      },
+    };
+    const ref: ProviderProbesBox = { probe: resolved.capabilities, reachable: true };
+    const capabilitiesPromise = Promise.resolve(resolved);
+    const probe = scheduleStartupReasoningProbe({
+      config,
+      llmProvider,
+      capabilitiesRef: ref,
+      probeBaseUrl: "http://late.local/v1",
+      logger: new Logger("error"),
+      capabilitiesPromise,
+    });
+    await probe;
+
+    // reconfigure публикует caps в deps и пересобирает провайдера (INV-R8).
+    const deps: CapsDeps = {
+      config,
+      capabilitiesProbeRef: ref,
+      reasoningStrategy: "openai-effort",
+      reasoningLevels: undefined,
+    };
+    publishReasoningCaps(deps, config);
+    expect(deps.reasoningStrategy).toBe("prompt-tag");
+    expect(deps.reasoningLevels).toEqual(["high", "low"]);
+    expect(getRememberedReasoningMechanism("http://late.local/v1", config.model)).toMatchObject({
+      strategy: "prompt-tag",
+      reasoningOff: true,
+    });
+
+    const calls: Array<{ probe?: boolean }> = [];
+    const agent: LateCapabilitiesAgent = {
+      currentIteration: 0,
+      async reconfigure(_config, opts) {
+        calls.push(opts ?? {});
+      },
+    };
+    applyLateCapabilities({ agent, config, resolved: probe, logger: new Logger("error") });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(calls).toEqual([{ probe: false }]);
+
+    const busy: LateCapabilitiesAgent = { currentIteration: 1, reconfigure: agent.reconfigure };
+    applyLateCapabilities({ agent: busy, config, resolved: probe, logger: new Logger("error") });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(calls).toHaveLength(1); // во время хода reconfigure не дёргаем
   });
 
   it("refreshes the already-collected MCP prompt block after discovery", async () => {
