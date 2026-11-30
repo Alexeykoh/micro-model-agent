@@ -75,9 +75,12 @@ export async function runForcedFinal(inp: ForcedFinalInput): Promise<boolean> {
       role: "user",
       content: `<system-summary>${t("critic.degraded_retry")}</system-summary>`,
     });
+    // Аудит был запущен спекулятивно на старом тексте — результат не берём.
+    auditGate.discard();
     draft.discard();
     finalText = await inp.finalize(draft.onText);
   } else if (action === "retry") {
+    auditGate.discard();
     draft.discard();
     finalText = await inp.finalize(draft.onText);
   }

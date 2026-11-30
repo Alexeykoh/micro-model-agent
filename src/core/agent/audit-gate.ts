@@ -62,24 +62,61 @@ export interface AuditGateDeps {
  * Исчерпание повторов (MAX_AUDIT_RETRIES или упор в лимит итераций)
  * переводит цикл в состояние auditFailed → success:false.
  */
+/** Исход спекулятивного прогона: ошибка дойдёт до `evaluate`, не исчезнет. */
+type AuditAttempt =
+  | { ok: true; value: FinalAuditResult | null }
+  | { ok: false; error: unknown };
+
 export class AuditGate {
+  /** Спекулятивный прогон, поднятый критиком (S17); вердикт применяет `evaluate`. */
+  private pending: { promise: Promise<AuditAttempt>; started: number } | null = null;
+
   constructor(private readonly finalAudit: (() => Promise<FinalAuditResult | null>) | undefined) {}
+
+  /** Оборачивает результат так, чтобы reject не стал unhandled rejection. */
+  private attempt(run: () => Promise<FinalAuditResult | null>): Promise<AuditAttempt> {
+    return Promise.resolve().then(run).then(
+      (value) => ({ ok: true, value }),
+      (error: unknown) => ({ ok: false, error }),
+    );
+  }
+
+  /**
+   * Стартует аудит заранее, пока критик ждёт LLM. Сам результат ещё НЕ применён:
+   * решение критика обрабатывается раньше (порядок гейтов сохранён).
+   */
+  start(): void {
+    if (this.pending) return;
+    const run = this.finalAudit;
+    if (!run) return;
+    this.pending = { promise: this.attempt(run), started: Date.now() };
+  }
+
+  /** Отбрасывает спекулятивный результат: критик решил переспросить модель. */
+  discard(): void {
+    this.pending = null;
+  }
 
   /**
    * Оценивает ответ через финальный аудит.
    * @param deps состояние цикла и окружение; @returns вердикт либо null (аудит не настроен).
    */
   async evaluate(deps: AuditGateDeps): Promise<AuditVerdict | null> {
-    if (!this.finalAudit) return null;
+    const run = this.finalAudit;
+    if (!run) return null;
     // Финальный аудит может гонять тесты и tsc — в ленте это не должно
     // выглядеть как зависший ход (A15): одна строка, только если реально ждём.
     const stopNotice = noticeAfter(AUDIT_SLOW_NOTICE_MS, () =>
       deps.onMeta?.(`\n${t("ui.audit_checking")}\n`, "progress"),
     );
-    const started = Date.now();
+    const pending = this.pending;
+    this.pending = null;
+    const started = pending?.started ?? Date.now();
     let audit: FinalAuditResult | null;
     try {
-      audit = await this.finalAudit();
+      const attempt = await (pending?.promise ?? this.attempt(run));
+      if (!attempt.ok) throw attempt.error;
+      audit = attempt.value;
     } finally {
       stopNotice();
     }
