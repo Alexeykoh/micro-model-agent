@@ -16,7 +16,7 @@ export function buildThemePicker(
   osThemes = false,
 ): HTMLElement {
   const picker = el("div", "theme-picker");
-  (["color", "seasonal", "themed", "os"] as const).forEach((group) => {
+  (["color", "archetype", "seasonal", "themed", "os"] as const).forEach((group) => {
     if (group === "os" && !osThemes) return;
     const themes = UI_THEMES.filter((opt) => opt.group === group);
     if (!themes.length) return;
