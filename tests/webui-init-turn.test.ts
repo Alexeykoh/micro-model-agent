@@ -31,4 +31,23 @@ describe("web init turn scope", () => {
     expect(outcome).toMatchObject({ ok: false, status: 409, error: "busy" });
     expect(s.pool.queueLen("ses_1")).toBe(0);
   });
+
+  it("fails closed when init scope prerequisites are missing", async () => {
+    const s = createWebUiState();
+    s.config = structuredClone(DEFAULTS);
+    s.workspace = undefined;
+    s.sessionManager = fakeSessions([meta("ses_1", "work", true)], "ses_1");
+    s.pool.setFactory(
+      () =>
+        ({
+          agent: { pushPromptBlock: vi.fn(), removePromptBlock: vi.fn() },
+          contextManager: { addPendingImage: vi.fn() },
+          sessionManager: { getSessionDirectory: () => undefined },
+          toolCtx: undefined,
+        }) as never,
+    );
+    const outcome = await submitTurnFromHost(s, "go", { sessionId: "ses_1", init: true });
+    expect(outcome).toMatchObject({ ok: false, status: 500, error: "spawn_failed" });
+    expect(s.pool.isBusy("ses_1")).toBe(false);
+  });
 });

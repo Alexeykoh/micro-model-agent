@@ -52,7 +52,13 @@ function startTurn(
     pushState(s, target);
     throw err;
   }
-  runRunnerTurn(s, runner, text, images, sessionId, token, init);
+  try {
+    runRunnerTurn(s, runner, text, images, sessionId, token, init);
+  } catch (err) {
+    releaseBusy(s, token, target);
+    pushState(s, target);
+    throw err;
+  }
 }
 
 /**
@@ -69,6 +75,9 @@ function runRunnerTurn(
   token: object,
   init: boolean,
 ): void {
+  if (init && (!runner.toolCtx || !s.workspace)) {
+    throw new Error("init_scope_unavailable");
+  }
   for (const url of images) {
     runner.contextManager.addPendingImage({ type: "image_url", image_url: { url } });
   }
