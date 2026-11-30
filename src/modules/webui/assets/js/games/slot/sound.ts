@@ -43,6 +43,7 @@ function context(): AudioContext | null {
     try {
       audio = new window.AudioContext();
     } catch {
+      // No WebAudio in this browser: the game stays silent, not broken.
       return null;
     }
   }
@@ -54,7 +55,7 @@ function arm(): void {
   armed = true;
   const resume = (): void => {
     const ac = context();
-    if (ac && ac.state !== "running") void ac.resume().catch(() => {});
+    if (ac && ac.state !== "running") void ac.resume().catch(() => { /* next gesture retries */ });
   };
   window.addEventListener("pointerdown", resume, { passive: true });
   window.addEventListener("keydown", resume, { passive: true });
@@ -69,7 +70,7 @@ export function playSlotSound(cue: keyof typeof PATTERNS): void {
   const ac = context();
   if (!ac) return;
   if (ac.state !== "running") {
-    void ac.resume().catch(() => {});
+    void ac.resume().catch(() => { /* autoplay still blocked: cue skipped */ });
     return;
   }
   const t0 = ac.currentTime + 0.01;
