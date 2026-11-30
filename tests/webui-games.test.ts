@@ -110,6 +110,9 @@ describe("mascot games picker", () => {
     expect(scene).toContain("Math.sin(state.time * 7) * 3");
     expect(a.css).toContain(".slot-overlay.spinning .slot-status::after");
     expect(a.css).toContain("@keyframes slotWait");
+    const plates = scene.lastIndexOf("px(ctx, 16, H - 26");
+    const actor = scene.lastIndexOf("mascot(ctx, p, state)");
+    expect(actor).toBeGreaterThan(plates);
   });
 
   it("uses one of three random losing animations with a mascot mood", () => {
