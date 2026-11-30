@@ -1,17 +1,21 @@
 // Canvas scene for the virtual slot: blocky cabinet, three reel windows and
 // pixel symbols. Colours come from the active theme (same reader as MMART
 // flight), so the cabinet follows light/dark and accent changes.
-import { readPalette } from "../flight/scene.js";
-import type { Palette } from "../flight/world.js";
-import type { SymbolId } from "./logic.js";
+import { drawMascotAt, readPalette } from "../flight/scene.js";
+import type { Palette, Phase } from "../flight/world.js";
+import { stripAt, type SymbolId } from "./logic.js";
 
 export interface SlotSceneState {
-  reels: readonly SymbolId[];
-  /** Per-reel scroll position while spinning (0..1, ignored when stopped). */
-  offsets: readonly number[];
+  /** Float strip index sitting on the payline of each reel. */
+  positions: readonly number[];
   spinning: boolean;
   win: boolean;
   time: number;
+  /** Lever travel, 0 = up, 1 = fully pulled down. */
+  pull: number;
+  /** Upward offset of the mascot as it jumps for the lever. */
+  mascotJump: number;
+  mascotPhase: Phase;
 }
 
 export const W = 356;
@@ -22,6 +26,7 @@ const WIN_W = 76;
 const WIN_H = 92;
 const WIN_Y = 50;
 const WIN_X = [26, 135, 244] as const;
+const SYMBOL_H = 48;
 
 let palette: Palette | null = null;
 
@@ -85,19 +90,30 @@ function symbol(ctx: CanvasRenderingContext2D, id: SymbolId, cx: number, cy: num
 
 function reel(ctx: CanvasRenderingContext2D, x: number, state: SlotSceneState, i: number, p: Palette): void {
   const cy = WIN_Y + WIN_H / 2;
-  const offset = state.spinning ? (state.offsets[i] ?? 0) : 0;
-  const scroll = offset * WIN_H;
-  const id = state.reels[i] ?? "cherry";
-  const next = SYMBOL_ORDER[(SYMBOL_ORDER.indexOf(id) + 1) % SYMBOL_ORDER.length] as SymbolId;
+  const pos = state.positions[i] ?? 0;
+  const base = Math.floor(pos);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, WIN_Y, WIN_W, WIN_H);
   ctx.clip();
   px(ctx, x, WIN_Y, WIN_W, WIN_H, p.surface);
-  symbol(ctx, id, x + WIN_W / 2, cy - scroll, p);
-  symbol(ctx, next, x + WIN_W / 2, cy + WIN_H - scroll, p);
+  for (let k = base - 2; k <= base + 2; k++) {
+    const y = cy + (k - pos) * SYMBOL_H;
+    if (y < WIN_Y - SYMBOL_H || y > WIN_Y + WIN_H + SYMBOL_H) continue;
+    if (state.spinning) {
+      // Directional smear: a ghost of the previous symbol behind the moving one.
+      ctx.globalAlpha = 0.3;
+      symbol(ctx, stripAt(k - 1), x + WIN_W / 2, y - 6, p);
+      ctx.globalAlpha = 1;
+    }
+    symbol(ctx, stripAt(k), x + WIN_W / 2, y, p);
+  }
   if (state.spinning) {
-    for (let y = WIN_Y; y < WIN_Y + WIN_H; y += 8) px(ctx, x, y, WIN_W, 2, p.bg);
+    ctx.globalAlpha = 0.26;
+    for (let y = WIN_Y + ((state.time * 300) % 10); y < WIN_Y + WIN_H; y += 10) {
+      px(ctx, x, y, WIN_W, 3, p.bg);
+    }
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
   px(ctx, x, WIN_Y, WIN_W, 1, p.border);
@@ -106,7 +122,32 @@ function reel(ctx: CanvasRenderingContext2D, x: number, state: SlotSceneState, i
   px(ctx, x + WIN_W - 1, WIN_Y, 1, WIN_H, p.border);
 }
 
-const SYMBOL_ORDER: readonly SymbolId[] = ["mmart", "seven", "bell", "diamond", "cherry", "lemon"];
+const LEVER_X = 326;
+const MASCOT_X = 270;
+const MASCOT_Y = 143;
+
+/** Pixel lever: the knob travels down as the mascot yanks it. */
+function lever(ctx: CanvasRenderingContext2D, p: Palette, pull: number): void {
+  const knobY = 56 + Math.round(pull * 44);
+  px(ctx, LEVER_X - 2, knobY + 10, 4, 128 - knobY - 10, p.border);
+  px(ctx, LEVER_X - 8, knobY, 16, 12, p.red);
+  ctx.globalAlpha = 0.22;
+  px(ctx, LEVER_X - 6, knobY + 2, 12, 3, p.fg);
+  ctx.globalAlpha = 1;
+  px(ctx, LEVER_X - 10, 124, 20, 6, p.panel);
+}
+
+/** The flight game's MMART, jumping up and pulling the lever with one arm. */
+function mascot(ctx: CanvasRenderingContext2D, p: Palette, state: SlotSceneState): void {
+  const y = MASCOT_Y - Math.round(state.mascotJump);
+  if (state.pull > 0) {
+    const armY = y - 4;
+    const span = LEVER_X - 8 - (MASCOT_X + 22);
+    px(ctx, MASCOT_X + 20, armY, span, 4, p.green);
+    px(ctx, LEVER_X - 10, armY - 2, 6, 8, p.green);
+  }
+  drawMascotAt(ctx, p, MASCOT_X, y, state.mascotPhase, 1.3);
+}
 
 function marquee(ctx: CanvasRenderingContext2D, p: Palette, time: number): void {
   px(ctx, 16, 14, W - 32, 26, p.panel);
@@ -129,6 +170,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SlotSceneState):
     px(ctx, (WIN_X[i] as number) - 3, WIN_Y - 3, WIN_W + 6, WIN_H + 6, p.bg);
     reel(ctx, WIN_X[i] as number, state, i, p);
   }
+  lever(ctx, p, state.pull);
+  mascot(ctx, p, state);
   px(ctx, 22, 88, W - 44, 2, state.win ? p.yellow : p.accent);
   px(ctx, 22, 90, W - 44, 1, p.bg);
   if (state.win) {
@@ -164,5 +207,3 @@ function refreshPaletteOrFallback(): Palette {
     }
   );
 }
-
-export { SYMBOL_ORDER };

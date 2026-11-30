@@ -1,20 +1,25 @@
 // Game loop for the virtual slot. The mascot pulls the lever first; only then
 // do the reels spin. Pure payout rules live in logic.ts, pixels in scene.ts.
 import { t } from "../../i18n.js";
-import { attachMascot, type MascotHandle } from "../../mascot-canvas.js";
-import { START_BALANCE, canSpin, clampBet, payout, spinReels, type SymbolId } from "./logic.js";
-import { drawScene, refreshPalette, SYMBOL_ORDER, W, H } from "./scene.js";
+import type { Phase as MascotPhase } from "../flight/world.js";
+import { START_BALANCE, canSpin, clampBet, payout, spinReels, visualTarget, type SymbolId } from "./logic.js";
+import { drawScene, refreshPalette, W, H } from "./scene.js";
 import { applySlotI18n, buildView, paintSlot, type SlotView } from "./view.js";
 
 const BALANCE_KEY = "mma-slot-balance";
-const PULL_MS = 460;
-const STOP_MS = [900, 1240, 1580] as const;
+const REDUCED =
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PULL_MS = REDUCED ? 160 : 460;
+const STOP_MS: readonly number[] = REDUCED ? [420, 560, 700] : [900, 1240, 1580];
+/** How many strip symbols each reel rolls through before it settles. */
+const TRAVEL: readonly number[] = REDUCED ? [6, 7, 8] : [20, 25, 30];
 const FINISH_MS = (STOP_MS[2] as number) + 120;
 
 type Phase = "idle" | "pull" | "spin" | "result";
 
 let view: SlotView | null = null;
-let mascot: MascotHandle | null = null;
 let phase: Phase = "idle";
 let open = false;
 let balance = 100;
@@ -22,6 +27,7 @@ let bet = 1;
 let reels: [SymbolId, SymbolId, SymbolId] = ["cherry", "lemon", "diamond"];
 let win = 0;
 let spinStart = 0;
+let pullStart = 0;
 let raf = 0;
 let time = 0;
 let timers: number[] = [];
@@ -97,19 +103,15 @@ function spin(): void {
     return;
   }
   phase = "pull";
+  pullStart = Date.now();
   win = 0;
   reels = spinReels(Math.random);
   balance -= clampBet(bet);
   saveBalance(balance);
   paintSlot(view, balance, bet);
   view.status.textContent = t("web.slot.pull");
-  view.mascotWrap.classList.add("pulling");
-  view.lever.classList.add("pulled");
-  mascot?.setState("run");
   schedule(() => {
     if (!open || !view) return;
-    view.mascotWrap.classList.remove("pulling");
-    view.lever.classList.remove("pulled");
     view.stage.classList.add("spinning");
     phase = "spin";
     spinStart = Date.now();
@@ -123,7 +125,6 @@ function finish(): void {
   phase = "result";
   win = payout(reels, bet);
   view.stage.classList.remove("spinning");
-  mascot?.setState(win > 0 ? "done" : "idle");
   if (win > 0) {
     balance += win;
     saveBalance(balance);
@@ -136,7 +137,6 @@ function finish(): void {
   schedule(() => {
     if (!open || !view) return;
     view.stage.classList.remove("won");
-    mascot?.setState("idle");
     phase = "idle";
     view.status.textContent = t("web.slot.ready");
   }, 1400);
@@ -148,15 +148,22 @@ function frame(now: number): void {
   last = now;
   time += dt;
   const elapsed = Date.now() - spinStart;
-  const offsets = STOP_MS.map((stop) => Math.min(1, elapsed / stop));
+  const positions = STOP_MS.map((stop, i) => {
+    const target = visualTarget(i, reels[i] as SymbolId);
+    if (phase !== "spin" && phase !== "result") return target;
+    const u = Math.min(1, Math.max(0, elapsed / stop));
+    if (u === 1) {
+      // Short damped overshoot makes the reel look like it snaps into the detent.
+      const since = elapsed - stop;
+      return since < 260 ? target + Math.sin(since / 32) * Math.exp(-since / 90) * 0.32 : target;
+    }
+    return target - (TRAVEL[i] as number) * (1 - u) * (1 - u);
+  });
   const spinning = phase === "spin";
-  const shown = spinning
-    ? (reels.map((_, i) => SYMBOL_ORDER[(Math.floor(elapsed / 70) + i * 2) % SYMBOL_ORDER.length] as SymbolId) as [
-        SymbolId,
-        SymbolId,
-        SymbolId,
-      ])
-    : reels;
+  const pullU = Math.min(1, Math.max(0, (Date.now() - pullStart) / PULL_MS));
+  const pull = phase === "pull" ? pullU : phase === "spin" ? Math.max(0, 1 - elapsed / 260) : 0;
+  const mascotJump = phase === "pull" ? Math.sin(Math.PI * pullU) * 26 : 0;
+  const mascotPhase: MascotPhase = phase === "idle" || win > 0 ? "ready" : "playing";
   const ctx = view.canvas.getContext("2d");
   if (ctx) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -165,7 +172,15 @@ function frame(now: number): void {
       view.canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    drawScene(ctx, { reels: shown, offsets, spinning, win: phase === "result" && win > 0, time });
+    drawScene(ctx, {
+      positions,
+      spinning,
+      win: phase === "result" && win > 0,
+      time,
+      pull,
+      mascotJump,
+      mascotPhase,
+    });
   }
   raf = requestAnimationFrame(frame);
 }
@@ -183,7 +198,6 @@ export function openSlot(): void {
         paintSlot(view, balance, bet);
       },
     });
-    mascot = attachMascot(view.mascotCanvas, "idle");
   }
   applySlotI18n(view);
   if (open) {

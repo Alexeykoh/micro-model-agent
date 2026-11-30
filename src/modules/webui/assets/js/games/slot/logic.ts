@@ -24,6 +24,19 @@ export const REEL: readonly SymbolId[] = [
   "lemon", "mmart", "cherry", "lemon",
 ];
 
+/** Visual strip: three physical revolutions, so a spin can really roll. */
+export const VISUAL_STRIP: readonly SymbolId[] = [...REEL, ...REEL, ...REEL];
+
+/** Strip index whose symbol sits on the payline when reel `i` stops. */
+export function visualTarget(i: number, symbol: SymbolId): number {
+  return i * REEL.length + Math.max(0, REEL.indexOf(symbol));
+}
+
+export function stripAt(index: number): SymbolId {
+  const n = VISUAL_STRIP.length;
+  return VISUAL_STRIP[((index % n) + n) % n] as SymbolId;
+}
+
 export const START_BALANCE = 100;
 export const MIN_BET = 1;
 export const MAX_BET = 5;

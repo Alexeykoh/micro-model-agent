@@ -7,12 +7,15 @@ import {
   PAYOUT,
   REEL,
   START_BALANCE,
+  VISUAL_STRIP,
   applySpin,
   canSpin,
   clampBet,
   multiplier,
   payout,
   spinReels,
+  stripAt,
+  visualTarget,
 } from "../src/modules/webui/assets/js/games/slot/logic.ts";
 
 const a = loadAssets();
@@ -52,25 +55,40 @@ describe("mascot games picker", () => {
     expect(a.css).toContain(".game-card:hover");
   });
 
-  it("makes the visible mascot pull the lever before the reels spin", () => {
+  it("uses the flight game's pixel mascot to pull the lever before the reels spin", () => {
     const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
     const view = a.jsModules?.["js/games/slot/view.js"] ?? "";
     const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
-    expect(view).toContain("slot-mascot-canvas");
+    const flightScene = a.jsModules?.["js/games/flight/scene.js"] ?? "";
     expect(view).toContain("slot-lever");
-    expect(js).toContain("attachMascot(");
-    expect(slot).toContain('mascot?.setState("run")');
-    expect(slot).toContain('mascotWrap.classList.add("pulling")');
-    expect(slot).toContain("phase = \"pull\"");
-    expect(slot).toContain("phase = \"spin\"");
+    expect(view).not.toContain("slot-mascot-canvas");
+    expect(flightScene).toContain("export function drawMascotAt");
+    expect(scene).toContain("drawMascotAt(");
+    expect(scene).toContain("mascotJump");
+    expect(scene).toContain("LEVER_X");
+    expect(slot).toContain("pullStart = Date.now()");
+    expect(slot).toContain('phase = "pull"');
+    expect(slot).toContain('phase = "spin"');
     expect(slot).toContain("schedule(finish, FINISH_MS)");
-    expect(a.css).toContain("@keyframes slotJump");
-    expect(a.css).toContain("@keyframes slotLever");
     expect(a.css).toContain("prefers-reduced-motion: reduce");
     expect(scene).toContain("drawScene");
     expect(scene).toContain("WIN_X");
     // The existing pixel-art rules still hold for the new canvas.
     expect(a.css).toContain("image-rendering: pixelated");
+  });
+
+  it("rolls the reels through a strip with easing and staggered stops", () => {
+    const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
+    const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
+    expect(js).toContain("VISUAL_STRIP");
+    expect(scene).toContain("stripAt(");
+    expect(scene).toContain("SYMBOL_H");
+    expect(scene).toContain("base - 2");
+    expect(slot).toContain("visualTarget(");
+    expect(slot).toContain("TRAVEL[i]");
+    expect(slot).toContain("(1 - u) * (1 - u)");
+    expect(slot).toContain("STOP_MS");
+    expect(slot).toContain("Math.exp(-since / 90)");
   });
 
   it("starts with a full balance when storage is empty", () => {
@@ -142,6 +160,16 @@ describe("virtual slot rules", () => {
       win: PAYOUT.mmart * 2,
     });
     expect(applySpin(10, 1, ["lemon", "cherry", "bell"])).toEqual({ balance: 9, win: 0 });
+  });
+
+  it("wraps the visual strip so a reel can roll many symbols", () => {
+    expect(VISUAL_STRIP.length).toBe(REEL.length * 3);
+    expect(stripAt(-1)).toBe(REEL[REEL.length - 1]);
+    expect(stripAt(VISUAL_STRIP.length)).toBe(REEL[0]);
+    for (let i = 0; i < 3; i++) {
+      expect(stripAt(visualTarget(i, "mmart"))).toBe("mmart");
+      expect(stripAt(visualTarget(i, "cherry"))).toBe("cherry");
+    }
   });
 
   it("spins deterministically from an injected RNG and keeps every symbol reachable", () => {
