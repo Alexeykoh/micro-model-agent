@@ -190,6 +190,8 @@ export function assembleRunnerAgent(input: AssembleRunnerAgentInput): Agent {
     envReport,
     getDynamicPromptBlocks,
     finalAudit: () => runnerExec.runFinalAudit(),
+    prepareFinalAudit: () => runnerExec.prepareFinalAudit(),
+    commitFinalAudit: (effects) => runnerExec.commitFinalAudit(effects),
     lazyPromptBlocks,
     sessionManager,
     memoryStore,
