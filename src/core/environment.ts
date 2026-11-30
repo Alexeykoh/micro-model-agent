@@ -128,7 +128,7 @@ export function detectRuntime(): RuntimeInfo {
  * а не точная версия. Версию при желании покажет `mma doctor` через `--version`
  * по запросу — в путь старта она больше не входит.
  */
-function toolVersion(cmd: string): string {
+function probeToolPresence(cmd: string): string {
   const extensions = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
   for (const dir of (process.env.PATH ?? "").split(delimiter)) {
     if (!dir) continue;
@@ -235,7 +235,7 @@ export function collectEnvironment(opts: {
   const runtime = detectRuntime();
   const tools: Record<string, string> = {};
   if (opts.scanTools) {
-    for (const tool of TOOL_CHECKS) tools[tool] = toolVersion(tool);
+    for (const tool of TOOL_CHECKS) tools[tool] = probeToolPresence(tool);
   }
 
   const provider = opts.config

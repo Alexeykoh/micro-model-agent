@@ -44,20 +44,22 @@ export function startStartupCapabilitiesProbe(
   model: string,
   opts: { probeOffSwitch?: boolean },
   ref: ProviderProbesBox,
-): { cached: DiscoveredCapabilities; promise: Promise<DiscoveredCapabilities> } {
+): Promise<DiscoveredCapabilities> {
   const cached = cachedStartupCapabilities(endpoint, model);
   if (cached.capabilities) ref.probe = cached.capabilities;
   const promise = probeStartupCapabilities(endpoint, model, opts, ref);
   void promise.then(
     (native) => {
       if (native.capabilities) ref.probe = native.capabilities;
-      ref.reachable = native.reachable === true || ref.probe !== undefined;
+      // Кэш — «known capabilities», а не «сейчас доступен»: свежий отказ
+      // сети обязан перебить stale-вердикт (иначе publishReasoningCaps врёт).
+      ref.reachable = native.reachable === true;
     },
     () => {
       // Причина отказа записана в DeferredBoot; fail-open без неё запрещён.
     },
   );
-  return { cached, promise };
+  return promise;
 }
 
 /**

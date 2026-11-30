@@ -60,7 +60,18 @@ export function subscribeMcpDiscovery(opts: {
   const tracked = opts.deferred
     ? opts.deferred.run("mcpDiscovery", discovery, opts.logger)
     : discovery;
-  void tracked.then(refresh, () => {
-    // Отказ discovery записан модулем/DeferredBoot; fail-open без записи запрещён.
-  });
+  // Причина фиксируется всегда — и при отказе discovery, и при падении самого
+  // refresh (иначе новый промис отклоняется без обработчика, INV-12).
+  void tracked.then(
+    () => {
+      try {
+        refresh();
+      } catch (e) {
+        opts.logger?.warn(`MCP discovery sync failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    (e: unknown) => {
+      opts.logger?.warn(`MCP discovery failed: ${e instanceof Error ? e.message : String(e)}`);
+    },
+  );
 }

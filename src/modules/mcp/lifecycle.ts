@@ -14,6 +14,8 @@ export function mcpModuleDef(mcp: MCPModule): ModuleDef {
     name: "mcp",
     critical: false,
     setup: () => mcp.initialize(),
+    // GC9TGK: отменяет discovery, если хост гасится до её резолва (one-shot/ошибка).
+    teardown: () => mcp.dispose(),
     health: () => mcp.health(),
     tools: () => mcp.getToolDefinitions(),
     promptBlocks: () => {
