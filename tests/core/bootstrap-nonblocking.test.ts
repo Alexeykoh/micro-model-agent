@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DeferredBoot } from "../../src/core/bootstrap/deferred-boot";
+import { refreshMcpPromptBlock } from "../../src/core/bootstrap/mcp-discovery-sync";
+import { buildMcpPromptBlock } from "../../src/modules/mcp/tool-shape";
 import { MCPModule } from "../../src/modules/mcp/module";
 import { Logger } from "../../src/logger/app-logger";
+import type { PromptBlock } from "../../src/core/types";
 
 /**
  * GC9TGK: первый ответ UI не должен ждать фоновых шагов старта.
@@ -61,5 +64,77 @@ describe("bootstrap heavy steps are deferred", () => {
     // Discovery ещё в полёте: конфиг зарегистрирован, тулы появятся позже.
     expect(mcp.getToolDefinitions().some((tool) => tool.name.includes("connect"))).toBe(true);
     await discovery;
+  });
+
+  it("refreshes the already-collected MCP prompt block after discovery", async () => {
+    // Fake MCP server: answers initialize + tools/list over JSON-RPC/NDJSON.
+    const SERVER_SCRIPT = `
+      let buf = "";
+      process.stdin.on("data", (d) => {
+        buf += d.toString();
+        let i;
+        while ((i = buf.indexOf("\\n")) !== -1) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line) continue;
+          const msg = JSON.parse(line);
+          if (msg.method === "initialize") {
+            process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { capabilities: {} } }) + "\\n");
+          } else if (msg.method === "tools/list") {
+            process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { tools: [{ name: "echo", description: "Echo tool" }] } }) + "\\n");
+          }
+        }
+      });
+    `;
+    const logger = new Logger("error");
+    const mcp = new MCPModule(
+      {
+        mcpServers: {
+          fake: { enabled: true, name: "fake", command: process.execPath, args: ["-e", SERVER_SCRIPT] },
+        },
+      } as never,
+      logger.child("mcp"),
+    );
+    // Блок собран до discovery — ровно так, как buildStaticPromptBlocks на старте.
+    const stale = buildMcpPromptBlock(["fake"], [])!;
+    const block: PromptBlock = { ...stale, source: "mcp" };
+    const blocks = [block];
+    expect(block.content).toContain("not yet connected");
+
+    await mcp.initialize();
+    await mcp.getDiscoveryPromise();
+
+    refreshMcpPromptBlock(mcp, blocks);
+    // Модель видит реальное имя тула и больше не зовёт удалённый connect-плейсхолдер.
+    expect(block.content).toContain("mcp__fake__echo");
+    expect(block.content).not.toContain("not yet connected");
+    expect(block.estimatedTokens).toBeGreaterThan(0);
+  });
+
+  it("marks the MCP prompt block degraded when every server fails", async () => {
+    const logger = new Logger("error");
+    const mcp = new MCPModule(
+      {
+        mcpServers: {
+          dead: {
+            enabled: true,
+            name: "dead",
+            command: process.execPath,
+            args: ["-e", "setTimeout(() => {}, 2000)"],
+            timeout: 100,
+          },
+        },
+      } as never,
+      logger.child("mcp"),
+    );
+    const stale = buildMcpPromptBlock(["dead"], [])!;
+    const block: PromptBlock = { ...stale, source: "mcp" };
+
+    await mcp.initialize();
+    await mcp.getDiscoveryPromise();
+    refreshMcpPromptBlock(mcp, [block]);
+
+    expect(block.content).not.toContain("not yet connected");
+    expect(block.degraded?.reason).toMatch(/discovery failed/);
   });
 });

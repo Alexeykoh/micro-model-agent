@@ -60,11 +60,9 @@ export class MCPModule implements AgentModule {
 
     const servers = this.config.mcpServers || {};
     const serverEntries = Object.entries(servers).filter(([, cfg]) => cfg.enabled !== false);
-
     if (serverEntries.length === 0) return;
 
     const registry = new MCPRegistry();
-
     for (const [key, cfg] of serverEntries) {
       const serverConfig: MCPServerConfig = {
         name: cfg.name || key,
@@ -84,8 +82,7 @@ export class MCPModule implements AgentModule {
       this.serverConfigs.set(serverName, registry.get(serverName)!);
     }
 
-    // Discovery в фон (GC9TGK): setImmediate убирает из пути старта даже спавн.
-    // До резолва видны плейсхолдеры "connect", набор тулов обновит bootstrap.
+    // Discovery в фон (GC9TGK): setImmediate убирает даже спавн; bootstrap обновит тулы.
     this.discoveryPromise = new Promise<void>((resolve) => {
       setImmediate(() => resolve(this.discoverAllTools()));
     });
@@ -181,7 +178,10 @@ export class MCPModule implements AgentModule {
   }
 
   getSystemPromptBlock(): PromptBlock | null {
-    return buildMcpPromptBlock([...this.serverConfigs.keys()], this.discovered);
+    // Упавшие серверы не предлагаем модели: плейсхолдера connect для них нет,
+    // иначе блок снова звал бы несуществующий тул (INV-6, честная деградация).
+    const available = [...this.serverConfigs.keys()].filter((name) => !this.failedServers.has(name));
+    return buildMcpPromptBlock(available, this.discovered);
   }
 
   getToolDefinitions(): ToolDefinition[] {
