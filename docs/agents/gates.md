@@ -20,6 +20,7 @@ bun test tests/arch         # один набор
 | Инвариант | Гейт |
 | --- | --- |
 | Модуль не импортирует ядро напрямую (INV-3/4) | `tests/arch/module-boundaries.test.ts` |
+| Goal-верификатор не создаёт второй путь проверки (INV-22) | `tests/arch/single-verification-path.test.ts`; карта — `docs/agents/gate-responsibility-map.md` |
 | Enforcement в одной точке (INV-9/10) | `tests/tools/security-decl.test.ts`, `tests/tools/enforcement-*.test.ts` |
 | Каждый fs-write тул с `pathArgs` покрыт снапшотом или явным исключением | `tests/arch/changes-coverage.test.ts` |
 | Единственный писатель терминала | `tests/output/no-direct-console.test.ts`, `tests/output/source-filled.test.ts` |
