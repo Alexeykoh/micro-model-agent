@@ -17,18 +17,23 @@ const call = (i: number) => ({
 const batch = (from: number, count: number) =>
   Array.from({ length: count }, (_, i) => call(from + i));
 
-function executor(): ToolBatchExecutor {
+function executor(added?: string[], success = true): ToolBatchExecutor {
   return new ToolBatchExecutor(
-    makeToolBatchDeps({ execute: async () => ({ success: true, output: "ok" }) }),
+    makeToolBatchDeps({
+      added,
+      execute: async () => ({ success, output: success ? "ok" : "no such file" }),
+    }),
   );
 }
 
+const narration = "читаю новые заметки и двигаюсь дальше";
+
 describe("мягкий бюджет и прогресс хода (KE5QXH)", () => {
   it("продуктивный батч после бюджета продолжает ход, а повтор — финализирует", async () => {
-    const ex = executor();
+    const added: string[] = [];
+    const ex = executor(added);
     const budget = effectiveSoftToolBudget(20); // 16 вызовов
     const state = createLoopState(budget, softToolBudgetCeiling(20));
-    const narration = "читаю заметки и двигаюсь дальше";
 
     // Ровно бюджет: раньше здесь всегда был tool-less финал и ход-продолжение.
     const first = await ex.execute(state, batch(0, budget), new Set(), narration, "", "task");
@@ -39,21 +44,45 @@ describe("мягкий бюджет и прогресс хода (KE5QXH)", () =
     expect(second.finalize).toBeUndefined();
     expect(state.toolCallsThisTurn).toBe(budget + 8);
 
-    // Топтание на уже прочитанных файлах: protection от looping сохраняется.
+    // Директива завершения выдаётся один раз на все расширения бюджета.
+    expect(state.softBudgetNudged).toBe(true);
+    expect(added.filter((m) => m.toLowerCase().includes("budget"))).toHaveLength(1);
+
+    // Топтание на уже прочитанных файлах: защита от looping сохраняется.
     const third = await ex.execute(state, batch(0, 8), new Set(), narration, "", "task");
     expect(third.finalize).toBe("soft_tool_budget");
   });
 
-  it("жёсткий потолок останавливает даже продуктивные батчи", async () => {
+  it("неудачные вызовы без новых ключей финализируют сразу после бюджета", async () => {
     const ex = executor();
     const budget = effectiveSoftToolBudget(20);
-    const ceiling = softToolBudgetCeiling(20);
-    const state = createLoopState(budget, ceiling);
-    state.softToolBudget = ceiling;
-    state.toolCallsThisTurn = ceiling - 1;
+    const state = createLoopState(budget, softToolBudgetCeiling(20));
 
-    const res = await ex.execute(state, batch(0, 1), new Set(), "читаю последний файл", "", "task");
+    await ex.execute(state, batch(0, budget), new Set(), narration, "", "task");
+    const failed = executor(undefined, false);
+    const res = await failed.execute(state, batch(0, 1), new Set(), narration, "", "task");
     expect(res.finalize).toBe("soft_tool_budget");
-    expect(state.toolCallsThisTurn).toBe(ceiling);
+  });
+
+  it("потолок 3× достигается последовательными расширениями и тогда останавливает", async () => {
+    const ex = executor();
+    const budget = effectiveSoftToolBudget(20); // 16
+    const ceiling = softToolBudgetCeiling(20); // 60
+    const state = createLoopState(budget, ceiling);
+    const seenBudgets: number[] = [];
+    let from = 0;
+
+    for (let round = 0; round < 4; round++) {
+      const res = await ex.execute(state, batch(from, budget), new Set(), narration, "", "task");
+      expect(res.finalize).toBeUndefined();
+      seenBudgets.push(state.softToolBudget);
+      from += budget;
+    }
+    expect(seenBudgets).toEqual([16, 32, 48, ceiling]);
+
+    const over = await ex.execute(state, batch(from, 1), new Set(), narration, "", "task");
+    expect(over.finalize).toBe("soft_tool_budget");
+    expect(state.softToolBudget).toBe(ceiling);
+    expect(state.toolCallsThisTurn).toBe(65);
   });
 });
