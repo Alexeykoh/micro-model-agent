@@ -54,6 +54,8 @@ describe("mascot games picker", () => {
     expect(menu).toContain("game-card");
     expect(a.css).toContain(".games-grid {");
     expect(a.css).toContain(".game-card:hover");
+    expect(a.css).toContain("min-height: 92px");
+    expect(a.css).toContain("min-height: 3em");
   });
 
   it("uses the flight game's pixel mascot to pull the lever before the reels spin", () => {
@@ -65,7 +67,7 @@ describe("mascot games picker", () => {
     expect(view).not.toContain("slot-mascot-canvas");
     expect(flightScene).toContain("export function drawMascotAt");
     expect(scene).toContain("drawMascotAt(");
-    expect(scene).toContain("drawMascotAt(ctx, p, x, y, state.mascotPhase, 1.3, false)");
+    expect(scene).toContain("drawMascotAt(ctx, p, x, y, state.mascotPhase, 1.3, false, mood)");
     expect(scene).not.toContain("armY");
     expect(scene).toContain("KNOB_TOP - 26");
     expect(scene).toContain("knobY(state.pull) - 26");
@@ -86,13 +88,45 @@ describe("mascot games picker", () => {
     const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
     expect(js).toContain("VISUAL_STRIP");
     expect(scene).toContain("stripAt(");
-    expect(scene).toContain("SYMBOL_H");
+    expect(scene).toContain("const SYMBOL_H = 72");
+    expect(scene).toContain("y + 24 <= WIN_Y");
     expect(scene).toContain("base - 2");
     expect(slot).toContain("visualTarget(");
-    expect(slot).toContain("TRAVEL[i]");
-    expect(slot).toContain("(1 - u) * (1 - u)");
+    expect(slot).toContain("TRAVEL_MIN");
+    expect(slot).toContain("rollFrom = [...roll]");
+    expect(slot).toContain("rollTo = rollFrom.map");
+    expect(slot).toContain("1 - Math.pow(1 - u, 3)");
     expect(slot).toContain("STOP_MS");
     expect(slot).toContain("Math.exp(-since / 90)");
+  });
+
+  it("animates the wait while reels are spinning", () => {
+    const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
+    const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
+    expect(slot).toContain('view.root.classList.add("spinning")');
+    expect(slot).toContain('view.root.classList.remove("spinning")');
+    expect(scene).toContain("waitLights(");
+    expect(scene).toContain("Math.floor(state.time * 12) % 4");
+    expect(scene).toContain("Math.sin(state.time * 7) * 3");
+    expect(a.css).toContain(".slot-overlay.spinning .slot-status::after");
+    expect(a.css).toContain("@keyframes slotWait");
+  });
+
+  it("uses one of three random losing animations with a mascot mood", () => {
+    const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
+    const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
+    const flight = a.jsModules?.["js/games/flight/scene.js"] ?? "";
+    expect(slot).toContain("loseMood = 1 + Math.floor(Math.random() * 3)");
+    expect(slot).toContain("LOSE_KEYS");
+    expect(slot).toContain("mascotPhase,\n      loseMood");
+    expect(scene).toContain('loseMood === 1 ? "error"');
+    expect(scene).toContain('loseMood === 2 ? "warning"');
+    expect(scene).toContain('loseMood === 3 ? "sad"');
+    expect(scene).toContain("loseEffect(");
+    expect(flight).toContain('mood === "error"');
+    expect(flight).toContain('mood === "warning"');
+    expect(flight).toContain('mood === "sad"');
+    expect(flight).toContain("Math.round(UNIT * scale)");
   });
 
   it("plays slot sounds for the lever, the roll, each stop and the result", () => {
@@ -151,6 +185,9 @@ describe("mascot games picker", () => {
       "web.slot.spinning",
       "web.slot.win",
       "web.slot.lose",
+      "web.slot.lose.error",
+      "web.slot.lose.warning",
+      "web.slot.lose.sad",
       "web.slot.no_credits",
       "web.slot.refill",
       "web.slot.refilled",

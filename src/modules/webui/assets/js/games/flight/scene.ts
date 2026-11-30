@@ -189,11 +189,23 @@ export function drawMascotAt(
   phase: Phase,
   scale = 1,
   shade = true,
+  mood: "ok" | "error" | "warning" | "sad" = "ok",
 ): void {
-  const u = UNIT * scale;
+  // Round to whole art pixels: a fractional unit leaves 1px gaps between
+  // blocks, which reads as stripes across the mascot's body.
+  const u = Math.max(1, Math.round(UNIT * scale));
   const left = Math.round(x - (COLS * u) / 2);
   const top = Math.round(y - (ROWS * u) / 2);
-  const body = phase === "over" ? pal.red : pal.green;
+  const body =
+    mood === "error"
+      ? pal.red
+      : mood === "warning"
+        ? pal.yellow
+        : mood === "sad"
+          ? pal.dim
+          : phase === "over"
+            ? pal.red
+            : pal.green;
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const corner = (row === 0 || row === ROWS - 1) && (col === 0 || col === COLS - 1);
@@ -208,8 +220,22 @@ export function drawMascotAt(
   }
 
   const eyeY = top + 3 * u;
-  eyePixels(ctx, left + 2 * u, eyeY, phase, pal.bg, u);
-  eyePixels(ctx, left + 6 * u, eyeY, phase, pal.bg, u);
+  const eyeXs = [left + 2 * u, left + 6 * u];
+  if (mood === "ok") {
+    for (const ex of eyeXs) eyePixels(ctx, ex, eyeY, phase, pal.bg, u);
+  } else if (mood === "error") {
+    for (const ex of eyeXs) eyePixels(ctx, ex, eyeY, "over", pal.bg, u);
+  } else if (mood === "warning") {
+    for (const ex of eyeXs) {
+      px(ctx, ex, eyeY, u * 2, u, pal.bg);
+      px(ctx, ex, eyeY + u, u, u, pal.bg);
+    }
+  } else {
+    for (const ex of eyeXs) {
+      px(ctx, ex, eyeY + u, u, u, pal.bg);
+      px(ctx, ex + u, eyeY + 2 * u, u, u, pal.bg);
+    }
+  }
 }
 
 function drawMascot(ctx: CanvasRenderingContext2D, pal: Palette, state: SceneState): void {
