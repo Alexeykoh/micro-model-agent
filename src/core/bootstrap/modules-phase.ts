@@ -35,10 +35,11 @@ import { MemoryStore } from "../../modules/memory/store";
 import { setMemoryEncryptor } from "../../modules/memory/at-rest";
 import { SessionFileEncryptor } from "../../modules/security/session-encryption";
 import type { PromptBlock } from "../types";
+import type { ToolRegistry } from "../../tools/registry";
 import { readMmaVersion } from "../version";
 import { preloadRemoteInstructions } from "./remote-instructions";
 import { isOneShotMode, registerBuiltinPlugin, shouldAutocreateSession } from "./state";
-import { ModuleHost, registerOwnedTools } from "../module-host";
+import { ModuleHost, registerOwnedTools, upsertOwnedTool } from "../module-host";
 import { restoreStartupPlanFrom } from "./startup-plan";
 import { defaultOutputBus } from "../../output";
 import { globalPluginsDir as resolveGlobalPluginsDir, projectMmaDir } from "../../config/paths";
@@ -77,7 +78,7 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   moduleHost.register(skillsModuleDef(input.skillsModule));
   moduleHost.register(documentsModuleDef());
   await moduleHost.setup();
-  registerModuleToolsAndPlugins(input, moduleHost);
+  registerModuleToolsAndPlugins(input, moduleHost, core.mcpModule);
 
   // HTTPS-источники инструкций: фильтр SSRF + таймаут до сборки промпта.
   await preloadRemoteInstructions(
@@ -214,8 +215,26 @@ function startLanguageModules(
   return { lspModule, startupCheck, browserModule };
 }
 
+/**
+ * После фоновой discovery MCP заменяем плейсхолдеры "connect" на настоящие
+ * тулы. Реестр живой: `ToolExecutor` читает `getAll()` на каждый ход, поэтому
+ * раннеры видят обновление без пересборки агента (INV-2 — запись только здесь).
+ */
+function refreshMcpTools(mcp: MCPModule, toolRegistry: ToolRegistry): void {
+  const desired = mcp.getToolDefinitions();
+  const names = new Set(desired.map((tool) => tool.name));
+  for (const tool of toolRegistry.getAll()) {
+    if (tool.owner === "mcp" && !names.has(tool.name)) toolRegistry.unregister(tool.name);
+  }
+  for (const tool of desired) upsertOwnedTool(toolRegistry, tool, "mcp");
+}
+
 /** Тулы модулей в реестр + builtin/external плагины в менеджер. */
-function registerModuleToolsAndPlugins(input: ModulesPhaseInput, moduleHost: ModuleHost): void {
+function registerModuleToolsAndPlugins(
+  input: ModulesPhaseInput,
+  moduleHost: ModuleHost,
+  mcpModule: MCPModule,
+): void {
   const { logger, baseDir, toolRegistry, pluginManager } = input;
 
   // Единый источник определений тулов — хост (INV-2): владельца проставляет
@@ -255,4 +274,16 @@ function registerModuleToolsAndPlugins(input: ModulesPhaseInput, moduleHost: Mod
   // Вклад плагинов в тулы: после регистрации всех (в т.ч. внешних), иначе
   // раннеры и перезагрузка смотрели бы на устаревший набор.
   pluginManager.attachToolRegistry(toolRegistry);
+
+  // Discovery MCP идёт в фоне (GC9TGK): обновляем набор тулов по завершении.
+  const discovery = mcpModule.getDiscoveryPromise();
+  if (discovery) {
+    const refresh = (): void => refreshMcpTools(mcpModule, toolRegistry);
+    const tracked = input.deferredBoot
+      ? input.deferredBoot.run("mcpDiscovery", discovery, logger)
+      : discovery;
+    void tracked.then(refresh, () => {
+      // Отказ discovery уже записан модулем/DeferredBoot (INV-12).
+    });
+  }
 }

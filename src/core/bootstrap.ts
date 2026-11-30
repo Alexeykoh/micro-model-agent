@@ -17,6 +17,7 @@ import { installEgressGuard } from "./bootstrap/egress-guard";
 import { setupWorkspacePhase } from "./bootstrap/workspace-phase";
 import { setupSessionPhase } from "./bootstrap/session-phase";
 import { setupModulesPhase } from "./bootstrap/modules-phase";
+import { DeferredBoot } from "./bootstrap/deferred-boot";
 import { assembleAgent } from "./bootstrap/agent-phase";
 import {
   createSessionRunnerFactory,
@@ -77,6 +78,12 @@ export interface BootstrapResult {
    * вручную, — веб без неё работает в legacy single-flight режиме.
    */
   spawnSessionRunner?: (sessionId: string) => SessionRunner;
+  /**
+   * Фоновые шаги старта (buildIndex, MCP discovery, probeModel), которые
+   * больше не блокируют первый ответ UI. Позволяет вебу/тестам дождаться их
+   * и посмотреть причины отказов (INV-12).
+   */
+  deferredBoot: DeferredBoot;
 }
 
 /**
@@ -103,15 +110,19 @@ export async function bootstrap(
     reasoningLevel,
   );
 
+  // Единственный владелец фоновых шагов старта (GC9TGK): тяжёлая работа
+  // запускается, но не ждётся — первый ответ UI не зависит от неё.
+  const deferredBoot = new DeferredBoot();
+
   // Фаза 2: провайдер, автозагрузка модели, фоновые пробы, профиль.
   // DLP E1 (INV-D10): egress-guard ставим ДО сборки провайдера, иначе он уйдёт
   // голым; покрывает и активную, и managed-фабрику (критик/эксперт, R17).
   installEgressGuard(config, dir, projectDir);
-  const provider = await setupProviderPhase(config, logger, dir);
+  const provider = await setupProviderPhase(config, logger, dir, deferredBoot);
 
   // Фаза 3: workspace, окружение, индекс, скиллы, реестр тулов, system-блок.
   const workspace = await setupWorkspacePhase(
-    config, logger, dir, projectDir, provider.profile, explicitKeys,
+    config, logger, dir, projectDir, provider.profile, explicitKeys, deferredBoot,
   );
 
   // Фаза 4: сессии, context-лог, менеджер контекста, живой toolCtx.
@@ -149,6 +160,7 @@ export async function bootstrap(
     activeToolTags: session.activeToolTags,
     hallucinationDetector: session.hallucinationDetector,
     systemInfoPrompt: workspace.systemInfoPrompt,
+    deferredBoot,
   });
 
   // Черновики capabilities: грузим только одобренные проектом. Именно здесь,
@@ -200,6 +212,20 @@ export async function bootstrap(
     workspace.toolRegistry,
   );
 
+  // Наблюдаемость (INV-12/13): первый ответ уже возможен, хотя часть шагов ещё
+  // в полёте — записываем и факт, и итоговые миллисекунды каждого из них.
+  const pendingAtReturn = deferredBoot.pendingNames();
+  logger.logSilent(
+    "debug",
+    `bootstrap returned; deferred steps pending: ${pendingAtReturn.join(", ") || "none"}`,
+  );
+  void deferredBoot.all().then(() => {
+    const timings = deferredBoot
+      .snapshot()
+      .map((task) => `${task.name}=${(task.settledAt ?? task.startedAt) - task.startedAt}ms${task.error ? ` (${task.error})` : ""}`);
+    logger.logSilent("debug", `deferred boot steps settled: ${timings.join(", ")}`);
+  });
+
   return {
     agent,
     config,
@@ -250,5 +276,6 @@ export async function bootstrap(
       contextLogEnabled: session.contextLogger !== undefined,
       profileCompressed: provider.profile.compress(),
     }),
+    deferredBoot,
   };
 }
