@@ -5,7 +5,6 @@
 // Web ВСЕГДА идёт через per-session раннер (`SessionRunner`): legacy-путь
 // однo-сессионного main-агента удалён. Главный агент обслуживает только CLI/REPL
 // (и хост-команды/плагины), не ходы браузера.
-import type { IncomingMessage, ServerResponse } from "node:http";
 import type {
   SessionStore,
   RuntimeState,
@@ -19,14 +18,13 @@ import { broadcast } from "../state";
 import { pushState, releaseBusy, reserveBusy, syncBusy } from "./session-status";
 import { makeForwarder } from "./forward";
 import { makeRunAgent } from "./run-agent";
-import { activeSessionOf, extractSessionId, validatePost } from "./session-post";
+import { validatePost } from "./session-post";
 import type { HostBridgeSubmitOptions } from "../../types";
 import type { SessionRunner } from "../../../core/bootstrap/session-runner";
 import { beginEgressTurn, endEgressTurn } from "../../security/data-policy/turn-journal";
 import { attachEgressTurn } from "./egress-turn";
-import { readBody, requestError, scrubError, sendJson, parseMessageBody } from "../util";
+import { scrubError } from "../util";
 import type { ClientTz } from "../../../core/prompt-facts";
-import { t } from "../../../i18n/index";
 import { applyInitContext } from "../../onboarding/init-run";
 
 /** Внутренний флаг веб-команды `/init`: ход с ограничениями онбординга. */
@@ -243,69 +241,4 @@ export async function submitTurnFromHost(
   return dispatchTurn(s, parsed, opts.init === true);
 }
 
-export function handleMessagePost(
-  req: IncomingMessage,
-  res: ServerResponse,
-  s: SessionStore & RuntimeState & ConfigStore & HttpTransport & SseTransport & WorkspaceStore,
-): void {
-  readBody(req, s.maxBodyBytes)
-    .then(async (raw) => {
-      const body = parseMessageBody(raw);
-      if ("error" in body) {
-        // Пустой ввод — no-op с локализованной подсказкой, без LLM-вызова.
-        if (body.error === "empty") {
-          sendJson(res, 200, { ok: true, noop: true, notice: t("web.message_empty") });
-          return;
-        }
-        sendJson(res, 400, { error: body.error });
-        return;
-      }
-      // Троттл — на сессию, а не на процесс: параллельные вкладки не должны
-      // отвергать друг друга (аудит §6.9). Цель резолвится без записи
-      // состояния: точную проверку делает `validatePost` в хосте.
-      const target = extractSessionId(raw) ?? activeSessionOf(s) ?? "";
-      if (target && s.minPostIntervalMs > 0) {
-        const last = s.lastPostTs.get(target) ?? 0;
-        if (Date.now() - last < s.minPostIntervalMs) {
-          sendJson(res, 429, { error: "rate_limited" });
-          return;
-        }
-        s.lastPostTs.set(target, Date.now());
-      }
-      const opts = {
-        ...(body.images.length ? { images: body.images } : {}),
-        ...(target ? { sessionId: target } : {}),
-        ...(body.clientTz ? { clientTz: body.clientTz } : {}),
-      };
-      // Один и тот же вход хода: через `Host` (боевая поверхность) или
-      // напрямую в `submitTurnFromHost`, если хост не собран (тесты/стабы).
-      const outcome = s.bridge
-        ? ((await s.bridge.submit(body.text, opts)) as SubmitOutcome)
-        : await submitTurnFromHost(s, body.text, opts);
-      sendOutcome(res, outcome);
-    })
-    .catch((err: unknown) => {
-      requestError(req, res, err);
-    });
-}
 
-/** Единый маппинг исхода хода в HTTP (пустой ввод — no-op с подсказкой). */
-function sendOutcome(res: ServerResponse, outcome: SubmitOutcome): void {
-  if (outcome.ok) {
-    sendJson(res, 202, {
-      ok: true,
-      sessionId: outcome.sessionId,
-      ...(outcome.queued !== undefined ? { queued: outcome.queued } : {}),
-      ...(outcome.queuedForSession !== undefined
-        ? { queuedForSession: outcome.queuedForSession }
-        : {}),
-      ...(outcome.id ? { id: outcome.id } : {}),
-    });
-    return;
-  }
-  if (outcome.error === "empty") {
-    sendJson(res, 200, { ok: true, noop: true, notice: t("web.message_empty") });
-    return;
-  }
-  sendJson(res, outcome.status, { error: outcome.error });
-}
