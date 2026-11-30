@@ -139,8 +139,14 @@ describe("PluginManager", () => {
     const hook = vi.fn();
     pm.register({ name: "thinker", onAfterThink: hook });
 
-    pm.runOnAfterThink({} as any, { type: "text", content: "hi" });
-    expect(hook).toHaveBeenCalledWith({} as any, { type: "text", content: "hi" });
+    pm.runOnAfterThink({ iteration: 7 } as any, { type: "text", content: "hi" });
+    expect(hook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        iteration: 7,
+        settings: expect.objectContaining({ get: expect.any(Function) }),
+      }),
+      { type: "text", content: "hi" },
+    );
   });
 
   it("should dispatch onPhase", () => {
@@ -148,8 +154,14 @@ describe("PluginManager", () => {
     const hook = vi.fn();
     pm.register({ name: "phase", onPhase: hook });
 
-    pm.runOnPhase({} as any, "thinking");
-    expect(hook).toHaveBeenCalledWith({} as any, "thinking");
+    pm.runOnPhase({ iteration: 7 } as any, "thinking");
+    expect(hook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        iteration: 7,
+        settings: expect.objectContaining({ get: expect.any(Function) }),
+      }),
+      "thinking",
+    );
   });
 
   it("should dispatch onToolStart and onToolEnd", () => {
@@ -160,11 +172,15 @@ describe("PluginManager", () => {
 
     const call = { id: "1", name: "bash", arguments: {} };
     const result = { success: true, output: "ok" };
-    pm.runOnToolStart({} as any, call as any);
-    pm.runOnToolEnd({} as any, call as any, result as any, 42);
+    pm.runOnToolStart({ iteration: 7 } as any, call as any);
+    pm.runOnToolEnd({ iteration: 7 } as any, call as any, result as any, 42);
 
-    expect(start).toHaveBeenCalledWith({} as any, call);
-    expect(end).toHaveBeenCalledWith({} as any, call, result, 42);
+    const withSettings = expect.objectContaining({
+      iteration: 7,
+      settings: expect.objectContaining({ get: expect.any(Function) }),
+    });
+    expect(start).toHaveBeenCalledWith(withSettings, call);
+    expect(end).toHaveBeenCalledWith(withSettings, call, result, 42);
   });
 
   it("should pipe onText transforms in priority order", () => {
