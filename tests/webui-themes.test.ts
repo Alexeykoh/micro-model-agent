@@ -10,7 +10,7 @@ import { resolveConfigKey } from "../src/config/registry";
 const root = join(import.meta.dirname, "..");
 const asset = (name: string): string =>
   readFileSync(join(root, "src/modules/webui/assets", name), "utf8");
-const css = ["console.css", "groovebox.css", "metallica.css", "omarchy.css", "themes.css"].map(asset).join("\n");
+const css = ["console.css", "groovebox.css", "metallica.css", "omarchy.css", "themes.css", "archetype-themes.css"].map(asset).join("\n");
 const html = asset("index.html");
 const themeJs = asset("theme.js");
 const en = JSON.parse(readFileSync(join(root, "src/i18n/en.json"), "utf8")) as Record<
@@ -23,12 +23,13 @@ const ru = JSON.parse(readFileSync(join(root, "src/i18n/ru.json"), "utf8")) as R
 >;
 
 describe("webui themes", () => {
-  it("registers twelve themes with three swatches each", () => {
-    expect(UI_THEMES).toHaveLength(12);
-    expect(new Set(UI_THEMES.map((t) => t.id)).size).toBe(12);
+  it("registers all themes with three swatches each", () => {
+    expect(UI_THEMES).toHaveLength(33);
+    expect(new Set(UI_THEMES.map((t) => t.id)).size).toBe(33);
     for (const theme of UI_THEMES) expect(theme.colors).toHaveLength(3);
-    expect(UI_THEMES.filter((t) => t.group === "seasonal")).toHaveLength(4);
     expect(UI_THEMES.filter((t) => t.group === "color")).toHaveLength(6);
+    expect(UI_THEMES.filter((t) => t.group === "archetype")).toHaveLength(21);
+    expect(UI_THEMES.filter((t) => t.group === "seasonal")).toHaveLength(4);
     expect(UI_THEMES.filter((t) => t.group === "themed")).toHaveLength(1);
     expect(UI_THEMES.filter((t) => t.group === "os")).toHaveLength(1);
   });
@@ -39,6 +40,7 @@ describe("webui themes", () => {
       expect(themeJs).toContain(`"${id}"`);
     }
     expect(UI_THEME_IDS).not.toContain("flat");
+    expect(html).toContain("/archetype-themes.css");
   });
 
   it("every theme has en and ru labels and descriptions", () => {

@@ -7,7 +7,7 @@
 // Дефолтный скин входит в список: `flat` — тоже скин (без своего stylesheet,
 // поэтому в pre-paint whitelist и в списке классов его нет).
 
-/** Id скинов веб-UI в порядке пикера (color → seasonal → themed → OS). */
+/** Id скинов веб-UI в порядке пикера (color → archetype → seasonal → themed → OS). */
 export const UI_THEME_IDS = [
   "console",
   "groovebox",
@@ -15,6 +15,27 @@ export const UI_THEME_IDS = [
   "neon",
   "paper",
   "contrast",
+  "phosphor-green",
+  "phosphor-amber",
+  "ibm-3270",
+  "dos-norton",
+  "matrix",
+  "red-alert",
+  "medical",
+  "blueprint",
+  "thermal",
+  "night-ops",
+  "paper-tape",
+  "hacker-noir",
+  "industrial",
+  "oceanic",
+  "ember",
+  "icebox",
+  "synthwave",
+  "forest-ops",
+  "mono-ink",
+  "signal-orange",
+  "aura",
   "winter",
   "spring",
   "summer",
