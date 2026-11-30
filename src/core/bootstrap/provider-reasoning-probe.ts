@@ -31,11 +31,10 @@ export function scheduleStartupReasoningProbe(opts: {
   const { config, llmProvider, capabilitiesRef, probeBaseUrl, logger } = opts;
   const promise = (async (): Promise<boolean> => {
     // Ждём сетевую discovery, но не валим старт при её отказе (INV-15).
-    const native = await opts.capabilitiesPromise.then(
+    await opts.capabilitiesPromise.then(
       (probe) => probe,
       () => ({ reachable: false }),
     );
-    void native;
     const modelOverride = config.modelCapabilities?.[config.model];
     const strategy: ReasoningStrategy = reasoningStrategyForProvider(
       config.provider,

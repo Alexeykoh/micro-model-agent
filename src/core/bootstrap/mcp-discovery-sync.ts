@@ -71,7 +71,10 @@ export function subscribeMcpDiscovery(opts: {
       }
     },
     (e: unknown) => {
-      opts.logger?.warn(`MCP discovery failed: ${e instanceof Error ? e.message : String(e)}`);
+      // DeferredBoot и MCPModule уже пишут причину — дублируем только без них.
+      if (!opts.deferred) {
+        opts.logger?.warn(`MCP discovery failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
     },
   );
 }
