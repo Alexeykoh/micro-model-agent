@@ -10,10 +10,10 @@ import { getFlatDicts } from "../src/i18n/index";
  */
 describe("MMART mini-game", () => {
   const a = loadAssets();
-  const game = a.jsModules?.["js/game.js"] || "";
-  const view = a.jsModules?.["js/game/view.js"] || "";
-  const scene = a.jsModules?.["js/game/scene.js"] || "";
-  const best = a.jsModules?.["js/game/best.js"] || "";
+  const game = a.jsModules?.["js/games/flight.js"] || "";
+  const view = a.jsModules?.["js/games/flight/view.js"] || "";
+  const scene = a.jsModules?.["js/games/flight/scene.js"] || "";
+  const best = a.jsModules?.["js/games/flight/best.js"] || "";
   const core = a.jsModules?.["js/sidebar/core.js"] || "";
   const composer = a.jsModules?.["js/composer-face.js"] || "";
   const loader = a.jsModules?.["js/loader.js"] || "";
@@ -65,8 +65,9 @@ describe("MMART mini-game", () => {
     expect(best).toContain("localStorage");
   });
 
-  it("opens from the composer mascot and no longer greets", () => {
-    expect(composer).toContain("openGame");
+  it("opens the games picker from the composer mascot and no longer greets", () => {
+    expect(composer).toContain("openGamesMenu");
+    expect(composer).not.toContain('from "./game.js"');
     expect(composer).toContain('addEventListener("click"');
     expect(a.html).toContain('id="composerFace"');
     expect(a.html).not.toContain('id="composerFace" aria-hidden');
@@ -80,7 +81,7 @@ describe("MMART mini-game", () => {
   it("has copy in both locales", () => {
     const dicts = getFlatDicts();
     for (const key of [
-      "web.game.tab",
+      "web.games.tab",
       "web.game.title",
       "web.game.score",
       "web.game.best",
