@@ -40,4 +40,12 @@ describe("architecture: bootstrap does not await heavy startup steps", () => {
     expect(boot).toMatch(/new\s+DeferredBoot\s*\(/);
     expect(boot).toMatch(/deferredBoot/);
   });
+
+  it("MCP discovery refreshes the prompt block collected before it resolves", () => {
+    const phase = src("core/bootstrap/modules-phase.ts");
+    expect(phase).toMatch(/subscribeMcpDiscovery\s*\(/);
+    const sync = src("core/bootstrap/mcp-discovery-sync.ts");
+    expect(sync).toMatch(/refreshMcpPromptBlock\s*\(/);
+    expect(sync).toMatch(/block\.content\s*=/);
+  });
 });
