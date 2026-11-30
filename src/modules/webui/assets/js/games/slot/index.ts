@@ -4,6 +4,7 @@ import { t } from "../../i18n.js";
 import type { Phase as MascotPhase } from "../flight/world.js";
 import { START_BALANCE, canSpin, clampBet, payout, spinReels, visualTarget, type SymbolId } from "./logic.js";
 import { drawScene, refreshPalette, W, H } from "./scene.js";
+import { playSlotSound } from "./sound.js";
 import { applySlotI18n, buildView, paintSlot, type SlotView } from "./view.js";
 
 const BALANCE_KEY = "mma-slot-balance";
@@ -104,6 +105,7 @@ function spin(): void {
   }
   phase = "pull";
   pullStart = Date.now();
+  playSlotSound("lever");
   win = 0;
   reels = spinReels(Math.random);
   balance -= clampBet(bet);
@@ -115,6 +117,8 @@ function spin(): void {
     view.stage.classList.add("spinning");
     phase = "spin";
     spinStart = Date.now();
+    playSlotSound("roll");
+    for (const stop of STOP_MS) schedule(() => playSlotSound("stop"), stop);
     view.status.textContent = t("web.slot.spinning");
     schedule(finish, FINISH_MS);
   }, PULL_MS);
@@ -124,6 +128,7 @@ function finish(): void {
   if (!open || !view) return;
   phase = "result";
   win = payout(reels, bet);
+  playSlotSound(win > 0 ? "win" : "lose");
   view.stage.classList.remove("spinning");
   if (win > 0) {
     balance += win;
@@ -162,7 +167,6 @@ function frame(now: number): void {
   const spinning = phase === "spin";
   const pullU = Math.min(1, Math.max(0, (Date.now() - pullStart) / PULL_MS));
   const pull = phase === "pull" ? pullU : phase === "spin" ? Math.max(0, 1 - elapsed / 260) : 0;
-  const mascotJump = phase === "pull" ? Math.sin(Math.PI * pullU) * 26 : 0;
   const mascotPhase: MascotPhase = phase === "idle" || win > 0 ? "ready" : "playing";
   const ctx = view.canvas.getContext("2d");
   if (ctx) {
@@ -178,7 +182,6 @@ function frame(now: number): void {
       win: phase === "result" && win > 0,
       time,
       pull,
-      mascotJump,
       mascotPhase,
     });
   }

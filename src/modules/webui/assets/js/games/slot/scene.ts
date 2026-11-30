@@ -13,8 +13,6 @@ export interface SlotSceneState {
   time: number;
   /** Lever travel, 0 = up, 1 = fully pulled down. */
   pull: number;
-  /** Upward offset of the mascot as it jumps for the lever. */
-  mascotJump: number;
   mascotPhase: Phase;
 }
 
@@ -123,30 +121,36 @@ function reel(ctx: CanvasRenderingContext2D, x: number, state: SlotSceneState, i
 }
 
 const LEVER_X = 326;
-const MASCOT_X = 270;
+const MASCOT_X = 268;
 const MASCOT_Y = 143;
+const KNOB_TOP = 92;
+const KNOB_TRAVEL = 44;
 
-/** Pixel lever: the knob travels down as the mascot yanks it. */
-function lever(ctx: CanvasRenderingContext2D, p: Palette, pull: number): void {
-  const knobY = 56 + Math.round(pull * 44);
-  px(ctx, LEVER_X - 2, knobY + 10, 4, 128 - knobY - 10, p.border);
-  px(ctx, LEVER_X - 8, knobY, 16, 12, p.red);
-  ctx.globalAlpha = 0.22;
-  px(ctx, LEVER_X - 6, knobY + 2, 12, 3, p.fg);
-  ctx.globalAlpha = 1;
-  px(ctx, LEVER_X - 10, 124, 20, 6, p.panel);
+function knobY(pull: number): number {
+  return KNOB_TOP + Math.round(pull * KNOB_TRAVEL);
 }
 
-/** The flight game's MMART, jumping up and pulling the lever with one arm. */
+/** Pixel lever; the knob is pushed down by the mascot's weight. */
+function lever(ctx: CanvasRenderingContext2D, p: Palette, pull: number): void {
+  const y = knobY(pull);
+  px(ctx, LEVER_X - 2, y + 10, 4, 152 - y - 10, p.border);
+  px(ctx, LEVER_X - 8, y, 16, 12, p.red);
+  ctx.globalAlpha = 0.22;
+  px(ctx, LEVER_X - 6, y + 2, 12, 3, p.fg);
+  ctx.globalAlpha = 1;
+  px(ctx, LEVER_X - 10, 148, 20, 6, p.panel);
+}
+
+/** MMART hops onto the knob, then rides it down — no arm, just body weight. */
 function mascot(ctx: CanvasRenderingContext2D, p: Palette, state: SlotSceneState): void {
-  const y = MASCOT_Y - Math.round(state.mascotJump);
-  if (state.pull > 0) {
-    const armY = y - 4;
-    const span = LEVER_X - 8 - (MASCOT_X + 22);
-    px(ctx, MASCOT_X + 20, armY, span, 4, p.green);
-    px(ctx, LEVER_X - 10, armY - 2, 6, 8, p.green);
-  }
-  drawMascotAt(ctx, p, MASCOT_X, y, state.mascotPhase, 1.3);
+  const approach = Math.min(1, state.pull / 0.35);
+  const x = MASCOT_X + (LEVER_X - 10 - MASCOT_X) * approach;
+  const landingY = KNOB_TOP - 26;
+  const y =
+    approach < 1
+      ? MASCOT_Y - Math.sin((approach * Math.PI) / 2) * (MASCOT_Y - landingY)
+      : knobY(state.pull) - 26;
+  drawMascotAt(ctx, p, x, y, state.mascotPhase, 1.3, false);
 }
 
 function marquee(ctx: CanvasRenderingContext2D, p: Palette, time: number): void {
