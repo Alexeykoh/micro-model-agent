@@ -185,6 +185,7 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
   if (timings) timings.critic = Date.now() - criticStarted;
   // Остановка во время критика: аудит — ещё один LLM-вызов, его пропускаем.
   if (inp.isShutdownRequested?.()) {
+    inp.auditGate.discard?.();
     inp.draft?.discard();
     return { kind: "break" };
   }
@@ -199,6 +200,7 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
         content: `<system-summary>${t("critic.degraded_retry")}</system-summary>`,
       });
       state.suppressRepetitionRetry = true;
+      inp.auditGate.discard?.();
       inp.draft?.discard();
       return { kind: "continue" };
     }
@@ -209,6 +211,8 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
   }
   if (criticAction === "retry") {
     state.suppressRepetitionRetry = true;
+    // Спекулятивный аудит относится к старому черновику — не применяем его.
+    inp.auditGate.discard?.();
     inp.draft?.discard();
     return { kind: "continue" };
   }
@@ -225,6 +229,7 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
       content: `<system-summary>${t("blocked.claim_reanswer", { canonical: blocked.canonical })}</system-summary>`,
     });
     state.suppressRepetitionRetry = true;
+    inp.auditGate.discard?.();
     inp.draft?.discard();
     return { kind: "continue" };
   }
@@ -239,7 +244,9 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
     slog,
     onMeta,
   });
-  if (timings) timings.audit = Date.now() - auditStarted;
+  // Одна семантика с `audit.duration` и логом: чистое время работы аудита,
+  // а не только ожидание после критика (иначе UI показывал бы «0 мс»).
+  if (timings) timings.audit = inp.auditGate.lastWorkMs?.() ?? Date.now() - auditStarted;
   if (auditVerdict === null || auditVerdict.action === "pass") {
     inp.draft?.flush();
     recordAccepted();
