@@ -90,7 +90,7 @@ command surface — when the user asks "how do I… with MMA", answer from it.
 - Plugins and MCP: `/plugins` (REPL) or `mma plugins list | show | reload | drafts`;
   MCP servers appear in the web settings panel and are callable through `mcp_call`.
   Note: disabling a plugin is not a sandbox — its code may already have loaded.
-- Subagents/experts: `mma agents init` scaffolds agent definitions; the model spawns
+- Subagents/experts: `mma agents init` creates or improves the workspace `AGENTS.md`; the model spawns
   helpers via `subagent` (parallelizable, budgeted tokens).
 - Updates: the web panel (settings → about) installs new releases; or enable
   `/config updater.autoInstall true`. `mma changelog [--from <v>]` shows what changed.
