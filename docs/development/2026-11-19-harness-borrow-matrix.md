@@ -112,8 +112,10 @@
 - [ ] Завести отдельную задачу на supply-chain check (`P1/S`) — самый дешёвый и безопасный шаг.
 - [ ] Перед следующей волной архитектуры решить: профили/патчи или расширение реестра ключей.
       Если меняется формат конфига — сначала [спеку](../specs/README.md).
-- [ ] Сверить `Goal`-верификатор с текущими `verify`/audit/critic, чтобы не появился второй
-      путь проверки (INV-22).
+- [x] Сверить `Goal`-верификатор с текущими `verify`/audit/critic, чтобы не появился второй
+      путь проверки (INV-22): карта
+      [gate-responsibility-map.md](../agents/gate-responsibility-map.md), гвард
+      `tests/arch/single-verification-path.test.ts`. Persistent Goal не реализован.
 - [ ] Не трогать [CHANGELOG.md](../../CHANGELOG.md) до явной команды.
 
 ---
