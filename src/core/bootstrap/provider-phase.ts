@@ -16,7 +16,6 @@ import { join as joinDir } from "path";
 import type { ContextProbeResult } from "../../llm/model-loader";
 import { buildActiveProvider } from "../../modules/providers/factory";
 import { activeProviderEndpoint, reasoningStrategyForProvider } from "../../modules/providers/manager";
-import { rememberReasoningMechanism } from "../../modules/reasoning/probe";
 import { syncProviderModelMemory } from "../../modules/providers/memory";
 import { setProviderMemoryApplier } from "../../config/registry";
 /** Эндпоинт активной записи (резолв из entries, фолбэк — легаси-плоские поля). */
@@ -127,13 +126,12 @@ export async function setupProviderPhase(
   // декларируют, а строгие серверы на неизвестный effort отвечают 400).
   // Native discovery не в ожидаемом пути (GC9TGK): старт берёт verdict из кэша,
   // сеть уходит в фон. Холодную модель догоняет retryReasoningDiscovery (INV-R2/R8).
-  const capabilities = hasModel
+  const capabilitiesPromise: Promise<DiscoveredCapabilities> = hasModel
     ? startStartupCapabilitiesProbe(probeEndpoint, config.model, {
         probeOffSwitch: config.reasoning?.mode !== "none",
       }, capabilitiesRef)
-    : { cached: { reachable: false }, promise: Promise.resolve({ reachable: false }) };
+    : Promise.resolve({ reachable: false });
   if (!hasModel) capabilitiesRef.reachable = false;
-  const capabilitiesPromise = capabilities.promise;
   deferred?.run("probeModel", capabilitiesPromise, logger);
 
   // Значение на старте. Проба резолвится фоном — если пользователь успел
@@ -231,23 +229,18 @@ export async function setupProviderPhase(
 
   // Стратегия reasoning АКТИВНОЙ записи (легаси-плоское `type` протухает после
   // `/provider use` и давало чужую стратегию — напр. prompt-tag при opencode-go).
+  // Стартовый fallback из кэша/пресета; окончательный резолв (после фоновой
+  // capabilities-пробы) публикует scheduleStartupReasoningProbe в живой бокс.
   const modelOverride = config.modelCapabilities?.[config.model];
   const reasoningStrategy = reasoningStrategyForProvider(config.provider, capabilitiesRef.probe, modelOverride);
-  // UI читает механизм даже когда проба не гоняется (`mode: none`): запоминаем
-  // резолвнутые данные сразу, иначе селектор показал бы пресет вместо discovery.
-  rememberReasoningMechanism(probeEndpoint.baseUrl, config.model, {
-    strategy: reasoningStrategy,
-    reasoningOff: capabilitiesRef.probe?.reasoningOff ?? modelOverride?.reasoningOff === true,
-    levels: capabilitiesRef.probe?.reasoningLevels ?? modelOverride?.reasoningLevels,
-  });
 
   const reasoningProbePromise = scheduleStartupReasoningProbe({
     config,
     llmProvider,
     capabilitiesRef,
-    reasoningStrategy,
     probeBaseUrl: probeEndpoint.baseUrl ?? "",
     logger,
+    capabilitiesPromise,
   });
 
   return {

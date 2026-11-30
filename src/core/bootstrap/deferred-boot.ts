@@ -32,14 +32,15 @@ export class DeferredBoot {
    * существующий промис — шаг не дублируется (напр., при реconfigure).
    * @returns промис, который резолвится в любом случае; отказ записан в снимок.
    */
-  run(name: string, work: Promise<unknown> | (() => Promise<unknown>), logger?: Logger): Promise<void> {
+  run(name: string, work: Promise<unknown>, logger?: Logger): Promise<void> {
     const existing = this.pending.get(name);
     if (existing) return existing;
 
     const task: DeferredBootTask = { name, startedAt: Date.now() };
     this.tasks.set(name, task);
-    const started = typeof work === "function" ? work() : work;
-    const tracked = started.then(
+    // Только уже созданный промис: синхронный бросок внутри работы не может
+    // миновать учёт и вылететь в вызывающего.
+    const tracked = work.then(
       () => {
         task.settledAt = Date.now();
       },
