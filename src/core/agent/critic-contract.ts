@@ -67,6 +67,12 @@ export interface CriticGateOptions {
   buildPack: (deps: CriticGateDeps) => EvidencePack;
   signal?: AbortSignal;
   /**
+   * Точка перекрытия (S17): вызывается перед дорогим вызовом верификатора,
+   * чтобы финальный аудит стартовал параллельно. Порядок принятия решений
+   * (hallucination → critic → audit) это не меняет.
+   */
+  onBeforeVerify?: () => void;
+  /**
    * Последняя причина деградации, сообщённая клиентом критика (INV-C4).
    * Клиент знает причину («call_timeout», «обрезано по maxTokens», «не
    * разобрали JSON»), гейт — нет: он видит только `null`. Без этого хука
