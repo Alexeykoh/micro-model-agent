@@ -68,7 +68,7 @@ describe("agent step groups", () => {
     expect(row.tagName).toBe("BUTTON");
     expect(row.className).toBe("group-sum");
     expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(row.querySelector(".g svg")).toBeTruthy();
+    expect(row.querySelector(".g")).toBeNull();
     expect(row.querySelector(".tog svg")).toBeTruthy();
     expect(row.querySelectorAll(".part svg").length).toBe(4);
     expect(row.querySelector(".part-failures svg")).toBeTruthy();

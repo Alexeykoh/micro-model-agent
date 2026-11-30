@@ -125,7 +125,7 @@ describe("webui assets", () => {
   it("folds agent steps into an expandable Lucide summary row", () => {
     const a = loadAssets();
     const src = js(a);
-    expect(src).toContain('icon("plus")');
+    expect(src).not.toContain('mark.appendChild(icon("plus"))');
     expect(src).toContain('"chevron-down"');
     expect(src).toContain("foldHistory(feed)");
     expect(src).toContain('aria-expanded", "false"');

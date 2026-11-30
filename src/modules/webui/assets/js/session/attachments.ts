@@ -3,6 +3,7 @@
 // gate (rule 6); it owns only attachment state and never sends a turn.
 import { inp, imgPicker, attachStrip, attachErr, el, icon } from "../dom.js";
 import { t } from "../i18n.js";
+import { openLightbox } from "../lightbox.js";
 import { tabs as tabState, MAX_IMAGES, MAX_IMAGE_BYTES } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 import { isSwitching } from "./switch-state.js";
@@ -36,8 +37,19 @@ export function renderAttachments(): void {
   tabState.attachments.forEach((src: string, i: number) => {
     const thumb = el("div", "thumb");
     const img = document.createElement("img");
-    img.alt = "";
+    const caption = t("web.card.attached_image");
+    img.alt = caption;
     img.src = src;
+    img.tabIndex = 0;
+    img.setAttribute("role", "button");
+    img.setAttribute("aria-label", caption);
+    img.addEventListener("click", () => openLightbox(src, caption));
+    img.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openLightbox(src, caption);
+      }
+    });
     thumb.appendChild(img);
     const rm = el("button", "rm");
     rm.type = "button";
