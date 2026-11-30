@@ -1,0 +1,154 @@
+import { describe, it, expect } from "vitest";
+import { loadAssets } from "../src/modules/webui/assets";
+import { getFlatDicts } from "../src/i18n/index";
+import {
+  MAX_BET,
+  MIN_BET,
+  PAYOUT,
+  REEL,
+  START_BALANCE,
+  applySpin,
+  canSpin,
+  clampBet,
+  multiplier,
+  payout,
+  spinReels,
+} from "../src/modules/webui/assets/js/games/slot/logic.ts";
+
+const a = loadAssets();
+const js = Object.values(a.jsModules ?? {}).join("\n");
+
+describe("mascot games picker", () => {
+  it("opens the registry-backed menu from the composer mascot", () => {
+    const composer = a.jsModules?.["js/composer-face.js"] ?? "";
+    expect(composer).toContain('from "./games/index.js"');
+    expect(composer).toContain("openGamesMenu()");
+    expect(composer).toContain("web.games.tab");
+  });
+
+  it("registers games as modules instead of hard-coding them in the menu", () => {
+    const registry = a.jsModules?.["js/games/registry.js"] ?? "";
+    const entries = a.jsModules?.["js/games/index.js"] ?? "";
+    const menu = a.jsModules?.["js/games/menu.js"] ?? "";
+    expect(registry).toContain("export function registerGame");
+    expect(registry).toContain("export function listGames");
+    expect(entries).toContain('from "./flight.js"');
+    expect(entries).toContain('from "./slot/index.js"');
+    expect(entries).toContain('id: "flight"');
+    expect(entries).toContain('id: "slot"');
+    expect(menu).toContain("listGames()");
+    expect(menu).not.toContain("openSlot()");
+    expect(menu).not.toContain("openGame()");
+  });
+
+  it("is a keyboard-driven themed modal", () => {
+    const menu = a.jsModules?.["js/games/menu.js"] ?? "";
+    expect(menu).toContain('setAttribute("role", "dialog")');
+    expect(menu).toContain('setAttribute("aria-modal", "true")');
+    expect(menu).toContain('e.key === "Escape"');
+    expect(menu).toContain("closeGamesMenu()");
+    expect(menu).toContain("game-card");
+    expect(a.css).toContain(".games-grid {");
+    expect(a.css).toContain(".game-card:hover");
+  });
+
+  it("makes the visible mascot pull the lever before the reels spin", () => {
+    const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
+    const view = a.jsModules?.["js/games/slot/view.js"] ?? "";
+    const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
+    expect(view).toContain("slot-mascot-canvas");
+    expect(view).toContain("slot-lever");
+    expect(js).toContain("attachMascot(");
+    expect(slot).toContain('mascot?.setState("run")');
+    expect(slot).toContain('mascotWrap.classList.add("pulling")');
+    expect(slot).toContain("phase = \"pull\"");
+    expect(slot).toContain("phase = \"spin\"");
+    expect(slot).toContain("schedule(finish, FINISH_MS)");
+    expect(a.css).toContain("@keyframes slotJump");
+    expect(a.css).toContain("@keyframes slotLever");
+    expect(a.css).toContain("prefers-reduced-motion: reduce");
+    expect(scene).toContain("drawScene");
+    expect(scene).toContain("WIN_X");
+    // The existing pixel-art rules still hold for the new canvas.
+    expect(a.css).toContain("image-rendering: pixelated");
+  });
+
+  it("starts with a full balance when storage is empty", () => {
+    const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
+    expect(slot).toContain("raw === null");
+    expect(slot).toContain("START_BALANCE");
+    expect(slot).toContain("saveBalance(balance)");
+  });
+
+  it("has copy in both locales", () => {
+    const dicts = getFlatDicts();
+    for (const key of [
+      "web.games.tab",
+      "web.games.title",
+      "web.games.close",
+      "web.games.flight",
+      "web.games.flight_hint",
+      "web.games.slot",
+      "web.games.slot_hint",
+      "web.slot.title",
+      "web.slot.balance",
+      "web.slot.bet",
+      "web.slot.bet_less",
+      "web.slot.bet_more",
+      "web.slot.spin",
+      "web.slot.lever",
+      "web.slot.ready",
+      "web.slot.pull",
+      "web.slot.spinning",
+      "web.slot.win",
+      "web.slot.lose",
+      "web.slot.no_credits",
+      "web.slot.close",
+      "web.slot.sym.mmart",
+      "web.slot.sym.seven",
+      "web.slot.sym.bell",
+      "web.slot.sym.diamond",
+      "web.slot.sym.cherry",
+      "web.slot.sym.lemon",
+    ]) {
+      expect(typeof dicts.en[key], `${key} (en)`).toBe("string");
+      expect(typeof dicts.ru[key], `${key} (ru)`).toBe("string");
+    }
+  });
+});
+
+describe("virtual slot rules", () => {
+  it("pays only when all three reels match", () => {
+    expect(multiplier(["cherry", "cherry", "cherry"])).toBe(PAYOUT.cherry);
+    expect(multiplier(["mmart", "mmart", "mmart"])).toBe(PAYOUT.mmart);
+    expect(multiplier(["cherry", "cherry", "lemon"])).toBe(0);
+    expect(multiplier(["seven", "bell", "seven"])).toBe(0);
+    expect(multiplier(["cherry", "cherry"])).toBe(0);
+  });
+
+  it("multiplies the win by the bet and clamps the bet", () => {
+    expect(payout(["bell", "bell", "bell"], 3)).toBe(PAYOUT.bell * 3);
+    expect(clampBet(99)).toBe(MAX_BET);
+    expect(clampBet(-4)).toBe(MIN_BET);
+    expect(clampBet(2.8)).toBe(2);
+    expect(payout(["bell", "bell", "bell"], 99)).toBe(PAYOUT.bell * MAX_BET);
+  });
+
+  it("never overdraws the balance", () => {
+    expect(canSpin(3, 5)).toBe(false);
+    expect(applySpin(3, 5, ["mmart", "mmart", "mmart"])).toEqual({ balance: 3, win: 0 });
+    expect(applySpin(START_BALANCE, 2, ["mmart", "mmart", "mmart"])).toEqual({
+      balance: START_BALANCE - 2 + PAYOUT.mmart * 2,
+      win: PAYOUT.mmart * 2,
+    });
+    expect(applySpin(10, 1, ["lemon", "cherry", "bell"])).toEqual({ balance: 9, win: 0 });
+  });
+
+  it("spins deterministically from an injected RNG and keeps every symbol reachable", () => {
+    expect(spinReels(() => 0)).toEqual([REEL[0], REEL[0], REEL[0]]);
+    expect(spinReels(() => 0.999999)).toEqual([REEL[REEL.length - 1], REEL[REEL.length - 1], REEL[REEL.length - 1]]);
+    for (const symbol of ["mmart", "seven", "bell", "diamond", "cherry", "lemon"]) {
+      expect(REEL).toContain(symbol);
+    }
+  });
+});

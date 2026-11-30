@@ -3890,6 +3890,101 @@ body.light .c-dim { --face-c: var(--panel); }
 }
 .game-hint[hidden] { display: none; }
 
+/* ---- Mascot games: picker + virtual one-armed bandit ------------------ */
+.games-box { width: min(480px, 96vw); }
+.games-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }
+.game-card {
+  display: flex; align-items: center; gap: 10px; min-height: 78px; padding: 12px;
+  background: var(--surface); border: 1px solid var(--border-2); border-radius: 8px;
+  color: var(--fg); text-align: left; font: inherit; cursor: pointer;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.game-card:hover, .game-card:focus-visible {
+  border-color: var(--accent); background: var(--hover-bg); transform: translateY(-2px);
+}
+.game-card-icon {
+  width: 38px; height: 38px; flex: 0 0 auto; display: inline-flex;
+  align-items: center; justify-content: center; border-radius: 6px;
+  background: var(--bg); color: var(--accent); border: 1px solid var(--border-2);
+}
+.game-card-icon svg { width: 20px; height: 20px; }
+.game-card-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.game-card-title { font-size: 13px; font-weight: 600; }
+.game-card-hint { font-size: 11px; color: var(--dim-a); line-height: 1.35; }
+
+.slot-overlay .game-box { width: min(420px, 96vw); }
+.slot-stage {
+  position: relative; width: 100%; aspect-ratio: 356 / 196; overflow: hidden;
+  background: var(--bg); outline: none; touch-action: manipulation;
+}
+.slot-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.slot-stage.spinning .slot-canvas { filter: saturate(.8); }
+.slot-stage.won { box-shadow: inset 0 0 0 2px var(--yellow); }
+.slot-mascot {
+  position: absolute; right: 20px; bottom: -8px; width: 96px; height: 96px;
+  pointer-events: none; z-index: 2;
+}
+.slot-mascot-canvas { width: 100%; height: 100%; display: block; }
+.slot-mascot.pulling { animation: slotJump .46s steps(5, end); }
+@keyframes slotJump {
+  0%, 100% { transform: translateY(0); }
+  38% { transform: translateY(-22px) rotate(-8deg); }
+  70% { transform: translateY(-6px) rotate(4deg); }
+}
+.slot-lever {
+  position: absolute; right: 2px; top: 38px; z-index: 3; width: 30px; height: 30px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  background: var(--surface); color: var(--accent); border: 1px solid var(--border-2);
+  border-radius: 6px; cursor: pointer; transform-origin: 70% 20%;
+}
+.slot-lever:hover { background: var(--hover-bg); }
+.slot-lever svg { width: 16px; height: 16px; }
+.slot-lever.pulled { animation: slotLever .46s ease-out; }
+@keyframes slotLever {
+  0%, 100% { transform: rotate(0); }
+  45% { transform: translateY(12px) rotate(28deg); }
+}
+.slot-status {
+  min-height: 18px; padding: 6px 14px 0; text-align: center;
+  font-size: 11.5px; color: var(--dim-a);
+}
+.slot-paytable {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px;
+  padding: 8px 14px; font-size: 11px; color: var(--dim-a);
+}
+.slot-pay-row { display: flex; align-items: center; gap: 5px; }
+.slot-pay-sym { width: 9px; height: 9px; flex: 0 0 auto; background: var(--dim-b); }
+.pay-mmart { background: var(--accent); }
+.pay-seven { background: var(--yellow); }
+.pay-bell { background: var(--fg); }
+.pay-diamond { background: var(--accent); }
+.pay-cherry { background: var(--red); }
+.pay-lemon { background: var(--green); }
+.slot-pay-x { margin-left: auto; color: var(--fg); font-variant-numeric: tabular-nums; }
+.slot-controls {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 10px 14px 14px; border-top: 1px solid var(--border);
+}
+.slot-step {
+  width: 28px; height: 28px; padding: 0; font: inherit; font-size: 16px;
+  background: var(--surface); border: 1px solid var(--border-2); border-radius: 4px;
+  color: var(--fg); cursor: pointer;
+}
+.slot-bet { display: inline-flex; align-items: baseline; gap: 5px; font-size: 11.5px; color: var(--dim-a); }
+.slot-bet b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.slot-spin {
+  padding: 7px 16px; font: inherit; font-size: 12px; font-weight: 600;
+  background: var(--accent); color: var(--bg); border: none; border-radius: 5px; cursor: pointer;
+}
+.slot-spin:hover { filter: brightness(1.1); }
+.slot-spin:focus-visible, .slot-step:focus-visible, .slot-lever:focus-visible, .game-card:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot-mascot.pulling, .slot-lever.pulled { animation-duration: .12s; }
+  .game-card { transition: none; }
+}
+
 /* --- setup rework: welcome, choice, agent steps ------------------------- */
 
 .setup-lang { display: flex; gap: 6px; margin: 0 0 20px; align-items: center; flex-wrap: wrap; }
