@@ -15,6 +15,7 @@ import { t } from "../../i18n/index";
 import { assembleDynamicPromptBlocks } from "../prompt-assembler";
 import { dryRunOverflow, overflowHint } from "../prompt-overflow";
 import { filterBlocksForTags } from "../prompt-builder";
+import { filterToolsWithOverrides } from "../../tools/filter-tools";
 import { resolveSystemBudget } from "../prompt-budget";
 import { loadAgentsMdBlocks } from "./state";
 import type { ModulesPhaseInput } from "./state";
@@ -167,6 +168,15 @@ export function collectDynamicPromptBlocks(
     // Суженный набор (онбординг с allowlist'ом) не должен получать блок про
     // плагины: там `define_capability` модели всё равно недоступен.
     pluginsVisible: !input.toolCtx.toolAllowlist,
+    // Рекламируем только реально callable-тулы: иначе capability одновременно
+    // значится в [PLUGIN CAPABILITIES] и в LOCKED CATALOG.
+    callableTools: new Set(
+      filterToolsWithOverrides(
+        input.toolRegistry.getAll(),
+        input.activeToolTags,
+        input.toolCtx.toolOverrides,
+      ).map((tool) => tool.name),
+    ),
   });
   // B5: идентичность — из ЖИВОГО конфига (`toolCtx.config` — геттер поверх
   // configRef), а не из bootstrap-снимка `input.config`: reconfigure заменяет
