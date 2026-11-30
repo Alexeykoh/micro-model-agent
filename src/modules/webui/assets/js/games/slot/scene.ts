@@ -14,6 +14,8 @@ export interface SlotSceneState {
   /** Lever travel, 0 = up, 1 = fully pulled down. */
   pull: number;
   mascotPhase: Phase;
+  /** 0 = none, 1 = error, 2 = warning, 3 = sad (random losing animation). */
+  loseMood: 0 | 1 | 2 | 3;
 }
 
 export const W = 356;
@@ -24,7 +26,7 @@ const WIN_W = 76;
 const WIN_H = 92;
 const WIN_Y = 50;
 const WIN_X = [26, 135, 244] as const;
-const SYMBOL_H = 48;
+const SYMBOL_H = 72;
 
 let palette: Palette | null = null;
 
@@ -104,7 +106,9 @@ function reel(ctx: CanvasRenderingContext2D, x: number, state: SlotSceneState, i
   px(ctx, x, WIN_Y, WIN_W, WIN_H, p.surface);
   for (let k = base - 2; k <= base + 2; k++) {
     const y = cy + (k - pos) * SYMBOL_H;
-    if (y < WIN_Y - SYMBOL_H || y > WIN_Y + WIN_H + SYMBOL_H) continue;
+    // Only the centred symbol is fully visible at rest; neighbours are
+    // clipped out instead of poking through the top/bottom of the window.
+    if (y + 24 <= WIN_Y || y - 24 >= WIN_Y + WIN_H) continue;
     if (state.spinning) {
       // Directional smear: a ghost of the previous symbol behind the moving one.
       ctx.globalAlpha = 0.3;
@@ -151,13 +155,52 @@ function lever(ctx: CanvasRenderingContext2D, p: Palette, pull: number): void {
 /** MMART hops onto the knob, then rides it down — no arm, just body weight. */
 function mascot(ctx: CanvasRenderingContext2D, p: Palette, state: SlotSceneState): void {
   const approach = Math.min(1, state.pull / 0.35);
-  const x = MASCOT_X + (LEVER_X - 10 - MASCOT_X) * approach;
+  let x = MASCOT_X + (LEVER_X - 10 - MASCOT_X) * approach;
   const landingY = KNOB_TOP - 26;
-  const y =
+  let y =
     approach < 1
       ? MASCOT_Y - Math.sin((approach * Math.PI) / 2) * (MASCOT_Y - landingY)
       : knobY(state.pull) - 26;
-  drawMascotAt(ctx, p, x, y, state.mascotPhase, 1.3, false);
+  const mood = state.loseMood === 1 ? "error" : state.loseMood === 2 ? "warning" : state.loseMood === 3 ? "sad" : "ok";
+  if (mood === "warning") x += Math.sin(state.time * 34) * 3;
+  if (mood === "error") x += Math.sin(state.time * 48) * 2;
+  if (mood === "sad") y += 4;
+  if (state.spinning) y += Math.sin(state.time * 7) * 3;
+  drawMascotAt(ctx, p, x, y, state.mascotPhase, 1.3, false, mood);
+}
+
+/** Chase lights and a pulsing frame while the player waits for the reels. */
+function waitLights(ctx: CanvasRenderingContext2D, p: Palette, state: SlotSceneState): void {
+  if (!state.spinning) return;
+  const step = Math.floor(state.time * 12) % 4;
+  for (let i = 0; i < 11; i++) {
+    const lit = i % 4 === step;
+    px(ctx, 22 + i * 29, 39, 10, 3, lit ? p.yellow : p.border);
+    px(ctx, 22 + i * 29, H - 23, 10, 3, lit ? p.yellow : p.border);
+  }
+  ctx.globalAlpha = 0.3 + Math.sin(state.time * 8) * 0.22;
+  for (const wx of WIN_X) {
+    px(ctx, wx - 4, WIN_Y - 4, WIN_W + 8, 2, p.accent);
+    px(ctx, wx - 4, WIN_Y + WIN_H + 2, WIN_W + 8, 2, p.accent);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** One of three short, randomly chosen losing reactions. */
+function loseEffect(ctx: CanvasRenderingContext2D, p: Palette, state: SlotSceneState): void {
+  if (!state.loseMood) return;
+  if (state.loseMood === 1) {
+    ctx.globalAlpha = 0.22 + Math.sin(state.time * 22) * 0.06;
+    px(ctx, 4, 4, W - 8, H - 8, p.red);
+    ctx.globalAlpha = 1;
+  } else if (state.loseMood === 2) {
+    px(ctx, 4, 4, W - 8, 3, p.yellow);
+    px(ctx, 4, H - 7, W - 8, 3, p.yellow);
+  } else {
+    ctx.globalAlpha = 0.16;
+    px(ctx, 4, 4, W - 8, H - 8, p.bg);
+    ctx.globalAlpha = 1;
+  }
 }
 
 function marquee(ctx: CanvasRenderingContext2D, p: Palette, time: number): void {
@@ -181,8 +224,10 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SlotSceneState):
     px(ctx, (WIN_X[i] as number) - 3, WIN_Y - 3, WIN_W + 6, WIN_H + 6, p.bg);
     reel(ctx, WIN_X[i] as number, state, i, p);
   }
+  waitLights(ctx, p, state);
   lever(ctx, p, state.pull);
   mascot(ctx, p, state);
+  loseEffect(ctx, p, state);
   // No stripe across the reels: the centred symbol is the result, and a line
   // through it only hid the art. Tiny edge ticks keep the row position readable.
   px(ctx, 18, 89, 4, 2, p.accent);

@@ -2,7 +2,7 @@
 // do the reels spin. Pure payout rules live in logic.ts, pixels in scene.ts.
 import { t } from "../../i18n.js";
 import type { Phase as MascotPhase } from "../flight/world.js";
-import { START_BALANCE, canSpin, clampBet, payout, spinReels, visualTarget, type SymbolId } from "./logic.js";
+import { REEL, START_BALANCE, canSpin, clampBet, payout, spinReels, visualTarget, type SymbolId } from "./logic.js";
 import { drawScene, refreshPalette, W, H } from "./scene.js";
 import { playSlotSound } from "./sound.js";
 import { applySlotI18n, buildView, paintSlot, type SlotView } from "./view.js";
@@ -14,9 +14,16 @@ const REDUCED =
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PULL_MS = REDUCED ? 160 : 460;
 const STOP_MS: readonly number[] = REDUCED ? [420, 560, 700] : [900, 1240, 1580];
-/** How many strip symbols each reel rolls through before it settles. */
-const TRAVEL: readonly number[] = REDUCED ? [6, 7, 8] : [20, 25, 30];
+/** Minimum strip symbols a reel rolls before settling on the result. */
+const TRAVEL_MIN = REDUCED ? 6 : 20;
 const FINISH_MS = (STOP_MS[2] as number) + 120;
+
+type LoseMood = 0 | 1 | 2 | 3;
+const LOSE_KEYS: Record<Exclude<LoseMood, 0>, string> = {
+  1: "error",
+  2: "warning",
+  3: "sad",
+};
 
 type Phase = "idle" | "pull" | "spin" | "result";
 
@@ -26,6 +33,11 @@ let open = false;
 let balance = 100;
 let bet = 1;
 let reels: [SymbolId, SymbolId, SymbolId] = ["bulb", "diamond", "gear"];
+/** Continuous strip positions; never teleported, so no symbol swap on click. */
+let roll: number[] = reels.map((s, i) => visualTarget(i, s));
+let rollFrom: number[] = [...roll];
+let rollTo: number[] = [...roll];
+let loseMood: LoseMood = 0;
 let win = 0;
 let spinStart = 0;
 let pullStart = 0;
@@ -107,7 +119,13 @@ function spin(): void {
   pullStart = Date.now();
   playSlotSound("lever");
   win = 0;
+  loseMood = 0;
   reels = spinReels(Math.random);
+  rollFrom = [...roll];
+  rollTo = rollFrom.map((from, i) => {
+    const idx = Math.max(0, REEL.indexOf(reels[i] as SymbolId));
+    return Math.ceil((from + TRAVEL_MIN) / REEL.length) * REEL.length + idx;
+  });
   balance -= clampBet(bet);
   saveBalance(balance);
   paintSlot(view, balance, bet);
@@ -115,6 +133,7 @@ function spin(): void {
   schedule(() => {
     if (!open || !view) return;
     view.stage.classList.add("spinning");
+    view.root.classList.add("spinning");
     phase = "spin";
     spinStart = Date.now();
     playSlotSound("roll");
@@ -137,21 +156,26 @@ function refill(): void {
 function finish(): void {
   if (!open || !view) return;
   phase = "result";
+  roll = [...rollTo];
   win = payout(reels, bet);
   playSlotSound(win > 0 ? "win" : "lose");
   view.stage.classList.remove("spinning");
+  view.root.classList.remove("spinning");
   if (win > 0) {
+    loseMood = 0;
     balance += win;
     saveBalance(balance);
     paintSlot(view, balance, bet);
     view.stage.classList.add("won");
     view.status.textContent = t("web.slot.win", { credits: win });
   } else {
-    view.status.textContent = t("web.slot.lose");
+    loseMood = (1 + Math.floor(Math.random() * 3)) as LoseMood;
+    view.status.textContent = t(`web.slot.lose.${LOSE_KEYS[loseMood as Exclude<LoseMood, 0>]}`);
   }
   schedule(() => {
     if (!open || !view) return;
     view.stage.classList.remove("won");
+    loseMood = 0;
     phase = "idle";
     view.status.textContent = t("web.slot.ready");
   }, 1400);
@@ -164,15 +188,17 @@ function frame(now: number): void {
   time += dt;
   const elapsed = Date.now() - spinStart;
   const positions = STOP_MS.map((stop, i) => {
-    const target = visualTarget(i, reels[i] as SymbolId);
-    if (phase !== "spin" && phase !== "result") return target;
+    if (phase !== "spin" && phase !== "result") return roll[i] ?? 0;
+    const from = rollFrom[i] ?? 0;
+    const to = rollTo[i] ?? from;
     const u = Math.min(1, Math.max(0, elapsed / stop));
+    // Starts at the reel's current position — no teleport when the lever is hit.
+    const pos = from + (to - from) * (1 - Math.pow(1 - u, 3));
     if (u === 1) {
-      // Short damped overshoot makes the reel look like it snaps into the detent.
       const since = elapsed - stop;
-      return since < 260 ? target + Math.sin(since / 32) * Math.exp(-since / 90) * 0.32 : target;
+      return since < 260 ? pos + Math.sin(since / 32) * Math.exp(-since / 90) * 0.32 : pos;
     }
-    return target - (TRAVEL[i] as number) * (1 - u) * (1 - u);
+    return pos;
   });
   const spinning = phase === "spin";
   const pullU = Math.min(1, Math.max(0, (Date.now() - pullStart) / PULL_MS));
@@ -193,6 +219,7 @@ function frame(now: number): void {
       time,
       pull,
       mascotPhase,
+      loseMood,
     });
   }
   raf = requestAnimationFrame(frame);
@@ -221,6 +248,7 @@ export function openSlot(): void {
   balance = loadBalance();
   phase = "idle";
   win = 0;
+  loseMood = 0;
   bet = clampBet(bet);
   refreshPalette();
   paintSlot(view, balance, bet);
@@ -250,7 +278,7 @@ export function closeSlot(): void {
   observer?.disconnect();
   observer = null;
   view.stage.classList.remove("spinning", "won");
-  view.root.classList.remove("open");
+  view.root.classList.remove("spinning", "open");
   view.root.hidden = true;
   if (returnFocus && returnFocus.focus) returnFocus.focus();
   returnFocus = null;
