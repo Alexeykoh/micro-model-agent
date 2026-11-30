@@ -1,8 +1,9 @@
 // Feed container + sticky-scroll primitives for `mma web`; re-exported by `feed.js`.
-import { msgs, el, icon } from "../dom.js";
+import { msgs, el } from "../dom.js";
 import { t } from "../i18n.js";
 import { tabs as tabState, hooks } from "../store.js";
 import { getUpdateInfo, isUpdateDismissed } from "../update-state.js";
+import { attachmentNode } from "./user-attach.js";
 import { updateCard } from "./update-card.js";
 import { copyAction } from "./blocks.js";
 
@@ -30,38 +31,6 @@ export function userBlock(text: string, attachments?: string[] | null): HTMLElem
   body.textContent = text || "";
   node.appendChild(body);
   return node;
-}
-
-// Image sources render as lazy thumbnails; anything else (a file path or a
-// non-image data URL) renders as a compact chip with its name.
-function attachmentNode(src: string): HTMLElement {
-  if (isImageSrc(src)) {
-    const img = document.createElement("img");
-    img.className = "uimg";
-    img.alt = "";
-    img.loading = "lazy";
-    img.src = src;
-    return img;
-  }
-  const chip = el("div", "u-file");
-  chip.appendChild(icon("file", "u-file-ico"));
-  chip.appendChild(el("span", "u-file-name", attachmentLabel(src)));
-  return chip;
-}
-
-function isImageSrc(src: string): boolean {
-  // data URLs: only `data:image/*` is an image; other data mimes are files.
-  if (/^data:/i.test(src)) return /^data:image\//i.test(src);
-  // everything else (absolute, relative `/api/sessions/.../a.png`, or a path)
-  // is decided by its extension.
-  return /\.(png|jpe?g|gif|webp|bmp|svg|avif|tiff?)(\?|#|$)/i.test(src);
-}
-
-function attachmentLabel(src: string): string {
-  const data = /^data:([^;,]+)/i.exec(src);
-  if (data) return data[1];
-  const clean = src.split(/[?#]/)[0];
-  return clean.split(/[\\/]/).pop() || src;
 }
 
 // Copy-actions row appended after a completed assistant answer.
