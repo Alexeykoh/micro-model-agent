@@ -2,9 +2,9 @@
 // pixel mascot drawn on the game canvas; scene colours come from theme tokens
 // (`game/scene.ts`) and all copy goes through i18n. Opens as a modal over the
 // chat; Space / ↑ flaps, Esc closes. Deliberately small: this is a time-killer.
-import { loadBest, saveBest } from "./game/best.js";
-import { drawScene, readPalette, setPalette } from "./game/scene.js";
-import { buildView, applyViewI18n, paintScore, syncHint, type GameView } from "./game/view.js";
+import { loadBest, saveBest } from "./flight/best.js";
+import { drawScene, readPalette, setPalette } from "./flight/scene.js";
+import { buildView, applyViewI18n, paintScore, syncHint, type GameView } from "./flight/view.js";
 import {
   BIRD_H,
   BIRD_W,
@@ -21,7 +21,7 @@ import {
   W,
   type Phase,
   type Pipe,
-} from "./game/world.js";
+} from "./flight/world.js";
 
 let view: GameView | null = null;
 let observer: MutationObserver | null = null;

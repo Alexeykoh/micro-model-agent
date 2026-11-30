@@ -1,8 +1,8 @@
 // DOM shell for MMART flight: the modal, its stats/hint and the focus target.
 // Kept apart from the game loop so each file stays small and the scene can be
 // reviewed on its own.
-import { el, icon } from "../dom.js";
-import { t } from "../i18n.js";
+import { el, icon } from "../../dom.js";
+import { t } from "../../i18n.js";
 import type { Phase } from "./world.js";
 
 export interface GameView {
