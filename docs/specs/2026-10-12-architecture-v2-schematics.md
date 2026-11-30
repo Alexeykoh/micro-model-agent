@@ -157,8 +157,10 @@ flowchart TB
 запускает форк в той же фазе `Observe`, через тот же `ToolExecutor.execute()`: с
 allowlist, таймаутом, enforcement и плагин-хуками.
 
-Инвариант INV-22 проверяется тестом «в `Agent.run` ровно один вызов
-`executeSingleAgentLoop`; в `src/` нет `runWithMoE` / `moeHandled`».
+Инвариант INV-22 проверяется двумя тестами: `tests/no-moe-surface.test.ts`
+(в `src/` нет `runWithMoE` / `moeHandled`) и `tests/arch/single-verification-path.test.ts`
+(единственный путь финального вердикта `hallucination → critic → audit`, без второго
+Goal-верификатора).
 
 ---
 
