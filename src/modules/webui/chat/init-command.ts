@@ -56,11 +56,14 @@ export function makeInitHandler(state: InitState, deps: InitHandlerDeps = {}): H
       out(t("web.init.unavailable", { reason: pre.reason }));
       return;
     }
-    out(t("web.init.started"));
     const outcome = await submit(
       t("repl.init_start_prompt", { dir: join(state.workspace, "AGENTS.md") }),
       { sessionId: meta.id, init: true },
     );
-    if (!outcome.ok) out(t("web.init.failed", { reason: outcome.error }));
+    if (!outcome.ok) {
+      out(t("web.init.failed", { reason: outcome.error }));
+      return;
+    }
+    out(t("web.init.started"));
   };
 }
