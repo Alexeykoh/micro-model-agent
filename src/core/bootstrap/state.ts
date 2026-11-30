@@ -7,6 +7,7 @@
  * разделяемые примитивы, чтобы фазы не дублировали их друг у друга.
  */
 import type { Logger, LogLevel } from "../../logger/app-logger";
+import type { DeferredBoot } from "./deferred-boot";
 import type { AgentPlugin } from "../../modules/types";
 import type { PromptBlock } from "../types";
 import type { AppConfig } from "../../config/types";
@@ -144,6 +145,8 @@ export interface ModulesPhaseInput {
   hallucinationDetector: HallucinationDetector;
   /** Критичный systemInfo-блок (из фазы workspace). */
   systemInfoPrompt: PromptBlock;
+  /** Реестр фоновых шагов старта (GC9TGK); опционален для прямых вызовов фазы. */
+  deferredBoot?: DeferredBoot;
 }
 
 /** Итог фазы модулей: реестр, exec-модуль, промпт-блоки и ленивый health-check. */

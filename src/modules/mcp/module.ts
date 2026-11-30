@@ -23,23 +23,35 @@ export class MCPModule implements AgentModule {
   readonly name = "mcp";
 
   private connections: Map<string, MCPClient> = new Map();
-  /** Конфиги серверов с init, ещё без коннекта. */
   private serverConfigs: Map<string, MCPServerConfig> = new Map();
   private discovered: DiscoveredTool[] = [];
   private initialized = false;
-  /** Серверы с упавшим первичным discovery — не ретраятся. */
+  private disposed = false;
+  private discoveryPromise: Promise<void> | undefined;
   private failedServers: Set<string> = new Set();
 
   constructor(
     private config: AppConfig,
-    /** Логгер bootstrap-модуля: привязан к каталогам, иначе warn не персистится. */
     private logger?: Logger,
   ) {}
 
   getFailedServers(): string[] {
     return [...this.failedServers];
   }
-  /** Честный health: упавшие серверы → degraded (INV-6). */
+  /** Промис фоновой discovery: bootstrap обновляет по нему набор тулов (GC9TGK). */
+  getDiscoveryPromise(): Promise<void> | undefined {
+    return this.discoveryPromise;
+  }
+  private async dropClient(serverName: string, client: MCPClient): Promise<void> {
+    try { await client.disconnect(); }
+    catch (e: unknown) { this.logger?.warn(`disconnect "${serverName}" failed`, { error: String(e) }); }
+  }
+  /** Teardown хоста: отменяет опоздавшую discovery и закрывает клиенты. */
+  dispose(): void {
+    this.disposed = true;
+    for (const [name, client] of this.connections) void this.dropClient(name, client);
+    this.connections.clear();
+  }
   health(): { status: "ok" | "degraded" | "failed"; reason?: string } {
     if (this.failedServers.size > 0) {
       return { status: "degraded", reason: `mcp servers failed: ${[...this.failedServers].join(", ")}` };
@@ -51,14 +63,10 @@ export class MCPModule implements AgentModule {
   async initialize(): Promise<void> {
     if (this.initialized) return;
     this.initialized = true;
-
     const servers = this.config.mcpServers || {};
     const serverEntries = Object.entries(servers).filter(([, cfg]) => cfg.enabled !== false);
-
     if (serverEntries.length === 0) return;
-
     const registry = new MCPRegistry();
-
     for (const [key, cfg] of serverEntries) {
       const serverConfig: MCPServerConfig = {
         name: cfg.name || key,
@@ -72,36 +80,38 @@ export class MCPModule implements AgentModule {
       };
       registry.register(serverConfig);
     }
-
     // Конфиги — для ленивого коннекта, сетевых вызовов тут нет.
     for (const serverName of registry.list()) {
       this.serverConfigs.set(serverName, registry.get(serverName)!);
     }
-
-    // Discovery ДО снапшота тул-дефиниций вызывающим. Раньше был
-    // fire-and-forget, и `collectToolDefinitions()` при bootstrap отрабатывал
-    // раньше, чем серверы успевали подключиться, — настоящие MCP-тулы не
-    // регистрировались. Discovery ограничен (таймаут на сервер, серверы
-    // параллельно) и best-effort: падения оставляют ленивый плейсхолдер "connect".
-    await this.discoverAllTools();
+    // Discovery в фон (GC9TGK): setImmediate убирает даже спавн; bootstrap обновит тулы.
+    this.discoveryPromise = new Promise<void>((resolve) => {
+      setImmediate(() => resolve(this.discoverAllTools()));
+    });
   }
 
   /** Параллельный discovery каждого сервера (таймаут DISCOVERY_TIMEOUT_MS). */
   private async discoverAllTools(): Promise<void> {
     await Promise.all(
       [...this.serverConfigs].map(async ([serverName, serverConfig]) => {
-        if (this.failedServers.has(serverName)) return;
-
+        if (this.disposed || this.failedServers.has(serverName)) return;
         const client = new MCPClient(serverConfig);
         let timedOut = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
-
         try {
           await Promise.race([
             (async () => {
               await client.connect();
+              // Опоздавшее подключение после teardown закрываем.
+              if (this.disposed) {
+                await this.dropClient(serverName, client);
+                return;
+              }
               const tools = await client.listTools();
-              if (timedOut) return; // проиграл гонку — состояние не мутировать
+              if (timedOut || this.disposed) {
+                await this.dropClient(serverName, client);
+                return;
+              }
               this.connections.set(serverName, client);
               for (const tool of tools) {
                 this.discovered.push({
@@ -124,9 +134,7 @@ export class MCPModule implements AgentModule {
           this.failedServers.add(serverName);
           this.logger?.warn(`MCP server "${serverName}" init failed: ${e instanceof Error ? e.message : String(e)}`);
           await client.disconnect().catch((err: unknown) => {
-            this.logger?.warn(`cleanup disconnect for "${serverName}" failed`, {
-              error: String(err),
-            });
+            this.logger?.warn(`cleanup disconnect for "${serverName}" failed`, { error: String(err) });
           });
         } finally {
           if (timer) clearTimeout(timer);
@@ -134,29 +142,26 @@ export class MCPModule implements AgentModule {
       }),
     );
   }
-
-  /**
-   * Гарантировать коннект конкретного сервера и discovery его тулов.
-   * Лениво вызывается на первом обращении к тулу сервера.
-   */
   private async ensureConnected(serverName: string): Promise<MCPClient | null> {
-    // Уже подключён?
     const existing = this.connections.get(serverName);
     if (existing?.isConnected()) return existing;
-
-    // Упал при init — не ретраить.
     if (this.failedServers.has(serverName)) return null;
-
     const serverConfig = this.serverConfigs.get(serverName);
     if (!serverConfig) return null;
-
     const client = new MCPClient(serverConfig);
     try {
       await client.connect();
+      if (this.disposed) {
+        await this.dropClient(serverName, client);
+        return null;
+      }
       const tools = await client.listTools();
+      // Teardown во время listTools — не пускаем клиента после dispose.
+      if (this.disposed) {
+        await this.dropClient(serverName, client);
+        return null;
+      }
       this.connections.set(serverName, client);
-
-      // Добавить новонайденные тулы (если ещё нет).
       for (const tool of tools) {
         const alreadyDiscovered = this.discovered.some(
           (d) => d.serverName === serverName && d.toolName === tool.name,
@@ -174,19 +179,19 @@ export class MCPModule implements AgentModule {
     } catch (e: unknown) {
       this.failedServers.add(serverName);
       this.logger?.warn(`MCP connect failed for "${serverName}": ${e instanceof Error ? e.message : String(e)}`);
-      await client.disconnect().catch(() => {});
+      await this.dropClient(serverName, client);
       return null;
     }
   }
 
   getSystemPromptBlock(): PromptBlock | null {
-    return buildMcpPromptBlock([...this.serverConfigs.keys()], this.discovered);
+    const available = [...this.serverConfigs.keys()].filter((name) => !this.failedServers.has(name));
+    return buildMcpPromptBlock(available, this.discovered);
   }
 
   getToolDefinitions(): ToolDefinition[] {
-    // Дефиниции из найденных + зарегистрированных (видимые даже при падении discovery).
+    // Найденные + зарегистрированные (видимы даже при падении discovery).
     const defs: ToolDefinition[] = [];
-    // Санитизация схлопывает имена (`a.b`/`a-b`); суффикс до регистрации.
     const usedNames = new Set<string>();
     const uniqueName = (base: string): string => {
       if (!usedNames.has(base)) {
@@ -272,7 +277,6 @@ export class MCPModule implements AgentModule {
         },
       });
     }
-
     return defs;
   }
 
@@ -286,11 +290,8 @@ export class MCPModule implements AgentModule {
           try {
             await client.disconnect();
           } catch (e: unknown) {
-            // Best-effort cleanup на конце сессии: упавший disconnect не
-            // должен ронять shutdown, но обязан остаться в диагностике.
-            this.logger?.warn(`disconnect from "${serverName}" failed`, {
-              error: e instanceof Error ? e.message : String(e),
-            });
+            // Best-effort: упавший disconnect не роняет shutdown, но пишется.
+            this.logger?.warn(`disconnect from "${serverName}" failed`, { error: String(e) });
           }
         }
       },

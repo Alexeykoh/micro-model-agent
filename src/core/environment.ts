@@ -1,8 +1,7 @@
 /** Отчёт об окружении: рантайм, ОС, тулы, провайдер, Playwright. */
-import { existsSync, readFileSync, readdirSync } from "fs";
-import { spawnSync } from "child_process";
+import { existsSync, readFileSync, readdirSync, statSync } from "fs";
 import { createRequire } from "module";
-import { join, dirname } from "path";
+import { join, dirname, delimiter } from "path";
 import { fileURLToPath } from "url";
 import { arch, homedir, hostname, platform, release } from "os";
 import { env } from "process";
@@ -122,20 +121,27 @@ export function detectRuntime(): RuntimeInfo {
   };
 }
 
-function toolVersion(cmd: string): string {
-  try {
-    const res = spawnSync(cmd, ["--version"], {
-      encoding: "utf8",
-      timeout: 3000,
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    if (res.error || res.status !== 0) return "missing";
-    const out = ((res.stdout || "") + (res.stderr || "")).trim();
-    return out.split(/\r?\n/)[0].slice(0, 40) || "ok";
-  } catch {
-    return "missing";
+/**
+ * Присутствие бинаря в PATH без запуска процесса (GC9TGK). Прежние четыре
+ * синхронных вызова `--version` блокировали старт на ~400 мс; потребителям
+ * отчёта нужен только признак present/missing (`toolPresence`, warning'и),
+ * а не точная версия. Версию при желании покажет `mma doctor` через `--version`
+ * по запросу — в путь старта она больше не входит.
+ */
+function probeToolPresence(cmd: string): string {
+  const extensions = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!dir) continue;
+    for (const ext of extensions) {
+      const candidate = join(dir, `${cmd}${ext}`);
+      try {
+        if (statSync(candidate).isFile()) return "present";
+      } catch {
+        // Нет такого файла в этом каталоге — продолжаем поиск.
+      }
+    }
   }
+  return "missing";
 }
 
 /**
@@ -229,7 +235,7 @@ export function collectEnvironment(opts: {
   const runtime = detectRuntime();
   const tools: Record<string, string> = {};
   if (opts.scanTools) {
-    for (const tool of TOOL_CHECKS) tools[tool] = toolVersion(tool);
+    for (const tool of TOOL_CHECKS) tools[tool] = probeToolPresence(tool);
   }
 
   const provider = opts.config
