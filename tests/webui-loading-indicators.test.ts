@@ -50,4 +50,12 @@ describe("loading indicators (INV-W8/W9)", () => {
     expect(mascot).not.toContain("reduced ? 0.9 : this.time");
     expect(mascot).toContain("const switching = state !== this.state && !reduced;");
   });
+
+  it("shows a single progress bar on the boot splash", () => {
+    const pose = readFileSync("src/modules/webui/assets/js/mascot-pose.ts", "utf8");
+    const html = readFileSync("src/modules/webui/assets/index.html", "utf8");
+    const boot = pose.slice(pose.indexOf("boot: {"), pose.indexOf("stop: {"));
+    expect(boot).not.toContain('type: "bar"');
+    expect(html.match(/class="bs-prog"/g)).toHaveLength(1);
+  });
 });

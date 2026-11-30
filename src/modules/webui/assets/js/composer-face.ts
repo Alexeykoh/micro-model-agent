@@ -1,7 +1,7 @@
 // Persistent face in the composer's selectors row: reflects agent state and
 // falls back to the idle (cursor-following) face between turns. Clicking the
-// mascot opens the MMART mini-game. Extracted from `app.ts` (file-size rule 6).
-import { openGame } from "./game.js";
+// mascot opens the games menu. Extracted from `app.ts` (file-size rule 6).
+import { openGamesMenu } from "./games/index.js";
 import { t } from "./i18n.js";
 import { createFace, setFaceState, type FaceState } from "./loader.js";
 
@@ -9,7 +9,7 @@ let face: HTMLElement | null = null;
 let token = 0;
 
 function openFromFace(): void {
-  openGame();
+  openGamesMenu();
 }
 
 /** Mounts the face placeholder, if the composer row exists. */
@@ -36,7 +36,7 @@ export function initComposerFace(): void {
 /** Localized action label for the mascot button (re-applied on locale switch). */
 export function applyComposerFaceI18n(): void {
   if (!face) return;
-  const label = t("web.game.tab");
+  const label = t("web.games.tab");
   face.title = label;
   face.setAttribute("aria-label", label);
 }
