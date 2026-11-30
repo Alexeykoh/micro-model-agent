@@ -91,6 +91,7 @@ export function loadAssets(): WebUiAssets {
     metallicaCover: read("metallica-cover.svg", ""),
     metallicaLogo: read("metallica-logo.svg", ""),
     cssThemes: read("themes.css", ""),
+    cssArchetypeThemes: read("archetype-themes.css", ""),
     js: read("app.js", "// missing"),
     themeJs: read("theme.js", "// missing"),
     setupJs: read("setup.js", "// missing"),
