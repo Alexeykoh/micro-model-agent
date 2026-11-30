@@ -38,7 +38,7 @@ Web:  /init ─> POST /api/command ─> web handler ───────┘    
                                       └─ SSE command / question ─> браузер
 ```
 
-1. **Волна 1 — ядро онбординга.** Новый `init-run.ts` принимает узкий срез: `agent` (публичный тип из `src/core/api`), `toolCtx`, `runAgent`, `baseDir`, `preflight?` (шов проверки провайдера) и `onNotice?` (sink статусных строк: CLI → `OutputChannel`, web → `Out`). CLI-адаптер сохраняет TTY-гейт, локализованные сообщения и `OutputChannel`; web-адаптер использует `Out` и `state.busy`.
+1. **Волна 1 — ядро онбординга.** Новый `init-run.ts` принимает узкий срез: `agent` (публичный тип из `src/core/api`), `toolCtx` и `baseDir`; `applyInitContext` возвращает функцию снятия, `runInitTurn` дополнительно принимает `runAgent`. Проверку провайдера и вывод статуса решают адаптеры: CLI — TTY-гейт, l10n и `OutputChannel`; web — `state.busy` и `Out`.
 2. **Волна 2 — веб.** Новый `src/modules/webui/chat/init-command.ts` (не раздувает `commands.ts`, лимит 300 строк), регистрация в handler-map, `HELP`, ключи `web.command.init` в обоих словарях i18n. Обработчик: проверяет готовность сессии и `state.busy`, берёт раннер, вызывает `runInitTurn`, ждёт завершения одного хода и снимает контекст в `finally`. `/api/command` остаётся fire-and-forget на уровне HTTP; обработчик сам дожидается хода и эмитит ошибки в `command`/`error`.
 3. **Подтверждение** запрашивается моделью через `question`/`approve`; отдельный UI предпросмотра не создаётся. Просмотр записанного файла доступен во вкладке Files и Changes.
 
