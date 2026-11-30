@@ -3867,8 +3867,9 @@ body.light .c-dim { --face-c: var(--panel); }
   color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums;
   min-width: 1.2em; text-align: right;
 }
-.game-close {
-  margin-left: 4px; width: 28px; height: 28px; padding: 0; flex: 0 0 auto;
+/* The close button belongs at the right edge, whatever stats precede it. */
+.game-top .game-close {
+  margin-left: auto; width: 28px; height: 28px; padding: 0; flex: 0 0 auto;
   display: inline-flex; align-items: center; justify-content: center;
   background: none; border: 1px solid transparent; border-radius: 4px;
   color: var(--dim-a); cursor: pointer;
