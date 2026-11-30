@@ -11,7 +11,7 @@ import type { CriticVerdict } from "../../src/modules/critic/types";
 import { CriticGate } from "../../src/core/agent/critic-gate";
 import { runFinalGates, type GatesInput } from "../../src/core/agent/loop-gates";
 import { createLoopState } from "../../src/core/agent/loop-state";
-import type { FinalAuditResult } from "../../src/core/agent/audit-gate";
+import type { AuditGateDeps, FinalAuditResult } from "../../src/core/agent/audit-gate";
 import type { AuditEffects } from "../../src/modules/execution/final-audit";
 
 const okVerdict: CriticVerdict = { status: "ok", summary: "fine", issues: [] };
@@ -186,7 +186,7 @@ describe("S17: параллельные critic и audit", () => {
     });
     const effects: AuditEffects = {
       target: "active",
-      updates: [{ id: 1, status: "done", note: "auto-closed" }],
+      updates: [{ id: 1, from: { status: "pending" }, status: "done", note: "auto-closed" }],
       skipRemaining: 0,
     };
     const prepare = vi.fn(async () => ({ result: auditPass, effects }));
@@ -266,5 +266,88 @@ describe("S17: параллельные critic и audit", () => {
     // В session.jsonl уходит фактическое work-время, а не «critic + аудит».
     const loggedDuration = (t.slog.logAudit as ReturnType<typeof vi.fn>).mock.calls[0]?.[2];
     expect(Math.abs(loggedDuration - work)).toBeLessThanOrEqual(5);
+    // gate_timing видит ту же семантику, что и audit.duration / лог (не «0 мс»).
+    expect(Math.abs((t.timings.audit ?? -1) - work)).toBeLessThanOrEqual(5);
+    expect((t.timings.audit ?? 0)).toBeGreaterThan(wait);
+  });
+
+  it("коммитит эффекты и без start(), когда критик выключен", async () => {
+    const t = harness();
+    const effects: AuditEffects = { target: null, updates: [] };
+    const prepare = vi.fn(async () => ({ result: auditPass, effects }));
+    const commit = vi.fn();
+    const auditGate = new AuditGate(async () => auditPass, { prepare, commit });
+    const criticGate = new CriticGate({
+      enabled: false,
+      maxCalls: 4,
+      maxRepairCycles: 1,
+      verify: vi.fn(),
+      buildPack: () => ({ task: "", changedFiles: [], commands: [], toolDigest: "" }),
+    });
+
+    const outcome = await runFinalGates(t.host, makeInput(t, criticGate, auditGate));
+
+    expect(outcome.kind).toBe("break");
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(effects);
+  });
+
+  it("после discard следующий аудит коммитит эффекты inline-вызова", async () => {
+    const t = harness();
+    const effects: AuditEffects = { target: null, updates: [] };
+    const prepare = vi.fn(async () => ({ result: auditPass, effects }));
+    const commit = vi.fn();
+    const auditGate = new AuditGate(async () => auditPass, { prepare, commit });
+    auditGate.start();
+    auditGate.discard();
+    const criticGate = new CriticGate({
+      enabled: false,
+      maxCalls: 4,
+      maxRepairCycles: 1,
+      verify: vi.fn(),
+      buildPack: () => ({ task: "", changedFiles: [], commands: [], toolDigest: "" }),
+    });
+
+    const outcome = await runFinalGates(t.host, makeInput(t, criticGate, auditGate));
+
+    expect(outcome.kind).toBe("break");
+    expect(prepare).toHaveBeenCalledTimes(1); // отменённый прогон в очередь не попал
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith(effects);
+  });
+
+  it("discard не даёт двум аудитам гонять тесты одновременно", async () => {
+    const t = harness();
+    let active = 0;
+    let maxActive = 0;
+    const prepare = vi.fn(async () => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await new Promise<void>((resolve) => setTimeout(resolve, 40));
+      active--;
+      return {
+        result: auditPass,
+        effects: { target: null, updates: [] } as AuditEffects,
+      };
+    });
+    const auditGate = new AuditGate(async () => auditPass, { prepare, commit: vi.fn() });
+    auditGate.start();
+    auditGate.discard();
+    auditGate.start();
+    await new Promise<void>((resolve) => setTimeout(resolve, 80));
+
+    const verdict = await auditGate.evaluate({
+      state: t.state,
+      iteration: 1,
+      maxIterations: 20,
+      logger: t.host.logger,
+      contextManager: t.host.contextManager,
+      slog: t.slog as AuditGateDeps["slog"],
+    } as AuditGateDeps);
+
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(maxActive).toBe(1);
+    expect(verdict?.action).toBe("pass");
   });
 });

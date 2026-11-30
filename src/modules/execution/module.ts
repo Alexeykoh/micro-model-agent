@@ -16,8 +16,7 @@ import { createPlanToolDefinitions } from "./plan-tool";
 import { parseEvidence, parseKinds, parseChecks } from "./plan-parse";
 import { createExecutionPluginState, type ExecutionPluginState } from "./plugin-state";
 import { EXECUTION_ERROR_SEARCH_MIN_INTERVAL_MS as ERROR_SEARCH_MIN_INTERVAL_MS } from "../../config/timeouts";
-import { applyFinalAuditEffects, computeFinalAudit, pendingStepsOf, runFinalAudit } from "./final-audit";
-import type { AuditEffects, FinalAuditResult, PreparedAudit } from "./final-audit";
+import { applyFinalAuditEffects, computeFinalAudit, pendingStepsOf, runFinalAudit, type AuditEffects, type FinalAuditResult, type PreparedAudit } from "./final-audit";
 import { maybeSearchError, type WebSearchRunner } from "./error-search";
 import {
   errorSearchHost,
@@ -217,9 +216,12 @@ export class ExecutionModule implements AgentModule {
   }
 
   /** S17: read-only подготовка и отложенное применение эффектов аудита. */
-  async prepareFinalAudit(): Promise<PreparedAudit> { return computeFinalAudit(finalAuditHost(this.hostView())); }
-  commitFinalAudit(effects: AuditEffects): void { applyFinalAuditEffects(finalAuditHost(this.hostView()), effects); }
-
+  async prepareFinalAudit(): Promise<PreparedAudit> {
+    return computeFinalAudit(finalAuditHost(this.hostView()));
+  }
+  commitFinalAudit(effects: AuditEffects): void {
+    applyFinalAuditEffects(finalAuditHost(this.hostView()), effects);
+  }
   /** Финальный аудит активного/завершённого плана (реализация — `final-audit.ts`). */
   async runFinalAudit(): Promise<FinalAuditResult | null> {
     return runFinalAudit(finalAuditHost(this.hostView()));
