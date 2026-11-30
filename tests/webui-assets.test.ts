@@ -145,6 +145,11 @@ describe("webui assets", () => {
     expect(a.css).toContain("allow-discrete");
   });
 
+  it("spaces the rows of an expanded step group", () => {
+    const a = loadAssets();
+    expect(a.css).toMatch(/\.group-detail\s*>\s*\*\s*\+\s*\*\s*\{[^}]*margin-top:\s*6px/);
+  });
+
   it("renders file actions as quiet filerow lines with viewer link and icon copy", () => {
     const a = loadAssets();
     const src = js(a);

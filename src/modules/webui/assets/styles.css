@@ -614,6 +614,9 @@ body.light .codeblock { border: 1px solid var(--border); }
 }
 .group-detail.hidden { display: none; opacity: 0; transform: translateY(-2px); }
 @starting-style { .group-detail:not(.hidden) { opacity: 0; transform: translateY(-2px); } }
+/* Expanded step list: give each folded call its own line. Margins on siblings
+   leave the display model (and the compact summary above, a sibling) intact. */
+.group-detail > * + * { margin-top: 6px; }
 .msgs .busy { color: var(--think); display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
 .busy .spin { display: inline-block; animation: spin 1s linear infinite; }
 .busy .busytime { color: var(--dim-a); }
