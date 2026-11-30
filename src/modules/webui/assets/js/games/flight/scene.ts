@@ -197,15 +197,8 @@ export function drawMascotAt(
   const left = Math.round(x - (COLS * u) / 2);
   const top = Math.round(y - (ROWS * u) / 2);
   const body =
-    mood === "error"
-      ? pal.red
-      : mood === "warning"
-        ? pal.yellow
-        : mood === "sad"
-          ? pal.dim
-          : phase === "over"
-            ? pal.red
-            : pal.green;
+    mood === "error" ? pal.red : mood === "warning" ? pal.yellow
+    : mood === "sad" ? pal.dim : phase === "over" ? pal.red : pal.green;
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const corner = (row === 0 || row === ROWS - 1) && (col === 0 || col === COLS - 1);
@@ -220,18 +213,13 @@ export function drawMascotAt(
   }
 
   const eyeY = top + 3 * u;
-  const eyeXs = [left + 2 * u, left + 6 * u];
-  if (mood === "ok") {
-    for (const ex of eyeXs) eyePixels(ctx, ex, eyeY, phase, pal.bg, u);
-  } else if (mood === "error") {
-    for (const ex of eyeXs) eyePixels(ctx, ex, eyeY, "over", pal.bg, u);
-  } else if (mood === "warning") {
-    for (const ex of eyeXs) {
+  for (const ex of [left + 2 * u, left + 6 * u]) {
+    if (mood === "ok") eyePixels(ctx, ex, eyeY, phase, pal.bg, u);
+    else if (mood === "error") eyePixels(ctx, ex, eyeY, "over", pal.bg, u);
+    else if (mood === "warning") {
       px(ctx, ex, eyeY, u * 2, u, pal.bg);
       px(ctx, ex, eyeY + u, u, u, pal.bg);
-    }
-  } else {
-    for (const ex of eyeXs) {
+    } else {
       px(ctx, ex, eyeY + u, u, u, pal.bg);
       px(ctx, ex + u, eyeY + 2 * u, u, u, pal.bg);
     }
