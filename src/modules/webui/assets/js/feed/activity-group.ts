@@ -35,7 +35,7 @@ const ICONS: Record<Kind, string> = {
 // Subagent rows keep their live MMART slot outside a folded group. Retract and
 // critic notices are user-facing blocks, not agent steps — both stay visible.
 // `.metaln.status` is transient: `clearStatusLines()` removes it before the
-// critic report arrives. Folding one leaves an empty "+" group behind.
+// critic report arrives. Folding one leaves an empty summary group behind.
 const ACTIVITY =
   ".think:not(.retract-block):not(.critic-block), .act, .filerow, .linkline, " +
   ".cmdout, .metaln:not(.status), .errline, .warnline, .detail";
@@ -111,9 +111,6 @@ export function buildGroupSummary(counts: Record<Kind, number>, durMs: number): 
   bar.setAttribute("aria-expanded", "false");
   bar.setAttribute("aria-label", t("web.group.label"));
 
-  const mark = el("span", "g");
-  mark.appendChild(icon("plus"));
-  bar.appendChild(mark);
   bar.appendChild(buildParts(counts));
   bar.appendChild(el("span", "meta", metaText(durMs)));
 
