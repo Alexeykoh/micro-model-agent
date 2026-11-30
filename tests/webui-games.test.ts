@@ -7,6 +7,7 @@ import {
   PAYOUT,
   REEL,
   START_BALANCE,
+  SYMBOLS,
   VISUAL_STRIP,
   applySpin,
   canSpin,
@@ -101,13 +102,24 @@ describe("mascot games picker", () => {
     expect(sound).toContain("new window.AudioContext");
     expect(sound).toContain("prefs.enabled");
     expect(sound).toContain("prefs.volume <= 0");
-    for (const cue of ["lever", "roll", "stop", "win", "lose"]) {
+    for (const cue of ["lever", "roll", "stop", "win", "lose", "refill"]) {
       expect(sound).toContain(`${cue}: [`);
     }
-    for (const cue of ["lever", "roll", "stop"]) {
+    for (const cue of ["lever", "roll", "stop", "refill"]) {
       expect(slot).toContain(`playSlotSound("${cue}")`);
     }
     expect(slot).toContain('playSlotSound(win > 0 ? "win" : "lose")');
+  });
+
+  it("offers a virtual chip top-up", () => {
+    const view = a.jsModules?.["js/games/slot/view.js"] ?? "";
+    const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
+    expect(view).toContain("slot-refill");
+    expect(view).toContain("onRefill");
+    expect(slot).toContain("onRefill: refill");
+    expect(slot).toContain("function refill()");
+    expect(slot).toContain("balance = START_BALANCE");
+    expect(a.css).toContain(".slot-refill");
   });
 
   it("starts with a full balance when storage is empty", () => {
@@ -140,13 +152,14 @@ describe("mascot games picker", () => {
       "web.slot.win",
       "web.slot.lose",
       "web.slot.no_credits",
+      "web.slot.refill",
+      "web.slot.refilled",
       "web.slot.close",
       "web.slot.sym.mmart",
-      "web.slot.sym.seven",
-      "web.slot.sym.bell",
+      "web.slot.sym.gear",
+      "web.slot.sym.star",
       "web.slot.sym.diamond",
-      "web.slot.sym.cherry",
-      "web.slot.sym.lemon",
+      "web.slot.sym.bulb",
     ]) {
       expect(typeof dicts.en[key], `${key} (en)`).toBe("string");
       expect(typeof dicts.ru[key], `${key} (ru)`).toBe("string");
@@ -155,20 +168,29 @@ describe("mascot games picker", () => {
 });
 
 describe("virtual slot rules", () => {
+  it("uses only the agreed MMA-themed symbols", () => {
+    const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
+    expect(SYMBOLS).toEqual(["mmart", "gear", "star", "diamond", "bulb"]);
+    for (const old of ["seven", "bell", "cherry", "lemon"]) {
+      expect(REEL).not.toContain(old);
+      expect(scene).not.toContain(`id === "${old}"`);
+    }
+  });
+
   it("pays only when all three reels match", () => {
-    expect(multiplier(["cherry", "cherry", "cherry"])).toBe(PAYOUT.cherry);
+    expect(multiplier(["bulb", "bulb", "bulb"])).toBe(PAYOUT.bulb);
     expect(multiplier(["mmart", "mmart", "mmart"])).toBe(PAYOUT.mmart);
-    expect(multiplier(["cherry", "cherry", "lemon"])).toBe(0);
-    expect(multiplier(["seven", "bell", "seven"])).toBe(0);
-    expect(multiplier(["cherry", "cherry"])).toBe(0);
+    expect(multiplier(["bulb", "bulb", "star"])).toBe(0);
+    expect(multiplier(["gear", "star", "gear"])).toBe(0);
+    expect(multiplier(["bulb", "bulb"])).toBe(0);
   });
 
   it("multiplies the win by the bet and clamps the bet", () => {
-    expect(payout(["bell", "bell", "bell"], 3)).toBe(PAYOUT.bell * 3);
+    expect(payout(["gear", "gear", "gear"], 3)).toBe(PAYOUT.gear * 3);
     expect(clampBet(99)).toBe(MAX_BET);
     expect(clampBet(-4)).toBe(MIN_BET);
     expect(clampBet(2.8)).toBe(2);
-    expect(payout(["bell", "bell", "bell"], 99)).toBe(PAYOUT.bell * MAX_BET);
+    expect(payout(["gear", "gear", "gear"], 99)).toBe(PAYOUT.gear * MAX_BET);
   });
 
   it("never overdraws the balance", () => {
@@ -178,7 +200,7 @@ describe("virtual slot rules", () => {
       balance: START_BALANCE - 2 + PAYOUT.mmart * 2,
       win: PAYOUT.mmart * 2,
     });
-    expect(applySpin(10, 1, ["lemon", "cherry", "bell"])).toEqual({ balance: 9, win: 0 });
+    expect(applySpin(10, 1, ["star", "bulb", "gear"])).toEqual({ balance: 9, win: 0 });
   });
 
   it("wraps the visual strip so a reel can roll many symbols", () => {
@@ -187,14 +209,14 @@ describe("virtual slot rules", () => {
     expect(stripAt(VISUAL_STRIP.length)).toBe(REEL[0]);
     for (let i = 0; i < 3; i++) {
       expect(stripAt(visualTarget(i, "mmart"))).toBe("mmart");
-      expect(stripAt(visualTarget(i, "cherry"))).toBe("cherry");
+      expect(stripAt(visualTarget(i, "bulb"))).toBe("bulb");
     }
   });
 
   it("spins deterministically from an injected RNG and keeps every symbol reachable", () => {
     expect(spinReels(() => 0)).toEqual([REEL[0], REEL[0], REEL[0]]);
     expect(spinReels(() => 0.999999)).toEqual([REEL[REEL.length - 1], REEL[REEL.length - 1], REEL[REEL.length - 1]]);
-    for (const symbol of ["mmart", "seven", "bell", "diamond", "cherry", "lemon"]) {
+    for (const symbol of ["mmart", "gear", "star", "diamond", "bulb"]) {
       expect(REEL).toContain(symbol);
     }
   });

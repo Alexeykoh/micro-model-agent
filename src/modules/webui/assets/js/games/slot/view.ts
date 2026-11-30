@@ -16,12 +16,14 @@ export interface SlotView {
   less: HTMLButtonElement;
   more: HTMLButtonElement;
   spin: HTMLButtonElement;
+  refill: HTMLButtonElement;
 }
 
 export interface SlotHandlers {
   onClose: () => void;
   onSpin: () => void;
   onBet: (delta: number) => void;
+  onRefill: () => void;
 }
 
 export function buildView(handlers: SlotHandlers): SlotView {
@@ -89,11 +91,15 @@ export function buildView(handlers: SlotHandlers): SlotView {
   more.textContent = "+";
   more.setAttribute("aria-label", t("web.slot.bet_more"));
   more.addEventListener("click", () => handlers.onBet(1));
+  const refill = el("button", "slot-refill") as HTMLButtonElement;
+  refill.type = "button";
+  refill.textContent = t("web.slot.refill");
+  refill.addEventListener("click", handlers.onRefill);
   const spin = el("button", "slot-spin") as HTMLButtonElement;
   spin.type = "button";
   spin.textContent = t("web.slot.spin");
   spin.addEventListener("click", handlers.onSpin);
-  controls.append(less, betWrap, more, spin);
+  controls.append(less, betWrap, more, spin, refill);
 
   box.append(top, stage, status, paytable, controls);
   root.appendChild(box);
@@ -101,7 +107,7 @@ export function buildView(handlers: SlotHandlers): SlotView {
     if (e.target === root) handlers.onClose();
   });
   document.body.appendChild(root);
-  return { root, stage, canvas, lever, balance, bet, status, less, more, spin };
+  return { root, stage, canvas, lever, balance, bet, status, less, more, spin, refill };
 }
 
 export function paintSlot(view: SlotView, balance: number, bet: number): void {
@@ -127,6 +133,7 @@ export function applySlotI18n(view: SlotView): void {
   view.less.setAttribute("aria-label", t("web.slot.bet_less"));
   view.more.setAttribute("aria-label", t("web.slot.bet_more"));
   view.spin.textContent = t("web.slot.spin");
+  view.refill.textContent = t("web.slot.refill");
   view.canvas.setAttribute("aria-label", t("web.slot.title"));
   for (const id of SYMBOLS) {
     const name = view.root.querySelector<HTMLElement>(`.pay-${id} + .slot-pay-name`);

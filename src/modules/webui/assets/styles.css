@@ -3960,7 +3960,13 @@ body.light .c-dim { --face-c: var(--panel); }
   background: var(--accent); color: var(--bg); border: none; border-radius: 5px; cursor: pointer;
 }
 .slot-spin:hover { filter: brightness(1.1); }
-.slot-spin:focus-visible, .slot-step:focus-visible, .slot-lever:focus-visible, .game-card:focus-visible {
+.slot-refill {
+  padding: 7px 10px; font: inherit; font-size: 11px; color: var(--dim-a);
+  background: none; border: 1px solid var(--border-2); border-radius: 5px; cursor: pointer;
+}
+.slot-refill:hover { color: var(--fg); background: var(--hover-bg); }
+.slot-spin:focus-visible, .slot-step:focus-visible, .slot-lever:focus-visible,
+.slot-refill:focus-visible, .game-card:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {

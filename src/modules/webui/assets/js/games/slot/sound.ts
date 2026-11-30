@@ -6,7 +6,7 @@ import { settings } from "../../store.js";
 
 type Tone = readonly [freq: number, delay: number, duration: number, type: OscillatorType];
 
-const PATTERNS: Record<"lever" | "roll" | "stop" | "win" | "lose", readonly Tone[]> = {
+const PATTERNS: Record<"lever" | "roll" | "stop" | "win" | "lose" | "refill", readonly Tone[]> = {
   lever: [
     [190, 0, 0.06, "square"],
     [130, 0.07, 0.08, "square"],
@@ -30,6 +30,11 @@ const PATTERNS: Record<"lever" | "roll" | "stop" | "win" | "lose", readonly Tone
   lose: [
     [210, 0, 0.08, "sine"],
     [150, 0.08, 0.12, "sine"],
+  ],
+  refill: [
+    [660, 0, 0.07, "triangle"],
+    [880, 0.08, 0.07, "triangle"],
+    [990, 0.16, 0.12, "triangle"],
   ],
 };
 
