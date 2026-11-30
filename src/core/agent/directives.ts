@@ -24,7 +24,8 @@ export type DirectiveId =
   | "consecutive_failures"
   | "narration"
   | "truncated"
-  | "stalled";
+  | "stalled"
+  | "soft_budget";
 
 /**
  * Минимальный контракт приёмника директивы. Опциональные методы — потому, что
