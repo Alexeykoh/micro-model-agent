@@ -53,6 +53,8 @@ describe("mascot games picker", () => {
     expect(menu).toContain("closeGamesMenu()");
     expect(menu).toContain("game-card");
     expect(a.css).toContain(".games-grid {");
+    expect(a.css).toContain(".game-top .game-close");
+    expect(a.css).toContain("margin-left: auto");
     expect(a.css).toContain(".game-card:hover");
     expect(a.css).toContain("min-height: 92px");
     expect(a.css).toContain("min-height: 3em");
