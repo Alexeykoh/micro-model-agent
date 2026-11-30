@@ -3,25 +3,24 @@
 // Classic three-reel, one-payline layout (Wikipedia: "Slot machine"): rare
 // symbols pay more, repeated symbols on the strip make common ones frequent.
 
-export type SymbolId = "mmart" | "seven" | "bell" | "diamond" | "cherry" | "lemon";
+export type SymbolId = "mmart" | "gear" | "star" | "diamond" | "bulb";
 
-export const SYMBOLS: readonly SymbolId[] = ["mmart", "seven", "bell", "diamond", "cherry", "lemon"];
+export const SYMBOLS: readonly SymbolId[] = ["mmart", "gear", "star", "diamond", "bulb"];
 
 /** Multiplier applied to the bet when all three reels show the same symbol. */
 export const PAYOUT: Record<SymbolId, number> = {
   mmart: 20,
-  seven: 10,
-  bell: 6,
+  gear: 10,
+  star: 6,
   diamond: 4,
-  cherry: 3,
-  lemon: 2,
+  bulb: 2,
 };
 
 /** One physical reel strip; repeated entries are the symbol weights. */
 export const REEL: readonly SymbolId[] = [
-  "cherry", "lemon", "bell", "cherry", "diamond", "lemon",
-  "seven", "cherry", "lemon", "bell", "cherry", "diamond",
-  "lemon", "mmart", "cherry", "lemon",
+  "bulb", "diamond", "gear", "bulb", "star", "diamond",
+  "gear", "bulb", "mmart", "diamond", "bulb", "star",
+  "gear", "bulb", "diamond", "star",
 ];
 
 /** Visual strip: three physical revolutions, so a spin can really roll. */

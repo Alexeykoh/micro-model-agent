@@ -25,7 +25,7 @@ let phase: Phase = "idle";
 let open = false;
 let balance = 100;
 let bet = 1;
-let reels: [SymbolId, SymbolId, SymbolId] = ["cherry", "lemon", "diamond"];
+let reels: [SymbolId, SymbolId, SymbolId] = ["bulb", "diamond", "gear"];
 let win = 0;
 let spinStart = 0;
 let pullStart = 0;
@@ -124,6 +124,16 @@ function spin(): void {
   }, PULL_MS);
 }
 
+/** Virtual top-up: no real money, no payment — just a fresh stack of chips. */
+function refill(): void {
+  if (phase !== "idle" || !view) return;
+  balance = START_BALANCE;
+  saveBalance(balance);
+  paintSlot(view, balance, bet);
+  view.status.textContent = t("web.slot.refilled");
+  playSlotSound("refill");
+}
+
 function finish(): void {
   if (!open || !view) return;
   phase = "result";
@@ -195,6 +205,7 @@ export function openSlot(): void {
     view = buildView({
       onClose: closeSlot,
       onSpin: spin,
+      onRefill: refill,
       onBet: (delta) => {
         if (phase !== "idle" || !view) return;
         bet = clampBet(bet + delta);

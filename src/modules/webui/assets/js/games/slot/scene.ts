@@ -55,16 +55,26 @@ function symbol(ctx: CanvasRenderingContext2D, id: SymbolId, cx: number, cy: num
     box(4, 7, p.bg, 4, 1);
     return;
   }
-  if (id === "seven") {
-    for (let i = 0; i < 5; i++) box(i + 2, 2, p.yellow, 1, 1);
-    for (let i = 0; i < 4; i++) box(6 - i, 3 + i, p.yellow, 1, 1);
-    box(3, 7, p.yellow, 4, 1);
+  if (id === "gear") {
+    box(4, 1, p.fg, 4, 1);
+    box(1, 4, p.fg, 1, 4);
+    box(10, 4, p.fg, 1, 4);
+    box(4, 10, p.fg, 4, 1);
+    box(3, 3, p.accent, 6, 6);
+    box(2, 5, p.accent, 1, 3);
+    box(9, 5, p.accent, 1, 3);
+    box(5, 5, p.bg, 2, 2);
     return;
   }
-  if (id === "bell") {
-    for (let row = 0; row < 5; row++) box(4 - row, 2 + row, p.fg, 1 + row * 2, 1);
-    box(2, 7, p.yellow, 8, 1);
-    box(5, 8, p.yellow, 2, 1);
+  if (id === "star") {
+    box(5, 1, p.yellow, 2, 2);
+    box(4, 3, p.yellow, 4, 2);
+    box(1, 4, p.yellow, 10, 2);
+    box(2, 6, p.yellow, 8, 2);
+    box(3, 5, p.yellow, 1, 2);
+    box(8, 5, p.yellow, 1, 2);
+    box(4, 8, p.yellow, 4, 1);
+    box(5, 9, p.yellow, 2, 2);
     return;
   }
   if (id === "diamond") {
@@ -72,18 +82,15 @@ function symbol(ctx: CanvasRenderingContext2D, id: SymbolId, cx: number, cy: num
     for (let row = 0; row < 4; row++) box(1 + row, 5 + row, p.accent, 7 - row * 2, 1);
     return;
   }
-  if (id === "cherry") {
-    box(1, 6, p.red, 3, 3);
-    box(6, 6, p.red, 3, 3);
-    box(4, 2, p.green, 1, 4);
-    box(5, 3, p.green, 3, 1);
-    return;
-  }
-  box(2, 3, p.green, 8, 4);
-  box(1, 4, p.yellow, 1, 2);
-  box(10, 4, p.yellow, 1, 2);
-  box(4, 5, p.bg, 1, 1);
-  box(7, 5, p.bg, 1, 1);
+  // Light bulb: glass dome and a metal screw base.
+  box(4, 1, p.yellow, 4, 1);
+  box(3, 2, p.yellow, 6, 2);
+  box(2, 4, p.yellow, 8, 3);
+  box(3, 7, p.yellow, 6, 1);
+  box(5, 3, p.bg, 2, 2);
+  box(4, 8, p.fg, 4, 1);
+  box(4, 9, p.fg, 4, 1);
+  box(5, 10, p.fg, 2, 1);
 }
 
 function reel(ctx: CanvasRenderingContext2D, x: number, state: SlotSceneState, i: number, p: Palette): void {
@@ -176,8 +183,10 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SlotSceneState):
   }
   lever(ctx, p, state.pull);
   mascot(ctx, p, state);
-  px(ctx, 22, 88, W - 44, 2, state.win ? p.yellow : p.accent);
-  px(ctx, 22, 90, W - 44, 1, p.bg);
+  // No stripe across the reels: the centred symbol is the result, and a line
+  // through it only hid the art. Tiny edge ticks keep the row position readable.
+  px(ctx, 18, 89, 4, 2, p.accent);
+  px(ctx, W - 22, 89, 4, 2, p.accent);
   if (state.win) {
     for (let i = 0; i < WIN_X.length; i++) {
       const x = (WIN_X[i] as number) - 3;
