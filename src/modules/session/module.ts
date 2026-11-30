@@ -17,16 +17,17 @@ export class SessionModule implements AgentModule {
   getSystemPromptBlock(): PromptBlock | null {
     const meta = this.manager.getActiveMeta();
     if (!meta) return null;
-    // Стабильно на сессию: id/имя/модель/окно между ходами не меняются,
-    // так что системный промпт не мутирует (KV-кеш). Живое (счётчик сообщений)
-    // отдаётся через тул session_info.
+    // Стабильно на сессию: id/модель/окно между ходами не меняются. Имя НЕ
+    // включаем намеренно: авто-заголовок переименовывает сессию посреди хода,
+    // и изменение системного сегмента рвёт общий префикс (KV-кеш). Живые поля
+    // (имя, счётчик сообщений) отдаёт тул session_info.
     return {
       content:
-        `[Session: "${meta.name}" (${meta.id}) | model: ${meta.model} | ` +
+        `[Session: ${meta.id} | model: ${meta.model} | ` +
         `context: ${meta.contextWindow} tokens]`,
       priority: "low",
       essential: false,
-      estimatedTokens: 30,
+      estimatedTokens: 20,
     };
   }
 
