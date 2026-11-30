@@ -188,6 +188,7 @@ export function drawMascotAt(
   y: number,
   phase: Phase,
   scale = 1,
+  shade = true,
 ): void {
   const u = UNIT * scale;
   const left = Math.round(x - (COLS * u) / 2);
@@ -200,9 +201,11 @@ export function drawMascotAt(
       px(ctx, left + col * u, top + row * u, u, u, body);
     }
   }
-  // Pixel shading: a darker bottom band and a highlight on the top edge.
-  px(ctx, left + u, top + (ROWS - 1) * u, (COLS - 2) * u, u, pal.bg, 0.18);
-  px(ctx, left + u, top, (COLS - 2) * u, u, pal.fg, 0.16);
+  // Pixel shading is optional: other games may want the plain blocky face.
+  if (shade) {
+    px(ctx, left + u, top + (ROWS - 1) * u, (COLS - 2) * u, u, pal.bg, 0.18);
+    px(ctx, left + u, top, (COLS - 2) * u, u, pal.fg, 0.16);
+  }
 
   const eyeY = top + 3 * u;
   eyePixels(ctx, left + 2 * u, eyeY, phase, pal.bg, u);

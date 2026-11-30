@@ -64,7 +64,10 @@ describe("mascot games picker", () => {
     expect(view).not.toContain("slot-mascot-canvas");
     expect(flightScene).toContain("export function drawMascotAt");
     expect(scene).toContain("drawMascotAt(");
-    expect(scene).toContain("mascotJump");
+    expect(scene).toContain("drawMascotAt(ctx, p, x, y, state.mascotPhase, 1.3, false)");
+    expect(scene).not.toContain("armY");
+    expect(scene).toContain("KNOB_TOP - 26");
+    expect(scene).toContain("knobY(state.pull) - 26");
     expect(scene).toContain("LEVER_X");
     expect(slot).toContain("pullStart = Date.now()");
     expect(slot).toContain('phase = "pull"');
@@ -89,6 +92,22 @@ describe("mascot games picker", () => {
     expect(slot).toContain("(1 - u) * (1 - u)");
     expect(slot).toContain("STOP_MS");
     expect(slot).toContain("Math.exp(-since / 90)");
+  });
+
+  it("plays slot sounds for the lever, the roll, each stop and the result", () => {
+    const slot = a.jsModules?.["js/games/slot/index.js"] ?? "";
+    const sound = a.jsModules?.["js/games/slot/sound.js"] ?? "";
+    expect(sound).toContain("resolveSoundPrefs");
+    expect(sound).toContain("new window.AudioContext");
+    expect(sound).toContain("prefs.enabled");
+    expect(sound).toContain("prefs.volume <= 0");
+    for (const cue of ["lever", "roll", "stop", "win", "lose"]) {
+      expect(sound).toContain(`${cue}: [`);
+    }
+    for (const cue of ["lever", "roll", "stop"]) {
+      expect(slot).toContain(`playSlotSound("${cue}")`);
+    }
+    expect(slot).toContain('playSlotSound(win > 0 ? "win" : "lose")');
   });
 
   it("starts with a full balance when storage is empty", () => {
