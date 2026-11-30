@@ -15,17 +15,30 @@ export interface PluginCapabilitiesInput {
   pluginManager: PluginManager;
   /** Виден ли модели тулы плагинов (набор не сужен дочерним allowlist'ом). */
   pluginsVisible: boolean;
+  /**
+   * Имена тулов, реально попавших в callable-схему этого запроса. Блок не должен
+   * советовать плагин-тул, который в LOCKED CATALOG помечен как locked.
+   * Непереданное значение = legacy-режим (показывать все capability).
+   */
+  callableTools?: ReadonlySet<string>;
 }
 
 /**
  * Список доступных capabilities: `плагин → тулы`. Плагины без тулов не
  * упоминаются — пользователя интересуют именно capabilities, а не хуки.
  */
-export function formatCapabilities(pluginManager: PluginManager): string {
+export function formatCapabilities(
+  pluginManager: PluginManager,
+  callableTools?: ReadonlySet<string>,
+): string {
   const lines: string[] = [];
   for (const record of pluginManager.getRecords()) {
-    if (!record.enabled || record.provides.tools.length === 0) continue;
-    lines.push(`  ${record.name}: ${record.provides.tools.join(", ")}`);
+    if (!record.enabled) continue;
+    const tools = callableTools
+      ? record.provides.tools.filter((name) => callableTools.has(name))
+      : record.provides.tools;
+    if (tools.length === 0) continue;
+    lines.push(`  ${record.name}: ${tools.join(", ")}`);
   }
   return lines.join("\n");
 }
@@ -33,7 +46,7 @@ export function formatCapabilities(pluginManager: PluginManager): string {
 /** Блок для системного промпта или null, когда показывать нечего. */
 export function pluginCapabilitiesBlock(input: PluginCapabilitiesInput): PromptBlock | null {
   if (!input.pluginsVisible) return null;
-  const capabilities = formatCapabilities(input.pluginManager);
+  const capabilities = formatCapabilities(input.pluginManager, input.callableTools);
   const content = [
     "[PLUGIN CAPABILITIES]",
     capabilities
