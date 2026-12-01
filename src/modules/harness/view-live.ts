@@ -1,167 +1,166 @@
-// Источник `live`: эффективный harness из живых зависимостей (H18.2).
+// Источник `live`: `HarnessView` из текущей сборки (H18.2, спека
+// docs/specs/2026-12-01-harness-inspect-design.md §3.1/§4.4).
 //
-// Ядро не импортируем: блоки строит существующий assembler
-// (`assembleDynamicPromptBlocks`), бюджетирует существующий `PromptBuilder`,
-// а сюда оба приходят инъекцией. Поэтому сборка тестируется без сервера,
-// bootstrap и глобального состояния. Модуль ничего не пишет и не ходит в сеть.
+// Ядро не импортируем: `agent.getSystemPromptInfo()`, `ToolExecutor.getToolDefinitions`,
+// `skillsModule.getAvailable()`, `memoryStore` и `config` приходят инъекцией —
+// сборка тестируется без bootstrap, сервера и глобального состояния. Модуль
+// ничего не пишет и не ходит в сеть.
+import { SNAPSHOT_LIMITS } from "../../llm/request-snapshot";
 import {
+  normalizeBlocks,
   normalizeConfig,
-  normalizeMissing,
+  normalizeMemory,
   normalizeSkills,
   normalizeText,
   normalizeTools,
+  normalizeWarnings,
   sha256Short,
 } from "./view";
-import type {
-  HarnessBlockView,
-  HarnessConfigInput,
-  HarnessMissingSection,
-  HarnessSkillView,
-  HarnessToolView,
-  HarnessView,
-} from "./view";
+import type { HarnessConfigInput } from "./view";
+import {
+  HARNESS_SCHEMA,
+  type HarnessBlock,
+  type HarnessParams,
+  type HarnessTool,
+  type HarnessView,
+  type HarnessWarning,
+} from "./types";
 
-/** Блок на входе — структурно совместим с `PromptBlock` ядра. */
-export interface HarnessPromptBlockInput {
-  content: string;
-  source?: string;
-  label?: string;
-  priority: "critical" | "high" | "normal" | "low";
-  essential: boolean;
-  estimatedTokens: number;
-  tail?: boolean;
-  degraded?: { reason: string };
+/** Система из `getSystemPromptInfo()` — тот же шов, что `/sysprompt`. */
+export interface LiveSystemInfo {
+  text: string;
+  /** `getSystemPromptInfo().tokenCount` (та же линейка, что бюджет). */
+  tokenCount: number;
+  /** `getSystemPromptInfo().budget`. */
+  budget: number;
+  blocks: ReadonlyArray<HarnessBlock>;
 }
 
-/** Поблочная разбивка после бюджетирования — структурно совместима с `BlockBuildInfo`. */
-export interface HarnessPromptBlockInfo {
-  source?: string;
-  label: string;
-  priority: string;
-  tokens: number;
-  included: boolean;
-  reason?: string;
-}
-
-/** Итог сборки — структурно совместим с `BuildResult` ядра. */
-export interface HarnessPromptBuild {
-  prompt: string;
-  blocks: HarnessPromptBlockInfo[];
-}
-
-/** Бюджетирование блоков; в CLI — обёртка над `PromptBuilder`. */
-export type HarnessPromptBuilder = (
-  blocks: readonly HarnessPromptBlockInput[],
-) => HarnessPromptBuild;
-
-/** Скилл глазами live-источника — структурно совместим с `SkillMeta`. */
-export interface LiveSkillInput {
-  name: string;
-  description?: string;
-  keywords?: readonly string[];
-  /** Тело скилла; нужно только для `size`, в представление не попадает. */
-  content?: string;
-}
-
-/** Тул глазами live-источника: схема как уходит в запрос. */
+/** Тул из `ToolExecutor.getToolDefinitions(activeTags)` (структурное подмножество). */
 export interface LiveToolInput {
   name: string;
   description?: string;
-  /** JSON-схема параметров; undefined — схема неизвестна. */
+  /** JSON-схема параметров, как она уходит на провод. */
   parameters?: unknown;
+}
+
+/** Скилл из `skillsModule.getAvailable()` (нужно только имя). */
+export interface LiveSkillInput {
+  name: string;
+}
+
+/** Память: преференсы и размеры append-only файлов. */
+export interface LiveMemoryInput {
+  preferences: Readonly<Record<string, string>>;
+  files: ReadonlyArray<{ name: string; bytes: number }>;
 }
 
 /** Всё, что live-сборке нужно снаружи (никаких скрытых глобалов). */
 export interface LiveHarnessDeps {
-  /** Блоки от существующего assembler'а, в порядке сборки. */
-  blocks: readonly HarnessPromptBlockInput[];
-  /** Бюджетирование блоков существующим `PromptBuilder`. */
-  buildPrompt: HarnessPromptBuilder;
-  /** undefined — источник не дал скиллов (секция missing); [] — скиллов нет. */
-  skills?: readonly LiveSkillInput[];
-  /** undefined — источник не дал память; null/"" — памяти нет. */
-  memoryTail?: string | null;
-  config?: HarnessConfigInput;
-  /** undefined — набор тулов неизвестен; [] — тулов нет. */
+  /** Момент сборки: live-источник не имеет собственного `ts` в логе. */
+  ts: string;
+  provider?: string;
+  system: LiveSystemInfo;
   tools?: readonly LiveToolInput[];
+  skills?: readonly LiveSkillInput[];
+  memory?: LiveMemoryInput;
+  params?: HarnessParams;
+  config?: HarnessConfigInput;
+  /** Дополнительные предупреждения вызывающего (например, деградация модуля). */
+  warnings?: readonly HarnessWarning[];
+}
+
+/** Тот же клип, что `SNAPSHOT_LIMITS.toolDescription` в снимке запроса. */
+function clipDescription(text: string): { description: string; clipped: boolean } {
+  const cap = SNAPSHOT_LIMITS.toolDescription;
+  if (text.length <= cap) return { description: text, clipped: false };
+  return {
+    description: `${text.slice(0, cap)}… [truncated from ${text.length} chars]`,
+    clipped: true,
+  };
 }
 
 /** Коррелятор JSON-схемы; битая схема реестра не роняет диагностику. */
-function paramsOf(parameters: unknown): { sha: string | null; chars: number } {
-  if (parameters === undefined) return { sha: null, chars: 0 };
+function paramsOf(parameters: unknown): { sha?: string; chars?: number } {
+  if (parameters === undefined) return {};
   try {
     const json = JSON.stringify(parameters);
-    if (typeof json !== "string") return { sha: null, chars: 0 };
+    if (typeof json !== "string") return {};
     return { sha: sha256Short(json), chars: json.length };
   } catch {
     // Циклическая/BigInt-схема — дефект тула, но показ harness'а важнее:
-    // помечаем схему неизвестной, а не валим весь diff.
-    return { sha: null, chars: 0 };
+    // помечаем схему неизвестной, а не валим весь view.
+    return {};
   }
 }
 
-function toolView(tool: LiveToolInput): HarnessToolView {
+function toolView(tool: LiveToolInput): HarnessTool {
   const params = paramsOf(tool.parameters);
+  const description = tool.description === undefined ? undefined : clipDescription(tool.description);
   return {
     name: tool.name,
-    description: tool.description ?? "",
-    descriptionClipped: false,
-    paramsSha256: params.sha,
-    paramsChars: params.chars,
-  };
-}
-
-function skillView(skill: LiveSkillInput): HarnessSkillView {
-  return {
-    name: skill.name,
-    description: skill.description ?? "",
-    keywords: [...(skill.keywords ?? [])],
-    size: (skill.content ?? "").length,
-  };
-}
-
-function blockView(block: HarnessPromptBlockInfo): HarnessBlockView {
-  return {
-    source: block.source ?? null,
-    label: block.label,
-    priority: block.priority,
-    tokens: block.tokens,
-    included: block.included,
-    reason: block.reason ?? null,
+    ...(description !== undefined ? { description: description.description } : {}),
+    ...(description?.clipped === true ? { descriptionClipped: true } : {}),
+    ...(params.sha !== undefined ? { parametersSha256: params.sha } : {}),
+    ...(params.chars !== undefined ? { parametersChars: params.chars } : {}),
   };
 }
 
 /**
  * Собрать живое представление эффективного harness'а.
  *
- * `truncated` здесь означает «эффективный harness неполон»: бюджет выбросил
- * хотя бы один блок (у снимка то же поле означает усечение по капу).
+ * `coverage` честная: не переданная зависимость — `none` и отсутствующая
+ * секция, а не выдуманный пустой объект.
  */
-export function buildLiveHarnessView(deps: LiveHarnessDeps): HarnessView {
-  const build = deps.buildPrompt(deps.blocks);
-  const systemText = normalizeText(build.prompt);
-  const missing: HarnessMissingSection[] = [];
-  if (deps.tools === undefined) missing.push("tools");
-  if (deps.skills === undefined) missing.push("skills");
-  if (deps.memoryTail === undefined) missing.push("memory");
-  if (deps.config === undefined) missing.push("config");
-
-  const memoryTail = deps.memoryTail === undefined ? "" : normalizeText(deps.memoryTail ?? "");
+export function buildHarnessViewLive(deps: LiveHarnessDeps): HarnessView {
+  const systemText = normalizeText(deps.system.text);
+  const config = deps.config === undefined ? undefined : normalizeConfig(deps.config);
+  const provider = deps.provider ?? config?.provider;
+  const skillNames =
+    deps.skills === undefined
+      ? undefined
+      : [...new Set(deps.skills.map((skill) => skill.name))];
+  const skills =
+    skillNames === undefined
+      ? undefined
+      : normalizeSkills({ available: skillNames.length, names: skillNames });
+  const memory =
+    deps.memory === undefined
+      ? undefined
+      : normalizeMemory({
+          preferences: Object.keys(deps.memory.preferences).length,
+          files: deps.memory.files.map((file) => ({ name: file.name, bytes: file.bytes })),
+        });
 
   return {
-    source: "live",
+    schema: HARNESS_SCHEMA,
+    source: {
+      kind: "live",
+      ts: deps.ts,
+      ...(provider !== undefined ? { provider } : {}),
+    },
+    coverage: {
+      system: "full",
+      blocks: "full",
+      tools: deps.tools === undefined ? "none" : "full",
+      skills: skills === undefined ? "none" : "full",
+      memory: memory === undefined ? "none" : "full",
+      config: config === undefined ? "none" : "full",
+    },
     system: {
       sha256: sha256Short(systemText),
       chars: systemText.length,
-      clipped: false,
       text: systemText,
+      clipped: false,
+      tokens: deps.system.tokenCount,
+      budget: deps.system.budget,
+      blocks: normalizeBlocks(deps.system.blocks),
     },
     tools: normalizeTools((deps.tools ?? []).map(toolView)),
-    blocks: build.blocks.map(blockView),
-    skills: normalizeSkills((deps.skills ?? []).map(skillView)),
-    memory: memoryTail.length > 0 ? { tail: memoryTail, chars: memoryTail.length } : null,
-    config: deps.config === undefined ? null : normalizeConfig(deps.config),
-    truncated: build.blocks.some((block) => !block.included),
-    missing: normalizeMissing(missing),
+    ...(deps.params !== undefined ? { params: deps.params } : {}),
+    ...(skills !== undefined ? { skills } : {}),
+    ...(memory !== undefined ? { memory } : {}),
+    ...(config !== undefined ? { config } : {}),
+    warnings: normalizeWarnings(deps.warnings ?? []),
   };
 }
