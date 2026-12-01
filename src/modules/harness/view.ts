@@ -1,122 +1,22 @@
-// HarnessView — единая нормализованная форма эффективного harness'а (H18.2).
+// Нормализация `HarnessView` (H18.2): детерминированный порядок и стабильные
+// ключи. Без I/O, сети и импортов ядра.
 //
-// Один тип для двух источников:
-// - `session` — первый `llm_request` из `session.jsonl` (что реально ушло в сеть);
-// - `live` — сборка из живых зависимостей (assembler, скиллы, память, конфиг).
-//
-// Здесь только типы и чистая нормализация: без I/O, сети и глобального
-// состояния. Задача нормализации — детерминированный порядок и стабильные
-// ключи, чтобы show/diff и validate не дублировали логику, а побайтовый вывод
-// на одной фикстуре совпадал между запусками и платформами.
+// CRLF → LF во всех текстах, дедуп/сортировка наборов тулов, скиллов, файлов
+// памяти и предупреждений. Каноническая сериализация сортирует ключи объектов,
+// поэтому побайтовый вывод на одной фикстуре не зависит от порядка вставки.
 import { systemHash } from "../../llm/request-snapshot";
+import type {
+  HarnessBlock,
+  HarnessConfig,
+  HarnessMemory,
+  HarnessSkills,
+  HarnessTool,
+  HarnessView,
+  HarnessWarning,
+} from "./types";
 
-/** Источник представления. */
-export type HarnessViewSource = "session" | "live";
-
-/** Секции, которых у источника нет (а не «пустые»). */
-export type HarnessMissingSection =
-  | "system"
-  | "tools"
-  | "blocks"
-  | "skills"
-  | "memory"
-  | "config";
-
-/** Эффективный системный промпт: текст и его корреляторы. */
-export interface HarnessSystemView {
-  /** SHA-256, первые 16 hex (как `LlmRequestSnapshot.systemSha256`). */
-  sha256: string;
-  /** Длина полного system до обрезки снимком; у live — длина собранного. */
-  chars: number;
-  /** Снимок обрезал system по капу (live никогда не обрезает). */
-  clipped: boolean;
-  /** Текст system (у session — уже обрезанный снимком, если `clipped`). */
-  text: string;
-}
-
-/** Тул в схеме запроса: имя, описание и коррелятор параметров. */
-export interface HarnessToolView {
-  name: string;
-  description: string;
-  /** Описание обрезано капом снимка. */
-  descriptionClipped: boolean;
-  /** SHA-256 `JSON.stringify(parameters)`, 16 hex; null — схема неизвестна. */
-  paramsSha256: string | null;
-  /** Длина JSON-схемы параметров; 0 — неизвестна. */
-  paramsChars: number;
-}
-
-/** Блок системного промпта: кто, сколько токенов, вошёл ли в бюджет. */
-export interface HarnessBlockView {
-  source: string | null;
-  label: string;
-  priority: string;
-  tokens: number;
-  included: boolean;
-  reason: string | null;
-}
-
-/** Скилл, доступный harness'у (метаданные, без тела — size его меряет). */
-export interface HarnessSkillView {
-  name: string;
-  description: string;
-  keywords: string[];
-  /** Длина тела скилла в символах (0 — тело не передано). */
-  size: number;
-}
-
-/** Хвост памяти, попадающий в системный промпт. */
-export interface HarnessMemoryView {
-  tail: string;
-  chars: number;
-}
-
-/** Релевантный срез конфига, влияющий на эффективный harness. */
-export interface HarnessConfigView {
-  model: string | null;
-  contextWindow: number | null;
-  /** Доля окна под system prompt (`contextBudget.systemPrompt`). */
-  systemFraction: number | null;
-  /** Доля окна под резерв ответа (`contextBudget.responseReserve`). */
-  reserveFraction: number | null;
-  promptProfile: string | null;
-  /** Активные теги тулов (порядок нормализован). */
-  activeToolTags: string[];
-}
-
-/** Вход среза конфига: поля необязательны, null допустим. */
-export interface HarnessConfigInput {
-  model?: string | null;
-  contextWindow?: number | null;
-  systemFraction?: number | null;
-  reserveFraction?: number | null;
-  promptProfile?: string | null;
-  activeToolTags?: readonly string[];
-}
-
-/** Единая форма: оба источника возвращают ровно этот тип. */
-export interface HarnessView {
-  source: HarnessViewSource;
-  system: HarnessSystemView;
-  tools: HarnessToolView[];
-  blocks: HarnessBlockView[];
-  skills: HarnessSkillView[];
-  memory: HarnessMemoryView | null;
-  config: HarnessConfigView | null;
-  /** Эффективный harness неполон (снимок/бюджет урезали содержимое). */
-  truncated: boolean;
-  missing: HarnessMissingSection[];
-}
-
-/** Семантический порядок секций в `missing` (не алфавитный, чтобы не менялся). */
-const MISSING_ORDER: readonly HarnessMissingSection[] = [
-  "system",
-  "tools",
-  "blocks",
-  "skills",
-  "memory",
-  "config",
-];
+/** Вход среза конфига: те же поля, все необязательны. */
+export type HarnessConfigInput = HarnessConfig;
 
 /** CRLF → LF: один и тот же harness на Windows и POSIX должен совпадать байт в байт. */
 export function normalizeText(text: string): string {
@@ -130,78 +30,108 @@ function compareNames(a: string, b: string): number {
   return 0;
 }
 
-/** Стабильный список отсутствующих секций. */
-export function normalizeMissing(
-  missing: readonly HarnessMissingSection[],
-): HarnessMissingSection[] {
-  const present = new Set(missing);
-  return MISSING_ORDER.filter((section) => present.has(section));
+/** Короткий SHA-256 (16 hex) в той же форме, что `LlmRequestSnapshot.systemSha256`. */
+export function sha256Short(text: string): string {
+  return systemHash(text);
 }
 
 /**
  * Тулы в стабильном порядке: дедуп по имени (первое вхождение — порядок
  * снимка) и сортировка по имени. Diff не зависит от порядка отправки.
  */
-export function normalizeTools(tools: readonly HarnessToolView[]): HarnessToolView[] {
-  const byName = new Map<string, HarnessToolView>();
+export function normalizeTools(tools: readonly HarnessTool[]): HarnessTool[] {
+  const byName = new Map<string, HarnessTool>();
   for (const tool of tools) {
     if (tool.name.length === 0 || byName.has(tool.name)) continue;
     byName.set(tool.name, {
       name: tool.name,
-      description: normalizeText(tool.description),
-      descriptionClipped: tool.descriptionClipped,
-      paramsSha256: tool.paramsSha256,
-      paramsChars: tool.paramsChars,
+      ...(tool.description !== undefined
+        ? { description: normalizeText(tool.description) }
+        : {}),
+      ...(tool.descriptionClipped === true ? { descriptionClipped: true } : {}),
+      ...(tool.parametersSha256 !== undefined
+        ? { parametersSha256: tool.parametersSha256 }
+        : {}),
+      ...(typeof tool.parametersChars === "number"
+        ? { parametersChars: tool.parametersChars }
+        : {}),
     });
   }
   return [...byName.values()].sort((a, b) => compareNames(a.name, b.name));
 }
 
-/** Скиллы в стабильном порядке: дедуп по имени, сортировка по имени. */
-export function normalizeSkills(skills: readonly HarnessSkillView[]): HarnessSkillView[] {
-  const byName = new Map<string, HarnessSkillView>();
-  for (const skill of skills) {
-    if (skill.name.length === 0 || byName.has(skill.name)) continue;
-    byName.set(skill.name, {
-      name: skill.name,
-      description: normalizeText(skill.description),
-      keywords: [...new Set(skill.keywords.map(normalizeText))].sort(compareNames),
-      size: skill.size,
-    });
-  }
-  return [...byName.values()].sort((a, b) => compareNames(a.name, b.name));
-}
-
-/**
- * Блоки сохраняют порядок сборки: это порядок системного промпта, а не набор.
- * Нормализуются только необязательные поля (`source`/`reason` → null).
- */
-export function normalizeBlocks(blocks: readonly HarnessBlockView[]): HarnessBlockView[] {
+/** Блоки сохраняют порядок сборки: это порядок системного промпта, а не набор. */
+export function normalizeBlocks(blocks: readonly HarnessBlock[]): HarnessBlock[] {
   return blocks.map((block) => ({
-    source: block.source ?? null,
     label: normalizeText(block.label),
     priority: block.priority,
     tokens: block.tokens,
     included: block.included,
-    reason: block.reason ?? null,
   }));
 }
 
-/** Срез конфига с null-дефолтами и стабильным порядком тегов. */
-export function normalizeConfig(config: HarnessConfigInput): HarnessConfigView {
+/** Имена скиллов отсортированы и дедуплицированы; `available` не пересчитываем. */
+export function normalizeSkills(skills: HarnessSkills): HarnessSkills {
   return {
-    model: config.model ?? null,
-    contextWindow: config.contextWindow ?? null,
-    systemFraction: config.systemFraction ?? null,
-    reserveFraction: config.reserveFraction ?? null,
-    promptProfile: config.promptProfile ?? null,
-    activeToolTags: [...new Set(config.activeToolTags ?? [])].sort(compareNames),
+    available: skills.available,
+    names:
+      skills.names === null
+        ? null
+        : [...new Set(skills.names.map(normalizeText))].sort(compareNames),
   };
 }
 
-/** Короткий SHA-256 (16 hex) в той же форме, что `LlmRequestSnapshot.systemSha256`. */
-export function sha256Short(text: string): string {
-  return systemHash(text);
+/** Файлы памяти: дедуп по имени и сортировка (размеры — как передал источник). */
+export function normalizeMemory(memory: HarnessMemory): HarnessMemory {
+  if (memory.files === null) return { preferences: memory.preferences, files: null };
+  const byName = new Map<string, { name: string; bytes: number }>();
+  for (const file of memory.files) {
+    if (file.name.length === 0 || byName.has(file.name)) continue;
+    byName.set(file.name, { name: normalizeText(file.name), bytes: file.bytes });
+  }
+  return {
+    preferences: memory.preferences,
+    files: [...byName.values()].sort((a, b) => compareNames(a.name, b.name)),
+  };
+}
+
+/** Срез конфига: пустые поля не выдумываем, списки стабильны. */
+export function normalizeConfig(config: HarnessConfigInput): HarnessConfig {
+  return {
+    ...(config.provider !== undefined ? { provider: config.provider } : {}),
+    ...(config.model !== undefined ? { model: config.model } : {}),
+    ...(config.contextWindow !== undefined
+      ? { contextWindow: config.contextWindow }
+      : {}),
+    ...(config.promptProfile !== undefined
+      ? { promptProfile: config.promptProfile }
+      : {}),
+    ...(config.defaultTags !== undefined
+      ? { defaultTags: [...new Set(config.defaultTags)].sort(compareNames) }
+      : {}),
+    ...(config.alwaysOn !== undefined
+      ? { alwaysOn: [...new Set(config.alwaysOn)].sort(compareNames) }
+      : {}),
+  };
+}
+
+/** Предупреждения: дедуп по `code|detail`, сортировка по коду (байтовая стабильность). */
+export function normalizeWarnings(warnings: readonly HarnessWarning[]): HarnessWarning[] {
+  const seen = new Set<string>();
+  const out: HarnessWarning[] = [];
+  for (const warning of warnings) {
+    const key = `${warning.code}\u0000${warning.detail ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      code: warning.code,
+      ...(warning.detail !== undefined ? { detail: warning.detail } : {}),
+    });
+  }
+  return out.sort((a, b) => {
+    const byCode = compareNames(a.code, b.code);
+    return byCode !== 0 ? byCode : compareNames(a.detail ?? "", b.detail ?? "");
+  });
 }
 
 /** Рекурсивно сортирует ключи объектов; массивы сохраняют порядок. */
@@ -220,9 +150,8 @@ function canonicalize(value: unknown): unknown {
 }
 
 /**
- * Побайтово стабильная сериализация HarnessView: ключи отсортированы, отступ
- * 2, завершающий перевод строки. На одной фикстуре результат не зависит от
- * порядка вставки полей и локали.
+ * Побайтово стабильная сериализация `HarnessView`: ключи отсортированы,
+ * отступ 2, завершающий перевод строки.
  */
 export function serializeHarnessView(view: HarnessView): string {
   return `${JSON.stringify(canonicalize(view), null, 2)}\n`;

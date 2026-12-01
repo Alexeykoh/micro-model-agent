@@ -1,182 +1,163 @@
 import { describe, expect, it } from "vitest";
-import { PromptBuilder } from "../../src/core/prompt-builder";
 import {
-  buildLiveHarnessView,
-  harnessViewFromSnapshot,
-  sha256Short,
+  buildHarnessViewLive,
   serializeHarnessView,
-  type HarnessPromptBlockInput,
+  sha256Short,
   type LiveHarnessDeps,
 } from "../../src/modules/harness";
 
-const FIXTURE_VIEW = harnessViewFromSnapshot({
-  system: "session system",
-  tools: [{ name: "bash", description: "run" }],
-});
+const TS = "2026-12-01T18:20:11.000Z";
 
-/** Существующий сборщик ядра, подключённый как зависимость (без импорта в модуле). */
-function builder(budget: number) {
-  return (blocks: readonly HarnessPromptBlockInput[]) => {
-    const prompt = new PromptBuilder(budget);
-    prompt.addBlocks([...blocks]);
-    return prompt.build();
-  };
-}
-
-const BLOCKS: HarnessPromptBlockInput[] = [
-  {
-    content: "core identity",
-    source: "core",
-    label: "model",
-    priority: "critical",
-    essential: true,
-    estimatedTokens: 10,
-  },
-  {
-    content: "skills catalog",
-    source: "skills",
-    label: "skills catalog",
-    priority: "normal",
-    essential: false,
-    estimatedTokens: 20,
-  },
-  {
-    content: "loaded skill body",
-    source: "skills",
-    label: "loaded skills",
-    priority: "low",
-    essential: false,
-    estimatedTokens: 30,
-    tail: true,
-  },
-];
-
-function fullDeps(overrides: Partial<LiveHarnessDeps> = {}): LiveHarnessDeps {
+function deps(overrides: Partial<LiveHarnessDeps> = {}): LiveHarnessDeps {
   return {
-    blocks: BLOCKS,
-    buildPrompt: builder(1000),
-    skills: [
-      { name: "zeta", description: "Z skill", keywords: ["b", "a"], content: "12345" },
-      { name: "alpha", description: "A skill", keywords: [] },
-      // Дубль по имени: первое вхождение побеждает, второе не раздувает каталог.
-      { name: "zeta", description: "shadow", keywords: ["x"], content: "1234567890" },
-    ],
-    memoryTail: "[Memory facts]:\r\n- one",
-    config: {
-      model: "qwen3.5-9b",
-      contextWindow: 32768,
-      systemFraction: 0.1,
-      reserveFraction: 0.15,
-      promptProfile: "auto",
-      activeToolTags: ["z", "a", "a"],
+    ts: TS,
+    provider: "openai-compat",
+    system: {
+      text: "core identity\r\n\r\nskills catalog",
+      tokenCount: 50,
+      budget: 1000,
+      blocks: [
+        { label: "core: system", priority: "critical", tokens: 10, included: true },
+        { label: "skills: catalog", priority: "normal", tokens: 40, included: true },
+      ],
     },
     tools: [
-      { name: "write", description: "write a file", parameters: { b: 1, a: 2 } },
-      { name: "read", description: "read a file" },
+      { name: "write", description: "Write a file", parameters: { b: 1, a: 2 } },
+      { name: "read", description: "Read a file" },
     ],
+    skills: [{ name: "zeta" }, { name: "alpha" }],
+    memory: {
+      preferences: { style: "short", locale: "ru" },
+      files: [
+        { name: "facts", bytes: 120 },
+        { name: "errors", bytes: 10 },
+      ],
+    },
+    params: { model: "qwen3.5-9b", stream: true, maxTokens: 512 },
+    config: {
+      provider: "openai-compat",
+      model: "qwen3.5-9b",
+      contextWindow: 131072,
+      promptProfile: "auto",
+      defaultTags: ["z", "a", "a"],
+      alwaysOn: ["plan"],
+    },
     ...overrides,
   };
 }
 
-describe("harness view: источник live (H18.2)", () => {
-  it("отдаёт тот же тип, что и session, и не пишет в него лишнего", () => {
-    const live = buildLiveHarnessView(fullDeps());
-    expect(live.source).toBe("live");
-    expect(Object.keys(live).sort()).toEqual(Object.keys(FIXTURE_VIEW).sort());
-    expect(Object.keys(live.system).sort()).toEqual(Object.keys(FIXTURE_VIEW.system).sort());
-    expect(live.missing).toEqual([]);
+describe("harness live view: контракт §3 (H18.2)", () => {
+  it("schema, source и полное покрытие", () => {
+    const view = buildHarnessViewLive(deps());
+    expect(view.schema).toBe("mma.harness/1");
+    expect(view.source).toEqual({
+      kind: "live",
+      ts: TS,
+      provider: "openai-compat",
+    });
+    expect(view.coverage).toEqual({
+      system: "full",
+      blocks: "full",
+      tools: "full",
+      skills: "full",
+      memory: "full",
+      config: "full",
+    });
+    expect(view.warnings).toEqual([]);
   });
 
-  it("система собирается существующим PromptBuilder'ом и хешируется как снимок", () => {
-    const live = buildLiveHarnessView(fullDeps());
-    const expected = "core identity\n\nskills catalog\n\nloaded skill body";
-    expect(live.system.text).toBe(expected);
-    expect(live.system.chars).toBe(expected.length);
-    expect(live.system.sha256).toBe(sha256Short(expected));
-    expect(live.system.clipped).toBe(false);
-    expect(live.truncated).toBe(false);
-    expect(live.blocks.map((block) => block.included)).toEqual([true, true, true]);
-  });
-
-  it("бюджет PromptBuilder'а виден как excluded-блоки и truncated", () => {
-    const live = buildLiveHarnessView(fullDeps({ buildPrompt: builder(25) }));
-    // Порядок PromptBuilder: essential → non-essential (по приоритету) → tail.
-    expect(live.blocks.map((block) => block.label)).toEqual([
-      "core: model",
-      "skills: skills catalog",
-      "skills: loaded skills",
+  it("system: текст, хэш, токены/бюджет и блоки из getSystemPromptInfo", () => {
+    const view = buildHarnessViewLive(deps());
+    expect(view.system.text).toBe("core identity\n\nskills catalog");
+    expect(view.system.chars).toBe("core identity\n\nskills catalog".length);
+    expect(view.system.sha256).toBe(sha256Short("core identity\n\nskills catalog"));
+    expect(view.system.clipped).toBe(false);
+    expect(view.system.tokens).toBe(50);
+    expect(view.system.budget).toBe(1000);
+    expect(view.system.blocks?.map((block) => block.label)).toEqual([
+      "core: system",
+      "skills: catalog",
     ]);
-    expect(live.blocks.map((block) => block.included)).toEqual([true, false, false]);
-    expect(live.blocks[1].reason).toContain("budget");
-    expect(live.truncated).toBe(true);
   });
 
-  it("скиллы: дедуп по имени, сортировка по имени и ключам, size из тела", () => {
-    const live = buildLiveHarnessView(fullDeps());
-    expect(live.skills.map((skill) => skill.name)).toEqual(["alpha", "zeta"]);
-    expect(live.skills[1]).toMatchObject({
-      description: "Z skill",
-      keywords: ["a", "b"],
-      size: 5,
+  it("tools: сортировка и корреляторы схемы как в llm_request", () => {
+    const view = buildHarnessViewLive(deps());
+    expect(view.tools.map((tool) => tool.name)).toEqual(["read", "write"]);
+    expect(view.tools[1]).toMatchObject({
+      description: "Write a file",
+      parametersSha256: sha256Short('{"b":1,"a":2}'),
+      parametersChars: '{"b":1,"a":2}'.length,
+    });
+    expect(view.tools[0].parametersSha256).toBeUndefined();
+  });
+
+  it("skills: available и имена, без тел", () => {
+    const view = buildHarnessViewLive(deps());
+    expect(view.skills).toEqual({ available: 2, names: ["alpha", "zeta"] });
+  });
+
+  it("memory: число преференсов и размеры файлов", () => {
+    const view = buildHarnessViewLive(deps());
+    expect(view.memory).toEqual({
+      preferences: 2,
+      files: [
+        { name: "errors", bytes: 10 },
+        { name: "facts", bytes: 120 },
+      ],
     });
   });
 
-  it("память нормализует CRLF и считает символы", () => {
-    const live = buildLiveHarnessView(fullDeps());
-    expect(live.memory?.tail).toBe("[Memory facts]:\n- one");
-    expect(live.memory?.chars).toBe("[Memory facts]:\n- one".length);
-  });
-
-  it("конфиг — только релевантный срез, теги стабильны", () => {
-    const live = buildLiveHarnessView(fullDeps());
-    expect(live.config).toEqual({
+  it("config: срез с нормализованными тегами, params отдельно", () => {
+    const view = buildHarnessViewLive(deps());
+    expect(view.config).toEqual({
+      provider: "openai-compat",
       model: "qwen3.5-9b",
-      contextWindow: 32768,
-      systemFraction: 0.1,
-      reserveFraction: 0.15,
+      contextWindow: 131072,
       promptProfile: "auto",
-      activeToolTags: ["a", "z"],
+      defaultTags: ["a", "z"],
+      alwaysOn: ["plan"],
     });
+    expect(view.params).toEqual({ model: "qwen3.5-9b", stream: true, maxTokens: 512 });
   });
 
-  it("тулы: сортировка по имени, хеш схемы как у llm_request", () => {
-    const live = buildLiveHarnessView(fullDeps());
-    expect(live.tools.map((tool) => tool.name)).toEqual(["read", "write"]);
-    const write = live.tools[1];
-    expect(write.paramsSha256).toBe(sha256Short('{"b":1,"a":2}'));
-    expect(write.paramsChars).toBe('{"b":1,"a":2}'.length);
-    expect(live.tools[0].paramsSha256).toBeNull();
+  it("не переданные зависимости → coverage none и отсутствующие секции", () => {
+    const view = buildHarnessViewLive({ ts: TS, system: deps().system });
+    expect(view.coverage).toEqual({
+      system: "full",
+      blocks: "full",
+      tools: "none",
+      skills: "none",
+      memory: "none",
+      config: "none",
+    });
+    expect(view.tools).toEqual([]);
+    expect(view.skills).toBeUndefined();
+    expect(view.memory).toBeUndefined();
+    expect(view.config).toBeUndefined();
   });
 
-  it("не переданные секции попадают в missing, а не в пустые значения", () => {
-    const live = buildLiveHarnessView({ blocks: BLOCKS, buildPrompt: builder(1000) });
-    expect(live.missing).toEqual(["tools", "skills", "memory", "config"]);
-    expect(live.memory).toBeNull();
-    expect(live.config).toBeNull();
-    expect(live.skills).toEqual([]);
-    expect(live.tools).toEqual([]);
+  it("провайдер берётся из deps, иначе из config", () => {
+    const view = buildHarnessViewLive(deps({ provider: undefined }));
+    expect(view.source.provider).toBe("openai-compat");
   });
 
-  it("побайтово стабилен на одной фикстуре", () => {
-    const first = serializeHarnessView(buildLiveHarnessView(fullDeps()));
-    const second = serializeHarnessView(buildLiveHarnessView(fullDeps()));
+  it("побайтово стабилен на одной фикстуре и не зависит от CRLF", () => {
+    const first = serializeHarnessView(buildHarnessViewLive(deps()));
+    const second = serializeHarnessView(buildHarnessViewLive(deps()));
     expect(first).toBe(second);
-  });
-});
 
-describe("harness view: сериализация (H18.2)", () => {
-  it("побайтово стабильна и не зависит от CRLF", () => {
-    const lf = harnessViewFromSnapshot({ system: "a\nb", tools: [] });
-    const crlf = harnessViewFromSnapshot({ system: "a\r\nb", tools: [] });
-    expect(serializeHarnessView(lf)).toBe(serializeHarnessView(crlf));
-    expect(serializeHarnessView(lf).endsWith("\n")).toBe(true);
-  });
-
-  it("ключи верхнего уровня отсортированы", () => {
-    const text = serializeHarnessView(
-      harnessViewFromSnapshot({ system: "x", tools: [] }),
+    const lf = buildHarnessViewLive(
+      deps({ system: { ...deps().system, text: "a\nb" } }),
     );
+    const crlf = buildHarnessViewLive(
+      deps({ system: { ...deps().system, text: "a\r\nb" } }),
+    );
+    expect(serializeHarnessView(lf)).toBe(serializeHarnessView(crlf));
+  });
+
+  it("ключи верхнего уровня сериализуются отсортированными", () => {
+    const text = serializeHarnessView(buildHarnessViewLive(deps()));
     const firstKey = text.split("\n")[1].trim().split(":")[0];
-    expect(firstKey).toBe('"blocks"');
+    expect(firstKey).toBe('"config"');
   });
 });

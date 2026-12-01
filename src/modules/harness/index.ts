@@ -1,40 +1,40 @@
-// Публичная поверхность harness-представления (H18.2): типы, нормализация,
-// источники `session`/`live`. CLI из H18.3 импортирует только отсюда.
+// Публичная поверхность harness-представления (H18.2): контракт §3 спеки,
+// нормализация и источники `session`/`live`. CLI из H18.3 импортирует только отсюда.
+export { HARNESS_SCHEMA } from "./types";
+export type {
+  Coverage,
+  HarnessBlock,
+  HarnessConfig,
+  HarnessCoverage,
+  HarnessMemory,
+  HarnessParams,
+  HarnessSkills,
+  HarnessSource,
+  HarnessSourceKind,
+  HarnessSystem,
+  HarnessTool,
+  HarnessView,
+  HarnessWarning,
+} from "./types";
 export {
   normalizeBlocks,
   normalizeConfig,
-  normalizeMissing,
+  normalizeMemory,
   normalizeSkills,
   normalizeText,
   normalizeTools,
-  sha256Short,
+  normalizeWarnings,
   serializeHarnessView,
+  sha256Short,
 } from "./view";
+export type { HarnessConfigInput } from "./view";
+export { buildHarnessViewFromSession } from "./view-session";
+export type { HarnessSessionMeta } from "./view-session";
+export { buildHarnessViewLive } from "./view-live";
 export type {
-  HarnessBlockView,
-  HarnessConfigInput,
-  HarnessConfigView,
-  HarnessMemoryView,
-  HarnessMissingSection,
-  HarnessSkillView,
-  HarnessSystemView,
-  HarnessToolView,
-  HarnessView,
-  HarnessViewSource,
-} from "./view";
-export {
-  harnessViewFromEntries,
-  harnessViewFromLogText,
-  harnessViewFromSnapshot,
-  readSessionHarnessView,
-} from "./view-session";
-export { buildLiveHarnessView } from "./view-live";
-export type {
-  HarnessPromptBlockInfo,
-  HarnessPromptBlockInput,
-  HarnessPromptBuild,
-  HarnessPromptBuilder,
   LiveHarnessDeps,
+  LiveMemoryInput,
   LiveSkillInput,
+  LiveSystemInfo,
   LiveToolInput,
 } from "./view-live";
