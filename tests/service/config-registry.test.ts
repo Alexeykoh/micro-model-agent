@@ -8,6 +8,7 @@ describe("service config keys", () => {
       "service.port",
       "service.host",
       "service.token",
+      "service.authz.enforce",
       "service.resultRetentionDays",
       "service.idempotencyTtlHours",
       "service.syncWaitMs",

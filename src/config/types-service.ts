@@ -17,6 +17,14 @@ export interface ServiceConfig {
    * тенанта. Не задан — процесс обслуживает единый безымянный тенант.
    */
   tenant?: string;
+  /**
+   * Авторизация вызова (спека 2026-12-01): требовать проверенный
+   * HMAC-principal-токен control plane и scope на маршрутах. `false` (дефолт) —
+   * legacy silo: `X-Mma-Tier`/`X-Mma-Scopes` остаются audit-метками.
+   */
+  authz?: {
+    enforce?: boolean;
+  };
   /** Срок хранения терминальных результатов задач (дни). */
   resultRetentionDays: number;
   /** TTL Idempotency-Key (часы). */
