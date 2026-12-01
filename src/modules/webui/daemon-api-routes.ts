@@ -122,6 +122,8 @@ export const ROUTES: Record<string, Handler> = {
     const path = reqUrl.searchParams.get("path") ?? "";
     sendJson(res, 200, await host.gitDiff(path, reqUrl.searchParams.get("staged") === "1"));
   },
+  "POST /api/git/approve": ({ res }) => sendJson(res, 501, { ok: false, error: "git_actions_unavailable_in_daemon" }),
+  "POST /api/git/action": ({ res }) => sendJson(res, 501, { ok: false, error: "git_actions_unavailable_in_daemon" }),
   "GET /api/files": async ({ res, reqUrl, host }) => {
     sendJson(res, 200, await host.listFiles(reqUrl.searchParams.get("path") ?? ""));
   },
