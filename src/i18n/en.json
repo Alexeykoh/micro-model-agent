@@ -1126,6 +1126,7 @@
   "repl.export_usage": "Usage: /export [<id|name>] [--format md|json|jsonl] [--out <path>] [--no-redact] [--compact]",
   "config.header": "Managed settings",
   "config.page_footer": "page {page} of {pages} — next: /config page {next}",
+  "config.pager_hint": "↑/↓ · PageUp/PageDown · Home/End · q — close",
   "config.page_bad": "Page must be a positive number",
   "config.critic_timeout_migrated": "critic.timeoutMs: legacy default {from} ms replaced with {to} ms",
   "config.experts_model_migrated": "experts: legacy default model pin removed for {tags} — they now follow the active model",
