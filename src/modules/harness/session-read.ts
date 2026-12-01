@@ -70,6 +70,7 @@ function snapshotSystemChars(snapshot: Record<string, unknown>): number {
  * запрос с самым длинным system; иначе последний. Иначе `harness show` показывал
  * бы харнесс critic'а вместо харнесса агента.
  */
+// DEBT(harness-main-request-heuristic): эвристика до появления purpose-маркера в снимке.
 export function findLastSnapshot(entries: readonly unknown[]): LocatedSnapshot | null {
   let fallback: LocatedSnapshot | null = null;
   let longestSystem: LocatedSnapshot | null = null;
