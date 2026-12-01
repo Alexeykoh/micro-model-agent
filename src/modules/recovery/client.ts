@@ -103,6 +103,7 @@ export class RecoveryClient {
       timer = setTimeout(() => deadline.abort(), RECOVERY_TIMEOUT_MS);
       for await (const chunk of this.provider.chat(messages, [], deadline.signal, {
         maxTokens: Math.min(RECOVERY_MAX_TOKENS, this.provider.maxCompletionTokens ?? RECOVERY_MAX_TOKENS),
+        purpose: "recovery",
       })) {
         if (chunk.type === "text" && chunk.content) raw += chunk.content;
       }

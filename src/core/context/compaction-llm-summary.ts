@@ -98,7 +98,7 @@ export async function summarizeOldTurns(opts: {
       [{ role: "user", content: prompt }],
       undefined,
       controller.signal,
-      { maxTokens: LLM_SUMMARY_TARGET_TOKENS * 2, reasoningEffort: "none", sessionId },
+      { maxTokens: LLM_SUMMARY_TARGET_TOKENS * 2, reasoningEffort: "none", sessionId, purpose: "compaction" },
     )) {
       if (chunk.type === "text" && chunk.content) out += chunk.content;
     }

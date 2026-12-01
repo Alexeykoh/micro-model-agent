@@ -140,4 +140,25 @@ describe("снимок исходящего запроса (U20)", () => {
     expect(() => captureRequestSnapshot(body, { model: "m", stream: true })).not.toThrow();
     expect(got).toHaveLength(1);
   });
+
+  it("несёт назначение вызова из meta (аддитивное поле purpose)", () => {
+    const snap = buildRequestSnapshot(body, {
+      model: "test-model",
+      stream: true,
+      purpose: "agent",
+    });
+    expect(snap.purpose).toBe("agent");
+
+    const got: LlmRequestSnapshot[] = [];
+    unsubs.push(subscribeRequestSnapshots((s) => got.push(s)));
+    const captured = captureRequestSnapshot(body, { model: "m", stream: false, purpose: "title" });
+    expect(captured?.purpose).toBe("title");
+    expect(got[0]?.purpose).toBe("title");
+  });
+
+  it("без meta.purpose поля нет — старый лог читается как раньше", () => {
+    const snap = buildRequestSnapshot(body, { model: "test-model", stream: true });
+    expect("purpose" in snap).toBe(false);
+    expect(JSON.parse(JSON.stringify(snap))).not.toHaveProperty("purpose");
+  });
 });
