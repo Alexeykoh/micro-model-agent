@@ -3,8 +3,11 @@
  *
  * Текстовый слой через `pdfjs-dist` (legacy build, без canvas). Оглавление берётся
  * из закладок документа (`getOutline()`, узлы `kind:"section"`, уровень из
- * вложенности); если закладок нет — эвристика: первая непустая строка страницы →
- * блок-`heading` + узел outline, остальные строки → `paragraph`. `meta.pages` —
+ * вложенности); закладка с разрешённой страницей кладёт `heading`-блок в начало
+ * страницы, поэтому `section:<title>` читает раздел. Если закладок нет — эвристика:
+ * первая непустая строка страницы → блок-`heading` + узел outline, остальные
+ * строки → `paragraph`. Разделы за пределом `MAX_PAGES` и закладки без страницы
+ * в карту не попадают (карта = то, что реально читается). `meta.pages` —
  * число страниц, `meta.title` — display. Нет текста ни на одной странице (скан) →
  * `meta.degraded` с причиной, без исключения (INV-D5); малоформированный PDF
  * бросает исключение наружу — это fail-open тула, а не деградация (INV-D5).
@@ -63,22 +66,64 @@ function pageLines(items: readonly unknown[]): string[] {
     .filter((l) => l !== "");
 }
 
-/** Дерево закладок → outline (`kind:"section"`, уровень из вложенности, INV-D4). */
-function pushOutline(
+/** Закладка-раздел: заголовок, уровень и целевая страница (1-based; `null` — dest не разрешился). */
+interface OutlineSection {
+  title: string;
+  level: number;
+  page: number | null;
+}
+
+/** Страница назначения закладки: dest может быть именем или массивом `[ref, ...]` (pdfjs). */
+async function destPage(doc: PdfDocument, dest: OutlineItem["dest"]): Promise<number | null> {
+  try {
+    const resolved = typeof dest === "string" ? await doc.getDestination(dest) : dest;
+    const ref = Array.isArray(resolved) ? resolved[0] : null;
+    if (typeof ref === "number") return ref + 1;
+    if (typeof ref === "object" && ref !== null) {
+      return (await doc.getPageIndex(ref)) + 1;
+    }
+  } catch {
+    // Внешняя/битая закладка не должна ронять разбор документа (INV-D5).
+  }
+  return null;
+}
+
+/**
+ * Дерево закладок → outline (`kind:"section"`, уровень из вложенности, INV-D4) и
+ * список разделов с целевыми страницами. Разделы позже встают heading-блоками
+ * в последовательность IR, поэтому `section:<title>` читает их так же, как у
+ * документов без закладок.
+ */
+async function pushOutline(
+  doc: PdfDocument,
   nodes: OutlineItem[],
   level: number,
   ir: DocumentIR,
+  sections: OutlineSection[],
   counter: { n: number },
   limits: DocLimits,
-): void {
+): Promise<void> {
   for (const node of nodes) {
     const raw = typeof node.title === "string" ? node.title : "";
     const title = boundLine(raw.trim() || `Section ${counter.n + 1}`, limits);
     ir.outline.push({ id: `outline:${counter.n++}`, level, title, kind: "section" });
+    sections.push({ title, level, page: await destPage(doc, node.dest) });
     if (Array.isArray(node.items) && node.items.length > 0) {
-      pushOutline(node.items, level + 1, ir, counter, limits);
+      await pushOutline(doc, node.items, level + 1, ir, sections, counter, limits);
     }
   }
+}
+
+/** Разделы по страницам (порядок закладок сохраняется внутри страницы). */
+function sectionsByPage(sections: OutlineSection[]): Map<number, OutlineSection[]> {
+  const byPage = new Map<number, OutlineSection[]>();
+  for (const section of sections) {
+    if (section.page === null) continue;
+    const list = byPage.get(section.page);
+    if (list) list.push(section);
+    else byPage.set(section.page, [section]);
+  }
+  return byPage;
 }
 
 /** Обработчик PDF (группа pdf). */
@@ -101,13 +146,26 @@ export const pdfHandler: DocumentHandler = {
       const doc = await task.promise;
       ir.meta.pages = doc.numPages;
 
+      const walk = Math.min(doc.numPages, MAX_PAGES); // cap обхода (INV-D5)
       const bookmark = await doc.getOutline();
       const hasOutline = Array.isArray(bookmark) && bookmark.length > 0;
-      if (hasOutline) pushOutline(bookmark, 1, ir, { n: 0 }, ctx.limits);
+      const sections: OutlineSection[] = [];
+      if (hasOutline) {
+        await pushOutline(doc, bookmark, 1, ir, sections, { n: 0 }, ctx.limits);
+      }
+      // Карта честна: разделы за пределом разобранных страниц и закладки без
+      // страницы остаются, только если их действительно можно прочитать.
+      const readable = (s: OutlineSection): boolean => s.page !== null && s.page <= walk;
+      ir.outline = ir.outline.filter((_, i) => readable(sections[i]));
+      const byPage = sectionsByPage(sections.filter(readable));
 
       let hasText = false;
-      const walk = Math.min(doc.numPages, MAX_PAGES); // cap обхода (INV-D5)
       for (let n = 1; n <= walk; n++) {
+        // Раздел-закладка открывает страницу heading-блоком (даже если текста нет):
+        // иначе `section:<title>` не находит раздел (INV-D4).
+        for (const section of byPage.get(n) ?? []) {
+          ir.blocks.push({ kind: "heading", level: section.level, text: section.title });
+        }
         const page = await doc.getPage(n);
         const content = await page.getTextContent();
         const lines = pageLines(content.items);
