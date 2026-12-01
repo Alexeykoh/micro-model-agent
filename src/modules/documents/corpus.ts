@@ -213,6 +213,7 @@ export async function buildEntries(
         size: it.size,
         outline: ir.outline.map((n) => n.title),
         chunks,
+        ...(ir.meta.degraded ? { degraded: ir.meta.degraded.reason } : {}),
       });
       totalChunks += chunks.length;
     } catch {

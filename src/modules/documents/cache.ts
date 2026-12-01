@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { DocChunk } from "./chunks";
 
 /** Версия схемы кэша: инкремент делает старые кэши протухшими. */
-export const CACHE_VERSION = 1;
+export const CACHE_VERSION = 2;
 
 /** Имя файла кэша корпуса рядом с `index-cache.json`. */
 export const CACHE_FILE = "documents-cache.json";
@@ -24,6 +24,8 @@ export interface DocEntry {
   size: number;
   outline: string[];
   chunks: DocChunk[];
+  /** Причина деградации разбора (например, «почти скан»), если была (INV-D5). */
+  degraded?: string;
 }
 
 /** Дисковая обёртка с метаданными валидации вокруг записей корпуса. */
@@ -63,7 +65,8 @@ function isEntry(v: unknown): v is DocEntry {
     Array.isArray(e.outline) &&
     e.outline.every((t) => typeof t === "string") &&
     Array.isArray(e.chunks) &&
-    e.chunks.every(isChunk)
+    e.chunks.every(isChunk) &&
+    (e.degraded === undefined || typeof e.degraded === "string")
   );
 }
 
