@@ -4,7 +4,8 @@ import { MAX_PAGES, pdfHandler } from "../../src/modules/documents/handlers/pdf"
 import { buildRegistry } from "../../src/modules/documents/registry";
 import type { DocumentIR } from "../../src/modules/documents/ir";
 import type { Logger } from "../../src/logger/app-logger";
-import { helloPdf, malformedPdf, multiPagePdf, noTextPdf, outlinePdf } from "./fixtures-pdf";
+import { renderDocumentRead } from "../../src/modules/documents/read";
+import { buildPdf, helloPdf, malformedPdf, multiPagePdf, noTextPdf, outlinePdf } from "./fixtures-pdf";
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
 const ctx = (limits = DEFAULT_DOC_LIMITS) => ({ logger, limits });
@@ -62,6 +63,48 @@ describe("pdfHandler", () => {
       ["Sub", 2],
     ]);
     expect(ir.outline.every((n) => n.kind === "section")).toBe(true);
+  });
+
+  it("закладки: каждый раздел читается через section:<title> (bookmarked PDF)", async () => {
+    const bytes = buildPdf(
+      [{ text: "First body" }, { text: "Second body" }],
+      [
+        { title: "Chapter One", page: 1 },
+        { title: "Chapter Two", page: 2 },
+      ],
+    );
+    const ir = await pdfHandler.parse(ctx(), src(bytes));
+
+    const headings = ir.blocks
+      .filter((b) => b.kind === "heading")
+      .map((b) => (b.kind === "heading" ? b.text : ""));
+    expect(headings).toEqual(["Chapter One", "Chapter Two"]);
+
+    const first = renderDocumentRead(ir, { kind: "section", arg: "Chapter One" });
+    expect(first.ok).toBe(true);
+    if (first.ok) {
+      expect(first.text).toContain("First body");
+      expect(first.text).not.toContain("Second body");
+    }
+
+    const second = renderDocumentRead(ir, { kind: "section", arg: "Chapter Two" });
+    expect(second.ok).toBe(true);
+    if (second.ok) {
+      expect(second.text).toContain("Second body");
+      expect(second.text).not.toContain("First body");
+    }
+  });
+
+  it("закладки за пределом MAX_PAGES не попадают в карту (иначе раздел не читается)", async () => {
+    const total = MAX_PAGES + 5;
+    const texts = Array.from({ length: total }, (_, i) => `Page ${i + 1}`);
+    const bytes = buildPdf(texts, [
+      { title: "First", page: 1 },
+      { title: "Last", page: total },
+    ]);
+    const ir = await pdfHandler.parse(ctx(), src(bytes));
+    expect(ir.outline.map((n) => n.title)).toEqual(["First"]);
+    expect(renderDocumentRead(ir, { kind: "section", arg: "First" }).ok).toBe(true);
   });
 
   it("страниц > MAX_PAGES → meta.pages истинный, разобраны первые MAX_PAGES (INV-D5)", async () => {
