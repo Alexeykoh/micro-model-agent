@@ -8,12 +8,19 @@ import type { Command } from "commander";
 import { bootstrap } from "../core/bootstrap";
 import { t } from "../i18n/index";
 import { getDefaultChannel, writeMachineJson } from "../output";
-import { diffHarnessViews, type HarnessView } from "../modules/harness";
+import {
+  diffHarnessViews,
+  validateHarness,
+  type HarnessValidateInput,
+  type HarnessView,
+} from "../modules/harness";
 import { errMsg } from "../utils/error";
-import { fail } from "./exit-code";
+import { fail, setExitCode } from "./exit-code";
 import { collectLiveHarnessFrom, HarnessSourceError, loadSessionHarnessView } from "./harness-live";
+import { collectValidateInputFrom, collectLiveValidateInput } from "./harness-validate-live";
 import { renderHarnessShow } from "./harness-render";
 import { renderHarnessDiff } from "./harness-diff-render";
+import { renderHarnessValidate } from "./harness-validate-render";
 
 /** Куда печатать: подменяется в тестах, без глобального канала. */
 export interface HarnessCommandOutput {
@@ -27,9 +34,13 @@ export interface HarnessCommandDeps {
   fail: (message: string, code?: number) => void;
   loadLive: () => Promise<HarnessView>;
   loadSession: (token: string) => Promise<HarnessView>;
+  /** Источники для `validate`; по умолчанию — файлы и живой bootstrap. */
+  loadValidateInput?: () => Promise<HarnessValidateInput>;
+  /** Код возврата `validate`; в тестах подменяется, чтобы не трогать процесс. */
+  setExitCode?: (code: number) => void;
 }
 
-/** Боевые зависимости: один bootstrap на вызов `diff live <id>`. */
+/** Боевые зависимости: один bootstrap на вызов `diff live <id>` / `validate`. */
 export function defaultHarnessDeps(): HarnessCommandDeps {
   let boot: ReturnType<typeof bootstrap> | undefined;
   const getBoot = (): ReturnType<typeof bootstrap> => (boot ??= bootstrap());
@@ -41,6 +52,8 @@ export function defaultHarnessDeps(): HarnessCommandDeps {
     fail,
     loadLive: async () => (await collectLiveHarnessFrom(await getBoot())).view,
     loadSession: async (token) => loadSessionHarnessView((await getBoot()).sessionManager, token),
+    loadValidateInput: async () => collectValidateInputFrom(await getBoot()),
+    setExitCode,
   };
 }
 
@@ -120,6 +133,26 @@ export function buildHarnessCommands(
           return;
         }
         for (const line of renderHarnessDiff(diff, t)) deps.output.line(line);
+      } catch (error) {
+        reportSourceError(error, deps);
+      }
+    });
+
+  harness
+    .command("validate")
+    .description(t("cli.harness.validate_description"))
+    .addHelpText("after", `\n${t("cli.harness.json_help")}`)
+    .action(async () => {
+      try {
+        const input = await (deps.loadValidateInput ?? collectLiveValidateInput)();
+        const report = validateHarness(input);
+        if (isJson(program)) {
+          deps.output.json(report);
+        } else {
+          for (const line of renderHarnessValidate(report, t)) deps.output.line(line);
+        }
+        // Отчёт уже в stdout: провал — код 1 без fail() (иначе текст уйдёт в stderr, §6).
+        (deps.setExitCode ?? setExitCode)(report.ok ? 0 : 1);
       } catch (error) {
         reportSourceError(error, deps);
       }
