@@ -228,7 +228,7 @@ describe("harness session view: fallback без llm_request (§4.3)", () => {
 });
 
 describe("harness session view: выбор основного вызова", () => {
-  function request(requestId: string, tools: unknown[], systemChars: number) {
+  function request(requestId: string, tools: unknown[], systemChars: number, purpose?: string) {
     return {
       ts: "2026-11-30T10:00:00.000Z",
       type: "llm_request",
@@ -238,6 +238,7 @@ describe("harness session view: выбор основного вызова", () 
         model: "m",
         stream: false,
         params: {},
+        ...(purpose ? { purpose } : {}),
         system: `system ${requestId}`,
         systemChars,
         systemSha256: sha256Short(`system ${requestId}`),
@@ -266,6 +267,42 @@ describe("harness session view: выбор основного вызова", () 
     ]);
     expect(view?.source.requestId).toBe("req_main");
     expect(view?.system.chars).toBe(5000);
+  });
+
+  it("purpose:agent побеждает последующие title/critic", () => {
+    const view = buildHarnessViewFromSession(META, [
+      request("req_main", [{ name: "read_file" }], 5000, "agent"),
+      request("req_title", [], 0, "title"),
+      request("req_critic", [], 2314, "critic"),
+    ]);
+    expect(view?.source.requestId).toBe("req_main");
+    expect(view?.system.chars).toBe(5000);
+  });
+
+  it("purpose:agent важнее эвристики: более поздний снимок без маркера не побеждает", () => {
+    const view = buildHarnessViewFromSession(META, [
+      request("req_main", [{ name: "read_file" }], 500, "agent"),
+      request("req_legacy", [{ name: "bash" }], 9000),
+    ]);
+    expect(view?.source.requestId).toBe("req_main");
+    expect(view?.tools.map((tool) => tool.name)).toEqual(["read_file"]);
+  });
+
+  it("два agent-снимка — побеждает последний из них", () => {
+    const view = buildHarnessViewFromSession(META, [
+      request("req_agent_1", [{ name: "read_file" }], 5000, "agent"),
+      request("req_agent_2", [{ name: "bash" }], 5100, "agent"),
+      request("req_title", [], 0, "title"),
+    ]);
+    expect(view?.source.requestId).toBe("req_agent_2");
+  });
+
+  it("только служебные маркеры — деградация на старую эвристику", () => {
+    const view = buildHarnessViewFromSession(META, [
+      request("req_title", [], 0, "title"),
+      request("req_critic", [{ name: "read_file" }], 2314, "critic"),
+    ]);
+    expect(view?.source.requestId).toBe("req_critic");
   });
 });
 

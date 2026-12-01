@@ -228,6 +228,7 @@ export class CriticClient {
       .chat(messages, undefined, controller.signal, {
         maxTokens: this.effectiveMaxTokens(),
         reasoningEffort: "none",
+        purpose: "critic",
       })
       [Symbol.asyncIterator]();
     try {

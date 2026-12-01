@@ -61,17 +61,36 @@ function snapshotSystemChars(snapshot: Record<string, unknown>): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
+/** Явное назначение вызова из снимка: `agent`, `title`, `critic`, … */
+function purposeOf(snapshot: Record<string, unknown>): string | undefined {
+  const value = snapshot.purpose;
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
 /**
  * Снимок основного вызова агента (§4.1).
  *
- * «Последний `llm_request`» — неверно: в сессии после основного вызова пишутся
- * служебные (генерация заголовка, critic) с пустым списком тулов и коротким
- * system. Берём последний запрос со схемами тулов; если тулов нет ни у одного —
- * запрос с самым длинным system; иначе последний. Иначе `harness show` показывал
- * бы харнесс critic'а вместо харнесса агента.
+ * Явный маркер важнее порядка: после основного вызова в лог пишутся служебные
+ * (`title`, `critic`, recovery…) с пустым `tools[]` и коротким system, поэтому
+ * «последний `llm_request`» показывал бы харнесс служебного вызова. Берём
+ * последний снимок с `purpose === "agent"`.
+ *
+ * Старый лог (до появления `purpose`) деградирует на эвристику: последний
+ * запрос со схемами тулов; если тулов нет ни у одного — запрос с самым длинным
+ * system; иначе последний. Прогон, где маркера нет ни у одного снимка, ведёт
+ * себя ровно как раньше.
  */
-// DEBT(harness-main-request-heuristic): эвристика до появления purpose-маркера в снимке.
+// DEBT(harness-main-request-heuristic): маркер purpose добавлен, эвристика —
+// только fallback для логов без маркера; строку реестра удаляет основная сессия.
 export function findLastSnapshot(entries: readonly unknown[]): LocatedSnapshot | null {
+  // 1) Явный маркер: последний `agent` побеждает независимо от позиции и формы.
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (!isRecord(entry) || entry.type !== "llm_request" || !isRecord(entry.llmRequest)) continue;
+    if (purposeOf(entry.llmRequest) === "agent") return { snapshot: entry.llmRequest, index: i };
+  }
+
+  // 2) Старый лог без маркера: прежняя эвристика по форме снимка.
   let fallback: LocatedSnapshot | null = null;
   let longestSystem: LocatedSnapshot | null = null;
   for (let i = entries.length - 1; i >= 0; i--) {

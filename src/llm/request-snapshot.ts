@@ -1,9 +1,7 @@
-/**
- * Снимок исходящего запроса (U20): состав `system → messages → tools` после DLP,
- * до `fetch`. Fail-open. bootstrap связывает sink с `session.jsonl` и SSE.
- */
+/** Снимок исходящего запроса (U20): `system → messages → tools` после DLP, до `fetch`. */
 
 import { createHash } from "node:crypto";
+import type { RequestSnapshotMeta } from "./request-snapshot-meta";
 
 /** Длина hex-префикса SHA-256 в корреляторе системного промпта. */
 export const SYSTEM_HASH_HEX = 16;
@@ -60,6 +58,8 @@ export interface LlmRequestSnapshot {
   /** Стабильный id вызова: связывает запрос, ответ и Trace. */
   requestId: string;
   sessionId?: string;
+  /** Назначение вызова (`agent`, `title`, `critic`, …); нет — старый лог, harness деградирует. */
+  purpose?: string;
   /** Распарсенный хост провайдера (без пути и query). */
   providerHost?: string;
   model: string;
@@ -174,7 +174,7 @@ function strOf(value: unknown): string | undefined {
 /** Собрать снимок из тела запроса (форма OpenAI-совместимого API). */
 export function buildRequestSnapshot(
   body: Record<string, unknown>,
-  meta: { model: string; baseUrl?: string; stream: boolean; sessionId?: string },
+  meta: RequestSnapshotMeta,
 ): LlmRequestSnapshot {
   const rawMessages = Array.isArray(body.messages) ? body.messages : [];
   const systemParts: string[] = [];
@@ -258,6 +258,7 @@ export function buildRequestSnapshot(
     ts: new Date().toISOString(),
     requestId: `req_${Date.now().toString(36)}_${seq}`,
     ...(meta.sessionId ? { sessionId: meta.sessionId } : {}),
+    ...(strOf(meta.purpose) ? { purpose: meta.purpose } : {}),
     ...(hostOf(meta.baseUrl) ? { providerHost: hostOf(meta.baseUrl) } : {}),
     model: meta.model,
     stream: meta.stream,
@@ -279,7 +280,7 @@ export function buildRequestSnapshot(
  */
 export function captureRequestSnapshot(
   body: Record<string, unknown>,
-  meta: { model: string; baseUrl?: string; stream: boolean; sessionId?: string },
+  meta: RequestSnapshotMeta,
 ): LlmRequestSnapshot | undefined {
   if (sinkSet.size === 0) return undefined;
   try {
