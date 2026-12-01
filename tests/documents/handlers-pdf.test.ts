@@ -3,12 +3,17 @@ import { DEFAULT_DOC_LIMITS } from "../../src/modules/documents/bound";
 import { MAX_PAGES, pdfHandler } from "../../src/modules/documents/handlers/pdf";
 import { buildRegistry } from "../../src/modules/documents/registry";
 import type { DocumentIR } from "../../src/modules/documents/ir";
+import type { PageRange } from "../../src/modules/documents/handler";
 import type { Logger } from "../../src/logger/app-logger";
 import { renderDocumentRead } from "../../src/modules/documents/read";
 import { buildPdf, helloPdf, malformedPdf, multiPagePdf, noTextPdf, outlinePdf } from "./fixtures-pdf";
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
-const ctx = (limits = DEFAULT_DOC_LIMITS) => ({ logger, limits });
+const ctx = (limits = DEFAULT_DOC_LIMITS, pageRange?: PageRange) => ({
+  logger,
+  limits,
+  ...(pageRange ? { pageRange } : {}),
+});
 const src = (bytes: Uint8Array, display = "doc.pdf") => ({
   path: display,
   display,
@@ -139,6 +144,25 @@ describe("pdfHandler", () => {
     expect(ir.blocks).toHaveLength(MAX_PAGES);
     expect(ir.outline).toHaveLength(MAX_PAGES);
     expect(ir.meta.degraded?.reason).toBeTruthy();
+  });
+
+  it("pageRange читает окно страниц и честно сообщает диапазон", async () => {
+    const line = Array.from({ length: 5 }, () => "Normal text line").join("\n");
+    const pages = Array.from({ length: 10 }, (_, i) => ({ text: `Page ${i + 1}\n${line}` }));
+    const bytes = buildPdf(pages);
+
+    const ir = await pdfHandler.parse(ctx(DEFAULT_DOC_LIMITS, { from: 6, to: 8 }), src(bytes));
+    expect(ir.meta.pages).toBe(10);
+    expect(ir.blocks.map((b) => b.page)).toEqual([6, 6, 7, 7, 8, 8]);
+    expect(ir.meta.degraded?.reason).toContain("6–8");
+    expect(ir.meta.degraded?.reason).toContain("из 10");
+
+    const outside = await pdfHandler.parse(
+      ctx(DEFAULT_DOC_LIMITS, { from: 99, to: 100 }),
+      src(bytes),
+    );
+    expect(outside.blocks).toEqual([]);
+    expect(outside.meta.degraded?.reason).toContain("вне документа");
   });
 
   it("битый PDF → parse бросает (fail-open — задача тула, INV-D5)", async () => {

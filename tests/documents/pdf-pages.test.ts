@@ -3,11 +3,14 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { t } from "../../src/i18n/index";
+import { coreImageResize } from "../../src/core/api/index";
 import { DocumentsCache } from "../../src/modules/documents/corpus";
 import { pdfHandler } from "../../src/modules/documents/handlers/pdf";
 import { buildRegistry } from "../../src/modules/documents/registry";
 import { documentFindTool } from "../../src/modules/documents/tools/document-find";
 import { documentMapTool } from "../../src/modules/documents/tools/document-map";
+import { documentReadTool } from "../../src/modules/documents/tools/document-read";
 import type { ToolContext } from "../../src/tools/types";
 import { buildPdf } from "./fixtures-pdf";
 
@@ -36,6 +39,17 @@ describe("PDF page numbers", () => {
     expect(res.success).toBe(true);
     expect(String(res.output)).toContain("First (p.1)");
     expect(String(res.output)).toContain("Second (p.2)");
+  });
+
+  it("document_read pages:<from>-<to> читает только окно", async () => {
+    const res = await documentReadTool(registry, coreImageResize).handler(ctx, {
+      path: "doc.pdf",
+      selector: "pages:2-2",
+    });
+    expect(res.success).toBe(true);
+    expect(String(res.output)).toContain("Beta needle");
+    expect(String(res.output)).not.toContain("Alpha needle");
+    expect(res.display).toBe(t("documents.read_pages", { from: "2", to: "2" }));
   });
 
   it("кэш корпуса сохраняет страницу чанка (round-trip)", async () => {
