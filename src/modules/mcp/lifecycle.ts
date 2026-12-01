@@ -8,11 +8,13 @@
 import type { ModuleDef } from "../../core/module-host";
 import type { MCPModule } from "./module";
 
+/** Метаданные модуля для статических реестров (build composition, W-BC0). */
+export const MCP_MODULE_META = { name: "mcp", critical: false } as const;
+
 /** Определение MCP для `ModuleHost`: не критичен, setup = `initialize()`. */
 export function mcpModuleDef(mcp: MCPModule): ModuleDef {
   return {
-    name: "mcp",
-    critical: false,
+    ...MCP_MODULE_META,
     setup: () => mcp.initialize(),
     // GC9TGK: отменяет discovery, если хост гасится до её резолва (one-shot/ошибка).
     teardown: () => mcp.dispose(),

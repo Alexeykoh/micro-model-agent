@@ -22,6 +22,7 @@ import { buildConfigCommands, buildContextCommand } from "./config-commands";
 import { buildModelCommands } from "./model-commands";
 import { buildProviderCommands } from "./provider-commands";
 import { buildChangelogCommand, buildMapCommand, buildUsageCommand } from "./info-commands";
+import { buildBuildCommands } from "./build-commands";
 
 export { configForDisplay } from "./config-commands";
 
@@ -56,6 +57,7 @@ export function createProgram(): Command {
   buildProviderCommands(program);
   buildSessionCommands(program);
   buildHarnessCommands(program);
+  buildBuildCommands(program);
   buildUndoCommand(program);
 
   createSecurityCommand(program);
