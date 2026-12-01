@@ -1,0 +1,28 @@
+edition: enterprise-pilot
+version: 0.26.3
+base: core-v1
+modules:
+  include: [session, execution, indexer, lsp, mcp, memory, skills, documents, browser]
+  exclude: []
+tools:
+  tags: [safe, code]
+  deny: [bash]
+plugins:
+  bundles: [corp-defaults]
+  allowlist: [notify]
+patches:
+  - id: corp-baseline
+    source: managed://policy/corp-baseline
+    order: 100
+    values:
+      security.network.allowLoopback: false
+      provider.apiKey: "${env:CORP_API_KEY}"
+  - id: workstation-local
+    source: local://.mma/build.yaml
+    order: 200
+    values:
+      browser.enabled: true
+surfaces: [web, repl, daemon]
+policy:
+  provider: local-file
+  ref: null

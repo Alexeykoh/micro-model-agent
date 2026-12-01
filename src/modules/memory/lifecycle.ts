@@ -7,11 +7,13 @@
 import type { ModuleDef } from "../../core/module-host";
 import type { MemoryModule } from "./module";
 
+/** Метаданные модуля для статических реестров (build composition, W-BC0). */
+export const MEMORY_MODULE_META = { name: "memory", critical: false } as const;
+
 /** Определение памяти: не критичен, тулы `remember`/`recall`. */
 export function memoryModuleDef(memory: MemoryModule): ModuleDef {
   return {
-    name: "memory",
-    critical: false,
+    ...MEMORY_MODULE_META,
     health: () => memory.health(),
     tools: () => memory.getToolDefinitions(),
     // `promptBlocks` есть (преференсы/память), а `hooks` — НЕТ намеренно: у
