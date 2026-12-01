@@ -181,7 +181,7 @@ export interface FigureRef { kind: "raster"|"vector"; mime: string; bytes: numbe
 export type HandlerGroup = "text" | "spreadsheet" | "office" | "pdf" | "image" | "geo";
 
 export interface DocSource { path: string; bytes(): Promise<Uint8Array>; ext: string }
-export interface ParseContext { logger: Logger; limits: DocLimits }
+export interface ParseContext { logger: Logger; limits: DocLimits; pageRange?: { from: number; to: number } }
 
 export interface DocumentHandler {
   id: string;                    // "xlsx"
@@ -296,7 +296,7 @@ W0.3): список внешних пакетов выводится из `packa
 | Тул | Назначение | Аргументы | security | Волна |
 |---|---|---|---|---|
 | `document_map` | Карта: оглавление/листы/таблицы/фигуры, размеры | `path` | `fs:read`, `pathArgs:["path"]` | W1 |
-| `document_read` | Срез по селектору (страница/лист/секция/блок/диапазон) | `path`, `selector` | `fs:read`, `pathArgs:["path"]` | W1 |
+| `document_read` | Срез по селектору (страница/лист/секция/блок/диапазон): `all`, `section:<title>`, `blocks:<a>-<b>`, `pages:<a>-<b>` | `path`, `selector` | `fs:read`, `pathArgs:["path"]` | W1 |
 | `document_index` | Пересборка индекса каталога документов | `dir` | `fs:read`, `pathArgs:["dir"]` | W5 |
 | `document_find` | Поиск по индексу документов | `dir`, `query` | `fs:read`, `pathArgs:["dir"]` | W5 |
 
@@ -345,7 +345,9 @@ export function documentsModuleDef(deps: DocumentsDeps): ModuleDef {
   чанке, длина строго ≤ капа); `document_find` отдаёт ≤ `FIND_LIMIT = 20` попаданий,
   сниппет ≤ `SNIPPET_CHARS = 240` символов. Ранжирование — BM25 (IDF + нормализация
   длины) по стеммированным токенам RU/EN; секция даёт дополнительный вес, имя файла —
-  только tie-break (расширение не делает документ совпадением). Неподдержанный/битый файл — пропуск со
+  только tie-break (расширение не делает документ совпадением). PDF читается окном:
+  `ParseContext.pageRange` (селектор `pages:<a>-<b>`) дочитывает хвост кусками ≤ `MAX_PAGES`,
+  `meta.pages` остаётся истинным, деградация сообщает показанный диапазон. Неподдержанный/битый файл — пропуск со
   счётчиком, обход не роняется.
 - Enforcement — целиком в `ToolExecutor` (INV-D6).
 
