@@ -10,6 +10,7 @@ import { LineEditor, type LineInput } from "../ui/line-editor";
 import { t } from "../i18n/index";
 import { writeNonTtyLine, type PromptSink } from "../output";
 import { createCommandInput, type CommandInput } from "./command-context";
+import { runPager } from "./repl-pager";
 import { createPromptIO, type PromptIO } from "../tools/prompt-io";
 import type { Agent } from "../core/agent";
 import type { AppConfig } from "../config/types";
@@ -150,6 +151,7 @@ export function attachTerminal(host: ReplTerminalHost): ReplTerminalSurfaces {
     host.rl,
     (prompt) => askViaEditor(host, prompt),
     (fn) => host.withExclusiveInput(fn),
+    (request) => runPager(host, request),
   );
   host.output.attachPrompt(createPromptSink(host));
   const promptIO = createPromptIO({

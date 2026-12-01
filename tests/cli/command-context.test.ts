@@ -13,7 +13,7 @@ import type { LineInput } from "../../src/ui/line-editor";
  * разделён на `CommandServices` + `CommandIO`.
  *
  * Смысл тестов: новый фронтенд (TUI) реализует ТОЛЬКО `CommandOutput` (3+1
- * метода) и `CommandInput` (3 метода) — и получает весь реестр команд.
+ * метода) и `CommandInput` (4 метода) — и получает весь реестр команд.
  * Ничего из этого не должно требовать терминала, stdout или readline.
  */
 
@@ -26,6 +26,9 @@ class FakeRline extends Readable {
 function makeLineInput(): LineInput {
   return new FakeRline() as unknown as LineInput;
 }
+
+/** Пейджер-заглушка: тестам адаптера клавиши не нужны. */
+async function noPager(): Promise<void> {}
 
 /** Фронтенд без терминала: накопитель строк вместо `OutputChannel`. */
 function makeBufferingOutput(): CommandOutput & { lines: string[] } {
@@ -70,6 +73,7 @@ describe("CommandInput — адаптер терминала", () => {
         return "y";
       },
       (fn) => fn(),
+      noPager,
     );
 
     expect(await input.question("Продолжить? ")).toBe("y");
@@ -78,7 +82,7 @@ describe("CommandInput — адаптер терминала", () => {
   });
 
   it("confirm отклоняет не-yes ответ", async () => {
-    const input = createCommandInput(makeLineInput(), async () => "nope", (fn) => fn());
+    const input = createCommandInput(makeLineInput(), async () => "nope", (fn) => fn(), noPager);
     expect(await input.confirm("Удалить? ")).toBe(false);
   });
 
@@ -94,6 +98,7 @@ describe("CommandInput — адаптер терминала", () => {
         order.push("exit-exclusive");
         return r;
       },
+      noPager,
     );
 
     const got = await input.withInput(async (prompt) => {
@@ -120,6 +125,7 @@ describe("CommandInput — адаптер терминала", () => {
           order.push("exit");
         }
       },
+      noPager,
     );
 
     await expect(

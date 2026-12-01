@@ -1081,6 +1081,7 @@
   "repl.export_usage": "Использование: /export [<id|имя>] [--format md|json|jsonl] [--out <путь>] [--no-redact] [--compact]",
   "config.header": "Управляемые настройки",
   "config.page_footer": "страница {page} из {pages} — дальше: /config page {next}",
+  "config.pager_hint": "↑/↓ · PageUp/PageDown · Home/End · q — закрыть",
   "config.page_bad": "Номер страницы должен быть положительным числом",
   "config.col_setting": "Настройка",
   "config.col_value": "Значение",
