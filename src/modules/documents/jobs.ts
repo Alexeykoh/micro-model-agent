@@ -106,7 +106,14 @@ export function startIndexJob(opts: StartIndexJobOptions): IndexJobView {
           job.entries.push(entry);
           job.processed = done;
           job.chunks += entry.chunks.length;
-          if (done % SAVE_EVERY === 0) savePartial();
+          if (done % SAVE_EVERY === 0) {
+            savePartial();
+            opts.logger.info("documents: index progress", {
+              processed: done,
+              total: opts.items.length,
+              chunks: job.chunks,
+            });
+          }
         },
       });
       job.status = built.aborted || job.controller.signal.aborted ? "cancelled" : "done";
