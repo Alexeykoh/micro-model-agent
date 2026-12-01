@@ -45,6 +45,27 @@ describe("pdfHandler", () => {
     expect(ir.blocks).toEqual([]);
   });
 
+  it("почти скан: текст лишь на малой доле страниц → degraded", async () => {
+    const page = Array.from({ length: 5 }, () => "Normal text line").join("\n");
+    const pages = [{ text: page }, ...Array.from({ length: 9 }, () => ({}))];
+    const ir = await pdfHandler.parse(ctx(), src(buildPdf(pages)));
+    expect(ir.meta.degraded?.reason).toMatch(/скан/);
+    expect(ir.meta.degraded?.reason).toContain("1 из 10");
+  });
+
+  it("тонкий текстовый слой: мало символов на страницу → degraded", async () => {
+    const pages = Array.from({ length: 16 }, (_, i) => ({ text: `P${i}` }));
+    const ir = await pdfHandler.parse(ctx(), src(buildPdf(pages)));
+    expect(ir.meta.degraded?.reason).toMatch(/скан/);
+  });
+
+  it("нормальный текстовый PDF не помечается degraded", async () => {
+    const page = Array.from({ length: 5 }, () => "Normal text line").join("\n");
+    const pages = Array.from({ length: 5 }, () => ({ text: page }));
+    const ir = await pdfHandler.parse(ctx(), src(buildPdf(pages)));
+    expect(ir.meta.degraded).toBeUndefined();
+  });
+
   it("многостраничный PDF → meta.pages и текст каждой страницы", async () => {
     const ir = await pdfHandler.parse(ctx(), src(multiPagePdf(["One", "Two", "Three"])));
     expect(ir.meta.pages).toBe(3);
