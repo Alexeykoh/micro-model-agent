@@ -100,6 +100,9 @@ describe("pdfHandler", () => {
       .filter((b) => b.kind === "heading")
       .map((b) => (b.kind === "heading" ? b.text : ""));
     expect(headings).toEqual(["Chapter One", "Chapter Two"]);
+    // Адресация страниц: закладки и блоки несут номер страницы (1-based).
+    expect(ir.outline.map((n) => n.page)).toEqual([1, 2]);
+    expect(ir.blocks.map((b) => b.page)).toEqual([1, 1, 2, 2]);
 
     const first = renderDocumentRead(ir, { kind: "section", arg: "Chapter One" });
     expect(first.ok).toBe(true);

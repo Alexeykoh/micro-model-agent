@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { DocChunk } from "./chunks";
 
 /** Версия схемы кэша: инкремент делает старые кэши протухшими. */
-export const CACHE_VERSION = 2;
+export const CACHE_VERSION = 3;
 
 /** Имя файла кэша корпуса рядом с `index-cache.json`. */
 export const CACHE_FILE = "documents-cache.json";
@@ -50,7 +50,8 @@ export interface DocumentsCacheOptions {
 function isChunk(v: unknown): v is DocChunk {
   if (typeof v !== "object" || v === null) return false;
   const c = v as Record<string, unknown>;
-  return typeof c.id === "string" && typeof c.text === "string" && (c.section === undefined || typeof c.section === "string");
+  return typeof c.id === "string" && typeof c.text === "string" && (c.section === undefined || typeof c.section === "string") &&
+    (c.page === undefined || typeof c.page === "number");
 }
 
 /** Проверяет форму одной записи корпуса. */

@@ -49,6 +49,17 @@ describe("chunkIR: секции и тексты блоков", () => {
   it("пустой документ даёт пустой список чанков", () => {
     expect(chunkIR(ir([]))).toEqual([]);
   });
+
+  it("переносит page блока в чанк (PDF-адресация)", () => {
+    const chunks = chunkIR(
+      ir([
+        { kind: "heading", level: 1, text: "A", page: 3 },
+        { kind: "paragraph", text: "body", page: 3 },
+        { kind: "paragraph", text: "next", page: 4 },
+      ]),
+    );
+    expect(chunks.map((c) => c.page)).toEqual([3, 3, 4]);
+  });
 });
 
 describe("chunkIR: нарезка и капы", () => {

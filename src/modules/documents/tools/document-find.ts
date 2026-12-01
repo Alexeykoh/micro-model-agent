@@ -17,10 +17,14 @@ import type { DocumentRegistry } from "../registry";
 import { FIND_LIMIT, searchChunks, type SearchHit } from "../search";
 import { causeOf, failResult, rejectResult } from "./run";
 
-/** Одна строка выдачи: `rel:section — сниппет` (или `rel — сниппет`). */
+/** Одна строка выдачи: `rel:section (p.N) — сниппет`. */
 function formatHits(hits: SearchHit[]): string {
   return hits
-    .map((h) => `- ${h.section ? `${h.rel}:${h.section}` : h.rel} — ${h.snippet}`)
+    .map((h) => {
+      const where = h.section ? `${h.rel}:${h.section}` : h.rel;
+      const page = h.page !== undefined ? ` (p.${h.page})` : "";
+      return `- ${where}${page} — ${h.snippet}`;
+    })
     .join("\n");
 }
 
