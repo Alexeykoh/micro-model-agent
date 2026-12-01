@@ -109,6 +109,15 @@ async function main(): Promise<void> {
   const commandNames = new Set(program.commands.map((c) => c.name()));
   setSessionAutocreate(sessionNeededFor(firstPositional, commandNames));
 
+  // Машинный stdout подкоманд (`config show` JSON, `session export --out -`):
+  // диагностические log-события → stderr, иначе `mma -j ... | jq` ломается на
+  // первой INFO/WARN-строке. Ставим ДО parse: commander исполняет action
+  // синхронно из parse, и поздний вызов не успевал к первому логу. Блоки
+  // `writeLine` остаются в stdout.
+  if (firstPositional && commandNames.has(firstPositional) && !onboardingStart) {
+    setLogsToStderr(true);
+  }
+
   program.parse(process.argv);
 
   const opts = program.opts();
@@ -149,12 +158,6 @@ async function main(): Promise<void> {
     program.args.length > 0 && commandNames.has(program.args[0]) && !onboardingStart;
 
   if (isSubcommand) {
-    // DEBT(cli-json-stdout-logs): слишком поздно — action уже отработал в parse();
-    // INFO успевает уйти в stdout и ломает `mma -j ... | jq`.
-    // Машинный stdout подкоманд (config show JSON и т. п.): диагностические
-    // логи → stderr. Блоки writeLine остаются в stdout. Зеркалит A-14
-    // (`session export --out -`).
-    setLogsToStderr(true);
     return;
   }
 
