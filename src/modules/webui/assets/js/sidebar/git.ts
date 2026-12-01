@@ -1,12 +1,15 @@
-// Changes tab for `mma web`: read-only git working tree (спека git-workflow §6.4).
+// Changes tab for `mma web`: git working tree + stage/unstage/commit/discard.
 //
 // Список — `GET /api/git/changes`, diff файла — `GET /api/git/diff` в стек
-// панели (список → diff → назад), как viewer в Files. Stage/commit-действий в
-// v1 нет — долг `git-actions-ui-v2`. Весь вывод (пути, diff) — только
-// `textContent`, никакого innerHTML (XSS-guard).
+// панели (список → diff → назад). Пишущие действия идут через approval
+// (`./git-actions.ts`, спека `2026-12-01-web-git-actions-design`): discard и
+// commit подтверждаются штатным `openConfirm`, stage/unstage обратимы.
+// Весь вывод (пути, diff, ошибки) — только `textContent`, никакого innerHTML.
 import { api } from "../api.js";
 import { el, icon } from "../dom.js";
+import { openConfirm } from "../dialog.js";
 import { t } from "../i18n.js";
+import { performGitAction, gitActionBusy, type GitActionName } from "./git-actions.js";
 import { mqNarrow } from "./state.js";
 import { sidebarDrawerOpen, setSidebarDrawer } from "./drawer.js";
 import type { Dict } from "../core/store/types.js";
@@ -25,27 +28,70 @@ let failed = false;
 /** Открытый diff (стек внутри панели): null — список. */
 let diffView: { path: string; staged: boolean; text: string | null; note: string } | null = null;
 let loadingDiff = false;
+/** Черновик commit-message переживает перерисовку списка. */
+let commitDraft = "";
+/** Последняя ошибка действия (пусто — нет). */
+let errorText = "";
 
 function bodyEl(): HTMLElement | null {
   return document.getElementById("gitBody");
 }
 
 const STAGED = (r: GitRow): boolean => r.index !== " " && r.index !== "?";
-const UNSTAGED = (r: GitRow): boolean => r.worktree !== " " && r.index === "?";
 const bothOf = (r: GitRow): boolean => r.index !== " " && r.index !== "?" && r.worktree !== " ";
 
-/** Одна строка файла: глиф статуса + путь (текстом). */
+/** Discard доступен только отслеживаемой правке/удалению в рабочем дереве. */
+function discardable(r: GitRow): boolean {
+  const tracked = r.index === " " || r.index === "M" || r.index === "D";
+  return tracked && (r.worktree === "M" || r.worktree === "D");
+}
+
+function actionButton(label: string, action: GitActionName, paths: string[]): HTMLButtonElement {
+  const btn = el("button", "git-act git-act-" + action, label);
+  btn.type = "button";
+  btn.disabled = gitActionBusy();
+  btn.addEventListener("click", () => void execAction(action, paths));
+  return btn;
+}
+
+function confirmDiscard(path: string): void {
+  openConfirm({
+    title: t("web.git.discard_title"),
+    body: t("web.git.discard_body", { path }),
+    acceptLabel: t("web.git.discard"),
+    cancelLabel: t("web.git.cancel"),
+    onAccept: () => void execAction("discard", [path]),
+  });
+}
+
+/** Одна строка: открыть diff + действия по статусу файла. */
 function rowNode(r: GitRow, staged: boolean): HTMLElement {
   const glyph = staged ? r.index : r.worktree === " " ? r.index : r.worktree;
-  const node = el("button", "git-row");
-  node.type = "button";
+  const row = el("div", "git-row");
+  const open = el("button", "git-open");
+  open.type = "button";
   const mark = el("span", "git-st st-" + (glyph === "?" ? "q" : glyph.toLowerCase()), glyph);
-  node.appendChild(mark);
+  open.appendChild(mark);
   const label = el("span", "git-path", r.oldPath ? `${r.oldPath} → ${r.path}` : r.path);
   label.title = r.path;
-  node.appendChild(label);
-  node.addEventListener("click", () => void openDiff(r.path, staged));
-  return node;
+  open.appendChild(label);
+  open.addEventListener("click", () => void openDiff(r.path, staged));
+  row.appendChild(open);
+  const acts = el("span", "git-row-acts");
+  if (staged) {
+    acts.appendChild(actionButton(t("web.git.unstage"), "unstage", [r.path]));
+  } else {
+    acts.appendChild(actionButton(t("web.git.stage"), "stage", [r.path]));
+    if (discardable(r)) {
+      const btn = el("button", "git-act git-act-discard", t("web.git.discard"));
+      btn.type = "button";
+      btn.disabled = gitActionBusy();
+      btn.addEventListener("click", () => confirmDiscard(r.path));
+      acts.appendChild(btn);
+    }
+  }
+  row.appendChild(acts);
+  return row;
 }
 
 function section(titleKey: string, list: GitRow[], staged: boolean): HTMLElement | null {
@@ -61,6 +107,26 @@ function section(titleKey: string, list: GitRow[], staged: boolean): HTMLElement
   h.appendChild(el("span", "n", String(list.length)));
   sec.insertBefore(h, body);
   return sec;
+}
+
+/** Строка commit-message + кнопка; есть только при непустой staged-секции. */
+function commitNode(stagedCount: number): HTMLElement {
+  const box = el("div", "git-commit");
+  const input = el("input", "git-commit-msg");
+  input.type = "text";
+  input.maxLength = 2000;
+  input.placeholder = t("web.git.commit_placeholder");
+  input.value = commitDraft;
+  input.addEventListener("input", () => {
+    commitDraft = input.value;
+  });
+  box.appendChild(input);
+  const btn = el("button", "git-act git-commit-btn", t("web.git.commit"));
+  btn.type = "button";
+  btn.disabled = gitActionBusy();
+  btn.addEventListener("click", () => requestCommit(stagedCount));
+  box.appendChild(btn);
+  return box;
 }
 
 function listNode(): HTMLElement {
@@ -79,7 +145,10 @@ function listNode(): HTMLElement {
     const s2 = section("web.git.staged", staged, true);
     if (s1) wrap.appendChild(s1);
     if (s2) wrap.appendChild(s2);
+    if (staged.length > 0) wrap.appendChild(commitNode(staged.length));
   }
+  if (gitActionBusy()) wrap.appendChild(el("div", "git-busy", t("web.git.busy")));
+  if (errorText) wrap.appendChild(el("div", "git-err", errorText));
   return wrap;
 }
 
@@ -130,7 +199,7 @@ async function openDiff(path: string, staged: boolean): Promise<void> {
   if (!r.ok || !r.data) {
     diffView = { path, staged, text: "", note: t("web.git.error") };
   } else if (r.data.untracked === true) {
-    // Untracked-файл не в diff — в v1 показываем метку, а не его содержимое.
+    // Untracked-файл не в diff — показываем метку, а не его содержимое.
     diffView = { path, staged, text: "", note: t("web.git.untracked") };
   } else {
     let text = typeof r.data.diff === "string" ? r.data.diff : "";
@@ -139,6 +208,36 @@ async function openDiff(path: string, staged: boolean): Promise<void> {
   }
   loadingDiff = false;
   renderGit();
+}
+
+/** approve → action; на успех перечитывает список, на отказ — строка ошибки. */
+async function execAction(action: GitActionName, paths: string[], message?: string): Promise<void> {
+  errorText = "";
+  const run = performGitAction({ action, paths, ...(message !== undefined ? { message } : {}) });
+  renderGit(); // busy-строка и disabled-кнопки до ответа
+  const res = await run;
+  if (res.ok) {
+    if (action === "commit") commitDraft = "";
+  } else {
+    errorText = res.detail;
+  }
+  await load();
+}
+
+function requestCommit(stagedCount: number): void {
+  const message = commitDraft.trim();
+  if (!message) {
+    errorText = t("web.git.message_required");
+    renderGit();
+    return;
+  }
+  openConfirm({
+    title: t("web.git.commit_title"),
+    body: t("web.git.commit_body", { count: String(stagedCount), message }),
+    acceptLabel: t("web.git.commit"),
+    cancelLabel: t("web.git.cancel"),
+    onAccept: () => void execAction("commit", [], message),
+  });
 }
 
 async function load(): Promise<void> {
@@ -163,7 +262,7 @@ export function sidebarGitState(): void {
   void load();
 }
 
-/** Рост `filesRevision`: активная вкладка перечитывает список. */
+/** Рост `filesRevision` или SSE `git`: активная вкладка перечитывает список. */
 export function sidebarGitChanged(): void {
   const pane = document.getElementById("pane-git");
   if (pane && !pane.hidden && !diffView) void load();

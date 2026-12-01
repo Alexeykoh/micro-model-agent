@@ -133,6 +133,13 @@ export interface WebUiState extends WebUiWiring {
    * TTL/single-flight из `git/snapshot-cache`. Поллинга нет.
    */
   gitCache?: import("./git/snapshot-cache").GitCacheState;
+  /**
+   * Одноразовые разрешения на пишущие git-действия вкладки Changes
+   * (`POST /api/git/approve`): живут в процессе, TTL — `actions-core`.
+   */
+  gitApprovals: Map<string, import("./git/actions-core").GitApproval>;
+  /** Идёт исполнение git-action: второй запрос получает 409, а не гонку. */
+  gitActionInFlight: boolean;
 }
 
 /**
@@ -246,6 +253,8 @@ export function createWebUiState(): WebUiState {
     sessionUsage: {},
     subagentRuns: new SubagentRunStore(),
     filesRevision: 0,
+    gitApprovals: new Map(),
+    gitActionInFlight: false,
   };
 }
 
