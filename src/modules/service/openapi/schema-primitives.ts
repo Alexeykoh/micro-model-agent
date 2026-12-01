@@ -62,6 +62,7 @@ export const EVENT_TYPES = [
   "tool.start",
   "tool.end",
   "question",
+  "error",
   "plan",
   "meta",
   "retract",

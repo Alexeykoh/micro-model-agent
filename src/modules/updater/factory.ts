@@ -10,6 +10,8 @@ import { realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { readMmaVersion } from "../../core/version";
 import { defaultOutputBus } from "../../output";
+import { errMsg } from "../../utils/error";
+import type { Logger } from "../../logger/app-logger";
 import { isDevEntryPath } from "./dev-detect";
 import { checkPathShadowing, classifyInstall } from "../../core/install-path";
 import { t } from "../../i18n/index";
@@ -36,6 +38,8 @@ export interface CreateUpdaterOptions {
   pathEnv?: string;
   /** Инжектируемые зависимости апдейтера (тесты, кастомные окружения). */
   deps?: UpdaterDeps;
+  /** `app.jsonl`-канал: сборка/prune не должны молчать при отказе (INV-15). */
+  silent?: Pick<Logger, "logSilent">;
 }
 
 /**
@@ -67,10 +71,18 @@ export function createUpdater(opts: CreateUpdaterOptions): UpdaterModule | undef
     }
     const module = new UpdaterModule(opts.config, updater, logger, opts.onNotice);
     if (dev) module.setInstallEnabled(false);
-    pruneAfterRestart(updater, opts.entryPath);
+    pruneAfterRestart(updater, opts.entryPath, opts.silent);
     module.start();
     return module;
-  } catch {
+  } catch (err) {
+    // Автоапдейт best-effort, но «не собрался» не должно выглядеть как «выключен».
+    const cause = errMsg(err);
+    opts.silent?.logSilent("warn", `updater.build: ${cause}`, {
+      source: "module:updater",
+      operation: "updater.build",
+      kind: "failed",
+      cause,
+    });
     return undefined;
   }
 }
@@ -83,12 +95,34 @@ export function createUpdater(opts: CreateUpdaterOptions): UpdaterModule | undef
  * Трогаем `~/.mma/versions` только если код запущен из самого install-root:
  * dev-прогон из репозитория не должен чистить пользовательскую установку.
  */
-function pruneAfterRestart(updater: Updater, entryPath: string): void {
+function pruneAfterRestart(
+  updater: Updater,
+  entryPath: string,
+  silent?: Pick<Logger, "logSilent">,
+): void {
   const root = resolve(updater.getInstallRoot());
   const entry = resolve(entryPath);
   const norm = (p: string): string => (process.platform === "win32" ? p.toLowerCase() : p);
   if (!norm(entry).startsWith(`${norm(root)}${sep}`)) return;
-  void pruneStaleVersions({ root, keep: [runningVersionDir(entry)] }).catch(() => {});
+  const degraded = (cause: string): void =>
+    silent?.logSilent("warn", `updater.prune: ${cause}`, {
+      source: "module:updater",
+      operation: "updater.prune",
+      kind: "degraded",
+      cause,
+    });
+  void pruneStaleVersions({
+    root,
+    keep: [runningVersionDir(entry)],
+    onDegraded: degraded,
+  })
+    .then((result) => {
+      // Занятые каталоги дочистятся на следующем старте — это не тишина.
+      if (result.deferred.length > 0) {
+        degraded(`deferred ${result.deferred.length} version dir(s)`);
+      }
+    })
+    .catch((err: unknown) => degraded(`prune failed: ${errMsg(err)}`));
 }
 
 /**

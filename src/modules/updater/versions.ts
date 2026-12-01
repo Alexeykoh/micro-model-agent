@@ -53,6 +53,8 @@ export interface PruneStaleVersionsOptions {
   /** Каталоги, которые трогать нельзя (например, каталог запущенного кода). */
   keep?: string[];
   removeVersionDir?: RemoveVersionDir;
+  /** Стартовая уборка не смогла прочитать `versions/` — причина, не тишина. */
+  onDegraded?: (cause: string) => void;
 }
 
 /**
@@ -68,7 +70,12 @@ export async function pruneStaleVersions(
   let entries: string[];
   try {
     entries = await readdir(versionsDir);
-  } catch {
+  } catch (err) {
+    // Нет каталога — штатно (первая установка); иная ошибка — деградация.
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code !== "ENOENT") {
+      opts.onDegraded?.(`versions dir unreadable: ${code ?? "unknown"}`);
+    }
     return { removed: [], deferred: [] };
   }
   const removed: string[] = [];

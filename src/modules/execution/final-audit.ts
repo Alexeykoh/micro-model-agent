@@ -53,6 +53,8 @@ export interface AuditEffects {
 export interface PreparedAudit {
   result: FinalAuditResult | null;
   effects: AuditEffects;
+  /** Аудит осознанно не выполнялся — причина для `audit` со `status:"skipped"`. */
+  skippedReason?: string;
 }
 
 function noEffects(): AuditEffects {
@@ -192,7 +194,9 @@ export async function computeFinalAudit(d: FinalAuditHost): Promise<PreparedAudi
       // Final typecheck gate without a plan: a turn that left files broken in
       // `tsc` must not end with "success". The map is filled by the execution
       // plugin from write/edit results and cleared by a clean re-write.
-      if (d.typecheckFailures.size === 0) return { result: null, effects: noEffects() };
+      if (d.typecheckFailures.size === 0) {
+        return { result: null, effects: noEffects(), skippedReason: "no plan to audit" };
+      }
       const files = [...d.typecheckFailures.keys()];
       return {
         result: {
@@ -231,6 +235,7 @@ export async function computeFinalAudit(d: FinalAuditHost): Promise<PreparedAudi
     return {
       result: null,
       effects: { ...noEffects(), skipRemaining: d.auditSkipsRemaining - 1 },
+      skippedReason: "audit skip budget",
     };
   }
   const original = d.tracker.getPlan();

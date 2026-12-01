@@ -18,6 +18,7 @@ import type { LspModule } from "../lsp/module";
 import type { PluginManager } from "../plugins/manager";
 import type { UpdaterModule } from "../updater/module";
 import type { ExecutionModule } from "../execution/module";
+import type { Logger } from "../../logger/app-logger";
 import { RunPool } from "../../runtime/run-pool/run-pool";
 import { makeModelCache, type ModelCache } from "../../runtime/model-cache";
 import { SubagentRunStore } from "../../runtime/subagent-runs";
@@ -73,6 +74,8 @@ export interface ServiceDeps {
   webhookFetch?: typeof fetch;
   /** Тестовый шов: readiness-проба провайдера (дефолт — `preflightFromConfig`). */
   preflight?: () => Promise<{ ok: boolean; reason: string }>;
+  /** Логгер процесса: сигналы вне хода пишутся в `app.jsonl` (INV-15). */
+  logger?: Pick<Logger, "logSilent">;
   /** Интервал SSE keep-alive `: ping` (мс); тестовый оверрайд. */
   keepaliveMs?: number;
   /** Кап конкурентных SSE-клиентов (дефолт 32); тестовый оверрайд. */
@@ -187,7 +190,7 @@ export function createServiceState(deps: ServiceDeps): AgentServiceState {
   const sg = deps.config.service;
   const pool = new RunPool(undefined, sg.maxQueueLength);
   if (deps.spawnRunner) pool.setFactory(deps.spawnRunner);
-  const models = makeModelCache(deps.agent, deps.config);
+  const models = makeModelCache(deps.agent, deps.config, deps.logger);
   // Best-effort прогрев: офлайн-провайдер оставит пустой список, не роняя старт.
   void models.refresh();
   const state: AgentServiceState = {

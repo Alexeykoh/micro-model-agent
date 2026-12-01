@@ -3,6 +3,7 @@
 // Контракт — docs/specs/2026-10-30-audit-test-run-budget-design.md. Полный прогон
 // на чат-ходе без файловых мутаций — 90 с впустую; повторный прогон на неизменном
 // дереве — тоже. Таймаут обязан быть `inconclusive`, а не «прошло».
+import { errMsg } from "../../utils/error";
 import { findTestFile, resolveTestCommand, runTests, type TestRunCheck } from "./audit-runners";
 import { getCachedTestRun, setCachedTestRun, testTreeFingerprint } from "./audit-test-cache";
 
@@ -63,8 +64,19 @@ export async function resolveTestRun(
   let run: TestRunCheck;
   try {
     run = await runTests(baseDir);
-  } catch {
-    return null; // сбой инфры — на нём не блокируемся
+  } catch (err) {
+    // Сбой инфры не блокирует завершение, но «не прогнали» ≠ «проверено»:
+    // `testNote` обязан сказать `inconclusive`, а не промолчать (INV-15).
+    return {
+      checked: false,
+      passed: false,
+      status: "inconclusive",
+      failed: 0,
+      passedCount: 0,
+      detail: `inconclusive: test runner failed — ${errMsg(err)}`,
+      command: resolveTestCommand(baseDir),
+      durationMs: 0,
+    };
   }
   if (fingerprint) setCachedTestRun(baseDir, fingerprint, run);
   return run;

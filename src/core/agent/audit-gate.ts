@@ -194,6 +194,7 @@ export class AuditGate {
     }
     const evaluateAt = Date.now();
     let audit: FinalAuditResult | null = null;
+    let skippedReason: string | undefined;
     let workMs = 0;
     let waitMs = 0;
     try {
@@ -201,6 +202,7 @@ export class AuditGate {
       if (!attempt.ok) throw attempt.error;
       const prepared = attempt.value;
       audit = prepared.result;
+      skippedReason = prepared.skippedReason;
       // Коммитим при ЛЮБОМ принятом вердикте, включая inline без start():
       // критик мог выключиться, сделать fastpath/skip/stall или отменить прогон.
       if (speculation && generation === this.generation) speculation.commit(prepared.effects);
@@ -225,6 +227,17 @@ export class AuditGate {
           workMs,
           audit.testNote,
           audit.typecheck ?? undefined,
+        );
+      }
+      // INV-15: пропуск аудита — исход, а не отсутствие проверки.
+      if (!audit && skippedReason) {
+        deps.slog.logAudit(
+          t("exec.audit_skipped", { reason: skippedReason }),
+          deps.iteration,
+          workMs,
+          undefined,
+          undefined,
+          "skipped",
         );
       }
       return { action: "pass" };

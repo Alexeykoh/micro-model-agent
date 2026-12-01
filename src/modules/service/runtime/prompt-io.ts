@@ -12,7 +12,9 @@ import type { AskChoiceOptions, InputOption } from "../../../tools/user-input";
 import { questionTool } from "../../../tools/question";
 import { approveTool } from "../../../tools/approve";
 import { registerOwnedTools } from "../../../core/module-host";
+import { t } from "../../../i18n/index";
 import type { AgentServiceState } from "../state";
+import { logServiceDiagnostic } from "./diagnostics";
 import { emitEvent } from "./emit";
 import type { TaskRecord } from "./task-registry";
 
@@ -47,15 +49,57 @@ function toText(value: unknown): string {
   return String(value);
 }
 
-/** Снимает висящий вопрос: таймер, карта, промис; `false` — уже снят/чужой. */
-function settleQuestion(s: AgentServiceState, id: string, value: unknown): boolean {
+/** Почему вопрос снят без ответа: TTL или вытеснение по капу. */
+interface DroppedQuestion {
+  operation: "service.question.expire" | "service.question.evict";
+  cause: string;
+  messageKey: "service.question_expired" | "service.question_evicted";
+}
+
+/**
+ * Снимает висящий вопрос: таймер, карта, промис; `false` — уже снят/чужой.
+ * `dropped` — вопрос исчез без ответа: это деградация доставки, а не тишина.
+ */
+function settleQuestion(
+  s: AgentServiceState,
+  id: string,
+  value: unknown,
+  dropped?: DroppedQuestion,
+): boolean {
   const pending = s.pendingQuestions.get(id);
   if (!pending) return false;
   s.pendingQuestions.delete(id);
   if (pending.timer) clearTimeout(pending.timer);
+  // Сигнал/видимая строка — до продолжения хода: клиент узнаёт причину раньше,
+  // чем придёт следующий `task.*`, иначе объяснение догоняло бы результат.
+  if (dropped) reportDroppedQuestion(s, id, pending, dropped);
   pending.resolve(value);
   resumeTask(s, pending.taskId);
   return true;
+}
+
+/** Сигнал `delivery_degraded` + одна видимая строка клиенту (INV-15, §3.7). */
+function reportDroppedQuestion(
+  s: AgentServiceState,
+  id: string,
+  pending: { sessionId?: string; taskId?: string },
+  dropped: DroppedQuestion,
+): void {
+  logServiceDiagnostic(
+    s,
+    "delivery_degraded",
+    {
+      source: "module:service",
+      operation: dropped.operation,
+      kind: "degraded",
+      cause: dropped.cause,
+      recoverable: true,
+      detail: { questionId: id, ...(pending.taskId ? { taskId: pending.taskId } : {}) },
+    },
+    pending.sessionId,
+  );
+  const rec = pending.taskId ? s.tasks.get(pending.taskId) : undefined;
+  if (rec) emitEvent(s, rec, "error", { message: t(dropped.messageKey) });
 }
 
 /** Возвращает задачу из `waiting_input` в `running` после ответа/истечения. */
@@ -71,7 +115,11 @@ function evictOverflow(s: AgentServiceState): void {
   while (s.pendingQuestions.size > s.maxPendingQuestions) {
     const oldest = s.pendingQuestions.keys().next().value;
     if (oldest === undefined) return;
-    settleQuestion(s, oldest, undefined);
+    settleQuestion(s, oldest, undefined, {
+      operation: "service.question.evict",
+      cause: `oldest pending question evicted (cap ${s.maxPendingQuestions})`,
+      messageKey: "service.question_evicted",
+    });
   }
 }
 
@@ -84,7 +132,15 @@ function ask<T>(
 ): Promise<T> {
   return new Promise((resolve) => {
     const id = nextQuestionId();
-    const timer = setTimeout(() => settleQuestion(s, id, undefined), s.questionTtlMs);
+    const timer = setTimeout(
+      () =>
+        settleQuestion(s, id, undefined, {
+          operation: "service.question.expire",
+          cause: `question expired after ${s.questionTtlMs}ms without an answer`,
+          messageKey: "service.question_expired",
+        }),
+      s.questionTtlMs,
+    );
     (timer as { unref?: () => void }).unref?.();
     s.pendingQuestions.set(id, {
       resolve: (value) => resolve(coerce(value)),
