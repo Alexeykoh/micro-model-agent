@@ -15,8 +15,13 @@ import type { SilentLogger } from "./state";
  */
 export async function applyProbedContext(
   agent: Pick<
-    { currentIteration: number; reconfigure(cfg: AppConfig): Promise<void> },
-    "currentIteration" | "reconfigure"
+    {
+      currentIteration: number;
+      reconfigure(cfg: AppConfig): Promise<void>;
+      getContextWindow(): number;
+      resizeContext(contextWindow: number): void;
+    },
+    "currentIteration" | "reconfigure" | "getContextWindow" | "resizeContext"
   >,
   config: AppConfig,
   probe: ContextProbeResult,
@@ -24,12 +29,35 @@ export async function applyProbedContext(
   sessionManager?: { setEffectiveContext(contextWindow: number, model?: string): void },
 ): Promise<boolean> {
   if (config.contextWindow !== probe.actual) return false;
+
+  // Проба увеличилась уже после первого хода: старый код просто пропускал
+  // ресайз, и сессия до конца жила со стартовым окном (UI показывал 64k/1M,
+  // а компакция считалась от 32k). Вверх окно расширять безопасно — бюджеты
+  // получают больше запаса; провайдер пересобирать не нужно, поэтому дёшево.
   if (agent.currentIteration !== 0) {
-    logger.logSilent(
-      "debug",
-      `Context probe: keeping startup contextWindow ${config.contextWindow} — a turn already ran`,
-    );
-    return false;
+    const current = agent.getContextWindow();
+    if (probe.actual <= current) {
+      logger.logSilent(
+        "debug",
+        `Context probe: keeping startup contextWindow ${current} — a turn already ran`,
+      );
+      return false;
+    }
+    try {
+      agent.resizeContext(probe.actual);
+      sessionManager?.setEffectiveContext(probe.actual, config.model);
+      logger.logSilent(
+        "info",
+        `Context probe: grew contextWindow ${current} -> ${probe.actual} mid-session (model "${probe.model}")`,
+      );
+      return true;
+    } catch (e) {
+      logger.logSilent(
+        "warn",
+        `Context probe apply FAILED: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return false;
+    }
   }
   try {
     await agent.reconfigure(config);
