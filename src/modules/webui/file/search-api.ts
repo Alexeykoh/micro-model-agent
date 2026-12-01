@@ -34,7 +34,7 @@ export function handleSearchApi(
     return true;
   }
   const namesOnly = reqUrl.searchParams.get("names") === "1";
-  void serveSearch(res, base, q, apiHiddenGlobs(s.config), namesOnly);
+  void serveSearch(res, base, q, apiHiddenGlobs(s.config), namesOnly, s.logger);
   return true;
 }
 
@@ -45,6 +45,7 @@ async function serveSearch(
   query: string,
   hiddenGlobs: readonly string[],
   namesOnly = false,
+  logger?: PathPolicyStore["logger"],
 ): Promise<void> {
   const resolved = await resolveWorkspacePath(base, ".");
   if (!resolved.ok) {
@@ -54,8 +55,15 @@ async function serveSearch(
   try {
     const result = await searchWorkspace(resolved.baseReal, query, hiddenGlobs, { namesOnly });
     sendJson(res, 200, result);
-  } catch {
-    // Обход не должен выглядеть пустым успехом: ошибка видна клиенту.
+  } catch (err) {
+    // Обход не должен выглядеть пустым успехом: ошибка видна клиенту и в логе.
+    const cause = `search failed (${(err as NodeJS.ErrnoException | undefined)?.code ?? "unknown"})`;
+    logger?.logSilent("warn", `webui.files.search: ${cause}`, {
+      source: "module:webui",
+      operation: "webui.files.search",
+      kind: "failed",
+      cause,
+    });
     sendJson(res, 500, { error: "search_failed" });
   }
 }

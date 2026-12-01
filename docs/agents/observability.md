@@ -52,6 +52,25 @@
 (`tools/executor.ts`, операция `tool.execute`): он эмитится в `catch`
 исполнителя, чтобы падение не выглядело как содержательный отказ тула.
 
+### W5: сервис, web, updater, аудит (2026-12-01)
+
+| Операция                                   | Сигнал              | Где                                                     | Поверхность                   | Тест                                                        |
+| ------------------------------------------ | ------------------- | ------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------- |
+| `service.webhook.deliver`                  | `delivery_degraded` | `service/api/tasks-runner.ts` (`sendWebhook`)           | `session.jsonl` (+ `app.jsonl`) | `tests/service/webhook-delivery-signal.test.ts`             |
+| `service.question.expire` / `.evict`       | `delivery_degraded` | `service/runtime/prompt-io.ts` (+ видимая строка `t()`) | `session.jsonl` + SSE `error` | `tests/service/question-expiry-signal.test.ts`              |
+| `provider.health_probe` (readiness)        | `provider_degraded` | `service/api/health.ts`                                 | `app.jsonl`                   | `tests/service/readiness-signal.test.ts`                    |
+| `provider.models_refresh` (пустой список)  | `provider_degraded` | `runtime/model-cache.ts`                                | `app.jsonl`                   | `tests/webui/model-cache-signal.test.ts`                    |
+| `webui.reconfigure_runner`                 | `module_degraded`   | `webui/settings/reconfigure.ts`                         | `app.jsonl`                   | `tests/webui/reconfigure-signal.test.ts`                    |
+| `webui.file.read`, `webui.files.read/search` | `module_degraded` | `runtime/file-view.ts`, `webui/file/*-api.ts` (+ `500`) | `app.jsonl`                   | `tests/webui-read-error-status.test.ts`                     |
+| `updater.build`, `updater.prune`           | `module_degraded`   | `updater/factory.ts`, `versions.ts` (`logSilent`)       | `app.jsonl`                   | `tests/updater/signals.test.ts`                             |
+| `pricing.cost`                             | `provider_degraded` | `pricing/index.ts` (`logStructured`, один на модель)    | `app.jsonl`                   | `tests/pricing-unknown-signal.test.ts`                      |
+
+Аудит пропущен — отдельного `DiagnosticEvent` нет: запись `audit` со
+`status:"skipped"` (`core/agent/audit-gate.ts`), а инфра-сбой тест-прогона —
+`audit.testNote="inconclusive: …"` (`execution/audit-test-run.ts`). Тесты:
+`tests/modules/execution/audit-skip-signal.test.ts`,
+`tests/modules/execution/audit-inconclusive-signal.test.ts`.
+
 ### Как подключён `verify_error`
 
 `StepVerifier` получает колбэк `onDegrade(operation, reason)` при создании

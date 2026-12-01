@@ -16,6 +16,10 @@ export function handleHostFile(
   parts: string[],
 ): boolean {
   if (parts.length !== 3 || parts[2] !== "file" || req.method !== "GET") return false;
-  serveFileRequest(res, reqUrl, { workspace: s.deps.baseDir ?? process.cwd(), config: s.config });
+  void serveFileRequest(res, reqUrl, {
+    workspace: s.deps.baseDir ?? process.cwd(),
+    config: s.config,
+    logger: s.deps.logger,
+  });
   return true;
 }

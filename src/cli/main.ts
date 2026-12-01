@@ -259,7 +259,7 @@ async function main(): Promise<void> {
     contextProbe,
   );
 
-  startAutoUpdate(config);
+  startAutoUpdate(config, logger);
   await repl.start();
 }
 
