@@ -137,8 +137,11 @@ describe("build composition W-BC0: fail closed on references and ownership", () 
   });
 
   it("rejects contradicting source/origin and bad integrity digest", () => {
+    // Фикстуры на Windows чекаутятся с CRLF: без нормализации `.replace("policy:\n")`
+    // молча не срабатывает, и проверка integrity пропускается.
     const report = checkText(
       fixture("valid.yaml")
+        .replace(/\r\n/g, "\n")
         .replace("source: managed://policy/corp-baseline", "source: managed://policy/corp-baseline\n    origin: project")
         .replace("policy:\n", "integrity:\n  digest: sha256:1111111111111111111111111111111111111111111111111111111111111111\npolicy:\n"),
     );
