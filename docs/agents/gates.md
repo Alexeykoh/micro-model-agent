@@ -6,14 +6,15 @@
 ## Как прогнать
 
 ```bash
-bun test                    # всё, включая гейты ниже
+bun test tests/arch tests/output  # гейты (целевые)
 bun run quality             # typecheck + frontend + check:arch + lint + fallow
 bun run check:arch          # только tests/arch + tests/output
 bun test tests/arch         # один набор
+# полный bun test — только при деплое/релизе
 ```
 
-`bun run quality` **не** запускает всю сюиту — только архитектурные гейты. Полный прогон —
-`bun test`.
+`bun run quality` **не** запускает всю сюиту — только архитектурные гейты. В работе гоняй тесты,
+относящиеся к задаче; полный прогон — при деплое/релизе и в CI.
 
 ## Инвариант → гейт
 
@@ -73,8 +74,8 @@ bun test tests/arch         # один набор
 | pre-push на `master`/`main` | `bun run quality && bun test` (обход `--no-verify`) |
 | pre-commit | `scripts/check-lockfile.ts`: согласованность package.json и bun.lock (без сети) |
 
-Coverage-порог — `scripts/coverage-check.ts`. Это значит: локально зелёные `bun test` и `quality`
-не гарантируют зелёный CI — проверяй затронутые гейты и покрытие.
+Coverage-порог — `scripts/coverage-check.ts`. Это значит: локально зелёные целевые тесты по задаче
+и `quality` не гарантируют зелёный CI — полная сюита и покрытие проверяются при деплое/в CI.
 
 ## Правила пополнения
 
