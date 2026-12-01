@@ -93,3 +93,4 @@
 - [Harness inspect: `show`/`diff`/`validate`](./2026-12-01-harness-inspect-design.md) — H18.1, CLI-контракт до кода
 - [Назначение LLM-вызова (`purpose`)](./2026-12-01-llm-request-purpose-design.md) — `agent`/`title`/`critic` в снимке; harness без эвристики
 - [Модель конфигурации: registry + слои патчей](./2026-12-01-config-profile-model-design.md) — H02, решение до BC0/BC1
+- [Вкладка Changes: git-действия через approval](./2026-12-01-web-git-actions-design.md) — stage/unstage/commit/discard, оплата `git-actions-ui-v2`
