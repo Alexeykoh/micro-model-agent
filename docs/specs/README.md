@@ -90,3 +90,4 @@
 - [Стартовый контекст: лог, конфиг, карта и тулы](./2026-11-26-startup-context-prompt-design.md) — разбор 8VJYKE; три волны фиксов
 - [Системный промпт: схема тулов vs знание](./2026-11-27-system-prompt-tool-cognition-design.md) — FRW4AG: ветка 2MVWGL, метрики и план волн
 - [AGENTS.md: промпт и веб-вызов `/init`](./2026-11-30-web-init-agents-md-design.md) — 17M1HE, одна поверхность онбординга
+- [Harness inspect: `show`/`diff`/`validate`](./2026-12-01-harness-inspect-design.md) — H18.1, CLI-контракт до кода
