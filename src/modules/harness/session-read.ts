@@ -80,8 +80,6 @@ function purposeOf(snapshot: Record<string, unknown>): string | undefined {
  * system; иначе последний. Прогон, где маркера нет ни у одного снимка, ведёт
  * себя ровно как раньше.
  */
-// DEBT(harness-main-request-heuristic): маркер purpose добавлен, эвристика —
-// только fallback для логов без маркера; строку реестра удаляет основная сессия.
 export function findLastSnapshot(entries: readonly unknown[]): LocatedSnapshot | null {
   // 1) Явный маркер: последний `agent` побеждает независимо от позиции и формы.
   for (let i = entries.length - 1; i >= 0; i--) {
