@@ -11,6 +11,8 @@ export interface DocChunk {
   id: string;
   text: string;
   section?: string;
+  /** Номер страницы (1-based), если формат его дал (PDF). */
+  page?: number;
 }
 
 /** Опции чанкинга: границы размера чанка и числа чанков на документ. */
@@ -86,11 +88,12 @@ export function chunkIR(ir: DocumentIR, opts: ChunkOptions = {}): DocChunk[] {
   for (const block of ir.blocks) {
     if (block.kind === "heading") section = block.text;
     const sec = section ? { section } : {};
+    const page = block.page !== undefined ? { page: block.page } : {};
     for (const part of splitText(blockText(block), maxChars)) {
       const text = clip(part, maxChars);
       if (!text) continue; // пустой текст не эмитим — он не несёт поисковой ценности (INV-D4)
       if (chunks.length < cap) {
-        chunks.push({ id: `c${chunks.length}`, text, ...sec });
+        chunks.push({ id: `c${chunks.length}`, text, ...sec, ...page });
       } else {
         dropped += 1;
       }
