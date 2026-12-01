@@ -94,3 +94,4 @@
 - [Назначение LLM-вызова (`purpose`)](./2026-12-01-llm-request-purpose-design.md) — `agent`/`title`/`critic` в снимке; harness без эвристики
 - [Модель конфигурации: registry + слои патчей](./2026-12-01-config-profile-model-design.md) — H02, решение до BC0/BC1
 - [Вкладка Changes: git-действия через approval](./2026-12-01-web-git-actions-design.md) — stage/unstage/commit/discard, оплата `git-actions-ui-v2`
+- [Service tier/scopes: проверенный principal](./2026-12-01-service-tier-scopes-design.md) — HMAC-токен control plane, scopes на маршрутах, fail closed

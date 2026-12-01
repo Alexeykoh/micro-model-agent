@@ -282,6 +282,7 @@ export const DEFAULTS: AppConfig = {
     host: "127.0.0.1",
     token: undefined,
     tenant: undefined,
+    authz: { enforce: false },
     resultRetentionDays: 7,
     idempotencyTtlHours: 24,
     syncWaitMs: 10_000,

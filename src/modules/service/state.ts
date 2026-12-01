@@ -63,6 +63,12 @@ export interface ServiceDeps {
   reloadSources?: () => Promise<import("../../core/api").ReloadSourcesResult>;
   /** Оверрайд bearer-токена (иначе env `MMA_SERVICE_TOKEN`, затем `service.token`). */
   token?: string;
+  /**
+   * Оверрайд HMAC-секрета principal-токенов (иначе env
+   * `MMA_SERVICE_PRINCIPAL_SECRET`). Секрет живёт только в env; деп-шов нужен
+   * тестам и встраиванию.
+   */
+  principalSecret?: string;
   /** Тестовый шов: fetch для webhook-доставки (дефолт — глобальный `fetch`). */
   webhookFetch?: typeof fetch;
   /** Тестовый шов: readiness-проба провайдера (дефолт — `preflightFromConfig`). */
@@ -132,6 +138,11 @@ export interface AgentServiceState {
   host: string;
   port: number;
   token?: string;
+  /**
+   * HMAC-секрет principal-токенов control plane (только env/деп-шов).
+   * `undefined` при включённом `service.authz.enforce` — отказ старта.
+   */
+  principalSecret?: string;
   /** Доступный апдейт; заполняет `publishUpdateNotice` апдейтера. */
   updateAvailable?: { current: string; latest: string };
   /**
@@ -205,6 +216,8 @@ export function createServiceState(deps: ServiceDeps): AgentServiceState {
     host: deps.host ?? readEnv("SERVICE_HOST") ?? sg.host,
     port: deps.port ?? parseEnvInt(readEnv("SERVICE_PORT")) ?? sg.port,
     token: deps.token ?? readEnv("SERVICE_TOKEN") ?? sg.token,
+    principalSecret:
+      deps.principalSecret ?? (readEnv("SERVICE_PRINCIPAL_SECRET")?.trim() || undefined),
     tenant: processTenant(sg),
     keepaliveMs: deps.keepaliveMs ?? 20_000,
     startedAt: Date.now(),
