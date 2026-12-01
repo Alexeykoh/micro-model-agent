@@ -28,6 +28,27 @@ bun run mma "<промпт>" --no-agents-md --exit-on-complete -d <путь-к-�
 4. Если тестируешь фикс/фичу — сначала целевые тесты (`bun test <файлы задачи>`) + `tsc --noEmit`, потом прогон MMA. Полный `bun test` — только при деплое/релизе.
 5. **⚠️ Глобальный пакет перехватывает прогоны вне репо.** Если запускать `bun run mma` / `mma` из директории без `package.json` проекта (например, из песочницы в `%TEMP%`), bun резолвит **глобально установленный** `mma` (`%APPDATA%\npm\node_modules\micro-models-agent`, версия может быть старой — см. `mma --version` в выводе). Правки в `src/` при этом **не выполняются вообще** — фикс «не работает», хотя он корректен. Всегда запускай из корня репо и указывай песочницу через `-d <path>`; проверяй строку `Environment: ... mma <версия>` — она должна совпадать с `package.json` репо.
 
+## Гейт харнесса (`harness validate`)
+
+Структурная проверка харнесса (system-промпт, тулы, скиллы, AGENTS.md, память, конфиг) —
+обязательный гейт: включена в `bun run quality` и `bun run quality:posix`, в CI-джобы `quality`
+и `quality-posix`. Файлы — `scripts/harness-gate.ts` (обёртка) и
+`tests/harness/quality-gate.test.ts` (гейт-тест).
+
+```bash
+bun run quality:harness                                  # как в quality/CI
+bun run src/cli/main.ts harness validate                 # напрямую, без глобального mma
+bun run src/cli/main.ts harness validate --json          # машинный отчёт
+```
+
+- **Коды:** `0` — pass и warning; `1` — хотя бы одна error-проверка. Warning'и не валят гейт.
+- **Контекст:** обёртка фиксирует `MMA_CONTEXT_WINDOW=131072`, иначе пустой конфиг даёт дефолт
+  32768 и AGENTS.md не влезает в 10% system-share. Свой `MMA_CONTEXT_WINDOW` в окружении
+  переопределяет пин.
+- **Изоляция:** пишущих проверок нет, но для чистого профиля задавай `MMA_CONFIG_DIR` на
+  временную папку.
+- Проверяй из корня репо: иначе bun подхватит глобальный `mma` (см. правило 5 выше).
+
 ## Onboarding (meet / init)
 
 Ручные сценарии для онбординга (`meet` / «Познакомимся» и `init`). Юнит-тесты покрывают
