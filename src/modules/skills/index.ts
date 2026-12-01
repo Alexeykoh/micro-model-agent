@@ -3,5 +3,5 @@ export { SkillsLoader, resolveBuiltinSkillsDir } from "./loader";
 export { SkillsModule } from "./module";
 export { CATALOG_LIMIT, LARGE_CATALOG_LIMIT } from "./catalog";
 export { SkillUsage, SKILL_USAGE_FILE } from "./usage";
-export type { SkillMeta } from "./loader";
+export type { SkillKind, SkillMeta } from "./loader";
 export type { LoadResult } from "./module";

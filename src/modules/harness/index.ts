@@ -39,6 +39,24 @@ export type {
   LiveToolInput,
 } from "./view-live";
 export { diffHarnessViews, HARNESS_DIFF_SCHEMA } from "./diff";
+export { HARNESS_VALIDATE_SCHEMA, validateHarness } from "./validate";
+export type {
+  HarnessCheck,
+  HarnessCheckSeverity,
+  HarnessCheckStatus,
+  HarnessIssue,
+  HarnessProblem,
+  HarnessTextParams,
+  HarnessValidateDeps,
+  HarnessValidateInput,
+  HarnessValidateReport,
+  ValidateAgentsMdInput,
+  ValidateConfigKeyInput,
+  ValidateMemoryInput,
+  ValidateSkillInput,
+  ValidateSystemInput,
+  ValidateToolInput,
+} from "./validate";
 export type {
   HarnessChangeKind,
   HarnessDiff,
