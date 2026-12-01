@@ -23,11 +23,12 @@ bun run mma           # REPL
 Полезные команды:
 
 ```bash
-bun test                  # все тесты
+bun test tests/<область>  # тесты по задаче — так всегда
 bun run quality           # typecheck + frontend typecheck + arch-гейты + lint + fallow
 bun run quality:posix     # POSIX-подмножество (Linux/macOS)
 bun run mma "<промпт>"    # прогнать агента вживую
 bun run web:dev           # web-режим с watch
+# полный bun test — только при деплое/релизе
 ```
 
 `test:e2e` запускается только по явной просьбе: браузерные сценарии не должны идти в
@@ -46,7 +47,7 @@ bun run web:dev           # web-режим с watch
 
 Задача закрыта, когда:
 
-- `bun test` зелёный;
+- целевые тесты (`bun test <файлы задачи>`) зелёные; полный `bun test` — только при деплое/релизе;
 - `bun run quality` зелёный;
 - для изменения поведения есть тест, который **падал бы** без правки;
 - для UI/CLI — живой прогон;
