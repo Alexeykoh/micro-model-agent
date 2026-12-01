@@ -1,0 +1,27 @@
+edition: key-conflict
+version: 0.26.3
+base: core-v1
+modules:
+  include: [session, execution, indexer, lsp, mcp, memory, skills, documents, browser]
+  exclude: []
+tools:
+  tags: [code]
+  deny: []
+plugins:
+  bundles: []
+  allowlist: []
+patches:
+  - id: first
+    source: local://one
+    order: 10
+    values:
+      browser.enabled: true
+  - id: second
+    source: local://two
+    order: 10
+    values:
+      browser.enabled: false
+surfaces: [repl]
+policy:
+  provider: local-file
+  ref: null

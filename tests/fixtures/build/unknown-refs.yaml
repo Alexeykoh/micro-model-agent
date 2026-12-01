@@ -1,0 +1,17 @@
+edition: unknown-refs
+version: 0.26.3
+base: core-v1
+modules:
+  include: [session, ghost-module]
+  exclude: []
+tools:
+  tags: [code]
+  deny: [ghost_tool]
+plugins:
+  bundles: []
+  allowlist: [ghost-plugin]
+patches: []
+surfaces: [web, mobile]
+policy:
+  provider: local-file
+  ref: null

@@ -29,11 +29,16 @@ const autoAdvanceKey: ConfigKeyDef = {
   },
 };
 
+/**
+ * Метаданные модуля для статических реестров (build composition, W-BC0).
+ * Держим их рядом с `ModuleDef`, чтобы имя/критичность не расходились.
+ */
+export const EXECUTION_MODULE_META = { name: "execution", critical: false } as const;
+
 /** Определение execution-модуля: не критичен, тулы — plan/plan_step/todo/verify. */
 export function executionModuleDef(exec: ExecutionModule): ModuleDef {
   return {
-    name: "execution",
-    critical: false,
+    ...EXECUTION_MODULE_META,
     tools: () => exec.getToolDefinitions(),
     hooks: () => exec.getPlugin(),
     configKeys: () => [autoAdvanceKey],
