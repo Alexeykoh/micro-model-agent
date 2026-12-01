@@ -219,6 +219,20 @@ export class LspConnection {
     this.closeDocUri(pathToUri(filePath));
   }
 
+  /**
+   * Файл создан/изменён/удалён вне `didOpen`/`didChange` (write_file, bash,
+   * форматтер). Без `workspace/didChangeWatchedFiles` сервер не видит новый
+   * модуль: валидный импорт только что записанного файла получает
+   * «Import ... could not be resolved» (живая сессия ses_mx546vt5).
+   */
+  notifyWatchedFile(filePath: string, type: 1 | 2 | 3): void {
+    if (!this.isOpen) return;
+    this.rpc.notify("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToUri(filePath), type }],
+    });
+    this.touch();
+  }
+
   closeDocUri(uri: string): void {
     this.store.close(uri);
   }

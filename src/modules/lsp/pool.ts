@@ -5,6 +5,7 @@
 // индекс language server'а не переживал ни одной правки. Пул держит соединение
 // живым, ограничивает их число (LRU), режет простаивающие (idle) и пересоздаёт
 // те, что умерли сами.
+import { isAbsolute, relative } from "path";
 import { LspConnection, poolKey, type LspConnectionDeps, type LspPoolDeps } from "./connection";
 import type { LspExitInfo, LspProbeError } from "./connection-types";
 import type { LspServerConfig } from "./types";
@@ -167,6 +168,22 @@ export class LspConnectionPool {
     return this.exits.get(poolKey(serverKey, projectRoot)) ?? null;
   }
 
+  /**
+   * Разослать `workspace/didChangeWatchedFiles` во все живые соединения, чей
+   * корень проекта содержит файл. Возвращает число отправленных уведомлений.
+   * Новый файл обязан стать видимым серверу до следующего pre-write резолва.
+   */
+  notifyWatchedFile(filePath: string, type: 1 | 2 | 3): number {
+    let sent = 0;
+    for (const entry of this.entries.values()) {
+      if (!entry.connection.isOpen) continue;
+      if (!isUnderRoot(entry.projectRoot, filePath)) continue;
+      entry.connection.notifyWatchedFile(filePath, type);
+      sent++;
+    }
+    return sent;
+  }
+
   /** Запомнить код завершения умершего соединения. */
   private rememberExit(id: string, connection: LspConnection): void {
     const exit = connection.lastExit;
@@ -236,4 +253,10 @@ interface PoolEntry {
   projectRoot: string;
   /** Когда соединение поднялось (для `/lsp status`: возраст). */
   openedAt: number;
+}
+
+/** Файл внутри корня проекта (кросс-платформенно; другой диск — false). */
+function isUnderRoot(root: string, filePath: string): boolean {
+  const rel = relative(root, filePath);
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 }
