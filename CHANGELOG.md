@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.26.3] - 2026-12-01
+
+### Fixed
+
+- **Documents: honest "almost scan" degradation.** PDFs with text on few pages or almost no characters per page report `meta.degraded`; `document_index` and `document_find` name degraded files instead of presenting empty pages as confident matches.
+- **Documents: PDF sections read by bookmark.** `section:<title>` now resolves bookmark destinations to pages and anchors heading blocks, so every section in `document_map` is readable; bookmarks beyond `MAX_PAGES` leave the map.
+
 ## [0.26.2] - 2026-12-01
 
 ### Added
