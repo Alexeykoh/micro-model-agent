@@ -33,6 +33,7 @@ import { handleFileApi } from "./file/file-api";
 import { handleFilesApi } from "./file/files-api";
 import { handleSearchApi } from "./file/search-api";
 import { handleGitApi } from "./git/git-api";
+import { handleGitActionPost, handleGitApprovePost } from "./git/actions-api";
 import { handleSetupApi } from "./settings/setup-api";
 import { handleLspDoctorGet, handleLspCheckPost, handleLspCheckChangedPost, handleLspDoctorPost } from "./lsp/lsp-api";
 import { readJsonBody } from "./http/body";
@@ -44,7 +45,6 @@ import { handleFaviconGet } from "./favicon";
 import { readEnv } from "../../config/env";
 export { tryOpenBrowser } from "./util"; // реэкспорт для CLI
 
-/** Статические роуты, отдаваемые как есть (без шаблонной обработки). */
 /**
  * SSE-хендлер: поток `/events` с капом клиентов и heartbeat.
  *
@@ -97,7 +97,6 @@ function dropClient(res: ServerResponse, s: WebUiState): void {
     /* уже ушёл */
   }
 }
-
 /** Точные роуты `METHOD путь` (правило #17: карта хендлеров, без `if`). */
 const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: WebUiState) => void> = {
   "GET /api/state": async (req, res, s) => {
@@ -135,6 +134,8 @@ const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: 
   "POST /api/index": (_req, res, s) => handleIndexPost(res, s),
   "POST /api/update": (_req, res, s) => handleUpdatePost(res, s),
   "POST /api/mcp": (req, res, s) => handleMcpCreate(req, res, s),
+  "POST /api/git/approve": (req, res, s) => handleGitApprovePost(req, res, s),
+  "POST /api/git/action": (req, res, s) => handleGitActionPost(req, res, s),
   "GET /api/mcp": (_req, res, s) => handleMcpList(res, s),
   "GET /api/favicon": (_req, res, s) => handleFaviconGet(res, s),
   "GET /api/lsp": (_req, res, s) => handleLspGet(res, s),
@@ -233,7 +234,6 @@ export function handleRequest(
   res.writeHead(404, { "Content-Type": "text/plain" });
   res.end("Not found");
 }
-
 let defaultState: WebUiState | null = null;
 
 /** Ленивое процесс-глобальное состояние для вызовов без явного. */
