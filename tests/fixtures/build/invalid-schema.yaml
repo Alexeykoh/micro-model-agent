@@ -1,0 +1,29 @@
+edition: Enterprise Pilot
+version: 0.26.3
+base: core-v1
+modules:
+  include: [session]
+tools:
+  tags: [safe]
+  deny: []
+plugins:
+  bundles: []
+  allowlist: []
+patches:
+  - id: dup
+    source: managed://policy/one
+    order: 1
+    values: {}
+  - id: dup
+    source: local://.mma/build.yaml
+    order: 2
+    values: {}
+  - id: third
+    source: http://policy/three
+    order: 1.5
+    values:
+      browser.enabled: true
+surfaces: [web]
+policy:
+  provider: local-file
+  ref: null

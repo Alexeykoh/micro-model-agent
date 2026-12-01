@@ -8,11 +8,13 @@
 import type { ModuleDef } from "../../core/module-host";
 import type { SessionModule } from "./module";
 
+/** Метаданные модуля для статических реестров (build composition, W-BC0). */
+export const SESSION_MODULE_META = { name: "session", critical: false } as const;
+
 /** Определение session-модуля: не критичен, без тулов; хук — плагин сессии. */
 export function sessionModuleDef(session: SessionModule): ModuleDef {
   return {
-    name: "session",
-    critical: false,
+    ...SESSION_MODULE_META,
     hooks: () => session.getPlugin(),
   };
 }
