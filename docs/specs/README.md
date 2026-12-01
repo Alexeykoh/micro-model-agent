@@ -91,3 +91,4 @@
 - [Системный промпт: схема тулов vs знание](./2026-11-27-system-prompt-tool-cognition-design.md) — FRW4AG: ветка 2MVWGL, метрики и план волн
 - [AGENTS.md: промпт и веб-вызов `/init`](./2026-11-30-web-init-agents-md-design.md) — 17M1HE, одна поверхность онбординга
 - [Harness inspect: `show`/`diff`/`validate`](./2026-12-01-harness-inspect-design.md) — H18.1, CLI-контракт до кода
+- [Модель конфигурации: registry + слои патчей](./2026-12-01-config-profile-model-design.md) — H02, решение до BC0/BC1
