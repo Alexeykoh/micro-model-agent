@@ -12,6 +12,7 @@ import {
   themeModeMigration,
   themeSkinMigration,
 } from "../src/modules/webui/assets/js/settings/theme-state.js";
+import { UI_THEMES } from "../src/modules/webui/assets/js/settings/themes.js";
 
 describe("webui theme state", () => {
   it("resolves config → cache → default", () => {
@@ -26,7 +27,8 @@ describe("webui theme state", () => {
   });
 
   it("validates ids against the picker catalog", () => {
-    expect(THEME_SKIN_IDS).toHaveLength(12);
+    // The catalog grows; pin parity with the picker instead of a fixed count.
+    expect([...THEME_SKIN_IDS].sort()).toEqual(UI_THEMES.map((t) => t.id).sort());
     expect(isThemeSkin("flat")).toBe(true);
     expect(isThemeSkin("nope")).toBe(false);
     expect(isThemeMode("auto")).toBe(true);
