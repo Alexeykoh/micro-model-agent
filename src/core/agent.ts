@@ -211,6 +211,20 @@ export class Agent extends AgentBase {
     );
   }
 
+  /** Текущее окно контекста, с которым реально живёт ContextManager. */
+  getContextWindow(): number {
+    return this.deps.contextManager.getContextWindow();
+  }
+
+  /**
+   * Пересчитывает бюджеты под новое окно без пересборки провайдера.
+   * Нужен позднему context-пробу, который приземляется после первого хода:
+   * увеличение окна безопасно, уменьшение — нет (см. `applyProbedContext`).
+   */
+  resizeContext(contextWindow: number): void {
+    this.deps.contextManager.resize(contextWindow);
+  }
+
   /** Сбрасывает контекст (следующий прогон пересоберёт системный промпт). */
   clearContext(): void {
     this.deps.contextManager.clear();
