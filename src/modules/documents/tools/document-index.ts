@@ -49,6 +49,12 @@ export function documentIndexTool(registry: DocumentRegistry, logger?: Logger): 
           chunks,
           skipped: res.skipped,
         });
+        const degraded = res.entries.filter((e) => e.degraded).map((e) => e.rel);
+        if (degraded.length > 0) {
+          const shown = degraded.slice(0, 5).join(", ");
+          const names = degraded.length > 5 ? `${shown} +${degraded.length - 5}` : shown;
+          output += "\n" + t("documents.index_degraded", { files: names });
+        }
         if (res.truncated) {
           output +=
             "\n" +

@@ -8,8 +8,9 @@
  * первая непустая строка страницы → блок-`heading` + узел outline, остальные
  * строки → `paragraph`. Разделы за пределом `MAX_PAGES` и закладки без страницы
  * в карту не попадают (карта = то, что реально читается). `meta.pages` —
- * число страниц, `meta.title` — display. Нет текста ни на одной странице (скан) →
- * `meta.degraded` с причиной, без исключения (INV-D5); малоформированный PDF
+ * число страниц, `meta.title` — display. «Почти скан» (текст лишь на малой доле
+ * страниц или почти без символов) и полное отсутствие текста → `meta.degraded`
+ * с причиной, без исключения (INV-D5); малоформированный PDF
  * бросает исключение наружу — это fail-open тула, а не деградация (INV-D5).
  * Обход страниц ограничен `MAX_PAGES`: если страниц больше, разбираются первые
  * `MAX_PAGES`, `meta.pages` остаётся истинным, а `meta.degraded` честно сообщает
@@ -30,6 +31,15 @@ import { emptyIR, type DocumentIR } from "../ir";
 
 /** Верхняя граница числа обходимых страниц (INV-D5): дальше — честная деградация. */
 export const MAX_PAGES = 200;
+
+/** Доля страниц с текстом, ниже которой документ считается «почти сканом» (INV-D5). */
+export const SCAN_TEXT_PAGE_RATIO = 0.5;
+
+/** Минимум разобранных страниц для оценки «символов на страницу» (INV-D5). */
+export const SCAN_MIN_PAGES = 3;
+
+/** Среднее число символов на страницу, ниже которого текстовый слой почти пуст (INV-D5). */
+export const SCAN_MIN_CHARS_PER_PAGE = 40;
 
 // Fake-worker: иначе pdfjs динамически импортирует `pdf.worker.mjs` рядом с
 // бандлом и падает без него. Хук берёт WorkerMessageHandler из уже вшитого
@@ -126,6 +136,40 @@ function sectionsByPage(sections: OutlineSection[]): Map<number, OutlineSection[
   return byPage;
 }
 
+/** Итог по текстовому слою разобранных страниц. */
+interface TextStats {
+  /** Сколько страниц разобрано. */
+  walked: number;
+  /** На скольких из них есть текст. */
+  withText: number;
+  /** Суммарное число извлечённых символов. */
+  chars: number;
+}
+
+/**
+ * Честная деградация PDF (INV-D5): «почти скан» (текст лишь на малой доле
+ * страниц или почти без символов) важнее cap'а страниц — иначе модель примет
+ * картинки за содержимое. Пустой текстовый слой и нормальный документ тоже здесь.
+ */
+function degradedReason(stats: TextStats, totalPages: number): { reason: string } | undefined {
+  if (stats.withText === 0) return { reason: "нет текстового слоя (скан?)" };
+  const sparsePages = stats.withText / stats.walked < SCAN_TEXT_PAGE_RATIO;
+  const sparseChars =
+    stats.walked >= SCAN_MIN_PAGES && stats.chars / stats.walked < SCAN_MIN_CHARS_PER_PAGE;
+  if (sparsePages) {
+    return {
+      reason: `почти нет текстового слоя: текст на ${stats.withText} из ${stats.walked} страниц (похоже на скан)`,
+    };
+  }
+  if (sparseChars) {
+    return {
+      reason: `почти нет текстового слоя: ~${Math.round(stats.chars / stats.walked)} символов на страницу (похоже на скан)`,
+    };
+  }
+  if (totalPages > MAX_PAGES) return { reason: `показаны первые ${MAX_PAGES} страниц` };
+  return undefined;
+}
+
 /** Обработчик PDF (группа pdf). */
 export const pdfHandler: DocumentHandler = {
   id: "pdf",
@@ -159,7 +203,7 @@ export const pdfHandler: DocumentHandler = {
       ir.outline = ir.outline.filter((_, i) => readable(sections[i]));
       const byPage = sectionsByPage(sections.filter(readable));
 
-      let hasText = false;
+      const stats: TextStats = { walked: walk, withText: 0, chars: 0 };
       for (let n = 1; n <= walk; n++) {
         // Раздел-закладка открывает страницу heading-блоком (даже если текста нет):
         // иначе `section:<title>` не находит раздел (INV-D4).
@@ -170,9 +214,11 @@ export const pdfHandler: DocumentHandler = {
         const content = await page.getTextContent();
         const lines = pageLines(content.items);
         if (lines.length === 0) continue; // пустая страница не даёт пустых блоков (INV-D5)
-        hasText = true;
+        const text = lines.join("\n");
+        stats.withText += 1;
+        stats.chars += text.length;
         if (hasOutline) {
-          ir.blocks.push({ kind: "paragraph", text: boundText(lines.join("\n"), ctx.limits) });
+          ir.blocks.push({ kind: "paragraph", text: boundText(text, ctx.limits) });
         } else {
           const title = boundLine(lines[0], ctx.limits);
           ir.outline.push({ id: `page:${n}`, level: 1, title, kind: "section" });
@@ -181,8 +227,8 @@ export const pdfHandler: DocumentHandler = {
           if (rest) ir.blocks.push({ kind: "paragraph", text: boundText(rest, ctx.limits) });
         }
       }
-      if (!hasText) ir.meta.degraded = { reason: "нет текстового слоя (скан?)" };
-      else if (doc.numPages > MAX_PAGES) ir.meta.degraded = { reason: `показаны первые ${MAX_PAGES} страниц` };
+      const degraded = degradedReason(stats, doc.numPages);
+      if (degraded) ir.meta.degraded = degraded;
       return ir;
     } finally {
       await task.destroy();

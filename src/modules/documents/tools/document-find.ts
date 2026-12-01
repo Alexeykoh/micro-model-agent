@@ -24,6 +24,20 @@ function formatHits(hits: SearchHit[]): string {
     .join("\n");
 }
 
+/** Имена документов с деградацией разбора (не больше пяти + счётчик остальных). */
+function degradedNames(entries: DocEntry[]): string {
+  const names = entries.filter((e) => e.degraded).map((e) => e.rel);
+  if (names.length === 0) return "";
+  const shown = names.slice(0, 5).join(", ");
+  return names.length > 5 ? `${shown} +${names.length - 5}` : shown;
+}
+
+/** Честная оговорка о документах без текстового слоя (пусто, если таких нет). */
+function degradedNote(entries: DocEntry[]): string {
+  const names = degradedNames(entries);
+  return names ? `${t("documents.find_degraded", { files: names })}\n\n` : "";
+}
+
 /** Тул `document_find`: поиск по корпусу с ленивой сборкой/освежением индекса (INV-D5/D6). */
 export function documentFindTool(registry: DocumentRegistry, logger?: Logger): ToolDefinition {
   return {
@@ -82,13 +96,14 @@ export function documentFindTool(registry: DocumentRegistry, logger?: Logger): T
           );
         }
         const hits = searchChunks(entries, query, FIND_LIMIT);
+        const note = degradedNote(entries);
         if (hits.length === 0) {
           return {
             success: true,
-            output: boundText(t("documents.no_matches", { query }), DEFAULT_DOC_LIMITS),
+            output: boundText(note + t("documents.no_matches", { query }), DEFAULT_DOC_LIMITS),
           };
         }
-        return { success: true, output: boundText(formatHits(hits), DEFAULT_DOC_LIMITS) };
+        return { success: true, output: boundText(note + formatHits(hits), DEFAULT_DOC_LIMITS) };
       } catch (err) {
         return failResult(ctx, "document_find", causeOf(err));
       }
