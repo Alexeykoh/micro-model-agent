@@ -979,12 +979,24 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
   .ws-line .gchip { max-width: 9rem; }
 }
 
-/* Changes tab (sidebar, read-only v1): список → diff как стек внутри панели. */
+/* Changes tab (sidebar): список → diff как стек внутри панели + git-действия. */
 .git-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 0 8px; font-size: 12.5px; }
 .git-branch { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-count { color: var(--dim-b); margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
-.git-row { display: flex; align-items: baseline; gap: 7px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 3px 4px; border-radius: 3px; cursor: pointer; }
+.git-row { display: flex; align-items: center; gap: 4px; border-radius: 3px; }
 .git-row:hover { background: var(--hover-bg); }
+.git-open { display: flex; align-items: baseline; gap: 7px; flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 3px 4px; border-radius: 3px; cursor: pointer; }
+.git-row-acts { display: flex; flex: 0 0 auto; gap: 2px; opacity: 0; transition: opacity .1s; }
+.git-row:hover .git-row-acts, .git-row:focus-within .git-row-acts { opacity: 1; }
+.git-act { flex: none; background: none; border: 1px solid var(--border-2); color: var(--dim-a); font: inherit; font-size: 11px; line-height: 1.6; padding: 0 6px; border-radius: 999px; cursor: pointer; }
+.git-act:hover:not(:disabled) { color: var(--fg); border-color: var(--accent); }
+.git-act:disabled { opacity: .45; cursor: default; }
+.git-act-discard:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
+.git-commit { display: flex; gap: 6px; padding: 8px 4px 4px; }
+.git-commit-msg { flex: 1 1 auto; min-width: 0; background: var(--surface); color: inherit; border: 1px solid var(--border-2); border-radius: 4px; padding: 3px 6px; font: inherit; font-size: 12px; }
+.git-commit-msg:focus { outline: none; border-color: var(--accent); }
+.git-busy { color: var(--dim-b); font-size: 12px; padding: 4px; }
+.git-err { color: var(--err); font-size: 12px; padding: 4px; overflow-wrap: anywhere; }
 .git-st { flex: none; width: 1.2em; text-align: center; font-weight: 700; color: var(--dim-b); }
 .git-st.st-m { color: var(--yellow); }
 .git-st.st-a, .git-st.st-q { color: var(--green); }
