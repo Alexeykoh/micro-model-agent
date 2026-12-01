@@ -41,6 +41,7 @@ import { preloadRemoteInstructions } from "./remote-instructions";
 import { isOneShotMode, registerBuiltinPlugin, shouldAutocreateSession } from "./state";
 import { ModuleHost, registerOwnedTools } from "../module-host";
 import { restoreStartupPlanFrom } from "./startup-plan";
+import { admissionDiagnosticSink } from "./tool-context";
 import { defaultOutputBus } from "../../output";
 import { globalPluginsDir as resolveGlobalPluginsDir, projectMmaDir } from "../../config/paths";
 import type { ModulesPhaseInput, ModulesPhase } from "./state";
@@ -151,7 +152,7 @@ async function registerCoreModules(
   );
   execModule.setAutoAdvance(config.execution?.autoAdvance ?? true);
   // План следует за сессией: стартовая грузит СВОЙ слот, не чужой active.json.
-  restoreStartupPlanFrom(execModule, input.sessionManager);
+  restoreStartupPlanFrom(execModule, input.sessionManager, admissionDiagnosticSink(input.sessionManager));
   moduleRegistry.register(execModule);
   execModule.setHallucinationDetector(hallucinationDetector);
   const sessionModule = new SessionModule(input.sessionManager);

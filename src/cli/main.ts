@@ -198,9 +198,14 @@ async function main(): Promise<void> {
     try {
       const { hasDomainFiles } = await import("../config/domains");
       hasAnyConfig = hasDomainFiles(mmaDir);
-    } catch {
-      // Пробник доменов best-effort: отсутствующий/битый модуль не блокирует
-      // CLI. Фолбэк — проверка legacy config.json выше.
+    } catch (err) {
+      // Пробник доменов best-effort: сбой модуля не блокирует CLI, но не должен
+      // выглядеть как «конфига нет» (иначе визард первого запуска затрёт настройки).
+      const { reportConfigDegraded } = await import("../config/degraded");
+      reportConfigDegraded(
+        "config.manifest_probe",
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 

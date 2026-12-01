@@ -19,9 +19,9 @@ const INDEX_PREFIX = "[index]";
 const SEP = " — ";
 
 /** Причина fail-open: только код ошибки, без сырого текста пути в session.jsonl. */
-function ledgerFailureCause(err: unknown): string {
+function ledgerFailureCause(err: unknown, action: "write" | "read" = "write"): string {
   const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
-  return code ? `ledger write failed (${code})` : "ledger write failed";
+  return code ? `ledger ${action} failed (${code})` : `ledger ${action} failed`;
 }
 
 /** File-префикс адреса: `path:line|:charN|:§heading` → path; `url#section` → url. */
@@ -65,8 +65,16 @@ export class ContextLedger {
     let raw: string;
     try {
       raw = readFileSync(this.filePath, "utf8");
-    } catch {
-      // FAIL-OPEN (INV-15): нечитаемый леджер не должен ронять ход.
+    } catch (err) {
+      // FAIL-OPEN (INV-15): нечитаемый леджер не должен ронять ход, но и
+      // «пустой леджер» не должен быть неотличим от «леджер не прочитан».
+      this.onDiagnostic?.({
+        source: "core",
+        operation: "context.ledger.read",
+        kind: "degraded",
+        cause: ledgerFailureCause(err, "read"),
+        recoverable: true,
+      });
       return;
     }
     // Перечитка состояния из файла: производные структуры восстанавливаются с нуля,
