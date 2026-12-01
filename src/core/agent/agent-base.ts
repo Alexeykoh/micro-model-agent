@@ -91,7 +91,7 @@ export class AgentBase {
 
   constructor(deps: AgentDeps) {
     this.deps = deps;
-    this.costTracker = new CostTrackerCtor(deps.config.model, deps.config.pricing);
+    this.costTracker = new CostTrackerCtor(deps.config.model, deps.config.pricing, deps.logger);
     this.contextRenderer = new ContextRenderer();
     this.policyState = createPolicyState();
     this.probePassed = deps.reasoningProbePassed ?? false;

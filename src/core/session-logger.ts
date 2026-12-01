@@ -223,8 +223,8 @@ export class SessionLogger {
   }
 
   /** Пишет вердикт финального аудита; `tests`/`typecheck` — пометки прогонов (INV-15). */
-  logAudit(summary: string, iteration: number, durationMs?: number, tests?: string, typecheck?: SessionLogEntry["typecheck"]): void {
-    this.log(auditEntry(summary, iteration, durationMs, tests, typecheck));
+  logAudit(summary: string, iteration: number, durationMs?: number, tests?: string, typecheck?: SessionLogEntry["typecheck"], status?: "skipped"): void {
+    this.log(auditEntry(summary, iteration, durationMs, tests, typecheck, status));
   }
 
   /** Агрегат гейтов хода (`gate_timing`): сколько стояли hallucination/critic/audit, мс (A15). */

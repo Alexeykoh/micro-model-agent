@@ -25,10 +25,26 @@ export type PathErrorCode = "outside_workspace" | "protected_path" | "not_found"
 export type PathResolution =
   { ok: true; absReal: string; baseReal: string } | { ok: false; code: PathErrorCode };
 
-/** Узкий вход файловых роутов: workspace + живой конфиг. */
+/** Куда писать сигнал `module_degraded`, не меняя контракт файловых роутов. */
+export interface FileRouteLogger {
+  logSilent(level: "debug" | "info" | "warn" | "error", msg: string, meta?: Record<string, unknown>): void;
+}
+
+/** Узкий вход файловых роутов: workspace + живой конфиг (+ логгер процесса). */
 export interface PathPolicyStore {
   workspace?: string;
   config?: AppConfig;
+  logger?: FileRouteLogger;
+}
+
+/**
+ * Отказ ФС — «файла нет» или «не прочитали». Только первый штатный `404`;
+ * второй обязан быть `500` с сигналом, иначе сломанный диск выглядит как
+ * удалённый файл (INV-15).
+ */
+export function isMissingFsError(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  return code === "ENOENT" || code === "ENOTDIR";
 }
 
 /** Активный glob-список скрытых путей (пустой, если политика выключена). */

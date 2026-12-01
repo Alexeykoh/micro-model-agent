@@ -65,6 +65,7 @@ export async function runServe(opts: ServeCommandOptions): Promise<void> {
     indexerModule,
     lspModule,
     pluginManager,
+    logger,
   } = await bootstrap(...serveBootstrapArgs(opts));
 
   // Ротация токена — на старте: запись в `~/.mma/daemon.token`, клиенты
@@ -85,6 +86,7 @@ export async function runServe(opts: ServeCommandOptions): Promise<void> {
     plugins: pluginManager,
     configDir,
     baseDir,
+    logger,
     spawnRunner: spawnSessionRunner,
     ...(configDir
       ? {
@@ -116,6 +118,7 @@ export async function runServe(opts: ServeCommandOptions): Promise<void> {
     config: config.updater,
     entryPath: fileURLToPath(import.meta.url),
     logger: busLogger(),
+    silent: logger,
     onNotice: (notice) => publishUpdateNotice(svc.state, notice),
   });
   if (updater) svc.state.deps.updater = updater;

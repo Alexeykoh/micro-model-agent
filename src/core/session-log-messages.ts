@@ -168,6 +168,7 @@ export function auditEntry(
   durationMs?: number,
   tests?: string,
   typecheck?: LogEntry["typecheck"],
+  status?: "skipped",
 ): LogEntry {
   return {
     type: "audit",
@@ -176,6 +177,7 @@ export function auditEntry(
     duration: durationMs,
     ...(tests ? { tests } : {}),
     ...(typecheck ? { typecheck } : {}),
+    ...(status ? { status } : {}),
   };
 }
 
