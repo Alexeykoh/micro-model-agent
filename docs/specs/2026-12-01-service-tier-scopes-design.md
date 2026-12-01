@@ -1,8 +1,8 @@
 # Service tier/scopes: проверенный principal и enforcement на маршрутах
 
 **Дата:** 2026-12-01 · **Статус:** target · **Ветка:** `feat/service-tier-scopes`
-**Долг:** `DEBT(service-tier-scopes-control-plane)` ([debt](../agents/debt.md)) — строка реестра
-удаляется основной сессией после слияния; до этого якорь живёт здесь.
+**Долг:** `service-tier-scopes-control-plane` — оплачен 2026-12-01 этой спекой и реализацией
+([debt](../agents/debt.md), раздел «Оплачено»).
 **Связанные:** [enterprise auth](./2026-11-12-enterprise-auth-design.md) §5–§7,
 [monolith split](./2026-11-10-monolith-split-design.md) INV-S11,
 [build composition](./2026-11-26-build-composition-design.md) INV-BC-7/10.
