@@ -182,9 +182,9 @@ export function renderHarnessDiff(diff: HarnessDiff, t: Translate): string[] {
     );
   }
   for (const [path, field] of [
-    ["skills", "field_skills"],
-    ["memory", "field_memory"],
-    ["config", "field_config"],
+    ["skills", "cli.harness.field_skills"],
+    ["memory", "cli.harness.field_memory"],
+    ["config", "cli.harness.field_config"],
   ] as const) {
     if (unknown.has(path)) continue;
     const changes = byPrefix(path);
