@@ -297,7 +297,7 @@ W0.3): список внешних пакетов выводится из `packa
 |---|---|---|---|---|
 | `document_map` | Карта: оглавление/листы/таблицы/фигуры, размеры | `path` | `fs:read`, `pathArgs:["path"]` | W1 |
 | `document_read` | Срез по селектору (страница/лист/секция/блок/диапазон): `all`, `section:<title>`, `blocks:<a>-<b>`, `pages:<a>-<b>` | `path`, `selector` | `fs:read`, `pathArgs:["path"]` | W1 |
-| `document_index` | Пересборка индекса каталога документов | `dir` | `fs:read`, `pathArgs:["dir"]` | W5 |
+| `document_index` | Пересборка индекса каталога документов (синхронно или в фоне) | `dir`, `action` (`start`/`status`/`cancel`), `background` | `fs:read`, `pathArgs:["dir"]` | W5 |
 | `document_find` | Поиск по индексу документов | `dir`, `query` | `fs:read`, `pathArgs:["dir"]` | W5 |
 
 - Тег `document` (в `KNOWN_TOOL_TAGS`) — сужение набора работает автоматически.
@@ -349,6 +349,12 @@ export function documentsModuleDef(deps: DocumentsDeps): ModuleDef {
   `ParseContext.pageRange` (селектор `pages:<a>-<b>`) дочитывает хвост кусками ≤ `MAX_PAGES`,
   `meta.pages` остаётся истинным, деградация сообщает показанный диапазон. Неподдержанный/битый файл — пропуск со
   счётчиком, обход не роняется.
+- **Фоновая индексация (W5):** первый `document_find` на каталоге ≥ `BACKGROUND_MIN_DOCS = 50`
+  документов не блокирует вызов — сборка идёт вне тула, частичный индекс сохраняется каждые
+  10 документов и помечается в выдаче. `document_index` управляет задачей: `background=true`
+  запускает вручную, `action=status` отдаёт `status/processed/total/chunks`, `action=cancel`
+  отменяет. Ошибка одного файла — пропуск, отмена оставляет частичный кэш; полный индекс
+  никогда не выдаётся за частичный.
 - Enforcement — целиком в `ToolExecutor` (INV-D6).
 
 ---

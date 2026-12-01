@@ -169,6 +169,10 @@ export interface BuildEntriesOptions {
   maxTotalChunks?: number;
   maxChunkChars?: number;
   maxChunksPerDoc?: number;
+  /** Колбэк после каждой готовой записи — прогресс фоновой индексации. */
+  onEntry?: (entry: DocEntry, done: number, total: number) => void;
+  /** Отмена: проверяется перед каждым документом. */
+  signal?: AbortSignal;
 }
 
 /** Итог сборки: записи, число пропусков и признак срабатывания бюджета чанков. */
@@ -176,6 +180,8 @@ export interface BuildEntriesResult {
   entries: DocEntry[];
   skipped: number;
   chunkTruncated: boolean;
+  /** Сборка остановлена отменой (частичный результат). */
+  aborted?: boolean;
 }
 
 /**
@@ -193,7 +199,12 @@ export async function buildEntries(
   let skipped = 0;
   let totalChunks = 0;
   let chunkTruncated = false;
+  let aborted = false;
   for (const it of items) {
+    if (opts.signal?.aborted) {
+      aborted = true;
+      break;
+    }
     if (totalChunks >= maxTotal) {
       chunkTruncated = true;
       break;
@@ -216,11 +227,14 @@ export async function buildEntries(
         ...(ir.meta.degraded ? { degraded: ir.meta.degraded.reason } : {}),
       });
       totalChunks += chunks.length;
+      opts.onEntry?.(entries[entries.length - 1], entries.length, items.length);
     } catch {
       skipped += 1;
     }
   }
-  return { entries, skipped, chunkTruncated };
+  return aborted
+    ? { entries, skipped, chunkTruncated, aborted: true }
+    : { entries, skipped, chunkTruncated };
 }
 
 /** Опции обхода каталога. */
@@ -232,6 +246,10 @@ export interface IndexDirOptions extends WalkLimits {
   maxTotalChunks?: number;
   maxChunkChars?: number;
   maxChunksPerDoc?: number;
+  /** Колбэк прогресса (фоновая индексация). */
+  onEntry?: (entry: DocEntry, done: number, total: number) => void;
+  /** Отмена фоновой сборки. */
+  signal?: AbortSignal;
 }
 
 /** Итог обхода: записи, число пропусков и честный признак срабатывания капа. */
@@ -245,6 +263,8 @@ export interface IndexDirResult {
   signature: string;
   /** Дружелюбная причина, если стартовый каталог не читается (INV-D5). */
   error?: string;
+  /** Сборка остановлена отменой (частичный результат). */
+  aborted?: boolean;
 }
 
 /**
@@ -265,6 +285,7 @@ export async function indexDir(opts: IndexDirOptions): Promise<IndexDirResult> {
   };
   if (truncatedBy) result.truncatedBy = truncatedBy;
   if (inv.error) result.error = inv.error;
+  if (built.aborted) result.aborted = true;
   return result;
 }
 
