@@ -249,4 +249,20 @@ export const ICONS: Record<string, IconSpec> = {
     ["path", { d: "m8.5 11.5 4 4" }],
     ["path", { d: "m5.5 14.5 4 4" }],
   ],
+  // Mascot games: the picker and the virtual slot machine.
+  gamepad: [
+    ["path", { d: "M6 8h12a4 4 0 0 1 4 4v2a3 3 0 0 1-5.4 1.8L15 14H9l-1.6 1.8A3 3 0 0 1 2 14v-2a4 4 0 0 1 4-4Z" }],
+    ["path", { d: "M7 11v3" }],
+    ["path", { d: "M5.5 12.5h3" }],
+    ["path", { d: "M16 12h.01" }],
+    ["path", { d: "M18 14h.01" }],
+  ],
+  slot: [
+    ["rect", { x: 3, y: 6, width: 17, height: 13, rx: 2 }],
+    ["path", { d: "M20 10h2" }],
+    ["path", { d: "M22 6v9" }],
+    ["path", { d: "M8 12h.01" }],
+    ["path", { d: "M12 12h.01" }],
+    ["path", { d: "M16 12h.01" }],
+  ],
 };

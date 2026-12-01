@@ -1,5 +1,6 @@
 /** Утилиты вывода тулов: лимиты, усечение, сводки ошибок. */
 import { t } from "../../i18n/index";
+import { clipUntrusted } from "../../tools/web-content";
 import {
   TOOL_RESULT_MAX_TOKENS_RATIO,
   TOOL_RESULT_ABSOLUTE_MAX_CHARS,
@@ -54,7 +55,7 @@ export function truncateToolOutput(
   const remainingBudget = Math.max(0, budget.history - currentTokens);
   const maxChars = toolOutputCharLimit(remainingBudget, budget.history, bounded);
   if (output.length <= maxChars) return output;
-  const truncated = output.slice(0, maxChars);
+  const truncated = clipUntrusted(output, maxChars);
   const removedChars = output.length - maxChars;
   return `${truncated}\n\n${t("tool.truncated", { tokens: Math.ceil(removedChars / 2) })}`;
 }

@@ -27,7 +27,7 @@ import { clearDirective, issueDirective } from "./directives";
 import { resetSilenceStreak } from "./silence-streak";
 import { canonicalArgsKey } from "./canonical-args";
 import { countDistinctFailingTools } from "./failure-memory";
-import { softBudgetDue } from "./tool-batch-budget";
+import { softBudgetGate } from "./tool-batch-budget";
 
 /** Внешние веб-тулы: длинная серия без не-web действий — «веб-разведка». */
 const RESEARCH_TOOLS = new Set([
@@ -152,9 +152,11 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
   // (process_log/process_wait) — легитимный повтор, стрик не питает.
   const isPurePoll = toolCalls.length > 0 && toolCalls.every((c) => POLL_TOOLS.has(c.name));
   const keys = toolCalls.map((c) => canonicalArgsKey(c.name, c.arguments));
+  const novelBefore = state.novelToolKeys.size;
   const isDuplicateBatch =
     !isPurePoll && toolCalls.length > 0 && keys.every((k) => state.seenToolCalls.has(k));
   recordBatchProgress(state, keys, isDuplicateBatch);
+  const progressed = batchHasSuccess && state.novelToolKeys.size > novelBefore;
 
   if (isDuplicateBatch) {
     state.consecutiveDuplicateBatches++;
@@ -284,9 +286,9 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
     return { finalize: "silent" };
   }
 
-  // BCP-3: мягкий бюджет исчерпан — структурный tool-less финал.
-  if (softBudgetDue(state)) {
-    logger.diagnostic("warn", `Soft tool budget reached (${state.toolCallsThisTurn}) — forcing final answer`);
+  // BCP-3 / KE5QXH: прогревшийся бюджет уступает прогрессу до потолка,
+  // батч без прогресса уходит в структурный tool-less финал.
+  if (softBudgetGate(state, progressed, contextManager, logger)) {
     return { finalize: "soft_tool_budget" };
   }
 

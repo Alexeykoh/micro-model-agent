@@ -7,7 +7,7 @@
 import type { AgentDeps } from "../agent";
 import type { SessionLogger } from "../session-logger";
 import { createLoopState, type LoopState } from "./loop-state";
-import { effectiveSoftToolBudget } from "./tool-batch-budget";
+import { effectiveSoftToolBudget, softToolBudgetCeiling } from "./tool-batch-budget";
 import { RecoveryClient } from "../../modules/recovery/client";
 import { createRecoveryGate } from "../../modules/recovery/gate";
 import { CompactionService } from "./compaction";
@@ -56,7 +56,10 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     deps;
 
   // Единый контейнер состояния цикла — заменяет ~24 разрозненных `let`.
-  const state = createLoopState(effectiveSoftToolBudget(config.maxToolIterations));
+  const state = createLoopState(
+    effectiveSoftToolBudget(config.maxToolIterations),
+    softToolBudgetCeiling(config.maxToolIterations),
+  );
   // Маркер начала захода для критика: события тулов прошлых run'ов в
   // evidence-пакеты этого захода не входят. Fallback на длину — для моков.
   state.criticHistoryMark =
@@ -138,7 +141,12 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     recovery,
   });
   const hallucinationGate = new HallucinationGate(hallucinationDetector);
-  const auditGate = new AuditGate(deps.finalAudit);
+  const auditGate = new AuditGate(
+    deps.finalAudit,
+    deps.prepareFinalAudit && deps.commitFinalAudit
+      ? { prepare: deps.prepareFinalAudit, commit: deps.commitFinalAudit }
+      : undefined,
+  );
   // Частичные/легаси конфиги могут не иметь домена `critic` — считаем выключенным.
   const criticConfig = {
     enabled: config.critic?.enabled ?? false,
@@ -201,6 +209,9 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
         });
       }),
     degradationReason: () => lastCriticDegradation,
+    // S17: аудит (тесты/tsc) стартует, пока критик ждёт LLM. Вердикт аудита
+    // применяется только после решения критика — в runFinalGates/forced final.
+    onBeforeVerify: () => auditGate.start(),
     buildPack: (d) =>
       buildEvidencePack({
         task: d.task,

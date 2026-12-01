@@ -14,7 +14,7 @@ export const enableToolsTool: ToolDefinition = {
   security: { caps: [] },
   icon: "🔌",
   description:
-    "Enable hidden tool categories for the current session. Only the essential tools (file/code/shell) are active by default. Call this with the tags you need and they become available from the next turn. Available tags: file, code, shell, research, browser, vision, image, memory, mcp, core. Returns the newly available tools. To run a task in a separate context instead, use subagent with tool_tags.",
+    "Enable hidden tool categories for the current session. Only the essential tools are active by default. Call this with the tags you need and they become available from the next turn. Available tags: file, code, file-advanced, shell, web, research, browser, vision, image, memory, document, agents, mcp, core, meta, plugin:<name>. Returns the newly available tools. To run a task in a separate context instead, use subagent with tool_tags.",
   alwaysOn: true,
   parameters: {
     type: "object",
@@ -45,6 +45,28 @@ export const enableToolsTool: ToolDefinition = {
         output: t("tools.enable_all_visible"),
       };
     }
+    // Неизвестный тег давал success:true без изменения схемы — модель получала
+    // ложное подтверждение и галлюцинировала вызов. Проверяем по реестру, когда
+    // он доступен (старые поверхности с мок-исполнителем сохраняют поведение).
+    const registry = ctx.toolExecutor?.getRegistry?.();
+    if (registry) {
+      const known = new Set<string>();
+      for (const def of registry.getAll()) {
+        for (const tag of def.tags ?? []) known.add(tag);
+      }
+      for (const tag of requested) {
+        if (!known.has(tag)) {
+          return {
+            success: false,
+            output: t("tools.enable_unknown_tag", {
+              tag,
+              known: [...known].sort().join(", "),
+            }),
+          };
+        }
+      }
+    }
+
     const active = rawActive ?? [];
     const added: string[] = [];
     for (const tag of requested) {

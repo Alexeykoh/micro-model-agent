@@ -36,3 +36,15 @@ export interface PluginDirs {
   globalPluginsDir: string;
   projectPluginsDir: string;
 }
+
+/**
+ * Общий deny-list. Живёт объектом, а не полем, чтобы per-session менеджеры веба
+ * могли поделить **ссылку** (`shareGateWith`): тумблер в UI выключает плагин во
+ * всех живых реестрах, а `version` инвалидирует кэш записей у всех разом.
+ */
+export interface PluginGate {
+  names: Set<string>;
+  version: number;
+  /** Менеджеры, делящие гейт (главный + живые раннеры веба). */
+  peers: Set<import("./manager").PluginManager>;
+}

@@ -593,8 +593,6 @@ body.light .codeblock { border: 1px solid var(--border); }
   user-select: none; white-space: nowrap; overflow: hidden;
 }
 .group-sum:hover, .group-sum:hover .tog { color: var(--dim-a); }
-.group-sum .g { display: inline-flex; flex: 0 0 auto; color: var(--pipe); }
-.group-sum .g .svg-icon { width: 13px; height: 13px; }
 .group-sum .parts { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .group-sum .part { display: inline-flex; align-items: center; gap: 4px; }
 .group-sum .part .svg-icon { width: 12px; height: 12px; color: var(--dim-b); }
@@ -614,6 +612,9 @@ body.light .codeblock { border: 1px solid var(--border); }
 }
 .group-detail.hidden { display: none; opacity: 0; transform: translateY(-2px); }
 @starting-style { .group-detail:not(.hidden) { opacity: 0; transform: translateY(-2px); } }
+/* Expanded step list: give each folded call its own line. Margins on siblings
+   leave the display model (and the compact summary above, a sibling) intact. */
+.group-detail > * + * { margin-top: 6px; }
 .msgs .busy { color: var(--think); display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
 .busy .spin { display: inline-block; animation: spin 1s linear infinite; }
 .busy .busytime { color: var(--dim-a); }
@@ -624,7 +625,7 @@ body.light .codeblock { border: 1px solid var(--border); }
 /* Attachment strip above the user's text: image thumbnails or file chips. */
 .uimg {
   display: block; width: 88px; height: 64px; border-radius: 4px;
-  object-fit: cover;
+  object-fit: cover; cursor: zoom-in;
   background:
     linear-gradient(45deg, var(--checker-b) 25%, transparent 25%) -4px 0/8px 8px,
     linear-gradient(-45deg, var(--checker-b) 25%, transparent 25%) -4px 0/8px 8px,
@@ -1092,7 +1093,7 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
   position: relative; width: 64px; height: 48px; border-radius: 4px; overflow: hidden;
   border: 1px solid var(--border-2); background: var(--surface);
 }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
 .thumb .rm {
   position: absolute; top: 0; right: 0; width: 16px; height: 16px; line-height: 16px;
   text-align: center; font-size: 11px; color: var(--fg); background: rgba(0, 0, 0, .55);
@@ -3864,8 +3865,9 @@ body.light .c-dim { --face-c: var(--panel); }
   color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums;
   min-width: 1.2em; text-align: right;
 }
-.game-close {
-  margin-left: 4px; width: 28px; height: 28px; padding: 0; flex: 0 0 auto;
+/* The close button belongs at the right edge, whatever stats precede it. */
+.game-top .game-close {
+  margin-left: auto; width: 28px; height: 28px; padding: 0; flex: 0 0 auto;
   display: inline-flex; align-items: center; justify-content: center;
   background: none; border: 1px solid transparent; border-radius: 4px;
   color: var(--dim-a); cursor: pointer;
@@ -3886,6 +3888,96 @@ body.light .c-dim { --face-c: var(--panel); }
   text-shadow: 0 1px 2px var(--bg);
 }
 .game-hint[hidden] { display: none; }
+
+/* ---- Mascot games: picker + virtual one-armed bandit ------------------ */
+.games-box { width: min(480px, 96vw); }
+.games-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }
+.game-card {
+  display: flex; align-items: flex-start; gap: 10px; min-height: 92px; padding: 12px;
+  background: var(--surface); border: 1px solid var(--border-2); border-radius: 8px;
+  color: var(--fg); text-align: left; font: inherit; cursor: pointer;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.game-card:hover, .game-card:focus-visible {
+  border-color: var(--accent); background: var(--hover-bg); transform: translateY(-2px);
+}
+.game-card-icon {
+  width: 38px; height: 38px; flex: 0 0 auto; display: inline-flex;
+  align-items: center; justify-content: center; border-radius: 6px;
+  background: var(--bg); color: var(--accent); border: 1px solid var(--border-2);
+}
+.game-card-icon svg { width: 20px; height: 20px; }
+.game-card-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.game-card-title { font-size: 13px; font-weight: 600; }
+.game-card-hint { font-size: 11px; color: var(--dim-a); line-height: 1.35; min-height: 3em; }
+
+.slot-overlay .game-box { width: min(420px, 96vw); }
+.slot-stage {
+  position: relative; width: 100%; aspect-ratio: 356 / 196; overflow: hidden;
+  background: var(--bg); outline: none; touch-action: manipulation;
+}
+.slot-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.slot-stage.spinning .slot-canvas { filter: saturate(.8); }
+.slot-stage.won { box-shadow: inset 0 0 0 2px var(--yellow); }
+/* The mascot and the lever are drawn on the canvas; this is their hit target. */
+.slot-lever {
+  position: absolute; right: 0; top: 24%; z-index: 3; width: 11%; height: 52%;
+  padding: 0; background: transparent; border: none; border-radius: 6px; cursor: pointer;
+}
+.slot-lever:hover { background: rgba(255,255,255,0.04); }
+.slot-lever svg { display: none; }
+.slot-status {
+  min-height: 18px; padding: 6px 14px 0; text-align: center;
+  font-size: 11.5px; color: var(--dim-a);
+}
+.slot-overlay.spinning .slot-status { color: var(--accent); }
+.slot-overlay.spinning .slot-status::after {
+  content: "···"; display: inline-block; animation: slotWait 1s steps(4) infinite;
+}
+@keyframes slotWait { 0% { opacity: .15; } 50% { opacity: 1; } 100% { opacity: .15; } }
+.slot-paytable {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px;
+  padding: 8px 14px; font-size: 11px; color: var(--dim-a);
+}
+.slot-pay-row { display: flex; align-items: center; gap: 5px; }
+.slot-pay-sym { width: 9px; height: 9px; flex: 0 0 auto; background: var(--dim-b); }
+.pay-mmart { background: var(--accent); }
+.pay-seven { background: var(--yellow); }
+.pay-bell { background: var(--fg); }
+.pay-diamond { background: var(--accent); }
+.pay-cherry { background: var(--red); }
+.pay-lemon { background: var(--green); }
+.slot-pay-x { margin-left: auto; color: var(--fg); font-variant-numeric: tabular-nums; }
+.slot-controls {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 10px 14px 14px; border-top: 1px solid var(--border);
+}
+.slot-step {
+  width: 28px; height: 28px; padding: 0; font: inherit; font-size: 16px;
+  background: var(--surface); border: 1px solid var(--border-2); border-radius: 4px;
+  color: var(--fg); cursor: pointer;
+}
+.slot-bet { display: inline-flex; align-items: baseline; gap: 5px; font-size: 11.5px; color: var(--dim-a); }
+.slot-bet b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.slot-spin {
+  padding: 7px 16px; font: inherit; font-size: 12px; font-weight: 600;
+  background: var(--accent); color: var(--bg); border: none; border-radius: 5px; cursor: pointer;
+}
+.slot-spin:hover { filter: brightness(1.1); }
+.slot-refill {
+  padding: 7px 10px; font: inherit; font-size: 11px; color: var(--dim-a);
+  background: none; border: 1px solid var(--border-2); border-radius: 5px; cursor: pointer;
+}
+.slot-refill:hover { color: var(--fg); background: var(--hover-bg); }
+.slot-spin:focus-visible, .slot-step:focus-visible, .slot-lever:focus-visible,
+.slot-refill:focus-visible, .game-card:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-card { transition: none; }
+  .slot-overlay.spinning .slot-status::after { animation: none; }
+  /* The slot's pull/roll timings are shortened in games/slot/index.ts. */
+}
 
 /* --- setup rework: welcome, choice, agent steps ------------------------- */
 

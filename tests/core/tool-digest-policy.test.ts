@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { ToolBatchExecutor } from "../../src/core/agent/tool-batch";
 import { createLoopState } from "../../src/core/agent/loop-state";
 import { makeToolBatchDeps } from "../helpers/tool-batch-deps";
+import { wrapUntrusted } from "../../src/tools/web-content";
 import type { ToolResult } from "../../src/tools/types";
 
 function run(mode: "full" | "failures" | "off", results: ToolResult[]) {
@@ -53,5 +54,14 @@ describe("политика дайджеста тулов", () => {
   it("пустая сводка не добавляется в контекст", async () => {
     const added = await run("off", [OK]);
     expect(added).toEqual([]);
+  });
+
+  it("дайджест не обрывает рамку недоверенного контента на середине тега", async () => {
+    const output = wrapUntrusted("https://example.com/a/very/long/path?q=1", "x".repeat(300));
+    const text = (await run("full", [{ success: true, output }])).join("\n");
+    expect(text).toContain("[Tool: ");
+    expect((text.match(/<untrusted-web-content/g) ?? []).length).toBe(1);
+    expect((text.match(/<\/untrusted-web-content>/g) ?? []).length).toBe(1);
+    expect(text).toMatch(/<\/untrusted-web-content>\]/);
   });
 });

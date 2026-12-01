@@ -17,9 +17,10 @@ import { errMsg } from "../../../utils/error";
 import { memoryLines } from "./memory-commands";
 import { makeSettingsHandlers } from "../settings/commands-settings";
 import { makeReloadHandler } from "./reload-command";
+import { makeInitHandler } from "./init-command";
 import { activeMeta, applyConfigWrite, withConfig, type Handler, type Out } from "./commands-shared";
 import { appendCommandLog } from "./command-log";
-import { broadcast, type SessionStore, type ConfigStore, type WorkspaceStore, type SseTransport, type RuntimeState } from "../state";
+import { broadcast, type SessionStore, type ConfigStore, type WorkspaceStore, type SseTransport, type RuntimeState, type HttpTransport } from "../state";
 
 /**
  * Поддерживаемое подмножество для `/help` (по строке). Описания — ключи i18n
@@ -40,6 +41,7 @@ const HELP: Array<{ usage: string; descKey: string }> = [
   { usage: "/export [md|json|jsonl]", descKey: "web.command.export" },
   { usage: "/memory [get|set|unset|find|forget]", descKey: "web.command.memory" },
   { usage: "/reload", descKey: "web.command.reload" },
+  { usage: "/init", descKey: "web.command.init" },
   { usage: "/clear", descKey: "web.command.clear" },
   { usage: "/new", descKey: "web.command.new" },
 ];
@@ -55,7 +57,7 @@ export function webCommandList(): Array<{ name: string; usage: string; desc: str
 
 /** Входы диспатчера: состояние и sink захвата (для тестов). */
 export interface WebCommandDeps {
-  state: SessionStore & ConfigStore & WorkspaceStore & SseTransport & RuntimeState;
+  state: SessionStore & ConfigStore & WorkspaceStore & SseTransport & RuntimeState & HttpTransport;
   /** Sink захвата для тестов; дефолт — SSE-бродкаст `command`. */
   emit?: (text: string) => void;
 }
@@ -84,6 +86,7 @@ export function makeWebCommands(deps: WebCommandDeps): (line: string) => Promise
     provider: (args, o) => withConfig(state, o, (cfg) => providerCmd(cfg, args, o, state)),
     memory: (args, o) => memoryCmd(state, args, o),
     reload: makeReloadHandler(state),
+    init: makeInitHandler(state),
     ...makeSettingsHandlers(state),
   };
 

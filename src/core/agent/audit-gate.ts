@@ -9,6 +9,7 @@ import { announceRetract, auditRetractInfo } from "./draft-retract";
 import { noticeAfter } from "./slow-notice";
 import { AUDIT_SLOW_NOTICE_MS } from "../../config/timeouts";
 import type { LoopState } from "./loop-state";
+import type { AuditEffects, PreparedAudit } from "../../modules/execution/final-audit";
 
 /** Результат финального аудита: покрытие плана и недостающие файлы. */
 export interface FinalAuditResult {
@@ -53,6 +54,24 @@ export interface AuditGateDeps {
 }
 
 /**
+ * Read-only подготовка аудита (S17): `prepare` не мутирует план и skip-бюджет,
+ * `commit` применяет накопленные эффекты, когда вердикт принят.
+ */
+export interface AuditSpeculation {
+  prepare: () => Promise<PreparedAudit>;
+  commit: (effects: AuditEffects) => void;
+}
+
+/** Исход прогона: ошибка дойдёт до `evaluate`, не исчезнет. */
+type AuditAttempt = { ok: true; value: PreparedAudit } | { ok: false; error: unknown };
+
+interface AttemptHandle {
+  promise: Promise<AuditAttempt>;
+  /** Момент фактического завершения работы — база для честного work-тайминга. */
+  finished: { at?: number };
+}
+
+/**
  * Финальный аудит-вентиль: проверяет, что текстовый ответ действительно
  * выполнил задачу (при активном плане/скрипте), прежде чем принять его.
  *
@@ -63,27 +82,139 @@ export interface AuditGateDeps {
  * переводит цикл в состояние auditFailed → success:false.
  */
 export class AuditGate {
-  constructor(private readonly finalAudit: (() => Promise<FinalAuditResult | null>) | undefined) {}
+  /** Спекулятивный прогон текущей фазы; эффекты применяются только в `evaluate`. */
+  private pending: { handle: AttemptHandle; started: number; generation: number } | null = null;
+  /** Очередь прогонов: новый аудит не стартует, пока предыдущий не завершился. */
+  private queue: Promise<void> = Promise.resolve();
+  /** Ключ отмены: `discard()` делает спекулятивный прогон неактуальным. */
+  private generation = 0;
+  /** Рабочее время последнего аудита — одна семантика для gate_timing и логов. */
+  private lastWork = 0;
+
+  constructor(
+    private readonly finalAudit: (() => Promise<FinalAuditResult | null>) | undefined,
+    private readonly speculation?: AuditSpeculation,
+  ) {}
+
+  /** Полное время работы аудита без ожидания критика (для `gate_timing.gates.audit`). */
+  lastWorkMs(): number {
+    return this.lastWork;
+  }
+
+  /** Сериализует прогоны: два аудита не гоняют тесты/tsc одновременно. */
+  private enqueue(run: () => Promise<void>): Promise<void> {
+    const next = this.queue.then(run, run);
+    // Ошибку увидит `evaluate()` через await queue; молчаливого catch нет.
+    this.queue = next;
+    return next;
+  }
+
+  /** Read-only prepare, а при отсутствии шва — обёртка над старым inline-путем. */
+  private prepareRun(): (() => Promise<PreparedAudit>) | undefined {
+    if (this.speculation) return this.speculation.prepare;
+    const run = this.finalAudit;
+    if (!run) return undefined;
+    return async () => ({ result: await run(), effects: { target: null, updates: [] } });
+  }
+
+  /** Оборачивает результат так, чтобы reject не стал unhandled rejection. */
+  private attempt(run: () => Promise<PreparedAudit>): AttemptHandle {
+    const finished: { at?: number } = {};
+    const promise: Promise<AuditAttempt> = Promise.resolve().then(run).then(
+      (value) => {
+        finished.at = Date.now();
+        return { ok: true, value };
+      },
+      (error: unknown) => {
+        finished.at = Date.now();
+        return { ok: false, error };
+      },
+    );
+    return { promise, finished };
+  }
+
+  /**
+   * Стартует аудит заранее, пока критик ждёт LLM. Сам результат ещё НЕ применён:
+   * решение критика обрабатывается раньше (порядок гейтов сохранён).
+   */
+  start(): void {
+    if (this.pending) return;
+    const prepare = this.prepareRun();
+    if (!prepare) return;
+    const generation = this.generation;
+    void this.enqueue(async () => {
+      // discard() мог отменить прогон, пока он ждал очереди: не стартуем его.
+      if (generation !== this.generation) return;
+      const handle = this.attempt(prepare);
+      this.pending = { handle, started: Date.now(), generation };
+      await handle.promise;
+    });
+  }
+
+  /** Отбрасывает спекулятивный результат: критик решил переспросить модель. */
+  discard(): void {
+    this.generation++;
+    this.pending = null;
+  }
 
   /**
    * Оценивает ответ через финальный аудит.
    * @param deps состояние цикла и окружение; @returns вердикт либо null (аудит не настроен).
    */
   async evaluate(deps: AuditGateDeps): Promise<AuditVerdict | null> {
-    if (!this.finalAudit) return null;
+    const prepare = this.prepareRun();
+    if (!prepare) return null;
+    const speculation = this.speculation;
+    const generation = this.generation;
     // Финальный аудит может гонять тесты и tsc — в ленте это не должно
     // выглядеть как зависший ход (A15): одна строка, только если реально ждём.
     const stopNotice = noticeAfter(AUDIT_SLOW_NOTICE_MS, () =>
       deps.onMeta?.(`\n${t("ui.audit_checking")}\n`, "progress"),
     );
-    const started = Date.now();
-    let audit: FinalAuditResult | null;
+    // Ждём предыдущий (в т.ч. отменённый) прогон: два аудита не делят test-cache.
+    await this.queue;
+    const queued = this.pending;
+    this.pending = null;
+    const mode = queued && queued.generation === generation ? "speculative" : "inline";
+    let handle: AttemptHandle;
+    let started: number;
+    if (queued && queued.generation === generation) {
+      handle = queued.handle;
+      started = queued.started;
+    } else {
+      const holder: { handle?: AttemptHandle; started?: number } = {};
+      await this.enqueue(async () => {
+        holder.handle = this.attempt(prepare);
+        holder.started = Date.now();
+        await holder.handle.promise;
+      });
+      if (!holder.handle || holder.started === undefined) return null;
+      handle = holder.handle;
+      started = holder.started;
+    }
+    const evaluateAt = Date.now();
+    let audit: FinalAuditResult | null = null;
+    let workMs = 0;
+    let waitMs = 0;
     try {
-      audit = await this.finalAudit();
+      const attempt = await handle.promise;
+      if (!attempt.ok) throw attempt.error;
+      const prepared = attempt.value;
+      audit = prepared.result;
+      // Коммитим при ЛЮБОМ принятом вердикте, включая inline без start():
+      // критик мог выключиться, сделать fastpath/skip/stall или отменить прогон.
+      if (speculation && generation === this.generation) speculation.commit(prepared.effects);
     } finally {
       stopNotice();
+      // work — чистое время аудита; wait — ожидание внутри gate_timing.
+      workMs = (handle.finished.at ?? Date.now()) - started;
+      waitMs = Date.now() - evaluateAt;
+      this.lastWork = workMs;
+      deps.logger.diagnostic(
+        "info",
+        `audit timing: work=${workMs}ms wait=${waitMs}ms mode=${mode}`,
+      );
     }
-    const durationMs = Date.now() - started;
     if (!audit || audit.passed) {
       // INV-15: скип/кэш/неокончательный тест-прогон обязаны быть видны в
       // журнале даже при вердикте «принят» (спека 2026-10-30).
@@ -91,7 +222,7 @@ export class AuditGate {
         deps.slog.logAudit(
           audit.summary,
           deps.iteration,
-          durationMs,
+          workMs,
           audit.testNote,
           audit.typecheck ?? undefined,
         );
@@ -101,7 +232,7 @@ export class AuditGate {
 
     const { state, logger, contextManager } = deps;
     state.iterAuditRejection = true;
-    logger.diagnostic("warn", `Final audit incomplete: ${audit.summary} (${durationMs}ms)`);
+    logger.diagnostic("warn", `Final audit incomplete: ${audit.summary} (${workMs}ms)`);
 
     const steps = audit.pendingSteps.slice(0, 5).join("; ") || "—";
     contextManager.addMessage({
@@ -114,7 +245,7 @@ export class AuditGate {
     deps.slog.logAudit(
       audit.summary,
       deps.iteration,
-      durationMs,
+      workMs,
       audit.testNote ?? undefined,
       audit.typecheck ?? undefined,
     );

@@ -49,13 +49,19 @@ AgentPlugin.settingsSchema?: PluginSettingDef[];
 `GET` отдаёт секреты как `""` + список `hasSecrets`; `PUT` с пустым секретом
 оставляет хранимое (контракт MCP env/headers).
 
-### 3. Рантайм — волна 2 (не входит)
+### 3. Рантайм — волна 2 (ветка `feat/plugin-settings-wiring`)
 
-`PluginSettingsStore.getEffective()` готов и покрыт тестами, но `ctx.settings`
-и `PluginManager.getSettings()` **не провязаны**: `manager.ts` стоит ровно на
-потолке правила 6 (300 строк, гейт `tests/arch/file-size.test.ts`), и честная
-интеграция (провайдер + инвалидация + делегаты ≈ +27 строк) требует сначала
-выделить кусок менеджера в отдельный файл. Это отдельная ветка.
+`PluginSettingsStore.getEffective()` провязан в рантайм: `PluginManager.getSettings(name)`
+отдаёт эффективные значения, а диспетчер подмешивает `{ settings: { get(name) } }`
+в хук-контекст (значение вызывающего побеждает, как у `hostBridge`); вызывающий
+получает копию и не делит объект с другими плагинами. Кэш сбрасывается при
+смене реестра (включая `adopt()` у клонов сессий), после
+`PUT /api/plugins/:name/settings` и `PUT /v1/host/plugins/:name/settings`,
+в том числе у менеджеров, делящих гейт. `manager.ts` уложен в лимит правила 6
+(300 строк) выделением `manager-records.ts` и типа гейта в `manager-types.ts`.
+Гейты: `tests/plugin-settings-wiring.test.ts`,
+`tests/webui-plugin-settings-api.test.ts`,
+`tests/service/host-plugin-settings.test.ts`.
 
 ### 4. REST (`settings-api.ts`, handler-map, без `if`-цепочек)
 
@@ -66,8 +72,9 @@ AgentPlugin.settingsSchema?: PluginSettingDef[];
   (`400 unknown-key` / `400 invalid-value`), запись файла, `200` тот же вид.
   Тело ограничено `maxBodyBytes` (общий парсер).
 
-`WebPluginManager` расширяется опциональным
-`getPlugin?(name): AgentPlugin | null` (опционально — старые стабы живы).
+`WebPluginManager` расширяется опциональными
+`getPlugin?(name): AgentPlugin | null` и `invalidateSettings?(name?)`
+(опционально — старые стабы живы). Аналогичная точка есть у service host wire.
 
 ### 5. UI — подстраница в панели Plugins
 
@@ -97,6 +104,7 @@ AgentPlugin.settingsSchema?: PluginSettingDef[];
   merge defaults, redact секретов (падает без правки).
 - `tests/plugin-settings-store.test.ts` — roundtrip через tmp-каталог,
   unknown-keys сохраняются, cache/mtime.
-- `tests/webui-plugin-settings-api.test.ts` — GET/PUT/404/400/503.
+- `tests/webui-plugin-settings-api.test.ts` — GET/PUT/404/400/503 и инвалидация.
+- `tests/service/host-plugin-settings.test.ts` — инвалидация через host wire.
 - i18n: ключи симметрично в `en`/`ru` (`tests/i18n.test.ts`).
 - Файлы ≤300 строк; без `as any`; без `console.*` в `src/`.

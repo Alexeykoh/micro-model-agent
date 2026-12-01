@@ -93,6 +93,24 @@ describe("plugin settings REST", () => {
     });
   });
 
+  it("PUT invalidates the manager's settings cache for the edited plugin", async () => {
+    const s = stateWithPlugins([SCHEMA_PLUGIN]);
+    let invalidated: string | undefined;
+    s.plugins = {
+      ...s.plugins,
+      invalidateSettings: (name?: string) => {
+        invalidated = name;
+      },
+    };
+    await withServer(s, async (base) => {
+      const put = await putJson(base, "/api/plugins/greeter/settings", {
+        values: { greeting: "yo" },
+      });
+      expect(put.status).toBe(200);
+      expect(invalidated).toBe("greeter");
+    });
+  });
+
   it("PUT rejects unknown keys and invalid values with 400", async () => {
     const s = stateWithPlugins([SCHEMA_PLUGIN]);
     await withServer(s, async (base) => {

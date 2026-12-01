@@ -66,12 +66,14 @@ export const STATE_CFG: Record<FaceState, StateCfg> = {
   },
   boot: {
     eye: "pill", blink: 3.4, wave: "float", pose: P({ sx: 0.94, sy: 0.94 }), lean: 0,
-    props: [{ type: "bar" }],
+    // No bar prop here: the splash has its own .bs-prog, a second one on the
+    // face read as a duplicate loader.
+    props: [],
     fx: [{ type: "corners", when: "behind", r: 0.44, speed: 1.5, alpha: 0.6 }],
   },
   load: {
     eye: "wake", blink: 0, wave: "float", pose: P(), lean: 0,
-    props: [{ type: "bar" }],
+    props: [],
     fx: [],
   },
   stop: {

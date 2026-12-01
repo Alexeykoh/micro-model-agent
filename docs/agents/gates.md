@@ -20,6 +20,8 @@ bun test tests/arch         # один набор
 | Инвариант | Гейт |
 | --- | --- |
 | Модуль не импортирует ядро напрямую (INV-3/4) | `tests/arch/module-boundaries.test.ts` |
+| Один путь выполнения хода, MoE удалён (INV-22) | `tests/no-moe-surface.test.ts` |
+| Один путь финального вердикта, без второго Goal-верификатора (INV-22) | `tests/arch/single-verification-path.test.ts`; карта — `docs/agents/gate-responsibility-map.md` |
 | Enforcement в одной точке (INV-9/10) | `tests/tools/security-decl.test.ts`, `tests/tools/enforcement-*.test.ts` |
 | Каждый fs-write тул с `pathArgs` покрыт снапшотом или явным исключением | `tests/arch/changes-coverage.test.ts` |
 | Единственный писатель терминала | `tests/output/no-direct-console.test.ts`, `tests/output/source-filled.test.ts` |
@@ -32,6 +34,7 @@ bun test tests/arch         # один набор
 | Провенанс сессии/событий | `tests/arch/session-provenance.test.ts` |
 | Fail-open оставляет сигнал (INV-15) | `tests/arch/observability-coverage.test.ts` |
 | Подсказки модели не расходятся с enforcement | `tests/arch/guidance-enforcement.test.ts`, `tests/tools/bash-block-alternative.test.ts` |
+| Рамка недоверенного контента не рвётся в производных каналах | `tests/tools/untrusted-content-framing.test.ts`, `tests/core/tool-digest-policy.test.ts` |
 | Поведенческий шаг не закрывается статикой/авто-аудитом (без keyword-эвристики) | `tests/execution/verify-evidence-class.test.ts`, `tests/execution/auto-close-behavior.test.ts`, `tests/execution/plan-evidence-tool.test.ts` |
 | Опции LLM-вызова задаются в одном месте | `tests/arch/llm-call-options.test.ts` |
 | Каталог команд и handler-map | `tests/core/command-catalog.test.ts` |
@@ -41,6 +44,8 @@ bun test tests/arch         # один набор
 | XSS/HTML-стоки во фронтенде | `tests/webui-xss-guard.test.ts` |
 | Бета: версия < 1.0.0 | `tests/version-beta.test.ts` |
 | Ссылки в Markdown резолвятся | `tests/docs-link-check.test.ts` |
+| package.json ↔ bun.lock согласованы (supply-chain) | `tests/check-lockfile.test.ts`, pre-commit `.githooks/pre-commit` |
+| High/critical advisory без причины и срока не игнорируется | `tests/check-audit.test.ts`, CI `supply-chain` |
 
 ## Где что лежит
 
@@ -64,7 +69,9 @@ bun test tests/arch         # один набор
 | `bun run quality` (локально и CI) | typecheck, frontend typecheck, `check:arch`, Biome, fallow |
 | CI `quality` | плюс coverage **87% funcs / 90% lines**, `evals:check`, `tests/replay` |
 | CI `quality-posix` | `tests/arch`, `tests/core`, `tests/tools` на Linux |
+| CI `supply-chain` (еженедельно + вручную) | `bun audit --json` + `scripts/check-audit.ts`, guard `scripts/check-lockfile.ts` |
 | pre-push на `master`/`main` | `bun run quality && bun test` (обход `--no-verify`) |
+| pre-commit | `scripts/check-lockfile.ts`: согласованность package.json и bun.lock (без сети) |
 
 Coverage-порог — `scripts/coverage-check.ts`. Это значит: локально зелёные `bun test` и `quality`
 не гарантируют зелёный CI — проверяй затронутые гейты и покрытие.

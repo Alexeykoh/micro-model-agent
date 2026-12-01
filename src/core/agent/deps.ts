@@ -17,6 +17,7 @@ import type { ModuleRegistry } from "../../modules/registry";
 import type { MemoryStore } from "../../modules/memory/store";
 import type { ContextLogger } from "./context-log";
 import type { Diagnostic } from "../../output/types";
+import type { AuditEffects, PreparedAudit } from "../../modules/execution/final-audit";
 
 /** Сток диагностик fail-open (INV-15). */
 export type DiagnosticSink = (diag: Diagnostic) => void;
@@ -89,6 +90,12 @@ export interface AgentDeps {
     missingFiles: string[];
     summary: string;
   } | null>;
+  /**
+   * Спекулятивный аудит (S17): prepare не мутирует план, commit применяет
+   * эффекты только после решения критика. Без пары — старый inline-путь.
+   */
+  prepareFinalAudit?: () => Promise<PreparedAudit>;
+  commitFinalAudit?: (effects: AuditEffects) => void;
   sessionManager?: SessionManager;
   /** Общий ToolContext (состояние скоупа: allowlist, онбординг). */
   toolCtx?: import("../../tools/types").ToolContext;

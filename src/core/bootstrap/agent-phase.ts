@@ -177,6 +177,8 @@ export async function assembleAgent(
     envReport,
     getDynamicPromptBlocks,
     finalAudit: () => execModule.runFinalAudit(),
+    prepareFinalAudit: () => execModule.prepareFinalAudit(),
+    commitFinalAudit: (effects) => execModule.commitFinalAudit(effects),
     lazyPromptBlocks,
     sessionManager,
     memoryStore,

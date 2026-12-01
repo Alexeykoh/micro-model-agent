@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { CriticGate, normalizedSignature } from "../src/core/agent/critic-gate";
 import { gatherTurnToolEvents } from "../src/core/agent/critic-events";
 import { createLoopState } from "../src/core/agent/loop-state";
+import { wrapUntrusted } from "../src/tools/web-content";
 
 function deps(overrides: Partial<any> = {}) {
   const state = createLoopState();
@@ -359,6 +360,17 @@ describe("gatherTurnToolEvents", () => {
       ok: false,
       output: "1 fail",
     });
+  });
+
+  it("evidence критика не начинается с осиротевшего закрывающего тега", () => {
+    const content = wrapUntrusted("https://example.com/long/path", "payload ".repeat(500));
+    const events = gatherTurnToolEvents({
+      getActiveHistory: () => [{ role: "tool", name: "web_fetch", content, success: true }],
+    } as any);
+    const output = events[0].output ?? "";
+    expect(output.startsWith("<untrusted-web-content source=")).toBe(true);
+    expect(output).toMatch(/<\/untrusted-web-content>$/);
+    expect(output.length).toBeLessThanOrEqual(600);
   });
 
   it("skips non-tool messages and non-string content", () => {

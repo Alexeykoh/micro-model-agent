@@ -1,4 +1,5 @@
 // Потуловые капы тела результата для транспорта (web SSE и service envelopes).
+import { clipUntrusted } from "../tools/web-content";
 
 /**
  * Длинный вывод (логи bash, чтения файлов, хиты поиска) режется, чтобы одно
@@ -22,5 +23,5 @@ const DEFAULT_OUTPUT_CAP = 6000;
 export function clipToolOutput(toolName: string, output: string): string {
   const cap = TOOL_OUTPUT_CAPS[toolName] ?? DEFAULT_OUTPUT_CAP;
   if (output.length <= cap) return output;
-  return `${output.slice(0, cap)}\n… [truncated from ${output.length.toLocaleString()} chars]`;
+  return `${clipUntrusted(output, cap)}\n… [truncated from ${output.length.toLocaleString()} chars]`;
 }

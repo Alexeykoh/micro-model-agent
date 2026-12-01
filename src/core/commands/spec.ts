@@ -224,6 +224,7 @@ const SPEC_DEFS: readonly CommandSpecDef[] = [
     descriptionKey: "repl.init",
     usageKey: "repl.init_usage",
     group: "agent",
+    surfaces: ["terminal", "tui", "web"],
   },
 
   // ── session ───────────────────────────────────────────────────────────────

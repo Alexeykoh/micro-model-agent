@@ -7,7 +7,7 @@
  */
 import { join, resolve } from "path";
 import { statSync } from "fs";
-import { buildSystemInfo, resolvePromptProfile, LARGE_WINDOW_THRESHOLD } from "../system-prompt";
+import { buildSystemInfo, resolvePromptProfile, isExplicitLargeProfile, LARGE_WINDOW_THRESHOLD } from "../system-prompt";
 import { collectPromptFacts } from "../prompt-facts";
 import { collectEnvironment, logEnvironment } from "../environment";
 import type { EnvironmentReport } from "../environment";
@@ -28,6 +28,7 @@ import { t } from "../../i18n/index";
 import { homedir } from "os";
 import type { AppConfig } from "../../config/types";
 import type { Logger } from "../../logger/app-logger";
+import type { DeferredBoot } from "./deferred-boot";
 import type { PromptBlock } from "../types";
 import { globalMmaDir, projectMmaDir } from "../../config/paths";
 
@@ -81,7 +82,8 @@ export interface WorkspacePhase {
  * Готовит workspace, окружение, индекс, скиллы и реестр тулов.
  * @param config живой конфиг; @param logger настроенный логгер;
  * @param dir каталог конфига; @param projectDir запрошенный workspace (опционально);
- * @param profile загруженный профиль пользователя (из фазы провайдера).
+ * @param profile загруженный профиль пользователя (из фазы провайдера);
+ * @param explicitKeys dotted-ключи, явно заданные в конфиге/env.
  * @returns каталог, отчёт окружения, индекс, скиллы, реестр, system-блок.
  */
 export async function setupWorkspacePhase(
@@ -90,6 +92,8 @@ export async function setupWorkspacePhase(
   dir: string,
   projectDir: string | undefined,
   profile: UserProfile,
+  explicitKeys: ReadonlySet<string>,
+  deferred?: DeferredBoot,
 ): Promise<WorkspacePhase> {
   const baseDir = resolveBaseDir(projectDir);
 
@@ -113,6 +117,7 @@ export async function setupWorkspacePhase(
     DEFAULTS.indexer.mapTokenBudget,
     config.contextWindow,
     LARGE_WINDOW_THRESHOLD,
+    explicitKeys.has("indexer.mapTokenBudget"),
   );
   const indexerModule = new IndexerModule({
     baseDir,
@@ -120,23 +125,35 @@ export async function setupWorkspacePhase(
     maxFiles: config.indexer?.maxFiles,
     respectGitignore: config.indexer?.respectGitignore,
     mapTokenBudget,
+    promptMapMode: isExplicitLargeProfile(config) ? "full" : "stub",
     logger: logger.child("indexer"),
   });
-  try {
-    // Строим (или грузим из кэша) индекс проекта. На большом workspace первый
-    // обход подвисает старт без вывода — анонсируем оба конца, чтобы тишина
-    // была объяснена.
+  // Индекс уходит в фон (GC9TGK): обход большого workspace раньше блокировал
+  // первый ответ UI на секунды. buildIndex идемпотентен (один buildPromise),
+  // карта подтягивается лениво тулом `project_map` и хуком onSessionStart —
+  // старт ничего не теряет, ждёт его только тот, кому он реально нужен.
+  const startIndexBuild = (): Promise<void> => {
     logger.info(t("env.indexing"));
-    const index = await indexerModule.buildIndex();
-    if (index) {
-      logger.info(t("env.indexed", { files: String(index.files.length) }));
-    } else {
-      logger.warn(t("env.indexing_failed", { error: "no index produced" }));
-    }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    logger.warn(t("env.indexing_failed", { error: msg }));
-  }
+    return indexerModule.buildIndex().then(
+      (index) => {
+        if (index) {
+          logger.info(t("env.indexed", { files: String(index.files.length) }));
+        } else {
+          logger.warn(t("env.indexing_failed", { error: "no index produced" }));
+        }
+      },
+      (err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.warn(t("env.indexing_failed", { error: msg }));
+      },
+    );
+  };
+  // Асинхронный старт: даже синхронная часть чтения кэша/сигнатуры дерева
+  // не попадает в путь первого ответа (setImmediate — после текущего I/O).
+  const indexBuild = new Promise<void>((resolve) => {
+    setImmediate(() => resolve(startIndexBuild()));
+  });
+  deferred?.run("buildIndex", indexBuild, logger);
 
   const skillsLoader = new SkillsLoader();
   const builtinDir = resolveBuiltinSkillsDir(import.meta.dirname);
