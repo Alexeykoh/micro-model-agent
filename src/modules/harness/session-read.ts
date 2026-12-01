@@ -1,0 +1,150 @@
+// Чтение `session.jsonl` для harness-представления (H18.2): поиск снимка,
+// `system`-события, `context`-разбивки и окружения без FS и без синтеза полей.
+// Вынесено из `view-session.ts`, чтобы файл держался ≤300 строк (правило 6).
+import { normalizeBlocks } from "./view";
+import type { HarnessBlock } from "./types";
+
+/** Найденный `llm_request` и его позиция в журнале. */
+export interface LocatedSnapshot {
+  snapshot: Record<string, unknown>;
+  index: number;
+}
+
+/** Полное `system`-событие: текст и корреляторы (для fallback и клипа). */
+export interface SystemEvent {
+  content: string;
+  chars: number;
+  sha256: string;
+  ts: string;
+  index: number;
+}
+
+/** Разбивка `context`: блоки и токены/бюджет. */
+export interface ContextInfo {
+  blocks: HarnessBlock[] | null;
+  tokens?: number;
+  budget?: number;
+  window?: number;
+}
+
+/** Провенанс окружения из `session_start`. */
+export interface EnvInfo {
+  provider?: string;
+  model?: string;
+  contextWindow?: number;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+export function strOf(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+export function numOf(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+export function entryTs(entry: unknown): string | undefined {
+  return isRecord(entry) ? strOf(entry.ts) : undefined;
+}
+
+/** Последний `llm_request` с объектом снимка (§4.1). */
+export function findLastSnapshot(entries: readonly unknown[]): LocatedSnapshot | null {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (!isRecord(entry) || entry.type !== "llm_request" || !isRecord(entry.llmRequest)) continue;
+    return { snapshot: entry.llmRequest, index: i };
+  }
+  return null;
+}
+
+/** Последнее полное `system`-событие (есть `sha256` и текст), до `before` (эксклюзивно). */
+export function findSystemEvent(
+  entries: readonly unknown[],
+  before: number,
+): SystemEvent | null {
+  for (let i = Math.min(before, entries.length) - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (!isRecord(entry) || entry.type !== "system") continue;
+    const content = typeof entry.content === "string" ? entry.content : undefined;
+    const sha = strOf(entry.sha256);
+    if (content === undefined || !sha) continue;
+    return {
+      content,
+      chars: numOf(entry.chars) ?? content.length,
+      sha256: sha,
+      ts: strOf(entry.ts) ?? "",
+      index: i,
+    };
+  }
+  return null;
+}
+
+/** Блоки разбивки из `context.blocks`; пустой/битый массив — null. */
+function blocksOf(raw: unknown): HarnessBlock[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const blocks: HarnessBlock[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.label !== "string") continue;
+    blocks.push({
+      label: item.label,
+      priority: typeof item.priority === "string" ? item.priority : "",
+      tokens: numOf(item.tokens) ?? 0,
+      included: item.included === true,
+    });
+  }
+  return blocks.length > 0 ? normalizeBlocks(blocks) : null;
+}
+
+/**
+ * Ближайший предшествующий `context`: блоки — из ближайшего с непустым
+ * `blocks` (§4.2), токены/бюджет — из самого последнего (§3.1).
+ */
+export function contextBefore(entries: readonly unknown[], before: number): ContextInfo {
+  let blocks: HarnessBlock[] | null = null;
+  let tokens: number | undefined;
+  let budget: number | undefined;
+  let window: number | undefined;
+  let sawAny = false;
+  for (let i = Math.min(before, entries.length) - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (!isRecord(entry) || entry.type !== "context") continue;
+    if (!sawAny) {
+      sawAny = true;
+      tokens = numOf(entry.systemTokens);
+      budget = numOf(entry.systemBudget);
+      window = numOf(entry.window);
+    }
+    if (blocks === null) blocks = blocksOf(entry.blocks);
+    if (blocks !== null && sawAny) break;
+  }
+  return { blocks, tokens, budget, window };
+}
+
+/** Провайдер/модель/окно из первой `session_start` (снимок окружения). */
+export function envInfo(entries: readonly unknown[]): EnvInfo {
+  for (const entry of entries) {
+    if (!isRecord(entry) || entry.type !== "session_start") continue;
+    const env = isRecord(entry.environment) ? entry.environment : {};
+    const provider = isRecord(env.provider) ? env.provider : {};
+    return {
+      ...(strOf(provider.type) ? { provider: strOf(provider.type) } : {}),
+      ...(strOf(provider.model) ? { model: strOf(provider.model) } : {}),
+      ...(numOf(provider.contextWindow)
+        ? { contextWindow: numOf(provider.contextWindow) }
+        : {}),
+    };
+  }
+  return {};
+}
+
+/** `requestId` мог оказаться запросом субагента: после него есть `subagent`-событие. */
+export function hasSubagentAfter(entries: readonly unknown[], index: number): boolean {
+  for (let i = index + 1; i < entries.length; i++) {
+    const entry = entries[i];
+    if (isRecord(entry) && entry.type === "subagent") return true;
+  }
+  return false;
+}
