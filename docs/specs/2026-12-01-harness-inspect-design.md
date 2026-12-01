@@ -84,7 +84,7 @@ export interface HarnessSource {
   requestId?: string;
   /** session: `llm_request.ts`; live: момент сборки. */
   ts: string;
-  /** live: `config.provider.type`; session: `session_start.environment.provider.type`. */
+  /** live: `config.provider.type`; session: `session_start.environment.provider.model` (поля `type` в `EnvironmentReport` нет). */
   provider?: string;
 }
 
@@ -181,7 +181,7 @@ export interface HarnessView {
 | --- | --- | --- |
 | `system.sha256/chars` | `llm_request.systemSha256` / `systemChars` | `systemHash(text)` / `text.length` |
 | `system.text` | `llm_request.system` (клипнутый) либо `system`-событие при совпадении хэша (§4.3) | `agent.getSystemPromptInfo().text` |
-| `system.clipped` | `llm_request.systemClipped === true` | всегда `false` |
+| `system.clipped` | `true`, только если текст не восстановлен (клип без совпавшего хэша); восстановленный полный текст → `false` | всегда `false` |
 | `system.tokens/budget` | `context.systemTokens` / `context.systemBudget` (последний до запроса) | `getSystemPromptInfo().tokenCount`, `resolveSystemBudget(config)` |
 | `system.blocks` | `context.blocks` (§4.2) | `getSystemPromptInfo().blocks` |
 | `tools[]` | `llm_request.tools[]` (`SnapshotTool`) | `ToolExecutor.getToolDefinitions(activeTags)` |
@@ -239,6 +239,19 @@ export interface HarnessView {
 `budget`, `excluded`, `blocks`) — это та же функция, что `/sysprompt` и стартовый лог. Схемы
 тулов — `ToolExecutor.getToolDefinitions(activeTags)`, то есть ровно то, что уходит на провод,
 а не сырой реестр. Никаких изменений состояния: команда только читает.
+
+### 4.5 Коды warnings
+
+`warnings` — стабильные английские snake_case коды; человеческий текст даёт CLI через `t()`:
+
+| Код | Когда |
+| --- | --- |
+| `no_llm_request` | в логе нет `llm_request`, взят fallback по `system`-событию |
+| `no_blocks` | нет предшествующего `context` с непустым `blocks` |
+| `system_clipped` | system клипнут снимком и полный текст не восстановлен |
+| `request_may_be_subagent` | после выбранного `llm_request` в логе есть `subagent`-события |
+| `skills_not_logged` | session-источник, скиллы не пишутся в лог (`coverage.skills = "none"`) |
+| `memory_not_logged` | session-источник, память не пишется в лог (`coverage.memory = "none"`) |
 
 ## 5. Формат вывода
 
