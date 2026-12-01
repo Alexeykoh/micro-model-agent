@@ -17,7 +17,7 @@ import { runConfigReset } from "./config-reset";
 import { runConfigMigrate } from "./repl-commands-migrate";
 import type { IndexerModule } from "../modules/indexer/module";
 import { runMapAction } from "../modules/indexer/map-command";
-import { printReasoningStatus, reportSaved, showConfigTable } from "./repl-commands-shared";
+import { printReasoningStatus, reportSaved, showConfigPager, showConfigTable } from "./repl-commands-shared";
 import type { ReplContext } from "./repl-commands";
 
 export function registerConfigCommands(ctx: ReplContext): void {
@@ -34,7 +34,7 @@ export function registerConfigCommands(ctx: ReplContext): void {
         return runConfigMigrate(ctx);
       }
       if (args.length === 0) {
-        showConfigTable(ctx);
+        await showConfigPager(ctx);
         return;
       }
       if (args[0] === "page") {

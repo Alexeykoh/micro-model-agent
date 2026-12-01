@@ -47,6 +47,8 @@ export class LineEditor implements LineInput {
   private inputEnabled = true;
   /** Вкл — кадр промпта не рисуется; экраном владеет агент. */
   private frameSuspended = false;
+  /** Временный захват одиночных клавиш (пейджер команд); идёт до редактора. */
+  private keyCapture: ((str: string, key: unknown) => boolean) | null = null;
 
   constructor(opts: LineEditorOptions) {
     this.input = opts.input;
@@ -140,6 +142,12 @@ export class LineEditor implements LineInput {
     return this.frameSuspended;
   }
 
+  /** Захват одиночных клавиш (пейджер); см. `LineInput.captureKeys`. */
+  captureKeys(handler: (str: string, key: unknown) => boolean): () => void {
+    this.keyCapture = handler;
+    return () => { if (this.keyCapture === handler) this.keyCapture = null; };
+  }
+
   /** Завершён ли редактор (Ctrl+D на пустой строке или явный close). */
   isDone(): boolean {
     return this.done;
@@ -194,6 +202,7 @@ export class LineEditor implements LineInput {
   close(): void {
     if (this.done) return;
     this.done = true;
+    this.keyCapture = null;
     this.disableTerminalProtocols();
     if (this.dsrDataHandler) this.input.removeListener("data", this.dsrDataHandler);
     if (this.keypressHandler) this.input.removeListener("keypress", this.keypressHandler);
@@ -241,6 +250,8 @@ export class LineEditor implements LineInput {
   }
 
   private onKey(str: string, key: unknown): void {
+    // Захват (пейджер) раньше редактора: иначе ArrowUp ушёл бы в историю, а Enter — в submit.
+    if (this.keyCapture?.(str, key)) return;
     this.engine.handleKey(str, key);
   }
 
