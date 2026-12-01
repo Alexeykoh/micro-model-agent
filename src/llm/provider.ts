@@ -66,12 +66,35 @@ export interface Chunk {
   };
 }
 
+/**
+ * Назначение LLM-вызова (аддитивный маркер снимка, спека
+ * `2026-12-01-llm-request-purpose-design.md`). Новое значение — расширение
+ * спеки и списка `REQUEST_PURPOSE_VALUES`; `harness show` выбирает основной
+ * вызов по `"agent"`, а не эвристикой.
+ */
+export type LlmRequestPurpose =
+  | "agent"
+  | "title"
+  | "critic"
+  | "recovery"
+  | "judge"
+  | "compaction"
+  | "probe"
+  | "overflow"
+  | "chunk-query";
+
 /** Опции вызова chat: лимит токенов и уровень reasoning. */
 export interface ChatOptions {
   /** Cap сгенерированных токенов на вызов (перебивает дефолт провайдера). */
   maxTokens?: number;
   /** Уровень reasoning effort. Механизм выражения — свойство провайдера (INV-R1). */
   reasoningEffort?: ReasoningLevel;
+  /**
+   * Зачем этот вызов: основной ход агента (`agent`) или служебный
+   * (`title`, `critic`, …). Едет в снимок `llm_request`; без него harness
+   * вынужден угадывать основной вызов по `tools[]`/`system` (старый лог).
+   */
+  purpose?: LlmRequestPurpose;
   /**
    * Id сессии-владельца запроса: перебивает провайдерский `getSessionId`.
    * Нужно параллельным раннерам — иначе заголовок `x-opencode-session` и

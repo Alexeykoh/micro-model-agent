@@ -192,6 +192,7 @@ export async function runTurn(
             maxTokens: options?.maxTokens ?? TITLE_MAX_TOKENS,
             reasoningEffort: options?.reasoningEffort ?? "none",
             sessionId: meta?.id,
+            purpose: "title",
           })) {
             if (chunk.type === "text" && chunk.content) text += chunk.content;
           }
