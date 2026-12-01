@@ -1,0 +1,27 @@
+edition: managed-weakening
+version: 0.26.3
+base: core-v1
+modules:
+  include: [session, execution, indexer, lsp, mcp, memory, skills, documents, browser]
+  exclude: []
+tools:
+  tags: [code]
+  deny: []
+plugins:
+  bundles: []
+  allowlist: []
+patches:
+  - id: corp-baseline
+    source: managed://policy/corp-baseline
+    order: 100
+    values:
+      security.network.allowLoopback: false
+  - id: workstation-local
+    source: local://.mma/build.yaml
+    order: 900
+    values:
+      security.network.allowLoopback: true
+surfaces: [repl]
+policy:
+  provider: local-file
+  ref: null
