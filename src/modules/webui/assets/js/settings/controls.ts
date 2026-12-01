@@ -232,7 +232,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "network.error", titleKey: "web.settings.sec.network.error", descKey: "web.settings.sec.network.error.desc", keys: ["errorWebSearch.enabled", "errorWebSearch.threshold", "errorWebSearch.maxResults", "errorWebSearch.maxQueryChars", "errorWebSearch.maxSearchesPerSession", "errorWebSearch.requestTimeoutMs"] },
   ],
   service: [
-    { id: "network.service", titleKey: "web.settings.sec.network.service", descKey: "web.settings.sec.network.service.desc", keys: ["service.port", "service.host", "service.token", "service.tenant", "service.resultRetentionDays", "service.idempotencyTtlHours", "service.syncWaitMs", "service.maxQueueLength", "service.detachedTurnGraceMs", "service.callbackTimeoutMs", "service.webhookSecret", "service.webhookAllowHttp", "service.tls.cert", "service.tls.key", "service.tls.terminatedByProxy"] },
+    { id: "network.service", titleKey: "web.settings.sec.network.service", descKey: "web.settings.sec.network.service.desc", keys: ["service.port", "service.host", "service.token", "service.tenant", "service.authz.enforce", "service.resultRetentionDays", "service.idempotencyTtlHours", "service.syncWaitMs", "service.maxQueueLength", "service.detachedTurnGraceMs", "service.callbackTimeoutMs", "service.webhookSecret", "service.webhookAllowHttp", "service.tls.cert", "service.tls.key", "service.tls.terminatedByProxy"] },
   ],
   browser: [
     { id: "browser.main", titleKey: "web.settings.sec.browser.main", keys: ["browser.enabled", "browser.headless"] },

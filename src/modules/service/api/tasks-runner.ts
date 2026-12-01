@@ -117,6 +117,8 @@ function tenantParts(tenant: TenantContext): string[] {
   const parts: string[] = [];
   if (tenant.tenantId) parts.push(`tenant=${tenant.tenantId}`);
   if (tenant.principalId) parts.push(`principal=${tenant.principalId}`);
+  if (tenant.tier) parts.push(`tier=${tenant.tier}`);
+  if (tenant.scopes?.length) parts.push(`scopes=${tenant.scopes.join(",")}`);
   if (tenant.runId) parts.push(`run=${tenant.runId}`);
   return parts;
 }
@@ -124,11 +126,16 @@ function tenantParts(tenant: TenantContext): string[] {
 /** Структурные tenant-поля записи журнала. */
 function tenantFields(
   tenant: TenantContext,
-): Pick<import("../../session/store").SessionLogEntry, "tenantId" | "principalId" | "runId"> {
+): Pick<
+  import("../../session/store").SessionLogEntry,
+  "tenantId" | "principalId" | "runId" | "tier" | "scopes"
+> {
   return {
     ...(tenant.tenantId ? { tenantId: tenant.tenantId } : {}),
     ...(tenant.principalId ? { principalId: tenant.principalId } : {}),
     ...(tenant.runId ? { runId: tenant.runId } : {}),
+    ...(tenant.tier ? { tier: tenant.tier } : {}),
+    ...(tenant.scopes?.length ? { scopes: tenant.scopes } : {}),
   };
 }
 

@@ -15,6 +15,7 @@ import { t, runWithLocale } from "../../i18n/index";
 import { defaultOutputBus } from "../../output";
 import { errMsg } from "../../utils/error";
 import { bearerOk, isLoopback, sendProblem } from "./http/respond";
+import { authorizeRequest, auditAuthzDenial } from "./authz/guard";
 import { resolveServiceTls, tlsPolicyError } from "./http/tls";
 import { handleApi } from "./http/routes";
 import { clearDetachedTimers } from "./api/detached-turns";
@@ -27,6 +28,12 @@ export async function startServiceServer(s: AgentServiceState): Promise<string> 
   const tls = resolveServiceTls(s.config.service);
   if (!isLoopback(s.host) && !s.token) {
     throw new Error(t("service.missing_token_nonloopback", { host: s.host }));
+  }
+  if (s.config.service.authz?.enforce) {
+    if (!s.principalSecret) throw new Error(t("service.principal_secret_required"));
+    if (Buffer.byteLength(s.principalSecret) < 32) {
+      throw new Error(t("service.principal_secret_too_short"));
+    }
   }
   if (!isLoopback(s.host)) {
     const policy = tlsPolicyError(tls);
@@ -90,6 +97,20 @@ async function handleRequest(
     return;
   }
   if (reqUrl.pathname.startsWith("/v1/")) {
+    const authz = authorizeRequest(req, s, req.method ?? "GET", reqUrl.pathname);
+    if (!authz.allowed) {
+      auditAuthzDenial(authz.rejection.labels);
+      sendProblem(
+        filtered,
+        problem({
+          type: authz.rejection.type,
+          title: authz.rejection.title,
+          status: authz.rejection.status,
+          detail: authz.rejection.detail,
+        }),
+      );
+      return;
+    }
     await dispatch(req, filtered, reqUrl, s);
     return;
   }
@@ -103,9 +124,6 @@ async function handleRequest(
  * Тенант запроса обязан совпадать с тенантом процесса (silo). Заголовок —
  * не источник правды: без него работаем под тенантом процесса, с чужим —
  * отказ, иначе один процесс обслуживал бы несколько тенантов (спека §10).
- *
- * DEBT(service-tier-scopes-control-plane): tier/scopes здесь не проверяются —
- * их выдаёт control plane, а не рантайм (silo: 1 процесс = 1 тенант).
  */
 function tenantOk(req: IncomingMessage, s: AgentServiceState): boolean {
   const header = req.headers["x-mma-tenant"];

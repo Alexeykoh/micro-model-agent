@@ -54,6 +54,8 @@ export interface ServiceDepsOptions {
   patch?: (c: AppConfig) => void;
   /** Тестовый шов: fetch для webhook-доставки. */
   webhookFetch?: typeof fetch;
+  /** HMAC-секрет principal-токенов (иначе env `MMA_SERVICE_PRINCIPAL_SECRET`). */
+  principalSecret?: string;
   /** Тестовый шов: readiness-проба провайдера. */
   preflight?: () => Promise<{ ok: boolean; reason: string }>;
   /** Интервал SSE keep-alive (мс). */
@@ -93,6 +95,7 @@ export function makeServiceDeps(opts: ServiceDepsOptions): ServiceDeps {
     deps.spawnRunner = (id) => stubRunner(id, opts.agent, sessionManager);
   }
   if (opts.webhookFetch) deps.webhookFetch = opts.webhookFetch;
+  if (opts.principalSecret !== undefined) deps.principalSecret = opts.principalSecret;
   if (opts.preflight) deps.preflight = opts.preflight;
   if (opts.keepaliveMs !== undefined) deps.keepaliveMs = opts.keepaliveMs;
   if (opts.maxSseClients !== undefined) deps.maxSseClients = opts.maxSseClients;
