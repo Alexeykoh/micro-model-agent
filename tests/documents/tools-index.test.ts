@@ -53,6 +53,28 @@ describe("searchChunks", () => {
     const scores = hits.map((h) => h.score);
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
   });
+
+  it("морфология: «договоры» находит «договор»", () => {
+    const entries = [entry("a.md", "договор поставки оборудования")];
+    expect(searchChunks(entries, "договоры", 10)).toHaveLength(1);
+  });
+
+  it("запрос по имени/расширению не матчит содержимое", () => {
+    const entries = [entry("doc.pdf", "совершенно другой текст")];
+    expect(searchChunks(entries, "pdf", 10)).toEqual([]);
+  });
+
+  it("редкий терм ранжируется выше общего (IDF)", () => {
+    const entries = [
+      entry("a1.md", "общий"),
+      entry("a2.md", "общий"),
+      entry("a3.md", "общий"),
+      entry("a4.md", "общий"),
+      entry("b.md", "редкий"),
+    ];
+    const hits = searchChunks(entries, "общий редкий", 10);
+    expect(hits[0]?.rel).toBe("b.md");
+  });
 });
 
 describe("document_index", () => {
