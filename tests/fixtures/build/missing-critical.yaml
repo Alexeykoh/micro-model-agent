@@ -1,0 +1,17 @@
+edition: missing-critical
+version: 0.26.3
+base: core-v1
+modules:
+  include: [execution, indexer, lsp, mcp, memory, skills, documents, browser]
+  exclude: []
+tools:
+  tags: [code]
+  deny: []
+plugins:
+  bundles: []
+  allowlist: []
+patches: []
+surfaces: [repl]
+policy:
+  provider: local-file
+  ref: null

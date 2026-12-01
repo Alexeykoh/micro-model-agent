@@ -1,0 +1,41 @@
+/**
+ * Публичный API модуля build composition (W-BC0): контракт манифеста,
+ * read-only валидация и describe. Применение/откат — BC1/BC3, здесь их нет.
+ */
+export {
+  BUILD_BASES,
+  BUILD_SURFACES,
+  buildModuleCatalog,
+  buildPluginCatalog,
+  buildToolCatalog,
+  defaultBuildCatalog,
+} from "./catalog";
+export { describeBuildManifest, emptyBuildDescribe } from "./describe";
+export { readBuildManifest, parseBuildYaml } from "./schema";
+export { checkBuildManifest, validateBuildManifest, type CheckedBuild } from "./validate";
+export {
+  canonicalJson,
+  computeRevision,
+  isVersionCompatible,
+  layerFingerprint,
+  orderedLayers,
+} from "./revision";
+export {
+  BUILD_ORIGINS,
+  BUILD_POLICY_PROVIDERS,
+  BUILD_SOURCE_SCHEMES,
+  type BuildCatalog,
+  type BuildDescribeView,
+  type BuildIssue,
+  type BuildIssueCode,
+  type BuildLayerView,
+  type BuildManifest,
+  type BuildModuleEntry,
+  type BuildOrigin,
+  type BuildPatchLayer,
+  type BuildPolicy,
+  type BuildPolicyProvider,
+  type BuildSourceScheme,
+  type BuildToolEntry,
+  type BuildValidationReport,
+} from "./types";

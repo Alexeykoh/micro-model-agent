@@ -12,12 +12,14 @@ import { documentIndexTool } from "./tools/document-index";
 import { documentMapTool } from "./tools/document-map";
 import { documentReadTool } from "./tools/document-read";
 
+/** Метаданные модуля для статических реестров (build composition, W-BC0). */
+export const DOCUMENTS_MODULE_META = { name: "documents", critical: false } as const;
+
 /** Определение модуля `documents` (INV-D3/D5/D7): некритичен, без настроек. */
 export function documentsModuleDef(imageResize: ImageResizePort = coreImageResize): ModuleDef {
   const registry = buildRegistry();
   return {
-    name: "documents",
-    critical: false,
+    ...DOCUMENTS_MODULE_META,
     requires: [],
     health: () => ({
       status: "ok",
