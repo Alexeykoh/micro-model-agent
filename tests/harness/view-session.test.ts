@@ -227,6 +227,48 @@ describe("harness session view: fallback без llm_request (§4.3)", () => {
   });
 });
 
+describe("harness session view: выбор основного вызова", () => {
+  function request(requestId: string, tools: unknown[], systemChars: number) {
+    return {
+      ts: "2026-11-30T10:00:00.000Z",
+      type: "llm_request",
+      llmRequest: {
+        ts: "2026-11-30T10:00:00.000Z",
+        requestId,
+        model: "m",
+        stream: false,
+        params: {},
+        system: `system ${requestId}`,
+        systemChars,
+        systemSha256: sha256Short(`system ${requestId}`),
+        messages: [],
+        tools,
+      },
+    };
+  }
+
+  it("служебный запрос (title/critic) без тулов после основного не подменяет harness", () => {
+    const view = buildHarnessViewFromSession(META, [
+      request("req_title", [], 0),
+      request("req_main", [{ name: "read_file" }], 5000),
+      request("req_critic", [], 2314),
+    ]);
+    expect(view?.source.requestId).toBe("req_main");
+    expect(view?.system.chars).toBe(5000);
+    expect(view?.tools.map((tool) => tool.name)).toEqual(["read_file"]);
+  });
+
+  it("если тулов нет ни у одного запроса — берётся самый длинный system", () => {
+    const view = buildHarnessViewFromSession(META, [
+      request("req_title", [], 0),
+      request("req_main", [], 5000),
+      request("req_critic", [], 2314),
+    ]);
+    expect(view?.source.requestId).toBe("req_main");
+    expect(view?.system.chars).toBe(5000);
+  });
+});
+
 describe("harness session view: деградация §7", () => {
   it("нет предшествующего context.blocks → blocks null, coverage none, warning", () => {
     const view = buildHarnessViewFromSession(META, [
