@@ -6,15 +6,15 @@
  * вложенности); закладка с разрешённой страницей кладёт `heading`-блок в начало
  * страницы, поэтому `section:<title>` читает раздел. Если закладок нет — эвристика:
  * первая непустая строка страницы → блок-`heading` + узел outline, остальные
- * строки → `paragraph`. Разделы за пределом `MAX_PAGES` и закладки без страницы
+ * строки → `paragraph`. Разделы вне разобранного окна и закладки без страницы
  * в карту не попадают (карта = то, что реально читается). `meta.pages` —
  * число страниц, `meta.title` — display. «Почти скан» (текст лишь на малой доле
  * страниц или почти без символов) и полное отсутствие текста → `meta.degraded`
  * с причиной, без исключения (INV-D5); малоформированный PDF
  * бросает исключение наружу — это fail-open тула, а не деградация (INV-D5).
- * Обход страниц ограничен `MAX_PAGES`: если страниц больше, разбираются первые
- * `MAX_PAGES`, `meta.pages` остаётся истинным, а `meta.degraded` честно сообщает
- * «показаны первые N страниц» (INV-D5). Заголовки/закладки проходят `boundLine`
+ * Окно страниц — `ParseContext.pageRange` (дочитывание хвоста) или первые
+ * `MAX_PAGES`; `meta.pages` остаётся истинным, а `meta.degraded` честно сообщает
+ * «показаны страницы X–Y из N» (INV-D5). Заголовки/закладки проходят `boundLine`
  * (INV-D4). Политику не реализует (INV-D6). Единственный импортёр `pdfjs-dist`
  * (INV-D8).
  *
@@ -158,7 +158,11 @@ interface TextStats {
  * страниц или почти без символов) важнее cap'а страниц — иначе модель примет
  * картинки за содержимое. Пустой текстовый слой и нормальный документ тоже здесь.
  */
-function degradedReason(stats: TextStats, totalPages: number): { reason: string } | undefined {
+function degradedReason(
+  stats: TextStats,
+  totalPages: number,
+  shown: { from: number; to: number },
+): { reason: string } | undefined {
   if (stats.withText === 0) return { reason: "нет текстового слоя (скан?)" };
   const sparsePages = stats.withText / stats.walked < SCAN_TEXT_PAGE_RATIO;
   const sparseChars =
@@ -173,7 +177,9 @@ function degradedReason(stats: TextStats, totalPages: number): { reason: string 
       reason: `почти нет текстового слоя: ~${Math.round(stats.chars / stats.walked)} символов на страницу (похоже на скан)`,
     };
   }
-  if (totalPages > MAX_PAGES) return { reason: `показаны первые ${MAX_PAGES} страниц` };
+  if (shown.from > 1 || shown.to < totalPages) {
+    return { reason: `показаны страницы ${shown.from}–${shown.to} из ${totalPages}` };
+  }
   return undefined;
 }
 
@@ -197,21 +203,30 @@ export const pdfHandler: DocumentHandler = {
       const doc = await task.promise;
       ir.meta.pages = doc.numPages;
 
-      const walk = Math.min(doc.numPages, MAX_PAGES); // cap обхода (INV-D5)
+      const total = doc.numPages;
+      // Окно страниц: либо запрошенный диапазон (дочитывание хвоста), либо
+      // первые MAX_PAGES. `outside` — запрос целиком за пределами документа.
+      const requestedFrom = Math.max(1, ctx.pageRange?.from ?? 1);
+      const requestedTo = Math.min(ctx.pageRange?.to ?? total, total);
+      const outside = requestedFrom > total;
+      const from = outside ? 1 : requestedFrom;
+      const to = outside ? 0 : Math.min(requestedTo, from + MAX_PAGES - 1);
+
       const bookmark = await doc.getOutline();
       const hasOutline = Array.isArray(bookmark) && bookmark.length > 0;
       const sections: OutlineSection[] = [];
       if (hasOutline) {
         await pushOutline(doc, bookmark, 1, ir, sections, { n: 0 }, ctx.limits);
       }
-      // Карта честна: разделы за пределом разобранных страниц и закладки без
-      // страницы остаются, только если их действительно можно прочитать.
-      const readable = (s: OutlineSection): boolean => s.page !== null && s.page <= walk;
+      // Карта честна: разделы вне разобранного окна и закладки без страницы
+      // остаются, только если их действительно можно прочитать.
+      const readable = (s: OutlineSection): boolean =>
+        s.page !== null && s.page >= from && s.page <= to;
       ir.outline = ir.outline.filter((_, i) => readable(sections[i]));
       const byPage = sectionsByPage(sections.filter(readable));
 
-      const stats: TextStats = { walked: walk, withText: 0, chars: 0 };
-      for (let n = 1; n <= walk; n++) {
+      const stats: TextStats = { walked: Math.max(0, to - from + 1), withText: 0, chars: 0 };
+      for (let n = from; n <= to; n++) {
         // Раздел-закладка открывает страницу heading-блоком (даже если текста нет):
         // иначе `section:<title>` не находит раздел (INV-D4).
         for (const section of byPage.get(n) ?? []) {
@@ -234,7 +249,13 @@ export const pdfHandler: DocumentHandler = {
           if (rest) ir.blocks.push({ kind: "paragraph", text: boundText(rest, ctx.limits), page: n });
         }
       }
-      const degraded = degradedReason(stats, doc.numPages);
+      if (outside) {
+        ir.meta.degraded = {
+          reason: `страницы ${requestedFrom}–${requestedTo} вне документа (всего ${total})`,
+        };
+        return ir;
+      }
+      const degraded = degradedReason(stats, total, { from, to });
       if (degraded) ir.meta.degraded = degraded;
       return ir;
     } finally {
