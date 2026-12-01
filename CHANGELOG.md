@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - **Documents: PDF page citations.** `page` flows from PDF blocks and bookmarks into chunks, search hits and the document map, so `document_find` prints `(p.N)` and a knowledge-base answer can cite the page; the corpus cache stores it (`CACHE_VERSION=3`).
 
+### Changed
+
+- **Documents: BM25 search with RU/EN stemming.** `document_find` now tokenizes and stems query and text, ranks with BM25 (IDF + length normalization), weights section matches and treats the file name only as a tie-break — so «договоры» finds «договор», and a query by extension no longer returns every file.
+
 ### Fixed
 
 - **Documents: honest "almost scan" degradation.** PDFs with text on few pages or almost no characters per page report `meta.degraded`; `document_index` and `document_find` name degraded files instead of presenting empty pages as confident matches.
