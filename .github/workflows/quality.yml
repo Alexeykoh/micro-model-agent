@@ -34,6 +34,11 @@ jobs:
       - name: Lint (Biome)
         run: bun run lint
 
+      # Harness gate (H18.5): structural validate of system prompt, tools,
+      # skills, AGENTS.md and memory. Warnings are allowed, errors fail.
+      - name: Harness validate
+        run: bun run quality:harness
+
       - name: Unit tests (with coverage gate)
         run: bun scripts/coverage-check.ts
 
