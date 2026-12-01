@@ -116,8 +116,15 @@ async function pushOutline(
   for (const node of nodes) {
     const raw = typeof node.title === "string" ? node.title : "";
     const title = boundLine(raw.trim() || `Section ${counter.n + 1}`, limits);
-    ir.outline.push({ id: `outline:${counter.n++}`, level, title, kind: "section" });
-    sections.push({ title, level, page: await destPage(doc, node.dest) });
+    const page = await destPage(doc, node.dest);
+    ir.outline.push({
+      id: `outline:${counter.n++}`,
+      level,
+      title,
+      kind: "section",
+      ...(page !== null ? { page } : {}),
+    });
+    sections.push({ title, level, page });
     if (Array.isArray(node.items) && node.items.length > 0) {
       await pushOutline(doc, node.items, level + 1, ir, sections, counter, limits);
     }
@@ -208,7 +215,7 @@ export const pdfHandler: DocumentHandler = {
         // Раздел-закладка открывает страницу heading-блоком (даже если текста нет):
         // иначе `section:<title>` не находит раздел (INV-D4).
         for (const section of byPage.get(n) ?? []) {
-          ir.blocks.push({ kind: "heading", level: section.level, text: section.title });
+          ir.blocks.push({ kind: "heading", level: section.level, text: section.title, page: n });
         }
         const page = await doc.getPage(n);
         const content = await page.getTextContent();
@@ -218,13 +225,13 @@ export const pdfHandler: DocumentHandler = {
         stats.withText += 1;
         stats.chars += text.length;
         if (hasOutline) {
-          ir.blocks.push({ kind: "paragraph", text: boundText(text, ctx.limits) });
+          ir.blocks.push({ kind: "paragraph", text: boundText(text, ctx.limits), page: n });
         } else {
           const title = boundLine(lines[0], ctx.limits);
-          ir.outline.push({ id: `page:${n}`, level: 1, title, kind: "section" });
-          ir.blocks.push({ kind: "heading", level: 1, text: title });
+          ir.outline.push({ id: `page:${n}`, level: 1, title, kind: "section", page: n });
+          ir.blocks.push({ kind: "heading", level: 1, text: title, page: n });
           const rest = lines.slice(1).join("\n");
-          if (rest) ir.blocks.push({ kind: "paragraph", text: boundText(rest, ctx.limits) });
+          if (rest) ir.blocks.push({ kind: "paragraph", text: boundText(rest, ctx.limits), page: n });
         }
       }
       const degraded = degradedReason(stats, doc.numPages);

@@ -21,14 +21,16 @@ export interface DocNode {
   level: number;
   title: string;
   kind: "doc" | "sheet" | "section" | "slide";
+  /** Номер страницы (1-based), если формат умеет его дать (PDF). */
+  page?: number;
 }
 export type DocBlock =
-  | { kind: "heading"; level: number; text: string }
-  | { kind: "paragraph"; text: string }
-  | { kind: "list"; ordered: boolean; items: string[] }
-  | { kind: "code"; lang?: string; text: string }
-  | { kind: "table"; table: DocTable }
-  | { kind: "figure"; caption?: string; ref: FigureRef };
+  | { kind: "heading"; level: number; text: string; page?: number }
+  | { kind: "paragraph"; text: string; page?: number }
+  | { kind: "list"; ordered: boolean; items: string[]; page?: number }
+  | { kind: "code"; lang?: string; text: string; page?: number }
+  | { kind: "table"; table: DocTable; page?: number }
+  | { kind: "figure"; caption?: string; ref: FigureRef; page?: number };
 export interface DocTable {
   caption?: string;
   header: string[];
