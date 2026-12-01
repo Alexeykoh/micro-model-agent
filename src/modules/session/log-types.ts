@@ -209,5 +209,8 @@ export interface SessionLogEntry {
   tenantId?: string;
   principalId?: string;
   runId?: string;
+  /** Тариф и проверенные scopes principal (спека 2026-12-01 §7). */
+  tier?: string;
+  scopes?: string[];
   jobId?: string;
 }
