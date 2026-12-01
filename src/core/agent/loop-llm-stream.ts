@@ -84,6 +84,7 @@ export async function consumeLlmStream(
     ...(inp.reasoningLevel ? { reasoningEffort: inp.reasoningLevel } : {}),
     ...(inp.maxTokensOverride !== undefined ? { maxTokens: inp.maxTokensOverride } : {}),
     sessionId: deps.sessionManager?.getActiveMeta()?.id,
+    purpose: "agent",
   })) {
     if (inp.isShutdownRequested()) break;
     if (chunk.type === "text" && chunk.content) {

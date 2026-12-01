@@ -107,6 +107,7 @@ Reply with ONLY valid JSON, no other text:
     const consume = (async () => {
       for await (const chunk of this.provider.chat(messages, [], controller.signal, {
         sessionId: this.sessionId,
+        purpose: "judge",
       })) {
         if (chunk.type === "text" && chunk.content) {
           text += chunk.content;

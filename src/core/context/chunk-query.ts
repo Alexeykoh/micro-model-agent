@@ -89,6 +89,7 @@ async function chatText(
     maxTokens,
     reasoningEffort,
     sessionId,
+    purpose: "chunk-query",
   })) {
     if (chunk.type === "text" && chunk.content) out += chunk.content;
   }

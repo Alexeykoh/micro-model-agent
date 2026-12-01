@@ -96,13 +96,7 @@ export async function* runStream(
         );
         // Тот же ход на медленном железе: non-stream ждёт idle-лимит,
         // а не жёсткие 120с (иначе фолбэк умрёт раньше, чем умер бы стрим).
-        const fallback = await host.nonStreaming(
-          messages,
-          tools,
-          signal,
-          options,
-          idleTimeoutMs,
-        );
+        const fallback = await host.nonStreaming(messages, tools, signal, options, idleTimeoutMs);
         host.debug?.("LLM non-streaming fallback result", { chunks: fallback.length });
         for (const chunk of fallback) {
           // Reasoning до stall уже, вероятно, устримлен; копию фолбэка дропаем,
@@ -148,6 +142,7 @@ async function* streamOnce(
     baseUrl: host.baseUrl,
     stream: true,
     sessionId: host.resolveSessionId(options?.sessionId),
+    ...(options?.purpose ? { purpose: options.purpose } : {}),
   });
   const { headers, abortSignal, cleanup, isTimeout, flagTimeout, controller } =
     host.requestSetup(signal, REQUEST_TIMEOUT_MS, options?.sessionId);
