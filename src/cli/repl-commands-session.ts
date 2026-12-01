@@ -11,7 +11,40 @@ import { getMessageText } from "../llm/provider";
 import { sessionAge } from "./session-age";
 import { registerSessionExportCommands } from "./repl-commands-export";
 import { runUndo } from "./undo-command";
+import { errMsg } from "../utils";
 import type { ReplContext } from "./repl-commands";
+
+/**
+ * План не переключился/не очистился (INV-15): сессия остаётся рабочей, но
+ * пользователь видит строку, а `session.jsonl` — `module_degraded` с причиной.
+ * Один сигнал на один сбой команды.
+ */
+function reportPlanFailure(
+  ctx: ReplContext,
+  operation: "plan.switch_session" | "plan.forget_session",
+  err: unknown,
+): void {
+  const cause = errMsg(err);
+  ctx.sessionManager?.appendLog({
+    ts: new Date().toISOString(),
+    type: "module_degraded",
+    content: cause,
+    source: "module:execution",
+    module: "execution",
+    operation,
+    errorKind: "degraded",
+    cause,
+    recoverable: true,
+  });
+  ctx.output.writeLine(
+    t(
+      operation === "plan.forget_session"
+        ? "session.plan_forget_degraded"
+        : "session.plan_switch_degraded",
+      { reason: cause },
+    ),
+  );
+}
 
 export function registerSessionCommands(ctx: ReplContext): void {
   if (!ctx.sessionManager) return;
@@ -90,8 +123,9 @@ function registerSessionCoreCommands(ctx: ReplContext): void {
       }>("execution");
       try {
         exec?.switchSession(meta.id);
-      } catch {
-        // fail-open: сессия создана, план остался как был
+      } catch (err) {
+        // fail-open: сессия создана, план остался как был — с сигналом и строкой.
+        reportPlanFailure(ctx, "plan.switch_session", err);
       }
       ctx.output.clearScreen();
       ctx.output.writeLine(
@@ -143,8 +177,9 @@ function registerSessionCoreCommands(ctx: ReplContext): void {
       try {
         exec?.switchSession(match.id);
         planLine = exec?.getPlanSummary() ?? null;
-      } catch {
-        // fail-open: история загружена, план остался как был
+      } catch (err) {
+        // fail-open: история загружена, план остался как был — с сигналом.
+        reportPlanFailure(ctx, "plan.switch_session", err);
       }
       ctx.output.clearScreen();
       ctx.output.writeLine(
@@ -223,8 +258,9 @@ function registerSessionCoreCommands(ctx: ReplContext): void {
         ctx.agent
           .getModule<{ forgetSession(id: string): void }>("execution")
           ?.forgetSession(match.id);
-      } catch {
-        /* best-effort */
+      } catch (err) {
+        // best-effort: слот удалённой сессии мог остаться — сигнал обязателен.
+        reportPlanFailure(ctx, "plan.forget_session", err);
       }
       ctx.output.writeLine(`${t("session.deleted", { id: match.id })}: ${match.name}`);
     },

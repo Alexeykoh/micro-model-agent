@@ -42,6 +42,23 @@ export function emitPhase(
 }
 
 /**
+ * Пустой форс-финал (INV-15): ход не получил ответа. Структурный шов, чтобы
+ * сигнал проверялся без полного `AgentDeps`.
+ */
+export function reportEmptyFinalize(
+  slog: Pick<SessionLogger, "logError"> | undefined,
+  reason: string | null | undefined,
+): void {
+  slog?.logError({
+    source: "core",
+    operation: "turn.finalize_without_tools",
+    kind: "failed",
+    cause: `empty answer after forced finalize (${reason ?? "unknown"})`,
+    recoverable: true,
+  });
+}
+
+/**
  * Аварийное завершение без тулов: один вызов модели с пустым набором
  * инструментов. Ответ принимается как финальный; гейты пропускаются — мы
  * остановились именно потому, что проверить нечем. Возвращает текст ответа.
@@ -90,6 +107,10 @@ export async function finalizeWithoutTools(
     // one is logged/saved by `recordFinalAnswer` only.
     contextManager.addMessage({ role: "assistant", content: text });
     if (record) recordFinalAnswer(host.deps, state, text, slog);
+  } else {
+    // Пустой форс-финал: ход не получил ответа. Без записи это выглядит как
+    // «ассистент промолчал» без причины (INV-15).
+    reportEmptyFinalize(slog, state.finalizeReason);
   }
   return text;
 }

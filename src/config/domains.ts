@@ -11,6 +11,7 @@ import { deepMerge, regexReplacer, } from "./utils";
 import { defaultOutputBus } from "../output";
 import { mergeThreeWay, readDomainFile, writeFileAtomic } from "./domain-io";
 import { ConfigEncryptor } from "../modules/security/encryption";
+import { reportConfigDegraded } from "./degraded";
 
 /**
  * Маппинг: имя домена → ключи AppConfig. Каждый домен — один JSON-файл
@@ -85,7 +86,10 @@ export function hasDomainFiles(configDir: string): boolean {
   try {
     const files = readdirSync(configDirPath);
     return files.some((f) => f.endsWith(".json"));
-  } catch {
+  } catch (e) {
+    // Каталог есть, но не читается: «файлов нет» и «не смогли посмотреть» —
+    // разные состояния, второе не должно включать визард первого запуска молча.
+    reportConfigDegraded("config.presence_probe", e instanceof Error ? e.message : String(e));
     return false;
   }
 }
@@ -128,7 +132,8 @@ function decryptDomain(data: Record<string, unknown>): Record<string, unknown> {
   try {
     const encryptor = new ConfigEncryptor();
     return encryptor.decrypt(data);
-  } catch {
+  } catch (e) {
+    reportConfigDegraded("config.decrypt_domain", e instanceof Error ? e.message : String(e));
     return data;
   }
 }
