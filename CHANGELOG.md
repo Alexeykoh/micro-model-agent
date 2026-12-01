@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Added
 
 - **Documents: PDF page citations.** `page` flows from PDF blocks and bookmarks into chunks, search hits and the document map, so `document_find` prints `(p.N)` and a knowledge-base answer can cite the page; the corpus cache stores it (`CACHE_VERSION=3`).
+- **Documents: PDF page-range continuation.** `document_read` accepts `pages:<from>-<to>` and parses only that window, so the tail of a PDF larger than `MAX_PAGES` is readable; `meta.pages` stays true and degradation names the shown range.
 
 ### Changed
 

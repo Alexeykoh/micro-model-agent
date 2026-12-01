@@ -21,6 +21,10 @@ function failureMessage(outcome: Extract<ReadOutcome, { ok: false }>): string {
   if (outcome.kind === "unknown-selector") {
     return t("documents.selector_unknown", { selector: outcome.arg });
   }
+  if (outcome.kind === "no-pages") return t("documents.pages_unsupported");
+  if (outcome.kind === "page-range-empty") {
+    return t("documents.pages_empty", { range: outcome.arg });
+  }
   const available = outcome.available.length
     ? outcome.available.join(", ")
     : t("documents.section_none");
@@ -51,8 +55,12 @@ export function documentReadTool(
     handler: async (ctx, args): Promise<ToolResult> => {
       try {
         const selector = parseSelector(String(args.selector ?? "all"));
+        const pageRange =
+          selector.kind === "pages"
+            ? { from: selector.arg[0], to: selector.arg[1] }
+            : undefined;
         const source = fileSource(ctx.baseDir, String(args.path ?? ""));
-        const ir = await registry.parse(parseCtx(ctx.logger), source);
+        const ir = await registry.parse(parseCtx(ctx.logger, pageRange), source);
 
         const mime = rasterMime(ir);
         if (mime) {
