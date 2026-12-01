@@ -42,9 +42,9 @@
 | `provider_failover` | переключение на другого провайдера                 | `providers/factory.ts`, `managed.ts`                                      | ✅ реализовано (`providers/factory.ts`, `failoverDiagnostic`)                                                            |
 | `tool_degraded`     | отказ внутри тула (ФС, процесс, скан, изображения) | `tools/*`, `modules/processes`, `security/audit-log`                      | объявлено                                                                                                                |
 | `session_degraded`  | чтение/подъём сессии                               | `webui/session/*`, `session/store.ts`, runner bootstrap                   | объявлено; чтение сессии в вебе различает `missing`/`unreadable` (`SessionRead`) и отдаёт 500, но без structured-сигнала |
-| `module_degraded`   | жизненный цикл модуля                              | `mcp`, `lsp`, `indexer`, `skills`, `memory`, `browser`, `updater`, `plan` | объявлено                                                                                                                |
+| `module_degraded`   | жизненный цикл модуля                              | `mcp`, `lsp`, `indexer`, `skills`, `memory`, `browser`, `updater`, `plan` | ✅ W6: `plan.restore_startup` (старт), `plan.switch_session`/`plan.forget_session` (REPL) |
 | `hook_degraded`     | плагинный хук/загрузка/выгрузка                    | `plugins/dispatch.ts`, `manager-catalog.ts`, `tools.ts`                   | объявлено                                                                                                                |
-| `config_degraded`   | конфиг до создания сессии                          | `cli/main.ts`, `config/domains.ts`                                        | объявлено                                                                                                                |
+| `config_degraded`   | конфиг до создания сессии                          | `cli/main.ts`, `config/domains.ts`                                        | ✅ W6: `config.decrypt_domain`, `config.presence_probe`, `config.manifest_probe` (шина вывода, до сессии)               |
 | `delivery_degraded` | доставка/ввод                                      | `service/webhook`, `service/question`                                     | объявлено                                                                                                                |
 | `ssrf_degraded`     | SSRF-гард деградировал и пропустил                 | `security/dns-guard.ts`                                                   | объявлено                                                                                                                |
 
@@ -141,6 +141,29 @@ Fail-open считается не по факту `catch`, а по контра�
 | `src/core/context/ledger.ts:60`                             | провал записи durable-леджера                                                                                           | долг `ledger-write-diagnostics` в `debt.md`                                                                                                                                                                    |
 | `src/core/agent/turn-run.ts`                                | чекпоинт незавершённого хода не удалился → счётчики прошлого хода (стрик молчания, лимит итераций) утекут в следующий   | ✅ диагностика `agent.checkpoint.delete` (`kind: "failed"`, с причиной) в сток `onDiagnostic`                                                                                                                  |
 | `src/modules/updater/{install-release,versions,factory}.ts` | уборка после `flip` не удалась: каталог старой версии занят (`runtime/bun.exe`), `tmp` или отброшенный ярлык не снялись | не fail-open: обновление **применено** (факт `installed` + SSE), отказ уборки едет списком `onCleanupDeferred` → `updater.cleanup_deferred` (info/detail), а `pruneStaleVersions` дочищает на следующем старте |
+
+## W6: контекст, план, конфиг, финал хода
+
+Сигналы W6 закрывают места, где отказ подсистемы выглядел как её штатное
+отсутствие. Все они пишутся в `session.jsonl` через существующие стоки, кроме
+конфига: он читается до создания сессии, поэтому `config_degraded` уходит в
+шину вывода (`app.jsonl`/stderr) с машинными полями `signal/source/operation/
+kind/cause`.
+
+| Место                                         | Сигнал                                                                 | Что означал бы молчаливый `catch`                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `core/context/ledger.ts` (`load`)             | `context_degraded`, `context.ledger.read`                              | пустой леджер неотличим от непрочитанного durable-файла               |
+| `core/bootstrap/startup-plan.ts`              | `module_degraded`, `plan.restore_startup`                              | «плана нет» и «план не восстановлен» неразличимы                      |
+| `cli/repl-commands-session.ts`                | `module_degraded`, `plan.switch_session` / `plan.forget_session`       | сессия переключилась, а план остался чужим — без строки пользователю  |
+| `core/bootstrap/config-phase.ts`              | `egress_degraded` + `logSilent`, `egress.audit_notifier`/`egress.cert_manifest` | DLP-guard/webhook и манифест сертификаций отключены «молча»  |
+| `config/domains.ts`, `cli/main.ts`            | `config_degraded`, `config.decrypt_domain`/`config.presence_probe`/`config.manifest_probe` | нерасшифрованный конфиг/непрочитанный каталог выглядит как «конфига нет» |
+| `core/agent/compaction.ts` (legacy)           | запись `compaction`, `reason: "skipped_no_reduction"`                  | «компакция не требовалась» и «не смогла ужать» неразличимы            |
+| `core/agent/turn-output.ts`                   | `error`, `turn.finalize_without_tools`                                 | пустой форс-финал выглядит как «модель промолчала»                     |
+
+Гейты: `tests/core/ledger-read-signal.test.ts`, `tests/core/plan-restore-signal.test.ts`,
+`tests/config/domain-decrypt-signal.test.ts`, `tests/core/config-phase-signal.test.ts`,
+`tests/cli/repl-session-plan-signal.test.ts`, `tests/core/compaction-skip-signal.test.ts`,
+`tests/core/turn-output-signal.test.ts`.
 
 ## Каталог сигнатур (`mma session diagnose`)
 

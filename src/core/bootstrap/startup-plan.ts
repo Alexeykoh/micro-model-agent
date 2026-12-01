@@ -1,6 +1,14 @@
 // Стартовое восстановление плана: per-session слот — единственный источник
 // правды, глобальный `.mma/plans/active.json` остаётся legacy-зеркалом.
-import type { ExecutionModule } from "../../modules/execution/module";
+import type { Diagnostic } from "../../output/types";
+import { errMsg } from "../../utils";
+
+/** Срез `ExecutionModule`, нужный восстановлению плана (структурный шов). */
+export interface StartupPlanExec {
+  getStore(): { loadSessionActive(id: string): unknown };
+  restorePlan(): void;
+  switchSession(id: string | null): void;
+}
 
 /** Сессия, активная на старте процесса. */
 export interface StartupSession {
@@ -9,14 +17,27 @@ export interface StartupSession {
   messageCount: number;
 }
 
+/** Сигнал «план не восстановлен» (INV-15): один домен, место — операция. */
+function reportRestoreFailure(onDiagnostic: ((d: Diagnostic) => void) | undefined, err: unknown): void {
+  onDiagnostic?.({
+    source: "core",
+    operation: "plan.restore_startup",
+    kind: "degraded",
+    cause: errMsg(err),
+    recoverable: true,
+  });
+}
+
 /** Есть ли у сессии собственный слот плана (не роняя старт на битом id). */
 function hasSessionSlot(
-  execModule: Pick<ExecutionModule, "getStore">,
+  execModule: Pick<StartupPlanExec, "getStore">,
   sessionId: string,
+  onDiagnostic?: (d: Diagnostic) => void,
 ): boolean {
   try {
     return execModule.getStore().loadSessionActive(sessionId) !== null;
-  } catch {
+  } catch (err) {
+    reportRestoreFailure(onDiagnostic, err);
     return false;
   }
 }
@@ -34,17 +55,30 @@ function hasSessionSlot(
  * и переживал перезапуск.
  */
 export function restoreStartupPlan(
-  execModule: Pick<ExecutionModule, "restorePlan" | "switchSession" | "getStore">,
+  execModule: StartupPlanExec,
   session: StartupSession,
+  onDiagnostic?: (d: Diagnostic) => void,
 ): void {
   if (!session.id) {
-    execModule.switchSession(null);
+    try {
+      execModule.switchSession(null);
+    } catch (err) {
+      reportRestoreFailure(onDiagnostic, err);
+    }
     return;
   }
-  if (session.messageCount > 0 && !hasSessionSlot(execModule, session.id)) {
-    execModule.restorePlan();
+  if (session.messageCount > 0 && !hasSessionSlot(execModule, session.id, onDiagnostic)) {
+    try {
+      execModule.restorePlan();
+    } catch (err) {
+      reportRestoreFailure(onDiagnostic, err);
+    }
   }
-  execModule.switchSession(session.id);
+  try {
+    execModule.switchSession(session.id);
+  } catch (err) {
+    reportRestoreFailure(onDiagnostic, err);
+  }
 }
 
 /** Источник активной сессии для старта (SessionManager в bootstrap). */
@@ -55,17 +89,20 @@ export interface ActiveSessionSource {
 
 /**
  * Fail-open обёртка над `restoreStartupPlan`: старт не должен падать из-за
- * битого слота/меты — тогда трекер просто остаётся пустым.
+ * битого слота/меты — тогда трекер просто остаётся пустым, но с сигналом
+ * `module_degraded` (`plan.restore_startup`) и причиной.
  */
 export function restoreStartupPlanFrom(
-  execModule: Pick<ExecutionModule, "restorePlan" | "switchSession" | "getStore">,
+  execModule: StartupPlanExec,
   sessions: ActiveSessionSource,
+  onDiagnostic?: (d: Diagnostic) => void,
 ): void {
   try {
     const id = sessions.getActive();
     const messageCount = id ? (sessions.getActiveMeta()?.messageCount ?? 0) : 0;
-    restoreStartupPlan(execModule, { id, messageCount });
-  } catch {
-    // fail-open: без сессии/слота трекер остаётся пустым
+    restoreStartupPlan(execModule, { id, messageCount }, onDiagnostic);
+  } catch (err) {
+    // fail-open: без сессии/слота трекер остаётся пустым — с записью причины.
+    reportRestoreFailure(onDiagnostic, err);
   }
 }
