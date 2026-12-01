@@ -6,9 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
-## [0.26.2] - 2026-11-26
+## [0.26.2] - 2026-12-01
 
-- Opened 0.26.2 for the stale-prompt investigation (task 8VJYKE, session ses_mwxu5mg2_nxrbxpxslqxhwbso); fix in progress.
+### Added
+
+- **Prompt: system prompt v3 for 9B models.** The executable tool contract is split from the locked tool catalog, with worked examples and an explicit strategy for answering questions about its own tools; the startup tool set is narrow by default, hidden tools are taught through `enable_tools`, and the full set returns only with an explicit `promptProfile: "large"` (FRW4AG W1–W2; spec `docs/specs/2026-11-27-system-prompt-tool-cognition-design.md`).
+- **Prompt: one budget ruler.** A single budget ruler, startup-token accounting, one degraded note and catalog rows marked locked keep every dynamic block consistent (FRW4AG W4–W5).
+- **Observability: what actually reaches the model.** `session_start` writes the full system prompt once with `chars`/`sha256`; `llm_request` carries `systemChars`/`systemClipped`/`systemSha256`; tool schema digests, per-iteration blocks and a CLI request log make the prompt auditable (FRW4AG W3, 8VJYKE).
+- **Indexer: lazy project map.** The map is no longer preloaded into the system prompt — a two-line stub points to `project_map`, which gains `action: "map"` and `focus=<path>` with deterministic re-ranking; an explicit `indexer.mapTokenBudget` always wins over autoscaling (8VJYKE).
+- **Skills: auto-load before the first LLM call** when the turn matches a skill description.
+- **Plugins: settings store wired** into the runtime context and `PluginManager`, with cache invalidation on change (S01).
+- **Web UI: `/init` in the command palette** with an opt-in init scope limited to one turn per session; onboarding shares the init context engine with other hosts (17M1HE).
+- **Web UI: 21 archetype themes** (including Aura) across the picker, stylesheets, pre-paint whitelist and i18n — 33 skins in total (LTWW97).
+- **Web UI: click-to-preview for uploaded images** in the chat feed; the `+` glyph is gone from collapsed step-group summaries (8752HP).
+- **Web UI: mascot games menu and a virtual slot machine** with MMA-themed reels, lever animation and synthesized sound.
+- **Supply chain: `bun audit` gate and a lockfile pre-commit guard.**
+
+### Fixed
+
+- **Agent: critic and final audit run together.** The audit starts during the critic, speculative work is read-only, timing is honest and effects are always committed (S17).
+- **Agent: a soft turn budget no longer aborts a productive turn** (KE5QXH).
+- **Bootstrap: heavy startup no longer blocks the first response.** Index build, MCP discovery, model probe and process spawns are deferred; late reasoning caps and the MCP prompt block are refreshed after deferred discovery (GC9TGK).
+- **Prompt: the session block stays byte-stable** when the auto-title changes, so the prefix cache survives.
+- **Prompt: only callable plugin tools are advertised;** `enable_tools` tags are validated and visibility matches enforcement.
+- **Tools: an untrusted-content frame survives truncation,** and upstream-truncated output is marked partial.
+- **Config: an explicitly set `indexer.mapTokenBudget` is no longer silently replaced by autoscaling.**
+- **LSP: versionless `publishDiagnostics`** is accepted in two phases instead of racing the session start.
+- **Web UI: the `/init` gate fails closed** and releases its scope slot; restore errors are logged, and the start is reported only after a successful submit.
+- **Web UI: polish.** Expanded step call rows get their spacing back, the modal close button is pinned to the right edge, and the mascot renders above effects with a single boot progress bar.
+
+### Tests
+
+- Architecture guard for INV-22 (goal verifier, audit and critic stay aligned).
+- Web UI theme guards cover the catalog size, stylesheets, pre-paint entries and en/ru labels; every theme id now has a `config.enum.*` label (LTWW97).
+- Memory TTL fixtures compute entry age from `Date.now()` instead of fixed dates that rot.
 
 ## [0.26.1] - 2026-11-26
 
