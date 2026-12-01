@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - **Documents: PDF page citations.** `page` flows from PDF blocks and bookmarks into chunks, search hits and the document map, so `document_find` prints `(p.N)` and a knowledge-base answer can cite the page; the corpus cache stores it (`CACHE_VERSION=3`).
 - **Documents: PDF page-range continuation.** `document_read` accepts `pages:<from>-<to>` and parses only that window, so the tail of a PDF larger than `MAX_PAGES` is readable; `meta.pages` stays true and degradation names the shown range.
+- **Documents: background indexing.** The first `document_find` on a folder of 50+ documents starts indexing out of band instead of blocking the turn; `document_index` exposes `action=status/cancel` and `background=true`, partial results are labelled honestly, and the index is saved every 10 documents.
 
 ### Changed
 
