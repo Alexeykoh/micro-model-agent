@@ -77,6 +77,23 @@ describe("web_fetch tool", () => {
     expect(result.output).toContain("do NOT re-fetch");
   });
 
+  it("keeps the escape hint when a multi-line page is previewed", async () => {
+    const page = Array.from(
+      { length: 120 },
+      (_, i) => `<p>line ${i} ${"filler ".repeat(20)}</p>`,
+    ).join("\n");
+    stubFetch(() => htmlResponse(`<main>${page}</main>`));
+
+    const result = await webFetchTool.handler({} as any, { url: "https://zed.dev/" });
+
+    expect(result.success).toBe(true);
+    expect(result.output).toContain("more lines");
+    // Подсказка обязана пережить построчное превью: иначе модель перезапрашивает URL.
+    expect(result.output).toContain("PAGE PARTIALLY SHOWN");
+    expect(result.output).toContain("download_file + read_file");
+    expect(result.output).toMatch(/<\/untrusted-web-content>$/);
+  });
+
   it("surfaces a non-OK HTTP response as a failure", async () => {
     stubFetch(() => new Response("nope", { status: 404 }));
 

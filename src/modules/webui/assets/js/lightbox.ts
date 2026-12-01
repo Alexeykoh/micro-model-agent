@@ -73,6 +73,9 @@ export function openLightbox(src: string, caption?: string): void {
   if (!src) return;
   if (!root) root = build();
   if (!imgEl || !capEl || !openLink || !copyBtn) return;
+  if (root.ownerDocument !== document || !root.isConnected) {
+    document.body.appendChild(root);
+  }
   imgEl.src = src;
   capEl.textContent = caption || "";
   capEl.hidden = !caption;

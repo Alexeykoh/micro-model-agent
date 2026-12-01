@@ -4,15 +4,15 @@
 import type { AgentPlugin, HostBridge, PluginHookContext, TurnSummary } from "../types";
 import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
-import { PluginDispatcher } from "./dispatch";
+import { PluginDispatcher, type PluginSettingsProvider } from "./dispatch";
 import type { PluginLog } from "./log";
 
 /** База `PluginManager`: диспатчер хуков и его публичная поверхность. */
 export abstract class PluginHooks {
   private readonly dispatcher: PluginDispatcher;
 
-  constructor(log: PluginLog) {
-    this.dispatcher = new PluginDispatcher(() => this.active(), log);
+  constructor(log: PluginLog, settingsProvider?: PluginSettingsProvider) {
+    this.dispatcher = new PluginDispatcher(() => this.active(), log, null, settingsProvider);
   }
 
   /** Текущий активный набор плагинов (реализует наследник). */

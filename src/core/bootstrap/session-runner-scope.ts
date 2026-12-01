@@ -11,6 +11,7 @@ import type { ExecutionModule } from "../../modules/execution/module";
 import { ToolExecutor } from "../../tools/executor";
 import { wrapExecutorWithOtel } from "../../modules/otel/decorate";
 import { ToolRegistry } from "../../tools/registry";
+import { filterToolsWithOverrides } from "../../tools/filter-tools";
 import { PluginManager } from "../../modules/plugins/manager";
 import type { FileChangesPort, ToolContext, ToolDefinition } from "../../tools/types";
 import { ApprovalStore } from "../approvals";
@@ -235,6 +236,7 @@ export interface RunnerDynamicBlocksInput {
   registry: ToolRegistry;
   runnerTags: string[];
   toolAllowlist?: string[];
+  toolOverrides?: { enabled?: string[]; disabled?: string[] };
   /** Плагин-менеджер раннера — для блока возможностей (INV-16). */
   pluginManager: PluginManager;
 }
@@ -249,6 +251,13 @@ export function buildRunnerDynamicBlocks(input: RunnerDynamicBlocksInput): () =>
     const capabilitiesBlock = pluginCapabilitiesBlock({
       pluginManager: input.pluginManager,
       pluginsVisible: !input.toolAllowlist,
+      callableTools: new Set(
+        filterToolsWithOverrides(
+          input.registry.getAll(),
+          input.runnerTags,
+          input.toolOverrides,
+        ).map((tool) => tool.name),
+      ),
     });
     return assembleDynamicPromptBlocks({
       model: input.getModel(),
@@ -258,6 +267,7 @@ export function buildRunnerDynamicBlocks(input: RunnerDynamicBlocksInput): () =>
       registry: input.registry,
       activeTags: input.runnerTags,
       toolAllowlist: input.toolAllowlist,
+      toolOverrides: input.toolOverrides,
       capabilitiesBlock: capabilitiesBlock ? { source: "plugins", ...capabilitiesBlock } : null,
     });
   };

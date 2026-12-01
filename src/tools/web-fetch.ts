@@ -92,7 +92,7 @@ export async function performWebFetch(
     let content: string;
     if (cleaned.length > maxChars) {
       const budget = Math.max(1, maxChars - t("file.truncated").length - PARTIAL_HINT.length);
-      content = cleaned.slice(0, budget) + t("file.truncated") + PARTIAL_HINT;
+      content = cleaned.slice(0, budget);
     } else {
       content = cleaned;
     }
@@ -102,10 +102,11 @@ export async function performWebFetch(
         contentLines.slice(0, MAX_PREVIEW_LINES).join("\n") +
         `\n... (${contentLines.length - MAX_PREVIEW_LINES} more lines)`;
     }
-    const truncated =
-      cleaned.length > maxChars || fullLines > MAX_PREVIEW_LINES
-        ? t("file.truncated").trim()
-        : "";
+    const isTruncated = cleaned.length > maxChars || fullLines > MAX_PREVIEW_LINES;
+    // Маркер и подсказка добавляются ПОСЛЕ построчного превью: раньше они
+    // попадали в усекаемый хвост и исчезали на многострочных страницах.
+    const truncated = isTruncated ? t("file.truncated").trim() : "";
+    if (isTruncated) content += t("file.truncated") + PARTIAL_HINT;
 
     return {
       success: true,

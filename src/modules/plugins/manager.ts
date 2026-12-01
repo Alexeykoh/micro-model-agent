@@ -5,34 +5,24 @@ import type { AgentPlugin, PluginHookContext } from "../types";
 import type { ToolRegistry } from "../../tools/registry";
 import type { PluginToolSyncResult } from "./tools";
 import type { PluginLoadFailure, PluginRecord } from "./records";
-import { buildRecord } from "./records";
 import { PluginCatalog } from "./manager-catalog";
 import { PluginToolSync } from "./manager-tools";
 import { PluginHooks } from "./manager-hooks";
+import { PluginRecordsView } from "./manager-records";
+import { ManagerSettings } from "./manager-settings";
 import { reloadPluginDirs } from "./manager-reload";
-import type { PluginDirs, PluginInfo, RegisterResult, ReloadReport } from "./manager-types";
+import type {
+  PluginDirs,
+  PluginGate,
+  PluginInfo,
+  RegisterResult,
+  ReloadReport,
+} from "./manager-types";
 import type { Logger } from "../../logger/app-logger";
 import { createPluginLog, type PluginLog } from "./log";
 
 export { reloadPluginDirs, unloadPluginsForReboot } from "./manager-reload";
 export type { PluginDirs, PluginInfo, RegisterResult, ReloadReport } from "./manager-types";
-
-/**
- * Общий deny-list. Живёт объектом, а не полем, чтобы per-session менеджеры веба
- * могли поделить **ссылку** с главным (`shareGateWith`): тогда тумблер в UI
- * выключает плагин во всех живых реестрах без веера вызовов, а `version`
- * инвалидирует кэш записей у всех менеджеров разом.
- */
-interface PluginGate {
-  names: Set<string>;
-  version: number;
-  /**
-   * Менеджеры, делящие этот гейт (главный + живые раннеры веба). Нужен, чтобы
-   * изменение из одного менеджера починило вклад тулов во **всех** реестрах:
-   * тумблер в вебе выключает плагин и в главном агенте, и в клонах сессий.
-   */
-  peers: Set<PluginManager>;
-}
 
 /** Реестр плагинов: гейт, записи, тулы и хуки (см. `manager-*`). */
 export class PluginManager extends PluginHooks {
@@ -43,7 +33,7 @@ export class PluginManager extends PluginHooks {
 
   constructor(logger?: Logger) {
     const log = createPluginLog(logger);
-    super(log);
+    super(log, () => this.settings);
     this.log = log;
     this.toolSync = new PluginToolSync(() => this.active(), log);
     this.catalog = new PluginCatalog(
@@ -56,12 +46,18 @@ export class PluginManager extends PluginHooks {
       },
       log,
     );
+    this.view = new PluginRecordsView(
+      () => this.catalog.all(),
+      (name) => this.catalog.loadedAtOf(name),
+      (name) => !this.gate.names.has(name),
+      () => this.gate.version,
+    );
+    this.settings = new ManagerSettings((name) => this.catalog.find(name));
   }
 
   private gate: PluginGate = { names: new Set(), version: 0, peers: new Set([this]) };
-  /** Кэш плоских записей; инвалидируется на любое изменение реестра. */
-  private recordsCache: PluginRecord[] | null = null;
-  private recordsVersion = -1;
+  private readonly view: PluginRecordsView;
+  private readonly settings: ManagerSettings;
   /** Разошёл ли мы гейт другому менеджеру: тогда инстансы получаем от него. */
   private followsGate = false;
   /** Каталоги для `reload()`; ставит bootstrap. */
@@ -212,22 +208,24 @@ export class PluginManager extends PluginHooks {
     this.afterChange();
   }
 
-  /** Набор плагинов изменился: записи, тулы и peers гейта. */
+  /** Набор плагинов изменился: записи, тулы, кэш настроек и peers гейта. */
   private afterChange(): void {
     this.invalidateRecords();
+    this.settings.invalidate();
     this.toolSync.sync();
     this.syncGatePeers();
   }
 
-  /** Заменили инстанс: пересобрать только записи и тулы, без веера peers. */
+  /** Заменили инстанс: пересобрать записи, тулы и кэш настроек, без веера peers. */
   private afterToolsChange(): void {
     this.invalidateRecords();
+    this.settings.invalidate();
     this.toolSync.sync();
   }
 
   /** Кэш записей невалиден (изменился набор плагинов или deny-list). */
   private invalidateRecords(): void {
-    this.recordsCache = null;
+    this.view.invalidate();
   }
 
   isEnabled(name: string): boolean {
@@ -273,28 +271,28 @@ export class PluginManager extends PluginHooks {
    * инвалидируются на любое изменение реестра — вызывающие просто читают.
    */
   getRecords(): PluginRecord[] {
-    // `gate.version` общий у мениджеров, делящих deny-list: смена выключателя
-    // из веба должна чистить кэш и у раннеров тоже.
-    if (!this.recordsCache || this.recordsVersion !== this.gate.version) {
-      this.recordsCache = this.catalog.all().map((plugin) => {
-        const loadedAt = this.catalog.loadedAtOf(plugin.name);
-        return buildRecord(plugin, {
-          enabled: !this.gate.names.has(plugin.name),
-          ...(loadedAt !== undefined ? { loadedAt } : {}),
-        });
-      });
-      this.recordsVersion = this.gate.version;
-    }
-    return this.recordsCache.map((r) => ({ ...r }));
+    return this.view.getRecords();
   }
 
   /** Детальный список (имя, версия, источник) для показа в REPL/CLI. */
   getPluginInfos(): PluginInfo[] {
-    return [...this.catalog.all()].map((plugin) => ({ plugin, source: plugin.source }));
+    return this.view.getPluginInfos();
   }
 
   /** Ищет зарегистрированный плагин по имени; null, если нет. */
   getPlugin(name: string): AgentPlugin | null {
     return this.catalog.find(name);
+  }
+
+  /** Эффективные настройки плагина (дефолты + файл); {} — настроек нет. */
+  getSettings(name: string): Record<string, unknown> {
+    return this.settings.get(name);
+  }
+
+  /** Сбросить кэш настроек здесь и у менеджеров, делящих гейт. */
+  invalidateSettings(name?: string): void {
+    this.settings.invalidate(name);
+    if (this.followsGate) return;
+    for (const peer of this.gate.peers) if (peer !== this) peer.settings.invalidate(name);
   }
 }

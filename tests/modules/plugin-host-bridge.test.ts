@@ -23,7 +23,7 @@ describe("PluginManager host bridge", () => {
     expect(seen).toBe(bridge);
   });
 
-  it("leaves ctx untouched when no bridge is set", () => {
+  it("adds settings but no hostBridge when no bridge is set", () => {
     const mgr = new PluginManager();
     let keys: string[] = [];
     mgr.register({
@@ -33,7 +33,7 @@ describe("PluginManager host bridge", () => {
       },
     });
     mgr.runOnSessionStart({ logger: console });
-    expect(keys).not.toContain("hostBridge");
+    expect(keys).toEqual(["logger", "settings"]);
   });
 
   it("does not overwrite caller-provided hostBridge", () => {

@@ -29,6 +29,57 @@ export interface FinalAuditResult {
   typecheck?: TypecheckResult | null;
 }
 
+/**
+ * Отложенные мутации аудита (S17): спекулятивный прогон только читает состояние
+ * и накапливает эффекты. Применять их можно только когда вердикт аудита реально
+ * принят — после решения критика.
+ */
+export interface AuditEffects {
+  /** Какой план писать: активный трекер или последний завершённый. */
+  target: "active" | "completed" | null;
+  /** Шаги, которые evidence-based автозакрытие предложило закрыть. */
+  updates: Array<{
+    id: number;
+    /** Снимок исходного состояния — защита от re-plan между prepare и commit. */
+    from: { status: PlanStep["status"]; note?: string };
+    status: PlanStep["status"];
+    note?: string;
+  }>;
+  /** Новое значение skip-бюджета, если спекулятивный прогон его списывал. */
+  skipRemaining?: number;
+}
+
+/** Результат prepare-фазы: вердикт плюс ещё не применённые эффекты. */
+export interface PreparedAudit {
+  result: FinalAuditResult | null;
+  effects: AuditEffects;
+}
+
+function noEffects(): AuditEffects {
+  return { target: null, updates: [] };
+}
+
+/** Копия плана для read-only фазы: аудит видит автозакрытие, живой план — нет. */
+function cloneForAudit(plan: Plan): Plan {
+  return {
+    ...plan,
+    steps: plan.steps.map((step) => ({
+      ...step,
+      ...(step.subtasks ? { subtasks: step.subtasks.map((sub) => ({ ...sub })) } : {}),
+    })),
+  };
+}
+
+function collectUpdates(before: Plan, after: Plan): AuditEffects["updates"] {
+  return after.steps.flatMap((step, i) => {
+    const prev = before.steps[i];
+    if (!prev || (prev.status === step.status && prev.note === step.note)) return [];
+    return [
+      { id: step.id, from: { status: prev.status, note: prev.note }, status: step.status, note: step.note },
+    ];
+  });
+}
+
 /** Мутабельный вид `ExecutionModule`, которым владеет финальный аудит. */
 export interface FinalAuditHost {
   baseDir: string;
@@ -131,37 +182,65 @@ export function isUnconfirmed(s: PlanStep): boolean {
 }
 
 /**
- * Финальный аудит активного/завершённого плана: файлы, тесты, tsc, пендинги.
- * Null — аудитить нечего (нет трекера и завершённого плана).
+ * Read-only фаза аудита: вычисляет вердикт, но не трогает живой план и skip-бюджет.
+ * Вызывается спекулятивно, пока критик ещё ждёт ответ провайдера.
  */
-export async function runFinalAudit(d: FinalAuditHost): Promise<FinalAuditResult | null> {
+export async function computeFinalAudit(d: FinalAuditHost): Promise<PreparedAudit> {
   // Нет активного трекера: аудитим последний завершённый план вместо bail.
   if (!d.tracker) {
     if (!d.completedPlan) {
       // Final typecheck gate without a plan: a turn that left files broken in
       // `tsc` must not end with "success". The map is filled by the execution
       // plugin from write/edit results and cleared by a clean re-write.
-      if (d.typecheckFailures.size === 0) return null;
+      if (d.typecheckFailures.size === 0) return { result: null, effects: noEffects() };
       const files = [...d.typecheckFailures.keys()];
       return {
-        passed: false,
-        done: 0,
-        total: 0,
-        pendingSteps: files.map((f) => `${f}: typecheck failed`),
-        missingFiles: [],
-        summary: `project typecheck failed in ${files.length} file(s)`,
+        result: {
+          passed: false,
+          done: 0,
+          total: 0,
+          pendingSteps: files.map((f) => `${f}: typecheck failed`),
+          missingFiles: [],
+          summary: `project typecheck failed in ${files.length} file(s)`,
+        },
+        effects: noEffects(),
       };
     }
-    const plan = d.completedPlan;
-    const autoClosed = autoCloseEvidenceSteps(d, plan);
+    const original = d.completedPlan;
+    const plan = cloneForAudit(original);
+    autoCloseEvidenceSteps(d, plan);
     const audit = await d.auditor.audit(plan, { mutated: d.mutatedThisTurn });
     const pendingSteps = pendingStepsOf(plan);
     const done = plan.steps.filter((s) => s.status === "done").length;
-    if (autoClosed > 0) {
-      d.store.saveActive(plan);
-      d.flushSessionPlan();
-    }
     return {
+      result: {
+        passed: audit.passed && pendingSteps.length === 0,
+        done,
+        total: plan.steps.length,
+        pendingSteps,
+        missingFiles: audit.missingFiles,
+        summary: summaryWithPending(done, plan.steps.length, pendingSteps, audit.summary),
+        testNote: audit.testNote,
+        typecheck: audit.typecheck,
+      },
+      effects: { target: "completed", updates: collectUpdates(original, plan) },
+    };
+  }
+  if (d.auditSkipsRemaining > 0) {
+    // Бюджет списывается только при принятии вердикта (applyFinalAuditEffects).
+    return {
+      result: null,
+      effects: { ...noEffects(), skipRemaining: d.auditSkipsRemaining - 1 },
+    };
+  }
+  const original = d.tracker.getPlan();
+  const plan = cloneForAudit(original);
+  autoCloseEvidenceSteps(d, plan);
+  const audit = await d.auditor.audit(plan, { mutated: d.mutatedThisTurn });
+  const pendingSteps = pendingStepsOf(plan);
+  const done = plan.steps.filter((s) => s.status === "done").length;
+  return {
+    result: {
       passed: audit.passed && pendingSteps.length === 0,
       done,
       total: plan.steps.length,
@@ -170,29 +249,35 @@ export async function runFinalAudit(d: FinalAuditHost): Promise<FinalAuditResult
       summary: summaryWithPending(done, plan.steps.length, pendingSteps, audit.summary),
       testNote: audit.testNote,
       typecheck: audit.typecheck,
-    };
-  }
-  if (d.auditSkipsRemaining > 0) {
-    d.setAuditSkipsRemaining(d.auditSkipsRemaining - 1);
-    return null;
-  }
-  const plan = d.tracker.getPlan();
-  const autoClosed = autoCloseEvidenceSteps(d, plan);
-  if (autoClosed > 0) {
-    d.store.saveActive(plan);
-    d.flushSessionPlan();
-  }
-  const audit = await d.auditor.audit(plan, { mutated: d.mutatedThisTurn });
-  const pendingSteps = pendingStepsOf(plan);
-  const done = plan.steps.filter((s) => s.status === "done").length;
-  return {
-    passed: audit.passed && pendingSteps.length === 0,
-    done,
-    total: plan.steps.length,
-    pendingSteps,
-    missingFiles: audit.missingFiles,
-    summary: summaryWithPending(done, plan.steps.length, pendingSteps, audit.summary),
-    testNote: audit.testNote,
-    typecheck: audit.typecheck,
+    },
+    effects: { target: "active", updates: collectUpdates(original, plan) },
   };
+}
+
+/** Применяет эффекты только по принятому вердикту (после критика). */
+export function applyFinalAuditEffects(d: FinalAuditHost, effects: AuditEffects): void {
+  if (effects.skipRemaining !== undefined) d.setAuditSkipsRemaining(effects.skipRemaining);
+  if (!effects.target || effects.updates.length === 0) return;
+  const plan = effects.target === "active" ? d.tracker?.getPlan() : d.completedPlan;
+  if (!plan) return;
+  for (const update of effects.updates) {
+    const step = plan.steps.find((s) => s.id === update.id);
+    // Шаг переписан между prepare и commit (re-plan) — свежую запись не затираем.
+    if (!step || step.status !== update.from.status || step.note !== update.from.note) continue;
+    step.status = update.status;
+    step.note = update.note;
+  }
+  d.store.saveActive(plan);
+  d.flushSessionPlan();
+}
+
+/**
+ * Финальный аудит активного/завершённого плана: файлы, тесты, tsc, пендинги.
+ * Null — аудитить нечего (нет трекера и завершённого плана).
+ * Обычный (не спекулятивный) путь применяет эффекты сразу, как и раньше.
+ */
+export async function runFinalAudit(d: FinalAuditHost): Promise<FinalAuditResult | null> {
+  const { result, effects } = await computeFinalAudit(d);
+  applyFinalAuditEffects(d, effects);
+  return result;
 }

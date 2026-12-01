@@ -125,7 +125,7 @@ describe("webui assets", () => {
   it("folds agent steps into an expandable Lucide summary row", () => {
     const a = loadAssets();
     const src = js(a);
-    expect(src).toContain('icon("plus")');
+    expect(src).not.toContain('mark.appendChild(icon("plus"))');
     expect(src).toContain('"chevron-down"');
     expect(src).toContain("foldHistory(feed)");
     expect(src).toContain('aria-expanded", "false"');
@@ -143,6 +143,11 @@ describe("webui assets", () => {
     expect(a.css).toContain("@keyframes groupIn");
     expect(a.css).toContain("@keyframes groupBump");
     expect(a.css).toContain("allow-discrete");
+  });
+
+  it("spaces the rows of an expanded step group", () => {
+    const a = loadAssets();
+    expect(a.css).toMatch(/\.group-detail\s*>\s*\*\s*\+\s*\*\s*\{[^}]*margin-top:\s*6px/);
   });
 
   it("renders file actions as quiet filerow lines with viewer link and icon copy", () => {

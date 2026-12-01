@@ -160,44 +160,74 @@ function eyePixels(
   y: number,
   phase: Phase,
   ink: string,
+  u: number,
 ): void {
   if (phase === "over") {
     // X eyes: the error face, block by block.
     for (const [dx, dy] of [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]) {
-      px(ctx, x + dx * UNIT, y + dy * UNIT, UNIT, UNIT, ink);
+      px(ctx, x + dx * u, y + dy * u, u, u, ink);
     }
     return;
   }
   if (phase === "ready") {
     // Happy ∧ eyes.
-    px(ctx, x, y + UNIT, UNIT, UNIT, ink);
-    px(ctx, x + UNIT, y, UNIT, UNIT, ink);
-    px(ctx, x + UNIT * 2, y + UNIT, UNIT, UNIT, ink);
+    px(ctx, x, y + u, u, u, ink);
+    px(ctx, x + u, y, u, u, ink);
+    px(ctx, x + u * 2, y + u, u, u, ink);
     return;
   }
-  px(ctx, x, y, UNIT, UNIT * 2, ink);
-  px(ctx, x + UNIT, y, UNIT, UNIT * 2, ink);
+  px(ctx, x, y, u, u * 2, ink);
+  px(ctx, x + u, y, u, u * 2, ink);
 }
 
-function drawMascot(ctx: CanvasRenderingContext2D, pal: Palette, state: SceneState): void {
-  const left = Math.round(BIRD_X - (COLS * UNIT) / 2);
-  const top = Math.round(state.birdY - (ROWS * UNIT) / 2);
-  const body = state.phase === "over" ? pal.red : pal.green;
+/** The same blocky MMART used in flight, reusable by other games. */
+export function drawMascotAt(
+  ctx: CanvasRenderingContext2D,
+  pal: Palette,
+  x: number,
+  y: number,
+  phase: Phase,
+  scale = 1,
+  shade = true,
+  mood: "ok" | "error" | "warning" | "sad" = "ok",
+): void {
+  // Round to whole art pixels: a fractional unit leaves 1px gaps between
+  // blocks, which reads as stripes across the mascot's body.
+  const u = Math.max(1, Math.round(UNIT * scale));
+  const left = Math.round(x - (COLS * u) / 2);
+  const top = Math.round(y - (ROWS * u) / 2);
+  const body =
+    mood === "error" ? pal.red : mood === "warning" ? pal.yellow
+    : mood === "sad" ? pal.dim : phase === "over" ? pal.red : pal.green;
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const corner = (row === 0 || row === ROWS - 1) && (col === 0 || col === COLS - 1);
       if (corner) continue;
-      px(ctx, left + col * UNIT, top + row * UNIT, UNIT, UNIT, body);
+      px(ctx, left + col * u, top + row * u, u, u, body);
     }
   }
-  // Pixel shading: a darker bottom band and a highlight on the top edge.
-  px(ctx, left + UNIT, top + (ROWS - 1) * UNIT, (COLS - 2) * UNIT, UNIT, pal.bg, 0.18);
-  px(ctx, left + UNIT, top, (COLS - 2) * UNIT, UNIT, pal.fg, 0.16);
+  // Pixel shading is optional: other games may want the plain blocky face.
+  if (shade) {
+    px(ctx, left + u, top + (ROWS - 1) * u, (COLS - 2) * u, u, pal.bg, 0.18);
+    px(ctx, left + u, top, (COLS - 2) * u, u, pal.fg, 0.16);
+  }
 
-  const eyeY = top + 3 * UNIT;
-  eyePixels(ctx, left + 2 * UNIT, eyeY, state.phase, pal.bg);
-  eyePixels(ctx, left + 6 * UNIT, eyeY, state.phase, pal.bg);
+  const eyeY = top + 3 * u;
+  for (const ex of [left + 2 * u, left + 6 * u]) {
+    if (mood === "ok") eyePixels(ctx, ex, eyeY, phase, pal.bg, u);
+    else if (mood === "error") eyePixels(ctx, ex, eyeY, "over", pal.bg, u);
+    else if (mood === "warning") {
+      px(ctx, ex, eyeY, u * 2, u, pal.bg);
+      px(ctx, ex, eyeY + u, u, u, pal.bg);
+    } else {
+      px(ctx, ex, eyeY + u, u, u, pal.bg);
+      px(ctx, ex + u, eyeY + 2 * u, u, u, pal.bg);
+    }
+  }
+}
 
+function drawMascot(ctx: CanvasRenderingContext2D, pal: Palette, state: SceneState): void {
+  drawMascotAt(ctx, pal, BIRD_X, state.birdY, state.phase);
   if (state.phase === "over" && state.crashT < CRASH_LIFE) {
     drawCrash(ctx, pal, state);
   }

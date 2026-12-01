@@ -34,6 +34,8 @@ export interface WebUiAssets {
   metallicaLogo?: string;
   /** Пакет дополнительных тем (`/themes.css`): neon/paper/contrast + сезоны. */
   cssThemes?: string;
+  /** Пакет архетипных тем (`/archetype-themes.css`): console-геометрия, 21 тема. */
+  cssArchetypeThemes?: string;
   js: string;
   /** Bootstrap темы и splash-failsafe (`/theme.js`) — вместо инлайн-<script> в HTML. */
   themeJs?: string;
@@ -107,6 +109,11 @@ export interface WebPluginManager {
    * отвечают `503 plugins_unavailable`.
    */
   getPlugin?(name: string): AgentPlugin | null;
+  /**
+   * Сбросить кэш эффективных настроек после PUT. Опционален для старых стабов;
+   * без него менеджер может отдать устаревшие значения в хуки плагинов.
+   */
+  invalidateSettings?(name?: string): void;
 }
 
 /** Минимальный вид тула для панели Tools (реестр ядра удовлетворяет структурно). */

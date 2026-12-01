@@ -15,6 +15,8 @@ import { t } from "../../i18n/index";
 import { assembleDynamicPromptBlocks } from "../prompt-assembler";
 import { dryRunOverflow, overflowHint } from "../prompt-overflow";
 import { filterBlocksForTags } from "../prompt-builder";
+import { filterToolsWithOverrides } from "../../tools/filter-tools";
+import { resolveSystemBudget } from "../prompt-budget";
 import { loadAgentsMdBlocks } from "./state";
 import type { ModulesPhaseInput } from "./state";
 
@@ -67,7 +69,8 @@ export function buildStaticPromptBlocks(
       source: "core",
       label: "plan reminder",
       content:
-        "[Plan Reminder] An active plan may exist for this session. Before creating a new plan, check with `plan show`. If a plan is active, continue it — do NOT create a new plan.",
+        "[Plan Reminder] Check <system-summary> for an active plan before creating a new one; " +
+        "continue it if present. Plan tools are hidden by default — enable_tools core when needed.",
       priority: "high",
       essential: false,
       estimatedTokens: 50,
@@ -124,7 +127,7 @@ export function dryRunStartupOverflow(
 ): void {
   const { config, logger, dir, activeToolTags } = input;
   const auditBlocks = buildStartupAuditBlocks(input, sessionModule);
-  const systemBudget = Math.floor(config.contextWindow * config.contextBudget.systemPrompt);
+  const systemBudget = resolveSystemBudget(config);
   // B12: тот же allowlist-aware гейт, что в первой сборке (иначе баннер
   // считал бы по другому набору, чем `buildSystemPrompt`).
   const visibleTags = input.toolRegistry.visibleTagsOf(activeToolTags, input.toolCtx.toolAllowlist);
@@ -165,6 +168,15 @@ export function collectDynamicPromptBlocks(
     // Суженный набор (онбординг с allowlist'ом) не должен получать блок про
     // плагины: там `define_capability` модели всё равно недоступен.
     pluginsVisible: !input.toolCtx.toolAllowlist,
+    // Рекламируем только реально callable-тулы: иначе capability одновременно
+    // значится в [PLUGIN CAPABILITIES] и в LOCKED CATALOG.
+    callableTools: new Set(
+      filterToolsWithOverrides(
+        input.toolRegistry.getAll(),
+        input.activeToolTags,
+        input.toolCtx.toolOverrides,
+      ).map((tool) => tool.name),
+    ),
   });
   // B5: идентичность — из ЖИВОГО конфига (`toolCtx.config` — геттер поверх
   // configRef), а не из bootstrap-снимка `input.config`: reconfigure заменяет
@@ -179,6 +191,7 @@ export function collectDynamicPromptBlocks(
     registry: input.toolRegistry,
     activeTags: input.activeToolTags,
     toolAllowlist: input.toolCtx.toolAllowlist,
+    toolOverrides: input.toolCtx.toolOverrides,
     capabilitiesBlock: capabilitiesBlock ? { source: "plugins", ...capabilitiesBlock } : null,
   });
 }

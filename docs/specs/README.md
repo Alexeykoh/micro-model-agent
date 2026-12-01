@@ -87,3 +87,6 @@
 - [Эффективность research-прогона](./2026-11-23-research-loop-efficiency-design.md)
 - [Web UI: вложения и capability-gated загрузки](./2026-11-23-webui-attachments-design.md)
 - [Откат правок файлов агентом](./2026-11-24-file-rollback-design.md)
+- [Стартовый контекст: лог, конфиг, карта и тулы](./2026-11-26-startup-context-prompt-design.md) — разбор 8VJYKE; три волны фиксов
+- [Системный промпт: схема тулов vs знание](./2026-11-27-system-prompt-tool-cognition-design.md) — FRW4AG: ветка 2MVWGL, метрики и план волн
+- [AGENTS.md: промпт и веб-вызов `/init`](./2026-11-30-web-init-agents-md-design.md) — 17M1HE, одна поверхность онбординга
