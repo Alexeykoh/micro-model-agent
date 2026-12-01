@@ -149,6 +149,8 @@ async function main(): Promise<void> {
     program.args.length > 0 && commandNames.has(program.args[0]) && !onboardingStart;
 
   if (isSubcommand) {
+    // DEBT(cli-json-stdout-logs): слишком поздно — action уже отработал в parse();
+    // INFO успевает уйти в stdout и ломает `mma -j ... | jq`.
     // Машинный stdout подкоманд (config show JSON и т. п.): диагностические
     // логи → stderr. Блоки writeLine остаются в stdout. Зеркалит A-14
     // (`session export --out -`).
