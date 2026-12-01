@@ -12,10 +12,11 @@ export const FIND_LIMIT = 20;
 /** Потолок символов сниппета одного попадания (INV-D4). */
 export const SNIPPET_CHARS = 240;
 
-/** Одно попадание поиска: путь, секция, сниппет и счёт. */
+/** Одно попадание поиска: путь, секция, страница, сниппет и счёт. */
 export interface SearchHit {
   rel: string;
   section?: string;
+  page?: number;
   snippet: string;
   score: number;
 }
@@ -81,7 +82,13 @@ export function searchChunks(entries: DocEntry[], query: string, limit = FIND_LI
         score += countOccurrences(relLower, term);
       }
       if (score > 0) {
-        pool.push({ rel: entry.rel, section: chunk.section, snippet: snippetOf(chunk.text, terms), score });
+        pool.push({
+          rel: entry.rel,
+          section: chunk.section,
+          ...(chunk.page !== undefined ? { page: chunk.page } : {}),
+          snippet: snippetOf(chunk.text, terms),
+          score,
+        });
         if (pool.length >= pruneAt) {
           pool.sort(compareHits);
           pool = pool.slice(0, cap);

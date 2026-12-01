@@ -157,21 +157,23 @@ export interface DocumentIR {
   blocks: DocBlock[];          // содержимое в порядке следования
 }
 
-export interface DocNode { id: string; level: number; title: string; kind: "doc"|"sheet"|"section"|"slide" }
+export interface DocNode { id: string; level: number; title: string; kind: "doc"|"sheet"|"section"|"slide"; page?: number }
 export type DocBlock =
-  | { kind: "heading";   level: number; text: string }
-  | { kind: "paragraph"; text: string }
-  | { kind: "list";      ordered: boolean; items: string[] }
-  | { kind: "code";      lang?: string; text: string }
-  | { kind: "table";     table: DocTable }
-  | { kind: "figure";    caption?: string; ref: FigureRef };
+  | { kind: "heading";   level: number; text: string; page?: number }
+  | { kind: "paragraph"; text: string; page?: number }
+  | { kind: "list";      ordered: boolean; items: string[]; page?: number }
+  | { kind: "code";      lang?: string; text: string; page?: number }
+  | { kind: "table";     table: DocTable; page?: number }
+  | { kind: "figure";    caption?: string; ref: FigureRef; page?: number };
 
 export interface DocTable { caption?: string; header: string[]; rows: string[][]; range?: string; truncated?: boolean }
 export interface FigureRef { kind: "raster"|"vector"; mime: string; bytes: number; note?: string }
 ```
 
 `outline` — это и есть **карта** документа; `blocks` — адресуемые для чтения срезами
-(по `id`/уровню/странице/листу/диапазону).
+(по `id`/уровню/странице/листу/диапазону). `page` (1-based) заполняют только форматы, которые
+знают страницу (PDF); он переносится в `DocChunk.page` и `SearchHit.page`, чтобы выдача поиска
+и карта называли место, а не только файл.
 
 ### 4.4 `DocumentHandler` и `DocumentRegistry`
 
@@ -331,9 +333,10 @@ export function documentsModuleDef(deps: DocumentsDeps): ModuleDef {
   `health()` и её тулы деградируют с внятным сообщением, boot не падает.
 - Кэш индекса документов — отдельный файл `documents-cache.json` рядом с `index-cache.json`
   (каталог `<baseDir>/.mma`), с envelope+signature (по образцу `IndexCache`), изолирован
-  от индексатора кода. **Формат (W5):** `{ version:1, root, signature, builtAt, entries }`,
+  от индексатора кода. **Формат (W5):** `{ version:3, root, signature, builtAt, entries }`,
   где `root` — абсолютный корень проиндексированного каталога, `entries` —
-  `{ path, rel, mtimeMs, size, outline, chunks }`. `load()` валидирует версию, `root` и
+  `{ path, rel, mtimeMs, size, outline, chunks, degraded? }`; `chunk` — `{ id, text, section?, page? }`.
+  `load()` валидирует версию, `root` и
   форму каждой записи; чужой/битый/старого формата кэш **игнорируется**, а не доверяется.
 - **Лимиты индексации (W5, INV-D4):** обход каталога пропускает `.git`/`node_modules`/`.mma`,
   глубина ≤ `MAX_INDEX_DEPTH = 6`, файлов ≤ `MAX_DOCUMENTS = 300` (сверх — `truncated`);

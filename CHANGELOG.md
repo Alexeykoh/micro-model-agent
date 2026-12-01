@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [0.26.3] - 2026-12-01
 
+### Added
+
+- **Documents: PDF page citations.** `page` flows from PDF blocks and bookmarks into chunks, search hits and the document map, so `document_find` prints `(p.N)` and a knowledge-base answer can cite the page; the corpus cache stores it (`CACHE_VERSION=3`).
+
 ### Fixed
 
 - **Documents: honest "almost scan" degradation.** PDFs with text on few pages or almost no characters per page report `meta.degraded`; `document_index` and `document_find` name degraded files instead of presenting empty pages as confident matches.
