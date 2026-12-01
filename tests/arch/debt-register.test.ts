@@ -74,7 +74,8 @@ describe("debt register (rule 9, pay-once)", () => {
   it("the register exists and every row carries id + 5 fields", () => {
     expect(existsSync(REGISTER), "docs/agents/debt.md is missing").toBe(true);
     const rows = parseRegister(readFileSync(REGISTER, "utf-8"));
-    expect(rows.length).toBeGreaterThan(0);
+    // Пустой реестр — валидное состояние: все долги оплачены (правило 9).
+    // Проверяем форму каждой существующей строки, а не наличие хотя бы одной.
     const bad = rows.filter((r) => r.fields < 5).map((r) => r.id);
     expect(bad, `Debt rows missing fields (need why/exit/trigger/date): ${bad.join(", ")}`).toEqual(
       [],

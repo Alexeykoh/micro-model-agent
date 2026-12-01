@@ -1,7 +1,13 @@
 // Вебовый хук `reconfigure` — вынесен из `module.ts` (правило #1).
 import type { AppConfig } from "../../../config/types";
+import { errMsg } from "../../../utils/error";
 import { broadcast, type RuntimeState, type SessionStore, type SseTransport } from "../state";
 import { pushState } from "../session/session-status";
+
+/** Куда сообщить, что раннер не применил конфиг (поле `logger` есть у `SessionStore`). */
+interface ReconfigureLogger {
+  logSilent(level: "debug" | "info" | "warn" | "error", msg: string, meta?: Record<string, unknown>): void;
+}
 
 /**
  * Поверхность агента для веб-хука reconfigure. Узкая, чтобы тесты стабили
@@ -18,14 +24,23 @@ export interface WebReconfigurableAgent {
  * не только к основному агенту.
  */
 export async function reconfigureRunners(
-  state: Pick<RuntimeState, "pool">,
+  state: Pick<RuntimeState, "pool"> & { logger?: ReconfigureLogger },
   config: AppConfig,
 ): Promise<void> {
   for (const id of state.pool.runnerIds()) {
     try {
       await state.pool.getRunner(id)?.agent.reconfigure(config, { probe: false });
-    } catch {
-      /* результат reconfigure сохраняем, даже если раннер упал */
+    } catch (err) {
+      // Результат reconfigure сохраняем, даже если раннер упал, но молчать
+      // нельзя: живая сессия осталась на старом конфиге (INV-15).
+      const cause = errMsg(err);
+      state.logger?.logSilent("warn", `webui.reconfigure_runner: runner ${id} did not apply config — ${cause}`, {
+        source: "module:webui",
+        operation: "webui.reconfigure_runner",
+        kind: "failed",
+        cause,
+        detail: { runner: id },
+      });
     }
   }
 }

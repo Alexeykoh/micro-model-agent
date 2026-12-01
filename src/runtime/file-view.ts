@@ -21,8 +21,26 @@ import { basename, extname } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { t } from "../i18n/index";
 import { hiddenReason } from "../modules/security/data-policy/path-policy";
-import { apiHiddenGlobs, type PathPolicyStore, resolveWorkspacePath } from "./workspace-fs";
+import {
+  apiHiddenGlobs,
+  isMissingFsError,
+  type PathPolicyStore,
+  resolveWorkspacePath,
+} from "./workspace-fs";
 import { decodeText } from "./text-decode";
+
+/** Чтение ФС с тестовым швом: подмена позволяет проверить отказ без прав. */
+export interface FileReadFs {
+  stat(path: string): Promise<{ isFile(): boolean; size: number }>;
+  readFile(path: string): Promise<Buffer>;
+}
+
+const defaultFileFs: FileReadFs = { stat, readFile };
+
+/** Код ошибки ФС без пути: в журнал не должны попасть полные пути. */
+function fsErrorCode(err: unknown): string {
+  return (err as NodeJS.ErrnoException | undefined)?.code ?? "unknown";
+}
 
 /** Кап просматриваемого файла; большие отвергаются, а не режутся. */
 export const MAX_FILE_VIEW_BYTES = 512 * 1024;
@@ -98,7 +116,7 @@ export function handleFileApi(
   s: PathPolicyStore,
 ): boolean {
   if (reqUrl.pathname !== "/api/file" || req.method !== "GET") return false;
-  serveFileRequest(res, reqUrl, s);
+  void serveFileRequest(res, reqUrl, s);
   return true;
 }
 
@@ -107,20 +125,21 @@ export function serveFileRequest(
   res: ServerResponse,
   reqUrl: URL,
   s: PathPolicyStore,
-): void {
+  fsImpl: FileReadFs = defaultFileFs,
+): Promise<void> {
   const base = s.workspace;
   if (!base) {
     sendTextError(res, 503, "web.file.error.workspace_unavailable");
-    return;
+    return Promise.resolve();
   }
   const raw = reqUrl.searchParams.get("path") ?? "";
   if (!raw) {
     sendTextError(res, 400, "web.file.error.missing_path");
-    return;
+    return Promise.resolve();
   }
 
   const download = reqUrl.searchParams.get("download") === "1";
-  void serveFile(res, base, raw, download, apiHiddenGlobs(s.config));
+  return serveFile(res, base, raw, download, apiHiddenGlobs(s.config), s.logger, fsImpl);
 }
 
 /** Резолвит путь внутри воркспейса и отдаёт файл на просмотр или скачивание. */
@@ -130,6 +149,8 @@ async function serveFile(
   raw: string,
   download: boolean,
   hiddenGlobs: readonly string[],
+  logger: PathPolicyStore["logger"],
+  fsImpl: FileReadFs,
 ): Promise<void> {
   const resolved = await resolveWorkspacePath(base, raw);
   if (!resolved.ok) {
@@ -150,7 +171,7 @@ async function serveFile(
   }
 
   try {
-    const info = await stat(absReal);
+    const info = await fsImpl.stat(absReal);
     if (!info.isFile()) {
       sendTextError(res, 404, "web.file.error.not_found");
       return;
@@ -161,15 +182,27 @@ async function serveFile(
       });
       return;
     }
-    const buf = await readFile(absReal);
+    const buf = await fsImpl.readFile(absReal);
     if (download) {
       serveDownload(res, absReal, buf);
       return;
     }
     servePreview(res, absReal, buf);
-  } catch {
-    // Каталог или нечитаемый файл — с точки зрения вьюера "не найдено".
-    sendTextError(res, 404, "web.file.error.not_found");
+  } catch (err) {
+    // «Нет файла» и «не прочитали» — разные исходы: второй отдаёт 500 и сигнал,
+    // иначе битый диск/права выглядят как удалённый файл (INV-15).
+    if (isMissingFsError(err)) {
+      sendTextError(res, 404, "web.file.error.not_found");
+      return;
+    }
+    const cause = `read failed (${fsErrorCode(err)})`;
+    logger?.logSilent("warn", `webui.file.read: ${cause}`, {
+      source: "module:webui",
+      operation: "webui.file.read",
+      kind: "failed",
+      cause,
+    });
+    sendTextError(res, 500, "web.file.error.read_failed");
   }
 }
 

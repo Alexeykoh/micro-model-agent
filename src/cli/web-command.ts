@@ -84,6 +84,7 @@ function startWebUpdater(config: AppConfig, state: WebUiState): UpdaterModule | 
     // Печатаем уведомления и в терминал (а не только в SSE-чип): `mma web`
     // раньше молчал об апдейте в консоли, где его и ждут.
     logger: busLogger(),
+    ...(state.logger ? { silent: state.logger } : {}),
     onNotice: (notice) => {
       broadcast({ type: "update", ts: Date.now(), ...notice }, state);
       if (notice.phase === "available" && notice.latest) {

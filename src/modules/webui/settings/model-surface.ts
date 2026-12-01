@@ -16,7 +16,7 @@ export function installModelSurface(
   explicitKnownModels?: () => string[],
 ): void {
   // Явный источник побеждает; иначе фоновый кеш (рефреш на reconfigure).
-  const modelCache = explicitKnownModels ? null : makeModelCache(agent, config);
+  const modelCache = explicitKnownModels ? null : makeModelCache(agent, config, state.logger);
   state.knownModels = explicitKnownModels ?? modelCache!.get;
   state.knownModelsState = modelCache?.getActiveState;
   state.knownModelsFor = modelCache?.getFor;
