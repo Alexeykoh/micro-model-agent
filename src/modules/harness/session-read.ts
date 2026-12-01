@@ -50,14 +50,43 @@ export function entryTs(entry: unknown): string | undefined {
   return isRecord(entry) ? strOf(entry.ts) : undefined;
 }
 
-/** Последний `llm_request` с объектом снимка (§4.1). */
+/** В снимке есть схемы тулов — признак основного вызова агента, а не служебного. */
+function hasToolSchemas(snapshot: Record<string, unknown>): boolean {
+  return Array.isArray(snapshot.tools) && snapshot.tools.length > 0;
+}
+
+/** Полная длина system: у служебных вызовов (заголовок, critic) она мала или нулевая. */
+function snapshotSystemChars(snapshot: Record<string, unknown>): number {
+  const value = snapshot.systemChars;
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * Снимок основного вызова агента (§4.1).
+ *
+ * «Последний `llm_request`» — неверно: в сессии после основного вызова пишутся
+ * служебные (генерация заголовка, critic) с пустым списком тулов и коротким
+ * system. Берём последний запрос со схемами тулов; если тулов нет ни у одного —
+ * запрос с самым длинным system; иначе последний. Иначе `harness show` показывал
+ * бы харнесс critic'а вместо харнесса агента.
+ */
 export function findLastSnapshot(entries: readonly unknown[]): LocatedSnapshot | null {
+  let fallback: LocatedSnapshot | null = null;
+  let longestSystem: LocatedSnapshot | null = null;
   for (let i = entries.length - 1; i >= 0; i--) {
     const entry = entries[i];
     if (!isRecord(entry) || entry.type !== "llm_request" || !isRecord(entry.llmRequest)) continue;
-    return { snapshot: entry.llmRequest, index: i };
+    const located = { snapshot: entry.llmRequest, index: i };
+    fallback ??= located;
+    if (hasToolSchemas(entry.llmRequest)) return located;
+    if (
+      longestSystem === null ||
+      snapshotSystemChars(entry.llmRequest) > snapshotSystemChars(longestSystem.snapshot)
+    ) {
+      longestSystem = located;
+    }
   }
-  return null;
+  return longestSystem ?? fallback;
 }
 
 /** Последнее полное `system`-событие (есть `sha256` и текст), до `before` (эксклюзивно). */

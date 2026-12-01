@@ -203,7 +203,11 @@ export interface HarnessView {
 
 Правила выбора:
 
-- `llm_request` — **последний** в логе; он несёт `requestId`, `ts`, `system*`, `tools[]`, `params`.
+- `llm_request` — **основной вызов агента**, а не буквально последний: после него в лог
+  попадают служебные вызовы (генерация заголовка сессии, critic) с пустым `tools[]` и коротким
+  `system`. Берём последний запрос с непустым `tools[]`; если тулов нет ни у одного — запрос с
+  самым длинным `systemChars`; иначе последний. Он несёт `requestId`, `ts`, `system*`, `tools[]`,
+  `params`.
 - Расчёты по сообщениям (`message`, кап 8000; `total` 64000) в `HarnessView` **не входят**:
   view описывает харнесс (system/tools/окружение), а не диалог.
 - `coverage.system = "full"` при наличии `llm_request`; `"partial"`, если взят fallback.
