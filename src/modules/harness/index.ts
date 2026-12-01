@@ -38,3 +38,11 @@ export type {
   LiveSystemInfo,
   LiveToolInput,
 } from "./view-live";
+export { diffHarnessViews, HARNESS_DIFF_SCHEMA } from "./diff";
+export type {
+  HarnessChangeKind,
+  HarnessDiff,
+  HarnessDiffChange,
+  HarnessDiffEndpoint,
+  HarnessDiffUnknown,
+} from "./diff";
