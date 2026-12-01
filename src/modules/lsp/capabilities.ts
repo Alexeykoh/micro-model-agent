@@ -10,6 +10,12 @@ export function buildClientCapabilities(): Record<string, unknown> {
       // 3.17 pull-модель: объявляем, что умеем принимать диагностики по запросу.
       diagnostic: {},
     },
-    workspace: { symbol: {} },
+    workspace: {
+      symbol: {},
+      // Сервер (pyright/tsserver) регистрирует file-watcher'ы сам; клиент обязан
+      // присылать `workspace/didChangeWatchedFiles`. Без этого модуль, созданный
+      // после старта сервера, для резолва импорта не существует.
+      didChangeWatchedFiles: { dynamicRegistration: true },
+    },
   };
 }

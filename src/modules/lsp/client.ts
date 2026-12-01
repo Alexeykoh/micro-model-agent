@@ -180,6 +180,14 @@ export class LspClient {
   }
 
   /**
+   * Сообщить тёплым серверам о файле, изменённом вне `didOpen`/`didChange`
+   * (создан, перезаписан, удалён). Возвращает число уведомлённых соединений.
+   */
+  notifyWatchedFile(filePath: string, type: 1 | 2 | 3): number {
+    return this.poolInstance?.notifyWatchedFile(filePath, type) ?? 0;
+  }
+
+  /**
    * Лёгкая проба «сервер реально стартует»: spawn + initialize + shutdown.
    * Для баннера REPL и `/lsp doctor` — мёртвый сервер виден заранее, а не
    * таймаутом первой записи. В пулён не попадает намеренно.

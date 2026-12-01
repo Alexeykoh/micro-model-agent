@@ -10,11 +10,13 @@ import type { LspClientLogger } from "./client-logger";
 import { getServerForFile } from "./config";
 import { findProjectRoot } from "./project-root";
 import type { LspHealth } from "./health";
-import type { LspConfig, LspServerConfig } from "./types";
+import type { LspConfig } from "./types";
 import { isErrorDiagnostic, isWarningDiagnostic } from "./types";
 import { formatOneFileDiagnostics } from "./check-report";
 import { t } from "../../i18n/index";
 import { errMsg } from "../../utils";
+import { importsExistingModule } from "./import-resolution";
+import { warmInBackground, type CheckTarget } from "./warm-target";
 
 /**
  * Бюджет пост-проверки записи. Проверка best-effort: 30-секундный таймаут
@@ -31,6 +33,11 @@ export interface WriteCheckDeps {
   logger: LspClientLogger | null;
   /** Структурный лог модуля (app.jsonl, уровень info). */
   log(event: string, meta?: Record<string, unknown>): void;
+  /**
+   * Файл существовал до записи (`true`/`false`) — чтобы после успешного
+   * write_file отправить серверу Created, а не Changed.
+   */
+  existedBefore?: Map<string, boolean>;
 }
 
 /** Ошибки вида «модуль не найден» по alias-путям (@/, ~/, ./) на холодном индексе. */
@@ -68,6 +75,9 @@ export async function runPreWriteCheck(
   const filePath = String(call.arguments.path ?? "");
   if (!filePath) return null;
   const fullPath = resolve(ctx.baseDir, filePath);
+  // Снимок до записи: после неё файл уже существует, и Created не отличить
+  // от Changed. Нужен для `workspace/didChangeWatchedFiles` в post-check.
+  deps.existedBefore?.set(fullPath, existsSync(fullPath));
   const serverConfig = getServerForFile(fullPath, deps.config);
   if (!serverConfig) return null;
   const key = serverKeyFor(serverConfig);
@@ -101,13 +111,22 @@ export async function runPreWriteCheck(
       aliasErrors.length > 0
         ? errors.filter((d) => DERIVED_ALIAS_PATTERNS.some((p) => p.test(d.message)))
         : [];
+    // «Модуль не найден», хотя файл лежит на диске: новый файл не попал в
+    // индекс сервера (или индекс холодный). Это не дефект черновика.
+    const staleImportErrors = errors.filter((d) =>
+      importsExistingModule(d.message, fullPath, projectRoot),
+    );
     const hardErrors = errors.filter(
-      (d) => !isAliasModuleError(d.message) && !derivedErrors.includes(d),
+      (d) =>
+        !isAliasModuleError(d.message) &&
+        !derivedErrors.includes(d) &&
+        !staleImportErrors.includes(d),
     );
     deps.log(
       `LSP pre-write check: ${fullPath} in ${Date.now() - started}ms (${errors.length} error(s)` +
         `${aliasErrors.length > 0 ? `, ${aliasErrors.length} unverified` : ""}` +
-        `${derivedErrors.length > 0 ? `, ${derivedErrors.length} derived-unverified` : ""})`,
+        `${derivedErrors.length > 0 ? `, ${derivedErrors.length} derived-unverified` : ""}` +
+        `${staleImportErrors.length > 0 ? `, ${staleImportErrors.length} stale-import` : ""})`,
       { op: "pre_write_check", server: key, file: fullPath, durMs: Date.now() - started, errors: errors.length },
     );
     if (hardErrors.length === 0) return null;
@@ -146,13 +165,6 @@ function draftContent(call: ToolCall, fullPath: string): string | null {
   }
 }
 
-interface CheckTarget {
-  fullPath: string;
-  serverConfig: LspServerConfig;
-  key: string;
-  projectRoot: string;
-}
-
 /** Пост-проверка после write/edit: только поддержанные файлы, best-effort. */
 export async function runWriteCheck(
   deps: WriteCheckDeps,
@@ -160,6 +172,7 @@ export async function runWriteCheck(
   call: ToolCall,
   result: ToolResult,
 ): Promise<void> {
+  notifyWrittenFile(deps, ctx, call, result);
   const target = resolveCheckTarget(deps, ctx, call, result);
   if (!target) return;
   // Холодный сервер НЕ должен блокировать запись: npx-докачка language server
@@ -218,45 +231,27 @@ export async function runWriteCheck(
   }
 }
 
-/** Прогрев соединения в фоне (один на сервер+корень). */
-function warmInBackground(deps: WriteCheckDeps, target: CheckTarget): void {
-  const started = Date.now();
-  deps.log(`LSP warm start: ${target.key} (${target.projectRoot})`, {
-    op: "warm_start",
-    server: target.key,
-    root: target.projectRoot,
-    trigger: "write",
-  });
-  deps.health.warmInBackground({
-    key: target.key,
-    warm: () => deps.client.warmup(target.serverConfig, target.projectRoot),
-    onSuccess: () =>
-      deps.log(`LSP ready: ${target.key} in ${Date.now() - started}ms`, {
-        op: "ready",
-        server: target.key,
-        root: target.projectRoot,
-        durMs: Date.now() - started,
-        trigger: "write",
-      }),
-    onError: (msg) => {
-      deps.health.warn(deps.logger, target.fullPath, msg);
-      const failure = deps.health.recordFailure(target.key, target.serverConfig, msg);
-      deps.log(
-        `LSP warm failed: ${target.key} in ${Date.now() - started}ms — ${msg}` +
-          (failure.blocked ? ` (next attempt in ${Math.ceil(failure.retryInMs / 1000)}s)` : ""),
-        {
-          op: "warm_failed",
-          server: target.key,
-          root: target.projectRoot,
-          durMs: Date.now() - started,
-          blocked: failure.blocked,
-          retryInMs: failure.retryInMs,
-          error: msg,
-          trigger: "write",
-        },
-      );
-    },
-  });
+/**
+ * Сообщить тёплым серверам о записанном файле. Без watched-события новый модуль
+ * для резолва не существует: следующий pre-write даст ложный «Import ... could
+ * not be resolved» (наблюдалось: рефакторинг users.py/base.py в ses_mx546vt5).
+ */
+function notifyWrittenFile(
+  deps: WriteCheckDeps,
+  ctx: ToolContext,
+  call: ToolCall,
+  result: ToolResult,
+): void {
+  if (call.name !== "write_file" && call.name !== "edit_file") return;
+  const filePath = String(call.arguments.path ?? "");
+  if (!filePath) return;
+  const fullPath = resolve(ctx.baseDir, filePath);
+  const existed = deps.existedBefore?.get(fullPath);
+  deps.existedBefore?.delete(fullPath);
+  if (!result.success || !deps.config.enabled) return;
+  if (typeof deps.client.notifyWatchedFile !== "function") return;
+  // write_file в новый файл — Created, всё остальное — Changed.
+  deps.client.notifyWatchedFile(fullPath, call.name === "write_file" && existed === false ? 1 : 2);
 }
 
 /** Файл и сервер для пост-проверки; null — проверять нечего. */

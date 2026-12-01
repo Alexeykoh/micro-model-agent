@@ -34,6 +34,8 @@ export class LspModule implements AgentModule {
   private sessionSink: ((op: string, msg: string, meta?: Record<string, unknown>) => void) | null = null;
   /** Корень проекта для фонового прогрева на старте сессии. */
   private readonly baseDir: string;
+  /** Файл существовал до записи: тип watched-file события (Created/Changed). */
+  private readonly existedBefore = new Map<string, boolean>();
   /** Прогрев в фоне уже запущен (один на процесс/сессию). */
   private warmStarted = false;
 
@@ -223,6 +225,7 @@ export class LspModule implements AgentModule {
       health: this.healthState,
       logger: this.logger,
       log: (msg, meta) => this.log(msg, meta),
+      existedBefore: this.existedBefore,
     };
   }
 
