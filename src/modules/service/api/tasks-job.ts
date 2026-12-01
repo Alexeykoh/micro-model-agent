@@ -3,6 +3,7 @@
  * tenant-контекст. Вынесено из `tasks-api.ts` (правило 6, ≤300 строк).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { requestPrincipal } from "../authz/guard";
 import { readJsonBodyOrProblem } from "../http/respond";
 import type { TaskRecord, TenantContext } from "../runtime/task-registry";
 import type { AgentServiceState } from "../state";
@@ -40,14 +41,20 @@ export async function readJson(
   return readJsonBodyOrProblem(req, res, MAX_JSON_BYTES);
 }
 
-/** Tenant/run-контекст задачи: тенант — из процесса, остальное — audit-метки (§11). */
+/**
+ * Tenant/run-контекст задачи: тенант — из процесса, principal/tier/scopes —
+ * из проверенного principal-токена (спека 2026-12-01 §7). Без enforcement
+ * `X-Mma-Principal`/`X-Mma-Run` остаются audit-метками, прав не дают.
+ */
 export function tenantOf(req: IncomingMessage, s: AgentServiceState): TenantContext {
-  const principalId = headerString(req, "x-mma-principal");
+  const principal = requestPrincipal(req);
+  const principalId = principal?.sub ?? headerString(req, "x-mma-principal");
   const runId = headerString(req, "x-mma-run");
   return {
     ...(s.tenant.tenantId ? { tenantId: s.tenant.tenantId } : {}),
     ...(principalId ? { principalId } : {}),
     ...(runId ? { runId } : {}),
+    ...(principal ? { tier: principal.tier, scopes: [...principal.scopes] } : {}),
   };
 }
 
