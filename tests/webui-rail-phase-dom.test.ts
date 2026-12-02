@@ -1,8 +1,8 @@
-// Фаза хода — один источник правды для ленты и рельса.
+// Фаза хода — один источник правды, показанный только у поля ввода.
 //
 // Раньше строка «думаю» в ленте жила своей фазой и своим таймером, а рельс
-// над композером — своими. На длинном ходе они расходились: лента писала
-// «думаю», рельс «пишу», а секунды считались от разных стартов.
+// над композером — своими. Теперь лента статус не рисует: одна фаза и одни
+// секунды видны только в рельсе, без дубля маскота/подписи под сообщениями.
 import { describe, it, expect, afterEach } from "vitest";
 import { setupHappyDom } from "./helpers/happy-dom";
 
@@ -57,22 +57,12 @@ function railTime(): string {
   return time ? time.textContent || "" : "";
 }
 
-function busyLabel(feed: HTMLElement): string {
-  const lab = feed.querySelector(".busy .lab");
-  return lab ? lab.textContent || "" : "";
-}
-
-function busyTime(feed: HTMLElement): string {
-  const time = feed.querySelector(".busy .busytime");
-  return time ? time.textContent || "" : "";
-}
-
 describe("фронтенд: фаза хода одна для ленты и рельса", () => {
   // Рельс живёт на своём таймере: гасим его после каждого теста, иначе
   // интервал остаётся в процессе и сдвигает таймеры соседних тестов.
   afterEach(() => rail.setBusy(false));
 
-  it("лента и рельс показывают одну фазу на длинном ходе", () => {
+  it("рельс показывает одну фазу на длинном ходе", () => {
     const feed = mountTab("S1");
     store.session.activeSessionId = "S1";
     rail.initRail("line");
@@ -82,16 +72,16 @@ describe("фронтенд: фаза хода одна для ленты и ре
     activity.activityNote("S1", "text");
     expect(railLabel()).toBe("composing");
 
-    // Итерация 2: модель снова думает — обе поверхности обязаны сказать
-    // «думаю», а не «думаю»/«пишу» (регресс из живого прогона).
+    // Итерация 2: модель снова думает — единственный индикатор обязан
+    // сказать «думаю», а не «думаю»/«пишу» (регресс из живого прогона).
     activity.activityNote("S1", "thinking");
     busy.showBusy(feed);
-    expect(busyLabel(feed)).toBe("thinking");
     expect(railLabel()).toBe("thinking");
+    // В ленте дубля нет.
+    expect(feed.querySelector(".busy")).toBeNull();
 
-    // Тул работает — обе поверхности показывают одну и ту же фазу.
+    // Тул работает — рельс показывает ту же фазу.
     activity.activityNote("S1", "tool_start");
-    expect(busyLabel(feed)).toBe("working");
     expect(railLabel()).toBe("working");
   });
 
@@ -105,7 +95,7 @@ describe("фронтенд: фаза хода одна для ленты и ре
     busy.showBusy(feed);
 
     expect(railTime()).toBe("5.0s");
-    expect(busyTime(feed)).toBe("· 5.0s");
+    expect(feed.querySelector(".busy")).toBeNull();
   });
 
   it("конец хода замеряет часы и сбрасывает фазу", () => {

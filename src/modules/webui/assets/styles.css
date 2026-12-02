@@ -615,9 +615,6 @@ body.light .codeblock { border: 1px solid var(--border); }
 /* Expanded step list: give each folded call its own line. Margins on siblings
    leave the display model (and the compact summary above, a sibling) intact. */
 .group-detail > * + * { margin-top: 6px; }
-.msgs .busy { color: var(--think); display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
-.busy .spin { display: inline-block; animation: spin 1s linear infinite; }
-.busy .busytime { color: var(--dim-a); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .progline { color: var(--dim-a); display: flex; gap: 8px; align-items: center; }
 .progline .pb { color: var(--green); letter-spacing: -1px; }
@@ -1155,10 +1152,9 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
    untouched. Killed by the `prefers-reduced-motion` block below. */
 @keyframes tkIn { from { opacity: 0; } }
 .md.streaming .tk { animation: tkIn .15s ease-out backwards; }
-/* alive labels: in-feed spinner, the *live* think block, rail phase,
-   a running tool. Finished blocks stay static — a pulsing "думаю" after
-   the turn reads as hung. */
-.busy .lab, .think.live .think-h .lab, .rail-l1 .lab, .act.running .lab {
+/* alive labels: the *live* think block, rail phase, a running tool. Finished
+   blocks stay static — a pulsing "думаю" after the turn reads as hung. */
+.think.live .think-h .lab, .rail-l1 .lab, .act.running .lab {
   animation: softPulse 1.6s ease-in-out infinite;
 }
 
@@ -2693,7 +2689,6 @@ button.toggle:disabled { opacity: .5; cursor: default; }
   }
   /* INV-W9 (A4): признаки загрузки не выключаются — только замедляются.
      Селекторы специфичнее `*`, поэтому побеждают при равном `!important`. */
-  .busy .spin,
   .feed-skel i,
   .stab .dot.st-working,
   .sel > button.pending b::after {
