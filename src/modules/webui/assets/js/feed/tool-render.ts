@@ -12,6 +12,7 @@ import {
 } from "../format.js";
 import { copyText } from "../../md.js";
 import { imageCard } from "./image-card.js";
+import { appendProcessCards } from "./process-card.js";
 import { feedForEvent, appendTo, insertAfter } from "./core.js";
 
 function safeUrl(url: unknown): string | null {
@@ -172,6 +173,9 @@ export function finishToolEnd(data: Dict): void {
   }
   const args = (st ? st.pendingArgs.get(data.toolCallId) : undefined) || {};
   if (st) st.pendingArgs.delete(data.toolCallId);
+  // Фоновый bash: id процесса в выводе становится карточкой с живым выводом.
+  // Рисуем до quiet-ветки, иначе в quiet карточка исчезла бы вместе с телом.
+  if (data.name === "bash") appendProcessCards(feed, data.sessionId, data.output, args.command);
   // File tools render as a single filerow (viewer link + copy): the `.act`
   // line from `onToolStart` is replaced, otherwise the feed shows the same
   // action twice (act + filerow).

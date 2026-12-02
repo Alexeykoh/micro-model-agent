@@ -31,6 +31,7 @@ import { handleMcpList } from "./settings/mcp-list";
 import { handleProvidersApi } from "./settings/providers-api";
 import { handleFileApi } from "./file/file-api";
 import { handleFilesApi } from "./file/files-api";
+import { handleProcessesApi } from "./process/processes-api";
 import { handleSearchApi } from "./file/search-api";
 import { handleGitApi } from "./git/git-api";
 import { handleGitActionPost, handleGitApprovePost } from "./git/actions-api";
@@ -150,12 +151,8 @@ const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: 
  * Префикс-группы диспатча (sessions/settings/providers/file/setup владеют
  * своими под-путями). После точной таблицы; каждая сообщает, обработала ли.
  */
-const API_GROUPS: Array<(
-  req: IncomingMessage,
-  res: ServerResponse,
-  reqUrl: URL,
-  s: WebUiState,
-) => boolean> = [handleSetupApi, handleSessionsApi, handleSettingsApi, handleProvidersApi, handleFileApi, handleFilesApi, handleSearchApi, handleGitApi];
+type ApiGroup = (req: IncomingMessage, res: ServerResponse, reqUrl: URL, s: WebUiState) => boolean;
+const API_GROUPS: ApiGroup[] = [handleSetupApi, handleSessionsApi, handleSettingsApi, handleProvidersApi, handleFileApi, handleFilesApi, handleSearchApi, handleGitApi, handleProcessesApi];
 
 /** REST-хендлер `/api/*`; auth + same-origin уже проверены. */
 function handleApi(req: IncomingMessage, res: ServerResponse, reqUrl: URL, s: WebUiState): void {
