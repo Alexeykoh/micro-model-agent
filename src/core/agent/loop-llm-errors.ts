@@ -27,6 +27,8 @@ export interface LlmErrorDeps {
   slog: SessionLogger;
   pluginManager: PluginManager;
   contextManager: ContextManager;
+  /** Рабочая директория сессии (`-d`) для контекста хуков плагинов. */
+  baseDir: string;
   model: string;
   /** Сколько символов ответа успело прийти до ошибки (для лога). */
   textLength: number;
@@ -107,7 +109,10 @@ export function handleLlmError(deps: LlmErrorDeps): LlmPhaseOutcome {
     err instanceof LlmError &&
     recoverTruncatedNoContent({ state, error: err, logger, slog, contextManager })
   ) {
-    pluginManager.runOnError({ iteration: state.iteration, logger, contextManager }, err);
+    pluginManager.runOnError(
+      { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
+      err,
+    );
     return { kind: "continue" };
   }
 
@@ -133,7 +138,10 @@ export function handleLlmError(deps: LlmErrorDeps): LlmPhaseOutcome {
       recoverable: true,
       cause: err.message,
     });
-    pluginManager.runOnError({ iteration: state.iteration, logger, contextManager }, err);
+    pluginManager.runOnError(
+      { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
+      err,
+    );
     contextManager.addMessage({
       role: "user",
       content: `<system-summary>${err.message}</system-summary>`,
@@ -148,7 +156,7 @@ export function handleLlmError(deps: LlmErrorDeps): LlmPhaseOutcome {
   logger.diagnostic("error", `LLM call failed: ${message}`);
   slog.logError({ source: "core", operation: "llm.call", kind: "failed", cause: message });
   pluginManager.runOnError(
-    { iteration: state.iteration, logger, contextManager },
+    { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
     err instanceof Error ? err : new Error(message),
   );
   const result: AgentResult = {

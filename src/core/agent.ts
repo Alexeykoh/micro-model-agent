@@ -259,13 +259,14 @@ export class Agent extends AgentBase {
    * все, как раньше).
    */
   shutdown(sessionId?: string): void {
-    const { pluginManager, logger, sessionManager, contextManager, moduleHost } = this.deps;
+    const { pluginManager, logger, sessionManager, contextManager, moduleHost, baseDir } = this.deps;
     shutdownAgent(
       {
         pluginManager,
         logger,
         sessionManager,
         contextManager,
+        baseDir,
         moduleHost,
         requestShutdown: () => {
           this.shutdownRequested = true;

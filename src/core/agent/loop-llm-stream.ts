@@ -94,7 +94,7 @@ export async function consumeLlmStream(
       }
       out.textContent += chunk.content;
       const textOut = pluginManager.runOnText(
-        { iteration: state.iteration, logger, contextManager },
+        { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
         chunk.content,
       );
       onText?.(textOut);
@@ -104,7 +104,7 @@ export async function consumeLlmStream(
       out.reasoningContent += chunk.content;
       if (config.showReasoning) {
         const metaOut = pluginManager.runOnMeta(
-          { iteration: state.iteration, logger, contextManager },
+          { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
           chunk.content,
         );
         if (metaOut) {

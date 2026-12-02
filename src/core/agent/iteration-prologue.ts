@@ -104,8 +104,8 @@ export async function runIterationPrologue(
   );
   contextManager.setToolTokens(toolTokenEstimate);
 
-  pluginManager.runOnBeforeThink(
-    buildThinkCtx({
+  pluginManager.runOnBeforeThink({
+    ...buildThinkCtx({
       iteration: state.iteration,
       // Идентификатор хода: монотонный маркер из `ContextManager.beginTurn()`.
       // Нужен модулям, чтобы сбрасывать per-turn состояние и кулдауны (§1.2/§1.11).
@@ -116,7 +116,8 @@ export async function runIterationPrologue(
       onMeta,
       slog,
     }),
-  );
+    baseDir: deps.baseDir,
+  });
 
   // Единая точка компакции: интервал → качество (с cooldown) → переполнение.
   await compactionService.compactIfNeeded(state);

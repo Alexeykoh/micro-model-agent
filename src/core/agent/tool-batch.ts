@@ -18,7 +18,6 @@ import { RECOVERY_MAX_TERMINALS } from "../../modules/recovery/constants";
 
 /** Дефолтный кап конкурентных тулов одного batch'а (см. security.rateLimits). */
 const DEFAULT_MAX_PARALLEL_TOOLS = 5;
-
 /** Пул воркеров с лимитом и сохранением порядка результатов (results[i] = items[i]). */
 async function runWithConcurrency<T, R>(
   items: T[],
@@ -48,6 +47,7 @@ export interface ToolBatchDeps {
   hallucinationDetector: HallucinationDetector;
   compactionService: CompactionService;
   logger: Logger;
+  baseDir: string;
   memoryStore: MemoryStore | undefined;
   costTracker: CostTracker;
   /** Статусная строка активного плана для <system-summary>. */

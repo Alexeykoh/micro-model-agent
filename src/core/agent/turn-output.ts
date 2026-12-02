@@ -35,6 +35,7 @@ export function emitPhase(
       iteration,
       logger: host.deps.logger,
       contextManager: host.deps.contextManager,
+      baseDir: host.deps.baseDir,
     },
     phase,
   );
@@ -163,7 +164,7 @@ export async function streamFinalAnswer(
         if (!firstTokenAt) firstTokenAt = Date.now();
         text += chunk.content;
         const out = pluginManager.runOnText(
-          { iteration: state.iteration, logger, contextManager },
+          { iteration: state.iteration, logger, contextManager, baseDir: host.deps.baseDir },
           chunk.content,
         );
         onChunk?.(out);
