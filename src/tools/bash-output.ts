@@ -6,7 +6,7 @@
 import type { ToolContext } from "./types";
 import { t } from "../i18n/index";
 import { platform } from "os";
-import { MAX_PREVIEW_LINES } from "./preview";
+import { FAILURE_HEAD_LINES, FAILURE_TAIL_LINES, MAX_PREVIEW_LINES } from "./preview";
 import { sanitizeCommandForLog } from "../modules/security/command-validator";
 import { logBashCommand } from "../modules/security/audit-log";
 import type { BashSecurityConfig } from "../config/types";
@@ -269,6 +269,19 @@ export function decorateCommandOutput(opts: {
     output =
       (skipped > 0 ? `[... ${skipped} earlier lines omitted — failing tests below]\n` : "") +
       kept.join("\n");
+  } else if (code !== 0 && lines.length > MAX_PREVIEW_LINES) {
+    // Упавшая команда: исключение/traceback всегда в хвосте. Head-only превью
+    // прятало его и модель повторяла ту же команду (§1 GYM-RAT). Держим начало
+    // (команда, контекст) и конец (сама ошибка), середину опускаем.
+    const head = lines.slice(0, FAILURE_HEAD_LINES);
+    const tailStart = Math.max(head.length, lines.length - FAILURE_TAIL_LINES);
+    const tail = lines.slice(tailStart);
+    const omitted = tailStart - head.length;
+    output = [
+      ...head,
+      ...(omitted > 0 ? [`... (${omitted} lines omitted — error tail follows)`] : []),
+      ...tail,
+    ].join("\n");
   } else if (lines.length > MAX_PREVIEW_LINES) {
     output =
       lines.slice(0, MAX_PREVIEW_LINES).join("\n") +
