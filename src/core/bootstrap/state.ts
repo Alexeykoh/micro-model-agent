@@ -147,6 +147,8 @@ export interface ModulesPhaseInput {
   systemInfoPrompt: PromptBlock;
   /** Реестр фоновых шагов старта (GC9TGK); опционален для прямых вызовов фазы. */
   deferredBoot?: DeferredBoot;
+  /** Набор edition (W-BC2): `null`/нет — все модули и плагины, как раньше. */
+  editionSets?: import("../build/sets").EditionSets | null;
 }
 
 /** Итог фазы модулей: реестр, exec-модуль, промпт-блоки и ленивый health-check. */

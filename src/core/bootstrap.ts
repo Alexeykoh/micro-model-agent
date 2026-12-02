@@ -24,6 +24,8 @@ import {
   createSessionRunnerFactory,
   type SessionRunner,
 } from "./bootstrap/session-runner";
+import { loadEditionSetsAtBoot } from "../modules/build/sets";
+import { setActiveEditionSets } from "./build/sets";
 import { t } from "../i18n/index";
 
 // Публичные экспорты 1:1 (сигнатуры и поведение не меняются) — потребители
@@ -111,6 +113,10 @@ export async function bootstrap(
     reasoningLevel,
   );
 
+  // Наборы edition (W-BC2): один резолв до реестров; без манифеста — паритет.
+  const editionSets = loadEditionSetsAtBoot({ configDir: dir, projectDir: projectDir ?? process.cwd() });
+  setActiveEditionSets(editionSets);
+
   // Единственный владелец фоновых шагов старта (GC9TGK): тяжёлая работа
   // запускается, но не ждётся — первый ответ UI не зависит от неё.
   const deferredBoot = new DeferredBoot();
@@ -123,7 +129,7 @@ export async function bootstrap(
 
   // Фаза 3: workspace, окружение, индекс, скиллы, реестр тулов, system-блок.
   const workspace = await setupWorkspacePhase(
-    config, logger, dir, projectDir, provider.profile, explicitKeys, deferredBoot,
+    config, logger, dir, projectDir, provider.profile, explicitKeys, deferredBoot, editionSets,
   );
 
   // Фаза 4: сессии, context-лог, менеджер контекста, живой toolCtx.
@@ -162,6 +168,7 @@ export async function bootstrap(
     hallucinationDetector: session.hallucinationDetector,
     systemInfoPrompt: workspace.systemInfoPrompt,
     deferredBoot,
+    editionSets,
   });
 
   // Черновики capabilities: грузим только одобренные проектом. Именно здесь,

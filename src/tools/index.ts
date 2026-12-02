@@ -2,6 +2,7 @@
 import { ToolRegistry } from "./registry";
 import { ToolExecutor } from "./executor";
 import { registerOwnedTools } from "../core/module-host";
+import { selectByName } from "../core/build/sets";
 import type {
   ToolDefinition,
   ToolContext,
@@ -106,11 +107,15 @@ export {
   approveTool,
 };
 
-/** Регистрирует все тулы; опционально — on-demand тул и скиллы. */
+/**
+ * Регистрирует все тулы; опционально — on-demand тул и скиллы.
+ * `opts.tools` — разрешённый edition-набор (W-BC2): без него фильтра нет
+ * (дефолтный путь байтово прежний), с ним состав задаёт единый резолвер.
+ */
 export function registerAllTools(
   registry: ToolRegistry,
   skillsModule?: SkillsModule,
-  opts?: { enableOnDemand?: boolean; expertTags?: string[] },
+  opts?: { enableOnDemand?: boolean; expertTags?: string[]; tools?: readonly string[] },
 ): void {
   const tools: ToolDefinition[] = [
     readFileTool,
@@ -172,10 +177,14 @@ export function registerAllTools(
     tools[idx] = subagentToolWithExperts(opts.expertTags);
   }
 
+  // Набор edition (W-BC2): резолвер уже проверил имена fail closed; здесь —
+  // только фильтрация. Без `opts.tools` состав не меняется (паритет).
+  const selected = selectByName(tools, opts?.tools);
+
   // Встроенные тулы ядра (INV-1/2): один общий владелец `core`; запись — через
   // единственную точку `registerOwnedTools` (ModuleHost).
   registerOwnedTools(
     registry,
-    tools.map((tool) => ({ tool, owner: "core" })),
+    selected.map((tool) => ({ tool, owner: "core" })),
   );
 }
