@@ -13,6 +13,7 @@
  * пересборки каталога — как и раньше при регистрации команд.
  */
 import { t } from "../../i18n/index";
+import { commandAllowedOnSurfaces, getActiveEditionSurfaces } from "../build/sets";
 import type { CommandSpec } from "./catalog";
 
 /** Запись каталога с i18n-ключами: строки резолвятся при каждом чтении. */
@@ -270,9 +271,17 @@ const SPEC_DEFS: readonly CommandSpecDef[] = [
  * Каталог на ТЕКУЩЕЙ локали. Строится на каждый вызов: иначе строки замерзают
  * на языке, активном при импорте модуля (locale ставится в `main()` позже,
  * чем импортируется `Repl`), и `/help`/комплитер не переводятся.
+ *
+ * `surfaces` — поверхности активного edition (W-BC2). `null` (манифеста нет)
+ * означает отсутствие фильтра: набор команд байтово прежний.
  */
-export function buildCommandCatalog(): readonly CommandSpec[] {
-  return SPEC_DEFS.map(({ descriptionKey, usageKey, ...spec }) => ({
+export function buildCommandCatalog(
+  surfaces: readonly string[] | null = getActiveEditionSurfaces(),
+): readonly CommandSpec[] {
+  return (surfaces
+    ? SPEC_DEFS.filter((spec) => commandAllowedOnSurfaces(spec, surfaces))
+    : SPEC_DEFS
+  ).map(({ descriptionKey, usageKey, ...spec }) => ({
     ...spec,
     description: t(descriptionKey),
     ...(usageKey === undefined ? {} : { usage: t(usageKey) }),
