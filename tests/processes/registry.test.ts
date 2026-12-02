@@ -54,6 +54,22 @@ describe("processRegistry", () => {
     expect(processRegistry.get(entry.id)?.exitCode).toBe(0);
   });
 
+  it("records endedAt on natural exit", async () => {
+    const entry = processRegistry.start("node -p 1", process.cwd(), "ses-ended");
+    await processRegistry.waitForExit(entry.id, 3000);
+    const done = processRegistry.get(entry.id);
+    expect(done?.endedAt).toBeTruthy();
+    expect(Date.parse(done?.endedAt ?? "")).toBeGreaterThanOrEqual(Date.parse(done?.startedAt ?? ""));
+  });
+
+  it("records endedAt when killed", async () => {
+    const entry = processRegistry.start(`node ${idleScript}`, process.cwd(), "ses-ended-kill");
+    await sleep(100);
+    expect(entry.endedAt).toBeUndefined();
+    processRegistry.kill(entry.id);
+    expect(processRegistry.get(entry.id)?.endedAt).toBeTruthy();
+  });
+
   it("killAll stops everything for a session", async () => {
     const a = processRegistry.start(`node ${idleScript}`, process.cwd(), "ses-clean");
     // force: dedup would otherwise reuse the first identical process.
