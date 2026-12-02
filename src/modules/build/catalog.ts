@@ -27,6 +27,13 @@ import type { BuildCatalog, BuildModuleEntry, BuildToolEntry } from "./types";
 /** Базовый набор ядра: манифест выбирает надстройки, а не само ядро (INV-BC-1). */
 export const BUILD_BASES = ["core-v1"] as const;
 
+/**
+ * Модули фиксированного base: их нельзя исключить манифестом (INV-BC-1).
+ * `critical` в `ModuleDef` описывает отказ `setup()`, а здесь — неотчуждаемость
+ * ядра; поэтому список объявлен рядом с базой, а не размазан по модулям.
+ */
+export const BUILD_CORE_MODULES = ["execution", "session"] as const;
+
 /** Поверхности продукта, которые можно перечислить в `surfaces`. */
 export const BUILD_SURFACES = ["repl", "web", "daemon", "one-shot"] as const;
 
@@ -44,7 +51,10 @@ const MODULE_METAS = [
 
 /** Записи модулей из их собственных метаданных (не второй список имён). */
 export function buildModuleCatalog(): BuildModuleEntry[] {
-  return MODULE_METAS.map((meta) => ({ name: meta.name, critical: meta.critical }));
+  return MODULE_METAS.map((meta) => ({
+    name: meta.name,
+    critical: meta.critical || (BUILD_CORE_MODULES as readonly string[]).includes(meta.name),
+  }));
 }
 
 /** Тулы ядра с реальными тегами: один инстанс реестра, без bootstrap. */
