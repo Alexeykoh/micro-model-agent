@@ -10,7 +10,8 @@ import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { tabs as tabState, hooks } from "../store.js";
 import type { Dict } from "../core/store/types.js";
-import { setFaceState } from "../loader.js";
+import { setFaceState, remeasureFaces } from "../loader.js";
+import { applyCardMeta } from "./subagent-card.js";
 import { makeRunRender, renderRunEvent, type RunRender } from "./subagent-render.js";
 import { applyRunHeader, buildRunShell, type RunShell } from "./subagent-view.js";
 import {
@@ -121,6 +122,7 @@ export function openRun(sessionId: string, runId: string): void {
       stopping: false,
     };
     msgsEl().replaceChildren(view.root);
+    remeasureFaces(view.root);
     document.querySelector(".chat")?.classList.add("srun-open");
   }
   view.runId = runId;
@@ -148,6 +150,9 @@ export function closeRun(restore = true): void {
   document.querySelector(".chat")?.classList.remove("srun-open");
   if (tab && restore) {
     msgsEl().replaceChildren(tab.feed);
+    // The feed was detached while the run view owned `#msgs`: re-measure the
+    // mascot canvases now that they have a real CSS box again (no blur).
+    remeasureFaces(tab.feed);
     msgsEl().scrollTop = Number(tab.srunScroll || 0);
     tab.srunScroll = 0;
   }
@@ -180,9 +185,11 @@ function updateRowFace(runId: string): void {
   const sessionId = String(meta.parentSessionId || "");
   if (!sessionId) return;
   const tab = tabState.tabs.find((x) => x.id === sessionId);
-  const row = tab?.feed?.querySelector?.(`[data-run-id="${runId}"]`);
-  const face = row?.querySelector?.(".srun-face .mdl") as HTMLElement | null;
+  const row = tab?.feed?.querySelector?.(`[data-run-id="${runId}"]`) as HTMLElement | null;
+  if (!row) return;
+  const face = row.querySelector(".srun-face .mdl") as HTMLElement | null;
   if (face) setFaceState(face, runFaceState(buf(runId)));
+  applyCardMeta(row, meta);
 }
 
 /** Помечает строку `subagent` кликабельной (runId приходит в SSE `start`). */
@@ -197,6 +204,7 @@ function markRow(sessionId: string, toolCallId: string, runId: string): void {
   row.classList.add("srun-link");
   const face = row.querySelector(".srun-face .mdl") as HTMLElement | null;
   if (face) setFaceState(face, runFaceState(buf(runId)));
+  applyCardMeta(row, buf(runId).meta);
 }
 
 /** Догружает снимки прогонов сессии (после reload/реконнекта или клика). */

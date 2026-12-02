@@ -9,11 +9,10 @@ import { seedAt } from "./mascot-util.js";
 export interface MascotHandle {
   setState(state: FaceState): void;
   poke(): void;
+  remeasure(): void;
   destroy(): void;
 }
-
-const K = 190;
-const C = 20;
+const K = 190, C = 20;
 
 const instances = new Set<Mascot>();
 let themeVersion = 0;
@@ -73,6 +72,7 @@ class Mascot {
     this.handle = {
       setState: (s) => this.setState(s),
       poke: () => { this.blinkOnce = 0.14; if (reduced) this.draw(); },
+      remeasure: () => this.applySize?.(),
       destroy: () => this.destroy(),
     };
     this.bindSize();
