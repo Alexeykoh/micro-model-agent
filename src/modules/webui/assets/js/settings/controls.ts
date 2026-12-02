@@ -275,6 +275,19 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
   ],
 };
 
+/**
+ * Edition adapter (W-BC2): panels allowed for the active edition. `null` keeps
+ * every panel, so the default path is unchanged. The server-side resolver owns
+ * the list; the UI only applies it (full edition editor/delivery is BC4).
+ */
+export function filterPanelSections(allowed: readonly string[] | null): Record<string, Dict[]> {
+  if (!allowed) return PANEL_SECTIONS;
+  const keep = new Set(allowed);
+  return Object.fromEntries(
+    Object.entries(PANEL_SECTIONS).filter(([panel]) => keep.has(panel)),
+  );
+}
+
 /** Flat `key -> panelId` index (search + "where does this setting live"). */
 export function keyToPanel(): Map<string, string> {
   const map = new Map<string, string>();

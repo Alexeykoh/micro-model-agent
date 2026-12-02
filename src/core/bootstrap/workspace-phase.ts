@@ -94,6 +94,7 @@ export async function setupWorkspacePhase(
   profile: UserProfile,
   explicitKeys: ReadonlySet<string>,
   deferred?: DeferredBoot,
+  editionSets?: import("../build/sets").EditionSets | null,
 ): Promise<WorkspacePhase> {
   const baseDir = resolveBaseDir(projectDir);
 
@@ -185,6 +186,8 @@ export async function setupWorkspacePhase(
   registerAllTools(toolRegistry, skillsModule, {
     enableOnDemand: config.tools?.enableOnDemand,
     expertTags: Object.keys(config.experts ?? {}),
+    // Ядровые тулы выбирает edition (W-BC2); без манифеста набора нет.
+    ...(editionSets ? { tools: editionSets.tools } : {}),
   });
 
   const pluginManager = new PluginManager(logger.child("plugins"));

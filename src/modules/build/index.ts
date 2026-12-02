@@ -4,6 +4,7 @@
  */
 export {
   BUILD_BASES,
+  BUILD_CORE_MODULES,
   BUILD_SURFACES,
   buildModuleCatalog,
   buildPluginCatalog,
@@ -22,6 +23,11 @@ export {
   type LoadedProfileLayers,
 } from "./profile";
 export { readBuildManifest, parseBuildYaml } from "./schema";
+export {
+  buildManifestCandidates,
+  findBuildManifest,
+  loadEditionSetsAtBoot,
+} from "./sets";
 export { checkBuildManifest, validateBuildManifest, type CheckedBuild } from "./validate";
 export {
   canonicalJson,
