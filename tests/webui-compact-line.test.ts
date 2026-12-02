@@ -58,3 +58,18 @@ describe("compact composer markup", () => {
     expect(CSS).toMatch(/\.inp-meta\s+#hintShift\s*\{\s*display:\s*none/);
   });
 });
+
+describe("composer send-mode button", () => {
+  const EN = JSON.parse(read("../src/i18n/en.json")) as Record<string, string>;
+  const RU = JSON.parse(read("../src/i18n/ru.json")) as Record<string, string>;
+
+  it("matches the composer control height and bottom alignment", () => {
+    expect(CSS).toMatch(/\.send-mode-btn\s*\{[^}]*height:\s*32px/);
+    expect(CSS).toMatch(/\.send-mode-btn\s*\{[^}]*align-self:\s*flex-end/);
+  });
+
+  it("writes the chat label with a gap after `+`", () => {
+    expect(EN["web.input.send_mode_chat_short"]).toBe("+ chat");
+    expect(RU["web.input.send_mode_chat_short"]).toBe("+ чат");
+  });
+});
