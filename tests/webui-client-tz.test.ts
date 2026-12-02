@@ -19,14 +19,14 @@ function depsWith(systemContent: string) {
 describe("client timezone end-to-end (B18b)", () => {
   it("parseMessageBody passes a valid clientTz through", () => {
     const body = parseMessageBody(JSON.stringify({ text: "hi", clientTz: TZ }));
-    expect(body).toEqual({ text: "hi", images: [], clientTz: TZ });
+    expect(body).toEqual({ text: "hi", images: [], display: "strip", clientTz: TZ });
   });
 
   it("parseMessageBody ignores a malformed clientTz without failing the message", () => {
     const body = parseMessageBody(JSON.stringify({ text: "hi", clientTz: { timeZone: "", utcOffset: "xx" } }));
-    expect(body).toEqual({ text: "hi", images: [] });
+    expect(body).toEqual({ text: "hi", images: [], display: "strip" });
     const missing = parseMessageBody(JSON.stringify({ text: "hi" }));
-    expect(missing).toEqual({ text: "hi", images: [] });
+    expect(missing).toEqual({ text: "hi", images: [], display: "strip" });
   });
 
   it("pool stashes the latest tz per session and forgets on drop", () => {

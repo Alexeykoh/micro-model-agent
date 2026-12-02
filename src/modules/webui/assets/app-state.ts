@@ -22,6 +22,7 @@ import {
   sidebarGitChanged, sidebarBusy,
 } from "./js/sidebar.js";
 import { setUpdateInfo } from "./js/update-state.js";
+import { ensureQueueFor, loadQueue } from "./js/session/queue.js";
 
 // Track the workspace file-change counter: a rise (missed SSE fallback) makes
 // the Files tab re-read its expanded directories.
@@ -99,6 +100,9 @@ export function applyState(d: Dict): void {
   const renderActive = routeState(d);
   reflectBusy();
   reconcileTabStatuses();
+  // A queue we have no text for (first state tick / another tab enqueued):
+  // fetch the snapshot once; the event stream keeps it fresh afterwards.
+  ensureQueueFor(d);
   if (d.state && typeof d.state.sessionId === "string") {
     updateTabName(d.state.sessionId, d.state.sessionName);
   }
@@ -160,6 +164,7 @@ export function resyncAfterReconnect(): void {
     if (tab.kind !== "session") continue;
     tab.state = null;
     void ensureTabState(tab.id);
+    void loadQueue(tab);
   }
   void refresh();
   void loadSessions();
