@@ -18,6 +18,7 @@ import {
 } from "../modules/build";
 import { errMsg } from "../utils/error";
 import { fail, setExitCode } from "./exit-code";
+import { registerBuildProfileCommands } from "./build-profile-commands";
 
 /** Куда печатать: подменяется в тестах, без глобального канала. */
 export interface BuildCommandOutput {
@@ -202,4 +203,5 @@ export function buildBuildCommands(
       await HANDLERS[spec.name]({ program, deps, path });
     });
   }
+  registerBuildProfileCommands(build, program, deps);
 }
