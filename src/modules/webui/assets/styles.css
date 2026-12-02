@@ -901,6 +901,16 @@ body.light .selectors > .sel > button { border: 0; }
   display: none;
 }
 .skills-btn .skills-badge:not(:empty) { display: inline-block; }
+/* Send-mode toggle in the composer: queue only ↔ queue + chat. */
+.send-mode-btn {
+  flex: 0 0 auto; padding: 0 6px; height: 24px; align-self: center;
+  border: 1px solid var(--border-2); border-radius: 6px; background: none;
+  color: var(--dim-b); font: inherit; font-size: 11.5px; line-height: 1;
+  cursor: pointer;
+}
+.send-mode-btn:hover { color: var(--fg); border-color: var(--border); }
+.send-mode-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
+.send-mode-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 body.console .inp-mark .mmark,
 body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .composer .inp:focus,
@@ -1042,16 +1052,33 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .queue-item { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; min-width: 0; }
 .queue-item .qi-g { color: var(--accent); flex: none; }
 .queue-item .qi-text { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.queue-item .qi-actions { display: flex; gap: 2px; margin-left: auto; flex: none; }
-.queue-item .qi-btn {
+.queue-item .qi-actions,
+.u-queue-bar .qi-actions { display: flex; gap: 2px; margin-left: auto; flex: none; }
+.queue-item .qi-btn,
+.u-queue-bar .qi-btn {
   padding: 0 3px; border: 1px solid transparent; border-radius: 4px;
   background: transparent; color: var(--dim-b); font: inherit; line-height: 1.2;
   cursor: pointer;
 }
-.queue-item .qi-btn:hover { color: var(--fg); border-color: var(--border-2); }
-.queue-item .qi-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.queue-item .qi-btn:hover,
+.u-queue-bar .qi-btn:hover { color: var(--fg); border-color: var(--border-2); }
+.queue-item .qi-btn:focus-visible,
+.u-queue-bar .qi-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .queue-item .qi-pos { color: var(--dim-b); flex: none; }
 .queue-item .qi-dim { color: var(--dim-a); }
+
+/* Pending queue blocks (`display:"chat"`). The zone is always the last child of
+   the feed, so a waiting message never splits a streaming answer; its text uses
+   the normal user-message language (no box, no border). */
+.pending-zone { display: flex; flex-direction: column; }
+.u.u-queued { opacity: .78; }
+.u-queued .u-text::before { color: var(--dim-a); }
+.u-queue-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding-left: 2ch; margin-top: 4px; font-size: 12px; color: var(--dim-a);
+}
+.u-queue-chip { color: var(--accent); flex: none; }
+.u-queue-att { color: var(--dim-b); flex: none; }
 
 /* Queue edit popup (`session/queue-edit.ts`, UX spec 2026-11-07): textarea in the
    composer field language, actions via .btn/.btn.primary, error in the error

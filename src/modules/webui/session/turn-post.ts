@@ -24,6 +24,7 @@ function sendOutcome(res: ServerResponse, outcome: SubmitOutcome): void {
         ? { queuedForSession: outcome.queuedForSession }
         : {}),
       ...(outcome.id ? { id: outcome.id } : {}),
+      ...(outcome.display ? { display: outcome.display } : {}),
     });
     return;
   }
@@ -66,6 +67,7 @@ export function handleMessagePost(
       const opts = {
         ...(body.images.length ? { images: body.images } : {}),
         ...(target ? { sessionId: target } : {}),
+        display: body.display,
         ...(body.clientTz ? { clientTz: body.clientTz } : {}),
       };
       const outcome = s.bridge

@@ -27,7 +27,9 @@ import { cmdkKeydown, initCmdk } from "./cmdk.js";
 import { initMentions, mentionKeydown } from "./mentions.js";
 import { initAttachments, renderAttachments } from "./attachments.js";
 export { renderAttachments };
-import { renderQueueStrip, enqueuePending } from "./queue.js";
+import { renderQueueStrip, initQueueHooks } from "./queue.js";
+import { applyQueued } from "./composer-queue.js";
+import { sendMode, initSendMode } from "./send-mode.js";
 import { initSessBar } from "./sess-bar.js";
 import { logClientCommand } from "./client-command-log.js";
 import { draftForModel } from "./draft.js";
@@ -72,6 +74,8 @@ export function initComposer(d: Partial<ComposerDeps>): void {
   initComposerDraft({ activeTab: deps.activeTab });
   initSessBar(d);
   initAttachments({ activeTab: deps.activeTab, insertPath: insertIntoDraft });
+  initSendMode();
+  initQueueHooks();
 }
 
 // Composer supplies autogrow to the autocomplete leaves (function decl hoisted).
@@ -174,7 +178,7 @@ async function send(): Promise<void> {
   }
   dropDraft(tab);
   if (sessionId && !ownTurnRunning) deps.setTabStatus(sessionId, "working");
-  const body: Record<string, unknown> = { text };
+  const body: Record<string, unknown> = { text, display: sendMode() };
   if (images.length) body.images = images;
   if (sessionId) body.sessionId = sessionId;
   // B18b: часовой пояс клиента — сервер подставляет его в Date системного
@@ -206,12 +210,8 @@ async function send(): Promise<void> {
     return;
   }
   if (r.data && r.data.queued) {
-    // Стоит в очереди: убираем блок из ленты и держим в пине, пока его ход не
-    // начнётся — тогда `drainQueuedTurn` вернёт его в правильную точку.
     if (postedUser) postedUser.remove();
-    const id = typeof r.data.id === "string" ? r.data.id : "";
-    enqueuePending(tab, { id, text, images });
-    renderQueueStrip();
+    applyQueued(tab, r.data, text, images);
     if (sessionId) deps.setTabStatus(sessionId, "queued");
     return;
   }

@@ -72,7 +72,7 @@ import { insertIntoDraft, submitPrompt } from "./js/session/composer.js";
 import { openFilePreview } from "./js/file-view.js";
 import { initShortcuts } from "./js/shortcuts.js";
 import { initHintToggle } from "./js/session/hint-toggle.js";
-import { drainQueuedTurn } from "./js/session/queue.js";
+import { drainQueuedTurn, applyQueueEvent } from "./js/session/queue.js";
 import { initCursor, loaderStateFor, setFaceState } from "./js/loader.js";
 import {
   composerFaceElement,
@@ -113,7 +113,6 @@ const updateHooks = {
 };
 
 initCollapsibleSections();
-
 // Lets `tabs.js` render a switched-to tab (cached snapshot or one REST fetch)
 // without importing app.
 hooks.ensureTabState = ensureTabState;
@@ -150,6 +149,7 @@ function connectSSE(): void {
     onCommandOutput,
     onSubagentEvent,
     drainQueuedTurn,
+    onQueueEvent: applyQueueEvent,
     sidebarSessionId,
     sidebarTurnEnd,
     sidebarBusy,
