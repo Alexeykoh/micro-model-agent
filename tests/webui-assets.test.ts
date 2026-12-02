@@ -110,11 +110,12 @@ describe("webui assets", () => {
     expect(a.css).toContain(".q .qopt");
   });
 
-  it("wires the OutputBus log event and the immediate busy indicator", () => {
+  it("wires the OutputBus log event and the shared turn clock", () => {
     const a = loadAssets();
     expect(js(a)).toContain('["log", onLog]');
     expect(js(a)).toContain("showBusy(");
-    expect(a.css).toContain(".busy .busytime");
+    // The phase/time indicator lives only in the input area: no in-feed `.busy`.
+    expect(a.css).not.toContain(".msgs .busy");
   });
 
   it("renders diagnostic log lines only in verbose mode", () => {
