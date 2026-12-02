@@ -3,7 +3,7 @@ import { ToolRegistry } from "../../src/tools/registry";
 import { ToolExecutor } from "../../src/tools/executor";
 import { earlyToolRejection } from "../../src/tools/executor-reject";
 import { enableToolsTool } from "../../src/tools/enable-tools";
-import { hiddenToolCounts } from "../../src/tools/hidden-tools-block";
+import { hiddenToolCounts, buildToolContractBlock } from "../../src/tools/hidden-tools-block";
 import type { ToolCall, ToolContext, ToolDefinition } from "../../src/tools/types";
 
 function tool(name: string, tags: string[], alwaysOn = false): ToolDefinition {
@@ -35,6 +35,16 @@ describe("tool visibility contract", () => {
     expect(res.output).toContain("foo");
     expect(res.output).toContain("file");
     expect(active).toEqual(["file"]);
+  });
+
+  it("names locked plugin tags in the essential tool contract", () => {
+    const contract = buildToolContractBlock({ active: 3, hidden: 2, total: 5 }, [
+      "plugin:press-f-tasks",
+    ]);
+    expect(contract).toContain("Plugin tools: plugin:press-f-tasks");
+    expect(buildToolContractBlock({ active: 3, hidden: 0, total: 3 })).not.toContain(
+      "Plugin tools:",
+    );
   });
 
   it("counts hidden tools through the same overrides as the schema", () => {

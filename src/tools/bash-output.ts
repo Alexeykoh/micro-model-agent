@@ -11,6 +11,7 @@ import { sanitizeCommandForLog } from "../modules/security/command-validator";
 import { logBashCommand } from "../modules/security/audit-log";
 import type { BashSecurityConfig } from "../config/types";
 import { HARD_BLOCK_THRESHOLD, failureCounters } from "./bash-failures";
+import { parsePytestSummary } from "./pytest-summary";
 
 /** Типовой маппинг Unix → Windows для хинтов об ошибках. */
 export const UNIX_TO_WIN_HINTS: Record<string, string> = {
@@ -85,13 +86,14 @@ export function detectTestResults(output: string): TestRunSummary | null {
       failed: mochaFail ? +mochaFail[1] : 0,
     };
   }
+  // pytest: сводка "N passed[, M failed][, K warnings] in 1.2s" — разбор в
+  // `pytest-summary.ts` (у этого файла потолок 300 строк).
+  const pytestSummary = parsePytestSummary(output);
+  if (pytestSummary) {
+    return { framework: "pytest", passed: pytestSummary.passed, failed: pytestSummary.failed };
+  }
   const pytest = output.match(/(\d+)\s+passed[^\n]*?(?:,\s*(\d+)\s+failed)?/i);
-  if (
-    pytest &&
-    /pytest|passed|failed/i.test(output) &&
-    /(=====|short test summary|tests\s+ok)/i.test(output) === false &&
-    /pytest|collect/i.test(output)
-  ) {
+  if (pytest && /pytest|collect/i.test(output) && !/(short test summary|tests\s+ok)/i.test(output)) {
     return {
       framework: "pytest",
       passed: +pytest[1],

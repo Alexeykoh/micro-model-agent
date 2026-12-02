@@ -101,7 +101,7 @@ export async function runBashCommand(opts: RunBashCommandOptions): Promise<ToolR
         }
         return {
           success: false,
-          output: `[process error] ${entry.spawnError}\nHint: check the "workdir" path exists and the command is valid for this OS.`,
+          output: `[process error] ${entry.spawnError}\nHint: the working directory "${workdir}" must exist and be accessible; if it does, the shell may be unavailable.`,
         };
       }
 
