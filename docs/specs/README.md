@@ -95,3 +95,4 @@
 - [Модель конфигурации: registry + слои патчей](./2026-12-01-config-profile-model-design.md) — H02, решение до BC0/BC1
 - [Вкладка Changes: git-действия через approval](./2026-12-01-web-git-actions-design.md) — stage/unstage/commit/discard, оплата `git-actions-ui-v2`
 - [Service tier/scopes: проверенный principal](./2026-12-01-service-tier-scopes-design.md) — HMAC-токен control plane, scopes на маршрутах, fail closed
+- [mma web: UI плагинов, очередь+чат и SSE-контракт](./2026-12-02-webui-plugin-ui-sse-design.md) — эпик 895FRP: блоки `mma-web-ui`, `ui_block`/`queue`, разблокирует DTR1CE/8U9MDH/W3
