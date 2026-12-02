@@ -9,7 +9,10 @@ import { getDefaultChannel, writeMachineJson } from "../output";
 import {
   defaultBuildCatalog,
   describeBuildManifest,
+  describeEditionArtifact,
   emptyBuildDescribe,
+  findBundledEditionJson,
+  readEditionArtifact,
   validateBuildManifest,
   type BuildCatalog,
   type BuildDescribeView,
@@ -35,6 +38,8 @@ export interface BuildCommandDeps {
   manifestExists: (path: string) => boolean;
   readManifest: (path: string) => string;
   defaultManifestPath: (dir?: string) => string;
+  /** Встроенный `edition.json` поставки (W-BC4); нет файла — `null`. */
+  bundledDescribe?: () => BuildDescribeView | null;
   /** Шов apply/rollback: каталог конфига и журнал событий (BC3). */
   configDir?: string;
   recordEvent?: (event: import("../modules/build/events").BuildEvent) => "session" | "app" | "none";
@@ -53,6 +58,10 @@ export function defaultBuildDeps(): BuildCommandDeps {
     manifestExists: (path) => existsSync(path),
     readManifest: (path) => readFileSync(path, "utf8"),
     defaultManifestPath: (dir) => join(dir ?? process.cwd(), ".mma", "build.yaml"),
+    bundledDescribe: () => {
+      const bundled = findBundledEditionJson();
+      return bundled ? describeEditionArtifact(readEditionArtifact(bundled), bundled) : null;
+    },
   };
 }
 
@@ -147,7 +156,7 @@ const HANDLERS: Record<"describe" | "validate", BuildHandler> = {
     if (loaded.failed) return;
     const view =
       loaded.text === null
-        ? emptyBuildDescribe(path)
+        ? (deps.bundledDescribe?.() ?? emptyBuildDescribe(path))
         : describeBuildManifest({ text: loaded.text, path, catalog: deps.catalog });
     if (isJson(program)) deps.output.json(view);
     else for (const line of describeLines(view)) deps.output.line(line);
