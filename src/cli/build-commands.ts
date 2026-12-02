@@ -35,6 +35,9 @@ export interface BuildCommandDeps {
   manifestExists: (path: string) => boolean;
   readManifest: (path: string) => string;
   defaultManifestPath: (dir?: string) => string;
+  /** Шов apply/rollback: каталог конфига и журнал событий (BC3). */
+  configDir?: string;
+  recordEvent?: (event: import("../modules/build/events").BuildEvent) => "session" | "app" | "none";
 }
 
 /** Боевые зависимости: workspace `.mma/build.yaml` и реальные реестры. */

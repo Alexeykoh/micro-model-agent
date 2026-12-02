@@ -7,6 +7,7 @@ import { AGENT_DEFS } from "./registry-defs-agent";
 import { META_DEFS } from "./registry-defs-meta";
 import { SECURITY_DEFS } from "./registry-defs-security";
 import { formatConfigValue, parseConfigValue } from "./registry-parse";
+import { managedConfigWriteRejection } from "../modules/build/policy-runtime";
 import type {
   ConfigErrorReason,
   ConfigKeyDef,
@@ -197,6 +198,11 @@ function writeConfigValue(
 
   const parsed = parseConfigValue(def, raw);
   if (!parsed.ok) return { ok: false, reason: "invalid-value", input: name, key: def.key, def };
+
+  // Managed-политика (BC3): read-only запрещает запись, enforce — модель вне
+  // `models.allow`. Локальная команда/флаг политику не переопределяет.
+  const policyBlock = managedConfigWriteRejection(def.key, String(parsed.value));
+  if (policyBlock) return { ok: false, reason: "read-only", input: name, key: def.key, def };
 
   const extra = def.extraValidate?.(config, parsed.value);
   if (extra) return { ok: false, reason: extra, input: name, key: def.key, def };

@@ -14,6 +14,7 @@ import { subagentLogEntry } from "../../tools/subagent-session-log";
 import type { Diagnostic, DiagnosticEvent } from "../../output/types";
 import { moduleOf } from "../../output";
 import { createFileChangesPort } from "../../modules/changes";
+import { getActiveManagedPolicy } from "../../modules/build/policy-runtime";
 
 /** Зависимости сборки ToolContext. */
 export interface ToolContextInput {
@@ -158,6 +159,7 @@ export function createToolContext(input: ToolContextInput): ToolContext {
     activeToolTags,
     recursionDepth: 0,
     fileOperationsCount: 0,
+    managedPolicy: getActiveManagedPolicy() ?? undefined,
     sessionHistory: {
       append: async (type: string, content: unknown) => {
         const meta = sessionManager.getActiveMeta();
