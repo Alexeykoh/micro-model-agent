@@ -3886,7 +3886,10 @@ body.light .c-dim { --face-c: var(--panel); }
 .critic-block .critic-sev.sev-critical { color: var(--danger, #d9534f); }
 .critic-block .critic-sev.sev-concern { color: var(--warn, #d9a441); }
 .critic-block .critic-check { margin: 0 0 6px; white-space: normal; }
-.critic-block .critic-check-mark { display: inline-block; width: 14px; }
+.critic-block .critic-check-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; vertical-align: -2px; }
+.critic-block .critic-check-mark .svg-icon { width: 13px; height: 13px; }
+.critic-block .critic-check-mark.ok { color: var(--green); }
+.critic-block .critic-check-mark.fail { color: var(--red); }
 .critic-block .critic-check-tool { color: var(--fg); }
 .critic-block .critic-check-args, .critic-block .critic-check-out { color: var(--dim-c); margin-left: 6px; overflow-wrap: anywhere; }
 
