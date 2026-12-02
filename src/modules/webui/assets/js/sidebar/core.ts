@@ -24,6 +24,7 @@ import { renderFilesTree, refreshFilesTree, openFileInTree } from "./files.js";
 import { renderGit, sidebarGitState } from "./git.js";
 import { renderPlugins, sidebarPluginsState } from "./plugins.js";
 import { renderSubagents, sidebarSubagentsState } from "./subagents.js";
+import { renderProcesses, sidebarProcessesState } from "./processes.js";
 import { renderMcp, sidebarMcpState } from "./mcp.js";
 import { applyPromptI18n, initPromptPopup } from "./prompt.js";
 import { initSecurityPanel, sidebarSecurityState } from "./security.js";
@@ -42,6 +43,7 @@ const SETTINGS_PANEL: Record<string, string> = {
   trace: "ui",
   security: "context",
   subagents: "agent",
+  processes: "general",
   plugins: "plugins",
   mcp: "plugins",
   map: "context",
@@ -104,6 +106,7 @@ export function setSidebarTab(id: string, persist = true): void {
   if (effective === "git") sidebarGitState();
   if (effective === "plugins") sidebarPluginsState();
   if (effective === "subagents") sidebarSubagentsState();
+  if (effective === "processes") sidebarProcessesState();
   if (effective === "mcp") sidebarMcpState();
   if (effective === "security") sidebarSecurityState();
 }
@@ -163,6 +166,7 @@ export function applySidebarI18n(): void {
   renderGit();
   renderPlugins();
   renderSubagents();
+  renderProcesses();
   renderMcp();
   applyPromptI18n();
 }

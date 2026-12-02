@@ -17,6 +17,7 @@ import {
   updateReasonRow,
 } from "./trace-buffer.js";
 import { sidebarSubagentsSessionChanged } from "./subagents.js";
+import { sidebarProcessesSessionChanged } from "./processes.js";
 import { sidebarSecuritySessionChanged } from "./security.js";
 import { resetTraceScroll } from "./trace-scroll.js";
 import { rememberRequest, clearRequestMemo } from "./request-popup.js";
@@ -77,6 +78,7 @@ export function sidebarSessionChanged(sid: string | null | undefined): void {
   renderList();
   void sidebarPullLog();
   sidebarSubagentsSessionChanged();
+  sidebarProcessesSessionChanged();
   sidebarSecuritySessionChanged();
   clearRequestMemo();
 }
