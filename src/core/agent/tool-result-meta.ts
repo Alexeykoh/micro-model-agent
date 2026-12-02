@@ -18,6 +18,8 @@ export interface ToolResultMetaDeps {
   };
   contextManager: unknown;
   logger: unknown;
+  /** Рабочая директория сессии (`-d`) для контекста хуков плагинов. */
+  baseDir?: string;
 }
 
 /**
@@ -32,7 +34,12 @@ export function renderToolResultMeta(
 ): void {
   const { pluginManager, contextManager, logger } = deps;
   const TOOL_META: MetaKind = "tool";
-  const hookCtx = { iteration, logger, contextManager };
+  const hookCtx = {
+    iteration,
+    logger,
+    contextManager,
+    ...(deps.baseDir ? { baseDir: deps.baseDir } : {}),
+  };
   if (result.display !== undefined) {
     if (result.display.length > 0) onMeta?.(`\n${result.display}\n`, TOOL_META);
   } else if (result.success) {

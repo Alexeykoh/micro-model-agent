@@ -100,10 +100,10 @@ export class ToolCallRunner {
     this.init.deps.setScope();
     pluginManager.runOnToolCall({
       toolName: call.name,
-      args: call.arguments,
+      args: call.arguments, baseDir: this.init.deps.baseDir,
     });
     pluginManager.runOnToolStart(
-      { iteration, logger, contextManager },
+      { iteration, logger, contextManager, baseDir: this.init.deps.baseDir },
       { id: call.id, name: call.name, arguments: call.arguments },
     );
     const toolIcon = toolExecutor.getRegistry().get(call.name)?.icon;
@@ -199,7 +199,7 @@ export class ToolCallRunner {
     bumpBudgetAfterWriteTooLarge(this.init.state, call, result);
     proactiveBudgetAfterLargeWrite(this.init.state, call, result);
     pluginManager.runOnToolEnd(
-      { iteration, logger, contextManager },
+      { iteration, logger, contextManager, baseDir: deps.baseDir },
       { id: call.id, name: call.name, arguments: call.arguments },
       result,
       duration,
