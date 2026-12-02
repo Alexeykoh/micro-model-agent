@@ -5,6 +5,8 @@
 import { el } from "./dom.js";
 import { t } from "./i18n.js";
 import { api } from "./api.js";
+import { formatDuration } from "./duration.js";
+import { fmtDateTime } from "./format.js";
 import { closeSubDialog, openSubDialog } from "./subdialog.js";
 
 /** Хвост строк в ответе сервера (кап — `MAX_PROCESS_TAIL`). */
@@ -22,6 +24,8 @@ export interface ProcessViewData {
   status: "running" | "exited" | "killed";
   exitCode: number | null;
   startedAt: string;
+  endedAt?: string | null;
+  durationMs?: number;
   running: boolean;
   log?: string;
   tail?: number;
@@ -62,6 +66,10 @@ function metaText(p: ProcessViewData): string {
     const code = p.exitCode === null ? "—" : String(p.exitCode);
     parts.push(t("web.process.exit_code", { code }));
   }
+  const when = fmtDateTime(p.startedAt);
+  if (when) parts.push(t("web.process.started_at", { time: when }));
+  const duration = formatDuration(p.durationMs);
+  if (duration) parts.push(t("web.process.duration", { duration }));
   return parts.join(" · ");
 }
 

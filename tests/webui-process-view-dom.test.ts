@@ -27,6 +27,8 @@ i18n.I18N.dicts = {
     "web.process.status_exited": "exited",
     "web.process.status_killed": "stopped",
     "web.process.exit_code": "exit code {code}",
+    "web.process.started_at": "started {time}",
+    "web.process.duration": "took {duration}",
     "web.process.refresh": "refresh",
     "web.process.kill": "stop",
     "web.process.killing": "stopping…",
@@ -76,7 +78,9 @@ beforeAll(() => {
           cwd: "/w",
           status: "killed",
           exitCode: null,
-          startedAt: "",
+          startedAt: "2026-12-03T10:00:00.000Z",
+          endedAt: "2026-12-03T10:00:01.000Z",
+          durationMs: 1000,
           running: false,
         },
       });
@@ -90,7 +94,9 @@ beforeAll(() => {
           cwd: "/w",
           status: killed ? "killed" : "running",
           exitCode: killed ? null : null,
-          startedAt: "",
+          startedAt: "2026-12-03T10:00:00.000Z",
+          endedAt: killed ? "2026-12-03T10:00:01.000Z" : null,
+          durationMs: killed ? 1000 : 500,
           running: !killed,
           log: "line one\nline two",
           tail: 300,
@@ -127,6 +133,9 @@ describe("webui process popup", () => {
     expect(title.textContent).toContain(PROC);
     const status = win.document.querySelector(".process-view .proc-status") as HTMLElement;
     expect(status.textContent).toBe("running");
+    const meta = win.document.querySelector(".process-view .proc-meta") as HTMLElement;
+    expect(meta.textContent).toContain("started");
+    expect(meta.textContent).toContain("500ms");
     const out = win.document.querySelector(".process-view .proc-out") as HTMLElement;
     expect(out.textContent).toContain("line one");
     expect(calls.some((c) => c.startsWith("GET /api/process?") && c.includes(SESSION))).toBe(true);

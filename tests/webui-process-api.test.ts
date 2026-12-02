@@ -68,6 +68,33 @@ describe("webui process api", () => {
     });
   });
 
+  it("lists newest first and carries start/end timestamps", async () => {
+    const older = start(longCommand(), SESSION);
+    await new Promise((r) => setTimeout(r, 15));
+    const newer = start(longCommand(), SESSION);
+    const s = createWebUiState();
+    await withServer(s, async (base) => {
+      const res = await doFetch(base + "/api/processes?session=" + SESSION);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        processes: Array<{
+          id: string;
+          startedAt: string;
+          endedAt: string | null;
+          durationMs: number;
+          running: boolean;
+        }>;
+      };
+      const ids = body.processes.map((p) => p.id);
+      expect(ids.indexOf(newer)).toBeLessThan(ids.indexOf(older));
+      const newest = body.processes.find((p) => p.id === newer);
+      expect(newest?.running).toBe(true);
+      expect(newest?.endedAt).toBeNull();
+      expect(newest?.durationMs).toBeGreaterThanOrEqual(0);
+      expect(Date.parse(newest?.startedAt ?? "")).toBeGreaterThan(0);
+    });
+  });
+
   it("returns the buffered output of a finished process", async () => {
     const id = start("echo process-output-line", SESSION);
     await waitForLog(id, "process-output-line");
@@ -80,12 +107,21 @@ describe("webui process api", () => {
       );
       expect(res.status).toBe(200);
       const view = (await res.json()) as {
-        process: { log: string; running: boolean; status: string; exitCode: number | null };
+        process: {
+          log: string;
+          running: boolean;
+          status: string;
+          exitCode: number | null;
+          endedAt: string | null;
+          durationMs: number;
+        };
       };
       expect(view.process.log).toContain("process-output-line");
       expect(view.process.running).toBe(false);
       expect(view.process.status).toBe("exited");
       expect(view.process.exitCode).toBe(0);
+      expect(view.process.endedAt).toBeTruthy();
+      expect(view.process.durationMs).toBeGreaterThanOrEqual(0);
     });
   });
 
