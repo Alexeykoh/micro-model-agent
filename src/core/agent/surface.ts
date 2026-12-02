@@ -13,6 +13,7 @@ import type { ContextManager } from "../context/manager";
 import type { ModuleRegistry } from "../../modules/registry";
 import type { SessionManager } from "../../modules/session/manager";
 import type { PluginManager } from "../../modules/plugins/manager";
+import { hookContext } from "./hook-context";
 import type { Logger } from "../../logger/app-logger";
 import type { ModuleHost } from "../module-host";
 import type { SystemPromptBuild } from "./prompt-phase";
@@ -179,6 +180,8 @@ export interface ShutdownDeps {
   logger: Logger;
   sessionManager?: SessionManager;
   contextManager: ContextManager;
+  /** Рабочая директория сессии (`-d`): плагины читают из неё проектные настройки. */
+  baseDir: string;
   moduleHost?: ModuleHost;
 }
 
@@ -197,7 +200,7 @@ export interface ShutdownHost extends ShutdownDeps {
  */
 export function shutdownAgent(host: ShutdownHost, sessionId?: string): void {
   host.requestShutdown();
-  const { pluginManager, logger, sessionManager, contextManager } = host;
+  const { pluginManager, logger, contextManager } = host;
   contextManager.onCompact = null;
   const killed = processRegistry.killAll(sessionId);
   if (killed > 0) {
@@ -205,11 +208,7 @@ export function shutdownAgent(host: ShutdownHost, sessionId?: string): void {
   }
   // Сессионный лог тут НЕ закрываем — сессия ещё активна.
   // Закрытие только на реальном конце (exit, удаление сессии).
-  pluginManager.runOnSessionEnd({
-    logger,
-    sessionManager: sessionManager?.getActiveMeta(),
-    contextManager,
-  });
+  pluginManager.runOnSessionEnd(hookContext(host));
   // Жизненный цикл модулей: teardown (закрыть процессы/сокеты). Fire-and-forget
   // — как и `onSessionEnd`; идемпотентность teardown у модулей на совести модуля.
   void host.moduleHost?.dispose();

@@ -7,12 +7,12 @@
  */
 import type { AgentDeps } from "../agent";
 import type { AgentResult, OnMeta, OnPhase, PromptBlock, ToolEvent } from "../types";
-import type { SessionLogger } from "../session-logger";
 import type { SessionManager } from "../../modules/session/manager";
-import { SessionLogger as SessionLoggerCtor } from "../session-logger";
+import { SessionLogger as SessionLoggerCtor, type SessionLogger } from "../session-logger";
 import { seedToolTags } from "../../tools/auto-tags";
 import { deriveSessionName, generateSessionTitle, TITLE_MAX_TOKENS, type TitleChat } from "../../modules/session/auto-name";
-import { ensureSessionStart } from "./session-start";import type { SystemPromptBuild } from "./prompt-phase";
+import { ensureSessionStart } from "./session-start";
+import type { SystemPromptBuild } from "./prompt-phase";
 import { refreshInstructionBlocks } from "../prompt-instructions";
 import { stopTurnProcesses } from "./turn-process-cleanup";
 import { getModule } from "./surface";
@@ -234,7 +234,7 @@ export async function runTurn(
     // оставлял мету со временем старта — список показывал «сессию, которой нет».
     if (sessionManager) sessionManager.touch?.();
     pluginManager.runOnTurnEnd?.(
-      { logger, sessionManager: sessionManager?.getActiveMeta(), contextManager },
+      { logger, sessionManager: sessionManager?.getActiveMeta(), contextManager, baseDir: deps.baseDir },
       {
         success: !!result && result.success !== false && !err,
         durationMs: Date.now() - startedAt,
