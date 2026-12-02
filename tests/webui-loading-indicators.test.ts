@@ -28,7 +28,6 @@ describe("loading indicators (INV-W8/W9)", () => {
     // Общее правило гасит анимации, индикаторы — исключение.
     expect(reduced).toContain("animation-duration: .001ms !important");
     for (const selector of [
-      ".busy .spin",
       ".feed-skel i",
       ".stab .dot.st-working",
       ".sel > button.pending b::after",

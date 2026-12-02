@@ -136,7 +136,7 @@ Do not take over tabs the user lent you.
 | New chat | click `role=button[name="новый чат"]` → URL becomes `?session=<new id>` |
 | Send a prompt | `browse.fill({ selector: "#inp", value })` then `browse.press({ selector: "#inp", key: "Enter" })` |
 | Feed / messages | `.feed` inside `#msgs`; step groups `.group-sum` + `.group-detail.hidden` |
-| Wait for the run | `browse.wait_for({ selector: ".msgs .busy", state: "detached", timeout: 240000 })` (plain `.busy` also matches `.input-area.busy` and `#sendBtn.busy`) |
+| Wait for the run | `browse.wait_for({ selector: ".rail-wrap", state: "hidden", timeout: 240000 })` (the status rail above the composer; the feed no longer renders a `.busy` row) |
 | Wait for critic | `browse.wait_for({ selector: ".critic-block", timeout: 240000 })` |
 | Critic block | `.critic-block > button.think-h` + `.critic-body.hidden`; `aria-expanded` flips on click via the delegated handler on `#msgs` |
 | Retract notice | `.retract-block` (button `think-h`) |
