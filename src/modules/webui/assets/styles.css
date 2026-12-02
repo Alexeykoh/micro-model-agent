@@ -1828,7 +1828,8 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 .sbrun { cursor: pointer; transition: background .12s ease; }
 .sbrun:hover { background: var(--hover-bg); }
 .sbrun:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
-.sbrun-g { flex: 0 0 auto; width: 12px; text-align: center; }
+.sbrun-g { flex: 0 0 auto; width: 14px; display: flex; align-items: center; justify-content: center; }
+.sbrun-g .svg-icon { width: 13px; height: 13px; }
 .sbrun-g.run { color: var(--accent); }
 .sbrun-g.ok { color: var(--green); }
 .sbrun-g.warn { color: var(--red); }

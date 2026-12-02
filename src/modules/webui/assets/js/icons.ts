@@ -134,6 +134,20 @@ export const ICONS: Record<string, IconSpec> = {
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" }],
   ],
   check: [["path", { d: "M20 6 9 17l-5-5" }]],
+  "circle-check": [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    ["path", { d: "m9 12 2 2 4-4" }],
+  ],
+  "circle-x": [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    ["path", { d: "m15 9-6 6" }],
+    ["path", { d: "m9 9 6 6" }],
+  ],
+  "circle-stop": [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    ["rect", { x: 9, y: 9, width: 6, height: 6, rx: 1 }],
+  ],
+  "loader-circle": [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56" }]],
   info: [
     ["circle", { cx: 12, cy: 12, r: 10 }],
     ["path", { d: "M12 16v-4" }],

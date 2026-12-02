@@ -4,7 +4,7 @@
 // read-only transcript the feed row opens. Snapshots are merged into the shared
 // run buffers first, so opening a run from here renders its full history.
 import { api } from "../api.js";
-import { el } from "../dom.js";
+import { el, icon } from "../dom.js";
 import { t } from "../i18n.js";
 import { formatMs } from "../format.js";
 import { formatDuration } from "../duration.js";
@@ -35,10 +35,10 @@ function sessionId(): string {
 
 /** Глиф статуса прогона: живой / успешный / упавший / остановленный. */
 function glyphOf(run: RunRow): [string, string] {
-  if (!run.status || run.status === "running") return ["◇", "run"];
-  if (run.status === "done") return ["✓", "ok"];
-  if (run.status === "interrupted") return ["■", "dim"];
-  return ["✗", "warn"];
+  if (!run.status || run.status === "running") return ["loader-circle", "run"];
+  if (run.status === "done") return ["circle-check", "ok"];
+  if (run.status === "interrupted") return ["circle-stop", "dim"];
+  return ["circle-x", "warn"];
 }
 
 function durationText(run: RunRow): string {
@@ -75,7 +75,9 @@ function openRow(run: RunRow): void {
 function runRow(run: RunRow): HTMLElement {
   const row = el("div", "sbrun");
   const [glyph, cls] = glyphOf(run);
-  row.appendChild(el("span", "sbrun-g " + cls, glyph));
+  const glyphEl = el("span", "sbrun-g " + cls);
+  glyphEl.appendChild(icon(glyph));
+  row.appendChild(glyphEl);
   const main = el("span", "sbrun-main");
   main.appendChild(el("span", "sbrun-task", String(run.task || t("web.subagents.untitled"))));
   const meta = metaText(run);
