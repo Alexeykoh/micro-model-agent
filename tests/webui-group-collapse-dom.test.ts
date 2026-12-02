@@ -62,7 +62,7 @@ function reset(): void {
 describe("agent step groups", () => {
   it("builds a one-line summary with Lucide icons and localized counts", () => {
     const row = buildGroupSummary(
-      { failures: 1, warnings: 0, thoughts: 2, reads: 2, edits: 0, commands: 1, tools: 0 },
+      { failures: 1, warnings: 0, thoughts: 2, reads: 2, edits: 0, commands: 1, processes: 0, tools: 0 },
       1500,
     );
     expect(row.tagName).toBe("BUTTON");

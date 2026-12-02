@@ -10,30 +10,30 @@ export type Kind =
   | "failures"
   | "warnings"
   | "thoughts"
-  | "replies"
   | "reads"
   | "edits"
   | "commands"
+  | "processes"
   | "tools";
 
 const ORDER: Kind[] = [
   "failures",
   "warnings",
   "thoughts",
-  "replies",
   "reads",
   "edits",
   "commands",
+  "processes",
   "tools",
 ];
 const KEYS: Record<Kind, string> = {
   failures: "web.group.failures",
   warnings: "web.group.warnings",
   thoughts: "web.group.thoughts",
-  replies: "web.group.replies",
   reads: "web.group.reads",
   edits: "web.group.edits",
   commands: "web.group.commands",
+  processes: "web.group.processes",
   tools: "web.turn.tools", // existing plural set; no duplicate keys
 };
 // Lucide icons from the shared inlined set (MIT), one per category. All use the
@@ -42,10 +42,10 @@ const ICONS: Record<Kind, string> = {
   failures: "circle-alert",
   warnings: "triangle-alert",
   thoughts: "bulb",
-  replies: "message-square",
   reads: "eye",
   edits: "file-text",
   commands: "code",
+  processes: "terminal",
   tools: "wrench",
 };
 
@@ -54,10 +54,10 @@ export function emptyCounts(): Record<Kind, number> {
     failures: 0,
     warnings: 0,
     thoughts: 0,
-    replies: 0,
     reads: 0,
     edits: 0,
     commands: 0,
+    processes: 0,
     tools: 0,
   };
 }

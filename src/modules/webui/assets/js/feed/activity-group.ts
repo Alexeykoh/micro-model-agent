@@ -17,22 +17,18 @@ export { buildGroupSummary } from "./group-summary.js";
 // critic notices are user-facing blocks, not agent steps — both stay visible.
 // `.metaln.status` is transient: `clearStatusLines()` removes it before the
 // critic report arrives. Folding one leaves an empty summary group behind.
-// `.md.interim` — реплика модели между шагами. Пока текст стримится, он открыт
-// (`.md.streaming`); класс `interim` ставится при закрытии текста, и такой блок
-// сворачивается вместе со следующим шагом. Финальный ответ хода остаётся `.md`
-// без `interim` — это граница, а не шаг.
+// Реплика модели между шагами (`.md.interim`) — не шаг: остаётся видимой в
+// ленте и закрывает прогон. Сворачиваем только служебные строки шагов, иначе
+// текст модели пропадает в раскрывающемся детале.
 const ACTIVITY =
-  ".think:not(.retract-block):not(.critic-block), .act, .filerow, .linkline, " +
-  ".cmdout, .metaln:not(.status), .errline, .warnline, .detail, .md.interim";
+  ".think:not(.retract-block):not(.critic-block), .act, .procrow, .filerow, .linkline, " +
+  ".cmdout, .metaln:not(.status), .errline, .warnline, .detail";
 // Only real content splits a turn into separate groups. Failure/status rows
 // belong to the same step run — otherwise every tool error starts a new
 // summary instead of updating the current one.
 const BOUNDARY =
   ".u, .md, .ans, .msg-actions, .startbanner, .metric, " +
   ".act[data-tool-call-id], .retract-block, .critic-block, .q, .qcustom";
-
-// Транзиентные строки статуса не разрывают прогон, но и не считаются шагами.
-const NEUTRAL = ".metaln";
 
 interface GroupState {
   summary: HTMLElement;
@@ -44,18 +40,13 @@ function isActivity(node: HTMLElement): boolean {
   return node.matches(ACTIVITY) && !node.dataset.toolCallId;
 }
 
-/** Interim narration: the model's own words between steps (collapsed with them). */
-function isNote(node: Element | null): node is HTMLElement {
-  return !!node && node.matches(".md.interim");
-}
-
 /** Neutral notes stay in the detail but are not counted as steps. */
 function kindOf(node: HTMLElement): Kind | null {
   if (node.matches(".errline")) return "failures";
   if (node.matches(".warnline, .metaln.warn")) return "warnings";
   if (node.matches(".metaln, .detail, .msg-actions")) return null;
-  if (node.matches(".md")) return "replies";
   if (node.classList.contains("think")) return "thoughts";
+  if (node.classList.contains("procrow")) return "processes";
   if (
     node.classList.contains("cmdout") ||
     node.classList.contains("execute") ||
@@ -139,30 +130,13 @@ function groupNode(feed: HTMLElement, node: HTMLElement): void {
           sameRun = true;
           break;
         }
-        // Ни реплика, ни транзиентный статус не разрывают прогон.
-        if (isNote(prev) || prev.matches(NEUTRAL)) {
-          prev = prev.previousElementSibling;
-          continue;
-        }
         if (prev.matches(BOUNDARY)) break;
         prev = prev.previousElementSibling;
       }
       if (!sameRun) g = undefined;
     }
   }
-  // Реплика между шагами — часть того же прогона: прячем её вместе с ним,
-  // а не оставляем отдельным серым блоком в ленте. Транзиентные статусы
-  // (`NEUTRAL`) остаются снаружи: их снимает ход, и пустой группы не будет.
-  // Собираем до `newGroup`: он вставляет summary/detail прямо перед `node`.
-  const notes: HTMLElement[] = [];
-  let scan = node.previousElementSibling;
-  while (scan && scan !== g?.detail) {
-    if (isNote(scan)) notes.unshift(scan);
-    else if (!scan.matches(NEUTRAL)) break;
-    scan = scan.previousElementSibling;
-  }
   if (!g) g = newGroup(feed, node);
-  for (const text of notes) g.detail.appendChild(text);
   g.detail.appendChild(node);
   refresh(feed, g);
   if (feed === activeFeed()) scroll();
@@ -214,38 +188,17 @@ export function foldRun(feed?: HTMLElement | null): void {
   foldHistory(feed);
 }
 
-/** Есть ли за репликой настоящий шаг в этом прогоне (иначе это финал). */
-function hasStepAfter(rows: HTMLElement[], from: number): boolean {
-  for (let i = from + 1; i < rows.length; i++) {
-    const next = rows[i];
-    if (next.matches(".md.interim")) continue;
-    if (isActivity(next)) return true;
-    if (next.matches(BOUNDARY)) return false;
-  }
-  return false;
-}
-
 /** Fold consecutive activity rows (history replay or a sync pass). */
 export function foldHistory(feed: HTMLElement): void {
   groups.delete(feed);
   denest(feed);
   if (!collapseSteps()) return;
-  const rows = Array.from(feed.children) as HTMLElement[];
-  rows.forEach((child, i) => {
+  for (const child of Array.from(feed.children) as HTMLElement[]) {
     if (child.classList.contains("group-sum") || child.classList.contains("group-detail"))
-      return;
-    if (isActivity(child)) {
-      // Реплику без шага после неё не прячем: это может быть финальный ответ
-      // (статус гейта уже закрыл текст, но ход ещё идёт).
-      if (isNote(child) && !hasStepAfter(rows, i)) {
-        groups.delete(feed);
-        return;
-      }
-      groupNode(feed, child);
-      return;
-    }
-    if (child.matches(BOUNDARY)) groups.delete(feed);
-  });
+      continue;
+    if (isActivity(child)) groupNode(feed, child);
+    else if (child.matches(BOUNDARY)) groups.delete(feed);
+  }
 }
 
 /** Expand/collapse one group in place, mirroring the `.think-h` toggle. */
