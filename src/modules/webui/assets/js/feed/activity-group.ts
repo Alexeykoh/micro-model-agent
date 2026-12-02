@@ -3,48 +3,36 @@
 // and this module moves it into the current group's hidden detail, refreshing
 // the one-line summary in place. Clicking the summary reveals the real rows —
 // no re-render, so timers, statuses and file cards survive.
-import { el, icon, setIcon } from "../dom.js";
-import { t, pluralCount } from "../i18n.js";
+import { el, setIcon } from "../dom.js";
+import { t } from "../i18n.js";
 import { hooks, streamStateFor } from "../store.js";
-import { collapseSteps, formatMs } from "../format.js";
+import { collapseSteps } from "../format.js";
 import { activeFeed, scroll } from "./core.js";
+import { buildGroupSummary, buildParts, emptyCounts, metaText } from "./group-summary.js";
+import type { Kind } from "./group-summary.js";
 
-type Kind = "failures" | "warnings" | "thoughts" | "reads" | "edits" | "commands" | "tools";
+export { buildGroupSummary } from "./group-summary.js";
 
-const ORDER: Kind[] = ["failures", "warnings", "thoughts", "reads", "edits", "commands", "tools"];
-const KEYS: Record<Kind, string> = {
-  failures: "web.group.failures",
-  warnings: "web.group.warnings",
-  thoughts: "web.group.thoughts",
-  reads: "web.group.reads",
-  edits: "web.group.edits",
-  commands: "web.group.commands",
-  tools: "web.turn.tools", // existing plural set; no duplicate keys
-};
-// Lucide icons from the shared inlined set (MIT), one per category. All use the
-// same dim color — the icon shape, not hue, carries the meaning.
-const ICONS: Record<Kind, string> = {
-  failures: "circle-alert",
-  warnings: "triangle-alert",
-  thoughts: "bulb",
-  reads: "eye",
-  edits: "file-text",
-  commands: "code",
-  tools: "wrench",
-};
 // Subagent rows keep their live MMART slot outside a folded group. Retract and
 // critic notices are user-facing blocks, not agent steps — both stay visible.
 // `.metaln.status` is transient: `clearStatusLines()` removes it before the
 // critic report arrives. Folding one leaves an empty summary group behind.
+// `.md.interim` — реплика модели между шагами. Пока текст стримится, он открыт
+// (`.md.streaming`); класс `interim` ставится при закрытии текста, и такой блок
+// сворачивается вместе со следующим шагом. Финальный ответ хода остаётся `.md`
+// без `interim` — это граница, а не шаг.
 const ACTIVITY =
   ".think:not(.retract-block):not(.critic-block), .act, .filerow, .linkline, " +
-  ".cmdout, .metaln:not(.status), .errline, .warnline, .detail";
+  ".cmdout, .metaln:not(.status), .errline, .warnline, .detail, .md.interim";
 // Only real content splits a turn into separate groups. Failure/status rows
 // belong to the same step run — otherwise every tool error starts a new
 // summary instead of updating the current one.
 const BOUNDARY =
   ".u, .md, .ans, .msg-actions, .startbanner, .metric, " +
   ".act[data-tool-call-id], .retract-block, .critic-block, .q, .qcustom";
+
+// Транзиентные строки статуса не разрывают прогон, но и не считаются шагами.
+const NEUTRAL = ".metaln";
 
 interface GroupState {
   summary: HTMLElement;
@@ -56,15 +44,17 @@ function isActivity(node: HTMLElement): boolean {
   return node.matches(ACTIVITY) && !node.dataset.toolCallId;
 }
 
-function emptyCounts(): Record<Kind, number> {
-  return { failures: 0, warnings: 0, thoughts: 0, reads: 0, edits: 0, commands: 0, tools: 0 };
+/** Interim narration: the model's own words between steps (collapsed with them). */
+function isNote(node: Element | null): node is HTMLElement {
+  return !!node && node.matches(".md.interim");
 }
 
 /** Neutral notes stay in the detail but are not counted as steps. */
 function kindOf(node: HTMLElement): Kind | null {
   if (node.matches(".errline")) return "failures";
   if (node.matches(".warnline, .metaln.warn")) return "warnings";
-  if (node.matches(".metaln, .detail")) return null;
+  if (node.matches(".metaln, .detail, .msg-actions")) return null;
+  if (node.matches(".md")) return "replies";
   if (node.classList.contains("think")) return "thoughts";
   if (
     node.classList.contains("cmdout") ||
@@ -84,41 +74,6 @@ function durationOf(node: HTMLElement): number {
   if (!m) return 0;
   const value = Number(m[1]);
   return m[2] === "s" ? value * 1000 : value;
-}
-
-/** Counts as icon + label parts, separated by the house `·` divider. */
-function buildParts(counts: Record<Kind, number>): HTMLElement {
-  const parts = el("span", "parts");
-  ORDER.filter((k) => counts[k] > 0).forEach((k, i) => {
-    if (i) parts.appendChild(document.createTextNode(" · "));
-    const part = el("span", `part part-${k}`);
-    part.appendChild(icon(ICONS[k]));
-    part.appendChild(document.createTextNode(pluralCount(KEYS[k], counts[k])));
-    parts.appendChild(part);
-  });
-  return parts;
-}
-
-function metaText(durMs: number): string {
-  const dur = durMs > 0 ? formatMs(durMs) : "";
-  return dur ? " · " + dur : "";
-}
-
-/** Build the one-line summary. Text parts shrink and ellipsize on narrow feeds. */
-export function buildGroupSummary(counts: Record<Kind, number>, durMs: number): HTMLElement {
-  const bar = el("button", "group-sum");
-  bar.type = "button";
-  bar.setAttribute("aria-expanded", "false");
-  bar.setAttribute("aria-label", t("web.group.label"));
-
-  bar.appendChild(buildParts(counts));
-  bar.appendChild(el("span", "meta", metaText(durMs)));
-
-  const tog = el("span", "tog");
-  tog.appendChild(icon("chevron-right"));
-  tog.setAttribute("title", t("web.action.show"));
-  bar.appendChild(tog);
-  return bar;
 }
 
 function refresh(feed: HTMLElement, g: GroupState): void {
@@ -184,13 +139,30 @@ function groupNode(feed: HTMLElement, node: HTMLElement): void {
           sameRun = true;
           break;
         }
+        // Ни реплика, ни транзиентный статус не разрывают прогон.
+        if (isNote(prev) || prev.matches(NEUTRAL)) {
+          prev = prev.previousElementSibling;
+          continue;
+        }
         if (prev.matches(BOUNDARY)) break;
         prev = prev.previousElementSibling;
       }
       if (!sameRun) g = undefined;
     }
   }
+  // Реплика между шагами — часть того же прогона: прячем её вместе с ним,
+  // а не оставляем отдельным серым блоком в ленте. Транзиентные статусы
+  // (`NEUTRAL`) остаются снаружи: их снимает ход, и пустой группы не будет.
+  // Собираем до `newGroup`: он вставляет summary/detail прямо перед `node`.
+  const notes: HTMLElement[] = [];
+  let scan = node.previousElementSibling;
+  while (scan && scan !== g?.detail) {
+    if (isNote(scan)) notes.unshift(scan);
+    else if (!scan.matches(NEUTRAL)) break;
+    scan = scan.previousElementSibling;
+  }
   if (!g) g = newGroup(feed, node);
+  for (const text of notes) g.detail.appendChild(text);
   g.detail.appendChild(node);
   refresh(feed, g);
   if (feed === activeFeed()) scroll();
@@ -242,17 +214,38 @@ export function foldRun(feed?: HTMLElement | null): void {
   foldHistory(feed);
 }
 
+/** Есть ли за репликой настоящий шаг в этом прогоне (иначе это финал). */
+function hasStepAfter(rows: HTMLElement[], from: number): boolean {
+  for (let i = from + 1; i < rows.length; i++) {
+    const next = rows[i];
+    if (next.matches(".md.interim")) continue;
+    if (isActivity(next)) return true;
+    if (next.matches(BOUNDARY)) return false;
+  }
+  return false;
+}
+
 /** Fold consecutive activity rows (history replay or a sync pass). */
 export function foldHistory(feed: HTMLElement): void {
   groups.delete(feed);
   denest(feed);
   if (!collapseSteps()) return;
-  for (const child of Array.from(feed.children) as HTMLElement[]) {
+  const rows = Array.from(feed.children) as HTMLElement[];
+  rows.forEach((child, i) => {
     if (child.classList.contains("group-sum") || child.classList.contains("group-detail"))
-      continue;
-    if (isActivity(child)) groupNode(feed, child);
-    else if (child.matches(BOUNDARY)) groups.delete(feed);
-  }
+      return;
+    if (isActivity(child)) {
+      // Реплику без шага после неё не прячем: это может быть финальный ответ
+      // (статус гейта уже закрыл текст, но ход ещё идёт).
+      if (isNote(child) && !hasStepAfter(rows, i)) {
+        groups.delete(feed);
+        return;
+      }
+      groupNode(feed, child);
+      return;
+    }
+    if (child.matches(BOUNDARY)) groups.delete(feed);
+  });
 }
 
 /** Expand/collapse one group in place, mirroring the `.think-h` toggle. */
