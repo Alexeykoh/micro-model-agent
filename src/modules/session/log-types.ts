@@ -16,6 +16,17 @@ export interface InstructionChangeEntry {
   action: "added" | "changed" | "removed";
 }
 
+/**
+ * Слой сборки в событии журнала: метка, происхождение и fingerprint.
+ * Значения ключей и содержимое файлов сюда не попадают (INV-BC-6/8).
+ */
+export interface BuildEventLayer {
+  id: string;
+  source: string;
+  order: number;
+  fingerprint: string;
+}
+
 /** Запись session-журнала (инструменты, usage, critic, пробы и т.д.). */
 export interface SessionLogEntry {
   ts: string;
@@ -55,6 +66,8 @@ export interface SessionLogEntry {
     | "lsp"
     | "instructions_updated"
     | "change"
+    | "build_applied"
+    | "build_rolled_back"
     | OnboardingEvent;
   /** Источник записи (INV-13); `llm_usage` пишет origin отдельно (W11). */
   source: Source;
@@ -66,6 +79,16 @@ export interface SessionLogEntry {
   fingerprint?: string;
   /** `instructions_updated`: какие источники изменились (без содержимого). */
   instructionChanges?: InstructionChangeEntry[];
+  /** `build_applied`: edition и revision снимка сборки. */
+  edition?: string;
+  revision?: string;
+  /** `build_applied`: предыдущая revision (`null` — первая сборка). */
+  previous?: string | null;
+  /** `build_applied`: слои сборки без значений (INV-BC-6). */
+  layers?: BuildEventLayer[];
+  /** `build_rolled_back`: от какой и к какой revision откатились. */
+  from?: string | null;
+  to?: string | null;
   subagent?: string;
   tool?: string;
   /** `change` (откат правки): путь файла и операция журнала правок. */

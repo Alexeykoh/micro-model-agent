@@ -16,6 +16,7 @@ import type { AppConfig, ReasoningLevel } from "../../config/types";
 import { errMsg } from "../../utils";
 import { normalizeLogLevel } from "./state";
 import { applyConfigProfileAtBoot } from "../../modules/build/profile";
+import { buildAppliedEntry, buildEventLayers, emitBuildEvent } from "../../modules/build/events";
 
 /**
  * CLI --reasoning переопределяет конфигурационный режим
@@ -144,6 +145,18 @@ export async function initConfigPhase(
   setMissingKeyReporter((key) => logger.debug(`Missing i18n key: ${key}`));
   if (auditNotifyError) {
     reportEgressDegraded(logger, "module:security", "egress.audit_notifier", auditNotifyError);
+  }
+  // Событие сборки на boot (BC3): сессии ещё нет, сигнал не теряется — app.jsonl.
+  if (profile.applied && profile.revision) {
+    emitBuildEvent(
+      buildAppliedEntry({
+        edition: profile.edition ?? "config-profile",
+        revision: profile.revision,
+        previous: null,
+        layers: buildEventLayers(profile.layers),
+      }),
+      { app: logger },
+    );
   }
   logger.debug("MMA bootstrap", {
     version: config.version,
