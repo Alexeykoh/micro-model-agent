@@ -10,6 +10,7 @@ import { DEFAULT_SECURITY_CONFIG } from "../config/security";
 import type { BashSecurityConfig } from "../config/types";
 import { t } from "../i18n/index";
 import { platform } from "os";
+import { resolve } from "path";
 import { buildBashDescription } from "./bash-description";
 import {
   NEVER_TOOL_CALLS,
@@ -169,12 +170,18 @@ export const bashTool: ToolDefinition = {
     const echoHint = echoWriteHint(platform() === "win32" ? extractEchoFileWrite(originalCommand) : undefined);
     if (echoHint) return { success: false, output: echoHint };
 
-    const workdir = args.workdir ? String(args.workdir) : ctx.baseDir;
+    const rawWorkdir = args.workdir ? String(args.workdir) : ctx.baseDir;
 
     // POSIX-workdir на Windows: cmd.exe не понимает "/tmp"/"/Users/…" — даём
-    // корректирующий хинт вместо непонятной ошибки spawn.
-    const posixHint = posixWorkdirHint(workdir, ctx.baseDir);
+    // корректирующий хинт вместо непонятной ошибки spawn. Хинт нужен на сыром
+    // значении: после resolve("C:\\tmp") он уже не выглядит POSIX-путём.
+    const posixHint = posixWorkdirHint(rawWorkdir, ctx.baseDir);
     if (posixHint) return { success: false, output: posixHint };
+
+    // Относительный workdir — от baseDir, а не от cwd процесса mma: spawn
+    // получает cwd как есть, поэтому "backend" искался бы рядом с бинарником
+    // (S1-класс ошибки: модель получала ENOENT и решала, что шелл недоступен).
+    const workdir = args.workdir ? resolve(ctx.baseDir, rawWorkdir) : ctx.baseDir;
 
     // Workdir-jail (аудит §4.1): рабочий каталог — внутри baseDir и внутри
     // скоупа субагента. Иначе модель одной командой уходит за пределы проекта.
