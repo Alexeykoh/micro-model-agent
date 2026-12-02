@@ -172,6 +172,25 @@ function applyConfigEffects(config: AppConfig, key: string, value: unknown): voi
 
 /** Пишет ключ: резолв → парсинг → валидация → set + эффекты ключа. */
 export function setConfigValue(config: AppConfig, name: string, raw: string): ConfigSetResult {
+  return writeConfigValue(config, name, raw, true);
+}
+
+/**
+ * Пишет ключ без применения живых эффектов. Нужен резолверу профиля: он
+ * собирает объединение эффектов и применяет их один раз на границе, а не на
+ * каждый слой/ключ (H02 §5.4). Это тот же путь записи, что и `setConfigValue`
+ * (INV-19), просто без немедленного вызова апплеров.
+ */
+export function setConfigValueSilent(config: AppConfig, name: string, raw: string): ConfigSetResult {
+  return writeConfigValue(config, name, raw, false);
+}
+
+function writeConfigValue(
+  config: AppConfig,
+  name: string,
+  raw: string,
+  applyEffects: boolean,
+): ConfigSetResult {
   const def = resolveConfigKey(name);
   if (!def) return { ok: false, reason: "unknown-key", input: name };
   if (def.readOnly) return { ok: false, reason: "read-only", input: name, key: def.key, def };
@@ -183,7 +202,7 @@ export function setConfigValue(config: AppConfig, name: string, raw: string): Co
   if (extra) return { ok: false, reason: extra, input: name, key: def.key, def };
 
   def.set!(config, parsed.value);
-  applyConfigEffects(config, def.key, parsed.value);
+  if (applyEffects) applyConfigEffects(config, def.key, parsed.value);
   return {
     ok: true,
     key: def.key,

@@ -15,6 +15,7 @@ import { globalMmaDir } from "../../config/paths";
 import type { AppConfig, ReasoningLevel } from "../../config/types";
 import { errMsg } from "../../utils";
 import { normalizeLogLevel } from "./state";
+import { applyConfigProfileAtBoot } from "../../modules/build/profile";
 
 /**
  * CLI --reasoning переопределяет конфигурационный режим
@@ -117,6 +118,12 @@ export async function initConfigPhase(
   const projectConfigPath = projectDir ? join(projectDir, ".mmrc") : join(process.cwd(), ".mmrc");
 
   const { config, legacyDetected, explicitKeys } = loadConfig({ configDir: dir, projectConfigPath });
+  // Слои config profile — до того, как модули/контекст прочитали конфиг (H02
+  // §5.3/§5.4). Живых эффектов на boot нет; без файлов профиля дерево прежнее.
+  const profile = applyConfigProfileAtBoot(config, {
+    configDir: dir,
+    projectDir: projectDir ?? process.cwd(),
+  });
   setLocale(config.locale);
 
   // CLI --reasoning перебивает режим конфига (приоритет: CLI > config > default)
@@ -141,6 +148,7 @@ export async function initConfigPhase(
   logger.debug("MMA bootstrap", {
     version: config.version,
     model: config.model,
+    ...(profile.applied ? { profileRevision: profile.revision } : {}),
   });
 
   // Синхронизируем бандл-манифест версии пакета в ~/.mma/certifications.json
