@@ -38,6 +38,7 @@ beforeEach(() => {
   store.tabs.activeTabId = null;
   store.session.queued = {};
   store.session.queuedIds = {};
+  store.session.queues = {};
   strip().replaceChildren();
   strip().hidden = true;
 });

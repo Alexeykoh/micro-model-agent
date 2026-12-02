@@ -16,6 +16,8 @@ import type {
 } from "../state";
 import { broadcast } from "../state";
 import { pushState, releaseBusy, reserveBusy, syncBusy } from "./session-status";
+import { pushQueue } from "./queue-events";
+import type { QueueDisplay } from "../../../runtime/run-pool/queued-message";
 import { makeForwarder } from "./forward";
 import { makeRunAgent } from "./run-agent";
 import { validatePost } from "./session-post";
@@ -160,6 +162,9 @@ export function finishTurn(
     // Сессия исчезла между постановкой и дренажем — дропаем запись.
     return false;
   }
+  // Голова ушла из очереди и сейчас станет ходом: клиент переносит её блок из
+  // pending-зоны в транскрипт. Событие идёт ДО первого текста нового хода.
+  pushQueue(s, id, "start", next.id);
   const token = reserveBusy(s, id);
   pushState(s, id);
   try {
@@ -196,6 +201,7 @@ export type SubmitOutcome =
       queued?: number;
       queuedForSession?: number;
       id?: string;
+      display?: QueueDisplay;
     }
   | { ok: false; status: number; error: string };
 
@@ -206,22 +212,30 @@ export type SubmitOutcome =
  */
 function dispatchTurn(
   s: SessionStore & RuntimeState & ConfigStore & HttpTransport & SseTransport & WorkspaceStore,
-  parsed: { text: string; images: string[]; target: string; clientTz?: ClientTz },
+  parsed: {
+    text: string;
+    images: string[];
+    target: string;
+    display: QueueDisplay;
+    clientTz?: ClientTz;
+  },
   init: boolean,
 ): SubmitOutcome {
-  const { text, images, target, clientTz } = parsed;
+  const { text, images, target, display, clientTz } = parsed;
   if (clientTz) s.pool.setClientTz(target, clientTz);
   if (s.pool.isBusy(target) && init) return { ok: false, status: 409, error: "busy" };
   if (s.pool.isBusy(target)) {
-    const queued = s.pool.enqueue(target, text, images, target);
+    const queued = s.pool.enqueue(target, text, images, target, display);
     if (queued === null) return { ok: false, status: 429, error: "queue_full" };
     pushState(s, target);
+    pushQueue(s, target, "add", queued.id);
     return {
       ok: true,
       sessionId: target,
       queued: s.pool.totalQueued(),
       queuedForSession: s.pool.queueLen(target),
       id: queued.id,
+      display: queued.display,
     };
   }
   const token = reserveBusy(s, target);
@@ -247,6 +261,7 @@ export async function submitTurnFromHost(
     text,
     images: opts.images ?? [],
     ...(opts.sessionId ? { sessionId: opts.sessionId } : {}),
+    ...(opts.display ? { display: opts.display } : {}),
     ...(opts.clientTz ? { clientTz: opts.clientTz } : {}),
   });
   if ("error" in parsed) return { ok: false, status: parsed.status, error: parsed.error };

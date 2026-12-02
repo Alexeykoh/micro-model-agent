@@ -6,6 +6,7 @@ import type { PromptBlock, AgentPhase, LLMResponse } from "../core/types";
 import type { ClientTz } from "../core/prompt-facts";
 import type { ToolDefinition, ToolCall, ToolResult } from "../tools/types";
 import type { OutputEvent } from "../output/types";
+import type { QueueDisplay } from "../runtime/run-pool/queued-message";
 
 export interface AgentModule {
   name: string;
@@ -24,6 +25,12 @@ export interface HostBridgeSubmitOptions {
   sessionId?: string;
   /** Часовой пояс клиента (B18b): доезжает до агента до хода. */
   clientTz?: ClientTz;
+  /**
+   * Где показывать сообщение, пока занятый слот держит его в очереди:
+   * только в полосе (`strip`, по умолчанию) или ещё и блоком в ленте (`chat`).
+   * Значимо только для веба; REPL игнорирует.
+   */
+  display?: QueueDisplay;
 }
 
 /**

@@ -3,6 +3,17 @@
 // `app.js`; aliased on the composed `S` (`./index.js`).
 import type { Dict } from "./types.js";
 
+/** Сообщение серверной очереди ввода (SSE `queue` / `GET /api/queue`). */
+export interface QueueItem {
+  id: string;
+  text: string;
+  /** `strip` — только закреплённая полоса; `chat` — ещё и блок в ленте. */
+  display: "strip" | "chat";
+  /** Число вложений: сами data URL в очереди не дублируются. */
+  images: number;
+  ts: number;
+}
+
 export interface SessionSlice {
   sessions: Dict[];
   host: Dict;
@@ -15,6 +26,12 @@ export interface SessionSlice {
   queued: Record<string, number>;
   /** Server ids of each session's FIFO, in order (for queue actions). */
   queuedIds: Record<string, string[]>;
+  /**
+   * Server snapshot of each session's FIFO with text. `undefined` — the
+   * server did not send one yet (old server, daemon): the strip falls back to
+   * local text and `queuedIds`.
+   */
+  queues: Record<string, QueueItem[] | undefined>;
   sessionsError: string | null;
   // biome-ignore lint/suspicious/noExplicitAny: opaque reasoning payload.
   reasoning: any;
@@ -38,6 +55,7 @@ export const session: SessionSlice = {
   pausedIds: [],
   queued: {},
   queuedIds: {},
+  queues: {},
   sessionsError: null,
   reasoning: undefined,
   capabilities: null,

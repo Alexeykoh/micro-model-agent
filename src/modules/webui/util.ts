@@ -15,6 +15,7 @@ import { parseClientTz, type ClientTz } from "../../core/prompt-facts";
 import { MAX_BODY_BYTES, bodyCapFor } from "./limits";
 import { readEnv } from "../../config/env";
 import { BodyTooLargeError, readBody as readBodyRaw } from "../../runtime/http-body";
+import type { QueueDisplay } from "../../runtime/run-pool/queued-message";
 
 // Тело и сетевые предикаты живут в нейтральном runtime-слое (их делят web и
 // service); здесь — реэкспорт, чтобы внешние импорты web не менялись.
@@ -64,9 +65,9 @@ function requestPath(req: IncomingMessage): string {
   return idx >= 0 ? raw.slice(0, idx) : raw;
 }
 
-/** Разобранное тело POST /api/message: текст, картинки, опциональный пояс клиента. */
+/** Разобранное тело POST /api/message: текст, картинки, режим показа, пояс клиента. */
 export type ParsedMessageBody =
-  | { text: string; images: string[]; clientTz?: ClientTz }
+  | { text: string; images: string[]; display: QueueDisplay; clientTz?: ClientTz }
   | { error: string };
 
 /** Достаёт `{ text, images }` из распарсенного тела; битый JSON и пусто — разные ошибки. */
@@ -93,10 +94,19 @@ export function parseMessageBody(raw: string): ParsedMessageBody {
     images.push(img);
   }
   if (text.trim().length === 0 && images.length === 0) return { error: "empty" };
+  // Режим показа: неизвестное значение — явная ошибка, а не тихий фолбэк
+  // (иначе клиент считает, что включил «в очередь + в чат», а сервер молчит).
+  const display =
+    rec.display === undefined || rec.display === "strip"
+      ? "strip"
+      : rec.display === "chat"
+        ? "chat"
+        : null;
+  if (!display) return { error: "bad_display" };
   // Пояс клиента — best-effort: кривой/отсутствующий молча игнорируем
   // (fail-open в серверное время), тело при этом валидно.
   const clientTz = parseClientTz(rec.clientTz);
-  return clientTz ? { text, images, clientTz } : { text, images };
+  return clientTz ? { text, images, display, clientTz } : { text, images, display };
 }
 
 /**

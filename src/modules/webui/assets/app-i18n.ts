@@ -11,9 +11,11 @@ import { applyRailI18n } from "./js/rail.js";
 import { applySidebarI18n } from "./js/sidebar.js";
 import { refreshSkillsIndicatorI18n } from "./js/session/skills-indicator.js";
 import { applyComposerFaceI18n } from "./js/composer-face.js";
+import { renderSendModeButton } from "./js/session/send-mode.js";
 
 export function applyStaticI18n(): void {
   document.documentElement.lang = I18N.locale;
+  renderSendModeButton();
   const setText = (id: string, text: string) => {
     const node = document.getElementById(id);
     if (node) node.textContent = text;
