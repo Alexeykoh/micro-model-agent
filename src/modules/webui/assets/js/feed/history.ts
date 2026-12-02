@@ -28,12 +28,7 @@ function renderAssistantText(feed: HTMLElement, text: unknown, interim = false):
   if (!raw.trim()) return;
   const root = renderMarkdown(feed, raw, mdOpts());
   // Как и в живой ленте: только последний ответ хода получает рейку/фон.
-  if (interim) {
-    // Реплика между шагами уезжает в свёрнутую группу: copy-actions у неё нет
-    // (копируют итоговый ответ, а не промежуточную фразу).
-    root.classList.add("interim");
-    return;
-  }
+  if (interim) root.classList.add("interim");
   appendActionsRow(feed, root.innerText || root.textContent || "", raw);
 }
 

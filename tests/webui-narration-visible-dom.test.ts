@@ -1,7 +1,7 @@
 // Interim narration (the model's own words between steps, e.g. «Прогоню
-// полный набор, чтобы подтвердить 11 passed.») used to hang in the feed as a
-// separate grey `.md.interim` block. It now folds into the step group once a
-// real step follows, while the final answer of the turn stays visible.
+// полный набор, чтобы подтвердить 11 passed.») stays visible in the feed as a
+// `.md.interim` block: only agent *steps* (thoughts, tools, process cards) fold
+// into the summary row, never the model's replies.
 import { describe, it, expect, beforeEach } from "vitest";
 import { setupHappyDom } from "./helpers/happy-dom";
 
@@ -12,12 +12,15 @@ i18n.I18N.locale = "en";
 i18n.I18N.dicts = {
   en: {
     "web.group.label": "agent steps",
-    "web.group.replies_one": "{count} reply",
-    "web.group.replies_few": "{count} replies",
-    "web.group.replies_many": "{count} replies",
     "web.group.reads_one": "{count} read",
     "web.group.reads_few": "{count} reads",
     "web.group.reads_many": "{count} reads",
+    "web.group.commands_one": "{count} command",
+    "web.group.commands_few": "{count} commands",
+    "web.group.commands_many": "{count} commands",
+    "web.group.processes_one": "{count} process",
+    "web.group.processes_few": "{count} processes",
+    "web.group.processes_many": "{count} processes",
     "web.turn.tools_one": "{count} tool",
     "web.turn.tools": "{count} tools",
     "web.action.show": "show",
@@ -46,14 +49,14 @@ function row(cls: string): HTMLElement {
   return node as HTMLElement;
 }
 
-describe("interim narration folds into the step group", () => {
+describe("narration stays visible while steps fold", () => {
   beforeEach(() => {
     store.tabs.tabs = [];
     store.settings.config = {};
     win.document.body.textContent = "";
   });
 
-  it("moves the reply into the collapsed group when the next tool starts", () => {
+  it("keeps the reply in the feed when the next tool starts", () => {
     const feed = mountTab("N1");
     stream.onText("Прогоню полный набор.", "N1");
     turn.onToolStart({ sessionId: "N1", toolCallId: "c1", name: "read_file", args: {} });
@@ -61,10 +64,22 @@ describe("interim narration folds into the step group", () => {
     const note = feed.querySelector(".md") as HTMLElement;
     const detail = feed.querySelector(".group-detail") as HTMLElement;
     expect(note.classList.contains("interim")).toBe(true);
-    expect(detail.classList.contains("hidden")).toBe(true);
-    expect(detail.contains(note)).toBe(true);
+    expect(detail.contains(note)).toBe(false);
+    expect(note.closest(".group-detail")).toBeNull();
     expect(detail.querySelector(".act")).toBeTruthy();
-    expect(feed.querySelector(".group-sum .parts")?.textContent).toContain("1 reply");
+  });
+
+  it("folds a background process card into the step group", () => {
+    const feed = mountTab("N2b");
+    const think = row("think");
+    const read = row("act recon");
+    const proc = row("procrow");
+    for (const node of [think, read, proc]) feed.appendChild(node);
+    group.foldHistory(feed);
+
+    const detail = feed.querySelector(".group-detail") as HTMLElement;
+    expect(detail.contains(proc)).toBe(true);
+    expect(feed.querySelector(".group-sum .parts")?.textContent).toContain("1 process");
   });
 
   it("keeps the final answer outside the group with its copy actions", () => {
@@ -93,7 +108,7 @@ describe("interim narration folds into the step group", () => {
     expect(answer.classList.contains("interim")).toBe(false);
   });
 
-  it("replays history the same way and never folds a trailing reply", () => {
+  it("history replay leaves replies outside the folded steps", () => {
     const feed = mountTab("N4");
     const note = row("md interim");
     note.textContent = "middle of the turn";
@@ -104,17 +119,9 @@ describe("interim narration folds into the step group", () => {
 
     group.foldHistory(feed);
     const detail = feed.querySelector(".group-detail") as HTMLElement;
-    expect(detail.contains(note)).toBe(true);
+    expect(detail.contains(note)).toBe(false);
     expect(detail.contains(act)).toBe(true);
     expect(detail.contains(answer)).toBe(false);
-    expect(feed.querySelector(".group-sum .parts")?.textContent).toContain("1 reply");
-
-    // A lone reply has no step after it: it may be the final answer — keep it.
-    const lone = mountTab("N5");
-    const trailing = row("md interim");
-    lone.appendChild(trailing);
-    group.foldHistory(lone);
-    expect(lone.querySelector(".group-sum")).toBeNull();
-    expect(trailing.isConnected).toBe(true);
+    expect(note.isConnected).toBe(true);
   });
 });
