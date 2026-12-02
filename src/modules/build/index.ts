@@ -11,6 +11,16 @@ export {
   defaultBuildCatalog,
 } from "./catalog";
 export { describeBuildManifest, emptyBuildDescribe } from "./describe";
+export {
+  applyConfigProfileAtBoot,
+  findProfileFile,
+  formatProfileIssues,
+  loadProfileLayers,
+  profileCandidates,
+  readProfileLayers,
+  type BootProfileResult,
+  type LoadedProfileLayers,
+} from "./profile";
 export { readBuildManifest, parseBuildYaml } from "./schema";
 export { checkBuildManifest, validateBuildManifest, type CheckedBuild } from "./validate";
 export {
