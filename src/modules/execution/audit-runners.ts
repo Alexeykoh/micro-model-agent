@@ -1,27 +1,19 @@
 // Раннеры финального аудита: поиск тестов, прогон тестов, поиск корня typecheck.
-import { existsSync, readdirSync, readFileSync } from "fs";
-import type { Dirent } from "fs";
+import { existsSync } from "fs";
 import { dirname, join, resolve } from "path";
+import { detectTestCommand } from "./audit-test-project";
 import { detectTestResults } from "../../tools/bash";
 import { processRegistry } from "../processes";
 import { resolveTscCommand } from "../lsp/project-root";
 import { AUDIT_TEST_RUN_BUDGET_MS, AUDIT_TYPECHECK_BUDGET_MS } from "../../config/timeouts";
 
-/** Каталоги, где тестовые файлы не ищем. */
-export const SKIP_DIRS = new Set([
-  "node_modules",
-  ".git",
-  ".mma",
-  "dist",
-  "build",
-  "coverage",
-  ".next",
-  ".nuxt",
-  "vendor",
-]);
-
-const TEST_EXT_RE = /\.(test|spec)\.[jt]sx?$/i;
-const PY_TEST_RE = /^test_.*\.py$|^.*_test\.py$/i;
+export {
+  SKIP_DIRS,
+  detectTestCommand,
+  findTestFile,
+  resolveTestProject,
+  type TestProject,
+} from "./audit-test-project";
 
 /**
  * Резолвит тестовую команду проекта из манифеста: финальный аудит реально
@@ -32,42 +24,7 @@ const PY_TEST_RE = /^test_.*\.py$|^.*_test\.py$/i;
  * маркеры (pyproject/pytest.ini/conftest.py) → go.mod → Cargo.toml → bun.
  */
 export function resolveTestCommand(dir: string): string {
-  const pkgPath = join(dir, "package.json");
-  if (existsSync(pkgPath)) {
-    try {
-      const pkg = JSON.parse(readFileSync(pkgPath, "utf-8"));
-      const script = pkg?.scripts?.test;
-      if (typeof script === "string" && script.trim()) return script.trim();
-    } catch {
-      /* битый package.json — идём дальше */
-    }
-  }
-  for (const f of [
-    "vitest.config.ts",
-    "vitest.config.js",
-    "vitest.config.mjs",
-    "jest.config.js",
-    "jest.config.ts",
-    "jest.config.mjs",
-    "jest.config.cjs",
-    "bunfig.toml",
-  ]) {
-    if (existsSync(join(dir, f))) {
-      if (f.startsWith("vitest")) return "bunx vitest run";
-      if (f.startsWith("jest")) return "npx --no-install jest";
-      if (f === "bunfig.toml") return "bun test";
-    }
-  }
-  if (
-    existsSync(join(dir, "pyproject.toml")) ||
-    existsSync(join(dir, "pytest.ini")) ||
-    existsSync(join(dir, "conftest.py"))
-  ) {
-    return "python -m pytest -q";
-  }
-  if (existsSync(join(dir, "go.mod"))) return "go test ./...";
-  if (existsSync(join(dir, "Cargo.toml"))) return "cargo test";
-  return "bun test";
+  return detectTestCommand(dir) ?? "bun test";
 }
 
 /** Результат тестового прогона: был ли прогон, прошёл ли, счётчики, детали, команда. */
@@ -100,28 +57,6 @@ export interface TestRunCheck {
   cached?: boolean;
 }
 
-/** Рекурсивный поиск тестового файла с капом глубины и ранним выходом. */
-export function findTestFile(dir: string, depth = 0): string | null {
-  if (depth > 5) return null;
-  let entries: Dirent[];
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return null;
-  }
-  for (const e of entries) {
-    const full = join(dir, e.name);
-    if (e.isDirectory()) {
-      if (SKIP_DIRS.has(e.name)) continue;
-      const found = findTestFile(full, depth + 1);
-      if (found) return found;
-    } else if (TEST_EXT_RE.test(e.name) || PY_TEST_RE.test(e.name)) {
-      return full;
-    }
-  }
-  return null;
-}
-
 /** Вытаскивает имена упавших тестов из вывода раннера (стиль bun/vitest). */
 function extractFailingNames(output: string, limit = 5): string[] {
   const names: string[] = [];
@@ -144,11 +79,11 @@ function extractFailingNames(output: string, limit = 5): string[] {
  */
 export async function runTests(
   baseDir: string,
-  opts: { budgetMs?: number } = {},
+  opts: { budgetMs?: number; command?: string } = {},
 ): Promise<TestRunCheck> {
   const started = Date.now();
   const budgetMs = opts.budgetMs ?? AUDIT_TEST_RUN_BUDGET_MS;
-  const command = resolveTestCommand(baseDir);
+  const command = opts.command ?? resolveTestCommand(baseDir);
   const entry = processRegistry.start(command, baseDir);
   const exited = await processRegistry.waitForExit(entry.id, budgetMs);
   const output = entry.log.join("\n");
