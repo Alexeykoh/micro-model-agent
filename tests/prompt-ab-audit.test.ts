@@ -50,7 +50,7 @@ const BASH_BASE_CANDIDATE =
   "Execute a shell command and return its output (tests, build, git, ops). Long commands auto-background with a pid — follow with process tools (`enable_tools shell` if hidden); prefer one blocking wait over polling or sleeping (never use ping/timeout/sleep as a delay). Set background=true up front for servers, watchers and installs.";
 
 const BASH_WINDOWS_CANDIDATE =
-  "Windows: shell is cmd.exe — PowerShell cmdlets (Write-Host, Get-Content) and bash heredocs do NOT work; use read_file/write_file. Chaining and shell operators (| > >> ; &&) are blocked — run one plain command per tool call.";
+  "Windows: shell is cmd.exe — PowerShell cmdlets (Write-Host, Get-Content) and bash heredocs do NOT work; use read_file/write_file. Prefer one plain command per tool call; if the shell policy blocks operators (| > >> ; &&), split the command, pass workdir=, or use write_file.";
 
 const BASH_CANDIDATE_WIN = `${BASH_BASE_CANDIDATE}\n\n${BASH_WINDOWS_CANDIDATE}`;
 
@@ -79,7 +79,7 @@ const BASH_ANCHORS = [
   "PowerShell cmdlets",
   "heredocs",
   "read_file/write_file",
-  "blocked",
+  "shell policy blocks operators",
   "one plain command",
 ];
 
