@@ -76,6 +76,32 @@ describe("stuck evidence window", () => {
   });
 });
 
+describe("bash non-progress success", () => {
+  it("does not decay stuck counters on a wrapper success with code: 2", () => {
+    const { plugin, stuckDetector } = makePlugin();
+    for (let i = 0; i < 3; i++) stuckDetector.recordToolError("bash", "boom");
+    expect(stuckDetector.getToolErrorCount("bash")).toBe(3);
+    plugin.onAfterTool!(
+      {} as never,
+      { id: "c1", name: "bash", arguments: { command: "python -c ..." } } as never,
+      { success: true, output: "stdout: ''\nstderr: 'usage error'\ncode: 2" } as never,
+    );
+    // Не 3→2 от recordToolSuccess, а 3→4: вложенный провал записан как ошибка.
+    expect(stuckDetector.getToolErrorCount("bash")).toBe(4);
+  });
+
+  it("does not decay stuck counters on an empty success", () => {
+    const { plugin, stuckDetector } = makePlugin();
+    for (let i = 0; i < 3; i++) stuckDetector.recordToolError("bash", "boom");
+    plugin.onAfterTool!(
+      {} as never,
+      { id: "c2", name: "bash", arguments: { command: "alembic upgrade head" } } as never,
+      { success: true, output: "" } as never,
+    );
+    expect(stuckDetector.getToolErrorCount("bash")).toBe(3);
+  });
+});
+
 describe("per-turn stuck progress", () => {
   it("keeps failure evidence inside one turn", () => {
     const { plugin, stuckDetector, ctx } = makePlugin();

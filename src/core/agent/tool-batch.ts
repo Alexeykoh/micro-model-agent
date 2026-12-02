@@ -242,7 +242,7 @@ export class ToolBatchExecutor {
       let recovered = false;
       const candidate = runner.recoveryCandidate;
       if (
-        isRecoverableTerminal(signals.finalize) &&
+        isRecoverableTerminal(signals.finalize) && !state.semanticLoopStopped &&
         this.deps.recovery &&
         candidate &&
         !this.deps.isShutdownRequested()
