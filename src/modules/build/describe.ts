@@ -3,9 +3,22 @@
  * Дамп содержит только метки, пути/ключи и fingerprint'ы: значения патчей и
  * секреты не публикуются (INV-BC-6).
  */
-import type { BuildCatalog, BuildDescribeView, BuildIssue } from "./types";
+import type { BuildCatalog, BuildDescribeView, BuildIssue, BuildLayerView, BuildManifest } from "./types";
 import { layerFingerprint, orderedLayers } from "./revision";
 import { checkBuildManifest } from "./validate";
+import type { EditionArtifact } from "../../core/build/edition-artifact";
+
+function layerViews(manifest: BuildManifest): BuildLayerView[] {
+  return orderedLayers(manifest).map((layer) => ({
+    id: layer.id,
+    source: layer.source,
+    origin: layer.origin,
+    order: layer.order,
+    label: layer.label ?? layer.id,
+    fingerprint: layerFingerprint(layer),
+    keys: Object.keys(layer.values).sort(),
+  }));
+}
 
 /** Пустой вид, когда манифеста нет: локальный edition не урезан (INV-BC-11). */
 export function emptyBuildDescribe(path: string): BuildDescribeView {
@@ -40,15 +53,6 @@ export function describeBuildManifest(input: {
     };
   }
   const issues: BuildIssue[] = report.issues;
-  const layers = orderedLayers(manifest).map((layer) => ({
-    id: layer.id,
-    source: layer.source,
-    origin: layer.origin,
-    order: layer.order,
-    label: layer.label ?? layer.id,
-    fingerprint: layerFingerprint(layer),
-    keys: Object.keys(layer.values).sort(),
-  }));
   return {
     schemaVersion: 1,
     active: report.ok,
@@ -61,7 +65,41 @@ export function describeBuildManifest(input: {
     plugins: manifest.plugins,
     surfaces: manifest.surfaces,
     policy: manifest.policy,
-    layers,
+    layers: layerViews(manifest),
     issues,
+  };
+}
+
+/**
+ * Describe встроенного артефакта поставки (W-BC4): манифест уже проверен при
+ * сборке, `resolved` показывает реально активируемые наборы.
+ */
+export function describeEditionArtifact(
+  artifact: EditionArtifact,
+  path: string,
+): BuildDescribeView {
+  const manifest = artifact.manifest;
+  return {
+    schemaVersion: 1,
+    active: true,
+    manifestPath: path,
+    edition: artifact.edition,
+    revision: artifact.revision,
+    base: artifact.base,
+    modules: manifest.modules,
+    tools: manifest.tools,
+    plugins: manifest.plugins,
+    surfaces: manifest.surfaces,
+    policy: manifest.policy,
+    layers: layerViews(manifest),
+    issues: [],
+    resolved: {
+      modules: [...artifact.sets.modules],
+      tools: [...artifact.sets.tools],
+      plugins: [...artifact.sets.plugins],
+      commands: [...artifact.sets.commands],
+      panels: [...artifact.sets.panels],
+      surfaces: [...artifact.sets.surfaces],
+    },
   };
 }
