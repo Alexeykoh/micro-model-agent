@@ -12,6 +12,7 @@ import {
   createPathGuard,
 } from "./executor-security";
 import { runBeforeToolPlugins, runAfterToolPlugins } from "./executor-hooks";
+import { managedPolicyRejection } from "./executor-policy";
 import { runToolWithTimeout } from "./executor-call";
 import { filterToolsWithOverrides } from "./filter-tools";
 import { finalizeToolResult, logToolResult } from "./executor-result";
@@ -132,6 +133,9 @@ export class ToolExecutor {
     const rejected = earlyToolRejection(this.registry, this.ctx, call);
     if (rejected) return rejected;
     const tool = this.registry.get(call.name)!;
+
+    const policyBlock = managedPolicyRejection(this.ctx, tool, call);
+    if (policyBlock) return policyBlock;
 
     // Enforcement политик тула — ОДНА точка (INV-9/10): scope/protected по
     // объявленным `pathArgs`, SSRF по `urlArgs` — ДО хендлера. Хендлер политику

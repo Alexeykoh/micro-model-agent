@@ -16,6 +16,14 @@ import {
 } from "../config/profile-state";
 import type { ConfigAttribution, ConfigProfileIssue } from "../config/profile-types";
 import { t } from "../i18n/index";
+import { Logger } from "../logger/app-logger";
+import {
+  buildAppliedEntry,
+  buildEventLayers,
+  buildRolledBackEntry,
+  emitBuildEvent,
+  type BuildEvent,
+} from "../modules/build/events";
 import {
   findProfileFile,
   profileCandidates,
@@ -28,11 +36,29 @@ export interface ProfileCommandOutput {
   json(value: unknown): void;
 }
 
-/** Шов CLI: вывод и код возврата подменяются в тестах. */
+/** Шов CLI: вывод, код возврата, каталог конфига и журнал подменяются в тестах. */
 export interface ProfileCommandDeps {
   output: ProfileCommandOutput;
   fail: (message: string, code?: number) => void;
   setExitCode: (code: number) => void;
+  /** Каталог конфига; по умолчанию `globalMmaDir()` (MMA_CONFIG_DIR-aware). */
+  configDir?: string;
+  /** Куда записать событие сборки; по умолчанию — `app.jsonl` (сессии нет). */
+  recordEvent?: (event: BuildEvent) => "session" | "app" | "none";
+}
+
+function configDirOf(deps: ProfileCommandDeps): string {
+  return deps.configDir ?? globalMmaDir();
+}
+
+/** Боевой журнал: у CLI-команды активной сессии нет — пишем в app.jsonl. */
+function defaultRecordEvent(configDir: string): (event: BuildEvent) => "app" {
+  const logger = new Logger("info");
+  logger.setLogDir(join(configDir, "logs"));
+  return (event) => {
+    emitBuildEvent(event, { app: logger });
+    return "app";
+  };
 }
 
 function isJson(program: Command): boolean {
@@ -64,13 +90,13 @@ function attributionLines(attribution: Record<string, ConfigAttribution>): strin
     });
 }
 
-function defaultProfilePath(program: Command): string | null {
-  return findProfileFile(projectDir(program), globalMmaDir());
+function defaultProfilePath(program: Command, configDir: string): string | null {
+  return findProfileFile(projectDir(program), configDir);
 }
 
 function applyHandler(program: Command, deps: ProfileCommandDeps, arg?: string): void {
-  const configDir = globalMmaDir();
-  const path = arg ?? defaultProfilePath(program);
+  const configDir = configDirOf(deps);
+  const path = arg ?? defaultProfilePath(program, configDir);
   const fallback = profileCandidates(projectDir(program), configDir)[0];
   if (!path) {
     deps.fail(t("cli.build.no_profile", { path: fallback }), 2);
@@ -107,6 +133,15 @@ function applyHandler(program: Command, deps: ProfileCommandDeps, arg?: string):
     deps.setExitCode(1);
     return;
   }
+  const record = deps.recordEvent ?? defaultRecordEvent(configDir);
+  record(
+    buildAppliedEntry({
+      edition: loaded.edition ?? "config-profile",
+      revision: result.revision ?? "",
+      previous: result.previousRevision ?? null,
+      layers: buildEventLayers(loaded.layers),
+    }),
+  );
   if (isJson(program)) {
     deps.output.json({
       ok: true,
@@ -134,7 +169,7 @@ function applyHandler(program: Command, deps: ProfileCommandDeps, arg?: string):
 }
 
 function rollbackHandler(program: Command, deps: ProfileCommandDeps): void {
-  const configDir = globalMmaDir();
+  const configDir = configDirOf(deps);
   const state = readProfileState(configDir);
   if (!state) {
     deps.fail(t("cli.build.rollback_no_state"), 2);
@@ -154,6 +189,14 @@ function rollbackHandler(program: Command, deps: ProfileCommandDeps): void {
     deps.setExitCode(1);
     return;
   }
+  const record = deps.recordEvent ?? defaultRecordEvent(configDir);
+  record(
+    buildRolledBackEntry({
+      from: state.appliedRevision,
+      to: result.revision,
+      reason: "manual",
+    }),
+  );
   if (isJson(program)) {
     deps.output.json({
       ok: true,

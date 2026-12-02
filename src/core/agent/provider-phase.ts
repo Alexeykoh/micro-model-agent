@@ -20,6 +20,7 @@ import { reprobeActiveProvider } from "./provider-probe-phase";
 export { logContextProbeAutoSet, probeCacheKey } from "./provider-probe-phase";
 import { t } from "../../i18n/index";
 import { errMsg } from "../../utils/error";
+import { managedModelRejection } from "../../modules/build/policy-runtime";
 import {
   probeIdentityOf,
   sameProbeIdentity,
@@ -135,6 +136,9 @@ export async function setProvider(
   // активная модель пустая (INV-P1): пользователь выбирает её из списка
   // нового провайдера, а не получает чужой id.
   const target = model ?? manager.modelFor(name) ?? "";
+  // Managed-политика (BC3): смена провайдера не должна обходить models.allow.
+  const blocked = target ? managedModelRejection(target) : null;
+  if (blocked) throw new Error(t("cli.model_policy_denied", { name: target, reason: blocked }));
   manager.switch(name, target);
   deps.config.provider = manager.toConfig();
   deps.config.model = target;

@@ -239,8 +239,8 @@ export interface ToolContext {
    * `emit` вызывается через {@link emitSubagentEvent}, ошибки глотаются.
    */
   subagentRuns?: import("./subagent-runs").SubagentRunSink;
-  /** Снапшоты правок файлов; ставят оба билдера контекста. */
   fileChanges?: FileChangesPort;
+  managedPolicy?: import("../modules/build/policy").ManagedPolicyState;
 }
 
 /** Результат тула: успех, вывод, вложения, артефакты. */

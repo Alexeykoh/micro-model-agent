@@ -8,6 +8,8 @@ import { dirname } from "path";
 import { getDefaultChannel } from "../output";
 import { globalConfigFile } from "../config/paths";
 import { readMmaVersion } from "../core/version";
+import { managedModelRejection } from "../modules/build/policy-runtime";
+import { fail } from "./exit-code";
 
 const version = readMmaVersion();
 
@@ -70,6 +72,11 @@ export function buildModelCommands(program: Command): void {
     .action(async (name: string) => {
       const configPath = globalConfigFile();
       const { config } = await bootstrap();
+      const blocked = managedModelRejection(name);
+      if (blocked) {
+        fail(t("cli.model_policy_denied", { name, reason: blocked }), 1);
+        return;
+      }
       config.model = name;
       saveConfig(config, configPath, dirname(configPath));
       getDefaultChannel().writeLine(t("cli.model_set", { name }));

@@ -26,6 +26,7 @@ import {
 } from "./bootstrap/session-runner";
 import { loadEditionSetsAtBoot } from "../modules/build/sets";
 import { setActiveEditionSets } from "./build/sets";
+import { applyManagedPolicyAtBoot } from "./bootstrap/policy-phase";
 import { t } from "../i18n/index";
 
 // Публичные экспорты 1:1 (сигнатуры и поведение не меняются) — потребители
@@ -116,6 +117,7 @@ export async function bootstrap(
   // Наборы edition (W-BC2): один резолв до реестров; без манифеста — паритет.
   const editionSets = loadEditionSetsAtBoot({ configDir: dir, projectDir: projectDir ?? process.cwd() });
   setActiveEditionSets(editionSets);
+  applyManagedPolicyAtBoot({ configDir: dir, projectDir: projectDir ?? process.cwd(), logger, model: config.model });
 
   // Единственный владелец фоновых шагов старта (GC9TGK): тяжёлая работа
   // запускается, но не ждётся — первый ответ UI не зависит от неё.
