@@ -23,9 +23,21 @@ export interface ProcessView {
   status: ManagedProcess["status"];
   exitCode: number | null;
   startedAt: string;
+  endedAt: string | null;
+  /** Сколько процесс уже работал (бегущий) или проработал всего (завершённый). */
+  durationMs: number;
   running: boolean;
   log?: string;
   tail?: number;
+}
+
+/** Длительность в мс: до `endedAt` у завершённого, до «сейчас» у бегущего. */
+function durationOf(entry: ManagedProcess): number {
+  const started = Date.parse(entry.startedAt);
+  if (!Number.isFinite(started)) return 0;
+  const ended = entry.endedAt ? Date.parse(entry.endedAt) : Date.now();
+  if (!Number.isFinite(ended)) return 0;
+  return Math.max(0, ended - started);
 }
 
 function viewOf(entry: ManagedProcess, tail?: number): ProcessView {
@@ -37,6 +49,8 @@ function viewOf(entry: ManagedProcess, tail?: number): ProcessView {
     status: entry.status,
     exitCode: entry.exitCode,
     startedAt: entry.startedAt,
+    endedAt: entry.endedAt ?? null,
+    durationMs: durationOf(entry),
     running: entry.status === "running",
   };
   if (tail !== undefined) {
@@ -86,7 +100,8 @@ export function handleProcessList(req: IncomingMessage, res: ServerResponse, req
   }
   const processes = processRegistry
     .list(session)
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    // Новые сверху; сравнение числовое, чтобы порядок не зависел от локали.
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
     .map((entry) => viewOf(entry));
   sendJson(res, 200, { processes });
 }
