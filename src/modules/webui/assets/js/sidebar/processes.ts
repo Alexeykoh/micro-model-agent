@@ -4,7 +4,7 @@
 // active it refreshes on a small interval so a process started by the agent
 // appears without a manual reload; leaving the tab stops the timer.
 import { api } from "../api.js";
-import { el } from "../dom.js";
+import { el, icon } from "../dom.js";
 import { t } from "../i18n.js";
 import { openProcessView, type ProcessViewData } from "../process-view.js";
 import { mqNarrow, sb } from "./state.js";
@@ -61,9 +61,21 @@ function statusText(p: ProcessViewData): string {
 }
 
 function glyphOf(p: ProcessViewData): [string, string] {
-  if (p.status === "running") return ["◇", "run"];
-  if (p.status === "exited") return [p.exitCode === 0 ? "✓" : "✗", p.exitCode === 0 ? "ok" : "warn"];
-  return ["■", "dim"];
+  if (p.status === "running") return ["loader-circle", "run"];
+  if (p.status === "exited") {
+    return [p.exitCode === 0 ? "circle-check" : "circle-x", p.exitCode === 0 ? "ok" : "warn"];
+  }
+  return ["circle-stop", "dim"];
+}
+
+/** Подпись глифа: не только цвет, но и что именно случилось (и код выхода). */
+function glyphTitle(p: ProcessViewData): string {
+  if (p.status === "running") return t("web.process.status_running");
+  if (p.status === "exited") {
+    const base = t("web.process.status_exited");
+    return p.exitCode == null ? base : `${base} · ${t("web.process.exit_code", { code: p.exitCode })}`;
+  }
+  return t("web.process.status_killed");
 }
 
 function openRow(p: ProcessViewData): void {
@@ -74,7 +86,12 @@ function openRow(p: ProcessViewData): void {
 function processRow(p: ProcessViewData): HTMLElement {
   const row = el("div", "sbrun");
   const [glyph, cls] = glyphOf(p);
-  row.appendChild(el("span", "sbrun-g " + cls, glyph));
+  const glyphEl = el("span", "sbrun-g " + cls);
+  glyphEl.appendChild(icon(glyph));
+  const glyphLabel = glyphTitle(p);
+  glyphEl.title = glyphLabel;
+  glyphEl.setAttribute("aria-label", glyphLabel);
+  row.appendChild(glyphEl);
   const main = el("span", "sbrun-main");
   main.appendChild(el("span", "sbrun-task", p.command || p.id));
   const meta = [p.id, "pid " + p.pid, statusText(p)];
