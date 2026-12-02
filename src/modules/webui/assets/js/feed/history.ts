@@ -3,7 +3,6 @@
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { categoryOf, labelOf, argText, formatMs } from "../format.js";
-import { createFace } from "../loader.js";
 import { renderMarkdown } from "../../md.js";
 import { api } from "../api.js";
 import { imageCard } from "./image-card.js";
@@ -22,6 +21,7 @@ import {
 } from "./core.js";
 import { buildRetractBlock } from "./retract-block.js";
 import { foldHistory } from "./activity-group.js";
+import { applyCardMeta, buildSubagentCard } from "./subagent-card.js";
 
 function renderAssistantText(feed: HTMLElement, text: unknown, interim = false): void {
   const raw = String(text == null ? "" : text);
@@ -43,19 +43,18 @@ function renderHistoryAct(
   entry: Dict,
   statusNodes: Map<string, HTMLElement>,
 ): void {
-  const line = el("div", "act " + categoryOf(entry.name));
-  if (entry.name === "subagent" && entry.toolCallId) {
-    // История тоже показывает MMART; `seedSubagentRuns` свяжет строку с
-    // прогоном по toolCallId и выставит фактическое состояние.
-    const slot = el("span", "srun-face");
-    slot.appendChild(createFace("think", "sm"));
-    line.appendChild(slot);
-    line.dataset.toolCallId = String(entry.toolCallId);
-  } else {
-    line.appendChild(el("span", "g", "◇"));
-  }
-  line.appendChild(el("span", "lab", labelOf(entry.name)));
   const args = argText(entry.args);
+  if (entry.name === "subagent") {
+    // История тоже показывает карточку и MMART; `seedSubagentRuns` свяжет
+    // строку с прогоном по toolCallId и выставит фактическое состояние.
+    const card = buildSubagentCard({ task: args, toolCallId: entry.toolCallId });
+    feed.appendChild(card.root);
+    if (entry.toolCallId) statusNodes.set(entry.toolCallId, card.status);
+    return;
+  }
+  const line = el("div", "act " + categoryOf(entry.name));
+  line.appendChild(el("span", "g", "◇"));
+  line.appendChild(el("span", "lab", labelOf(entry.name)));
   if (args) {
     line.appendChild(el("span", "sep", "·"));
     line.appendChild(el("span", "args", args));
@@ -78,6 +77,15 @@ function renderHistoryResult(
     status.textContent = mark;
     if (!entry.success) status.classList.add("fail");
     statusNodes.delete(entry.toolCallId);
+  } else if (entry.tool === "subagent") {
+    // Older logs keep only `tool_result` (no args): still show the card so the
+    // delegation does not degrade into a bare "↳ Sub-agent task" line.
+    const card = buildSubagentCard({ task: "", toolCallId: entry.toolCallId });
+    applyCardMeta(card.root, {
+      status: entry.success ? "done" : "failed",
+      durationMs: entry.duration,
+    });
+    feed.appendChild(card.root);
   } else {
     const line = el("div", "act " + categoryOf(entry.tool));
     line.appendChild(el("span", "g", "↳"));
