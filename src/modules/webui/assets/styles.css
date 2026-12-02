@@ -903,10 +903,10 @@ body.light .selectors > .sel > button { border: 0; }
 .skills-btn .skills-badge:not(:empty) { display: inline-block; }
 /* Send-mode toggle in the composer: queue only ↔ queue + chat. */
 .send-mode-btn {
-  flex: 0 0 auto; padding: 0 6px; height: 24px; align-self: center;
+  flex: 0 0 auto; padding: 0 8px; height: 32px; align-self: flex-end;
   border: 1px solid var(--border-2); border-radius: 6px; background: none;
   color: var(--dim-b); font: inherit; font-size: 11.5px; line-height: 1;
-  cursor: pointer;
+  white-space: nowrap; cursor: pointer;
 }
 .send-mode-btn:hover { color: var(--fg); border-color: var(--border); }
 .send-mode-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }

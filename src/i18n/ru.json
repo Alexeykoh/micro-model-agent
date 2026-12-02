@@ -2429,7 +2429,7 @@
   "web.input.send_mode_strip": "отправка во время хода: только в очередь",
   "web.input.send_mode_chat": "отправка во время хода: в очередь + в чат",
   "web.input.send_mode_strip_short": "очередь",
-  "web.input.send_mode_chat_short": "+чат",
+  "web.input.send_mode_chat_short": "+ чат",
   "web.queue.pending": "в очереди",
   "web.queue.unknown": "(сообщение в очереди)",
   "web.queue.no_text": "нет локальной копии — текст придёт из сервера",
