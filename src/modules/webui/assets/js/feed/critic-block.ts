@@ -1,7 +1,7 @@
 // Свёрнутый блок проверки критика: одна строка в ленте, всё остальное — под
 // тогглом. По умолчанию закрыт ВСЕГДА: это материал проверки, а не ответ модели.
 // Хост — `onMeta kind: "critic"` → SSE `critic` (см. forward.ts).
-import { el, setIcon } from "../dom.js";
+import { el, icon, setIcon } from "../dom.js";
 import { t } from "../i18n.js";
 import { formatDuration } from "../duration.js";
 import type { Dict } from "../core/store/types.js";
@@ -40,10 +40,23 @@ function issueRow(issue: Dict): HTMLElement {
   return row;
 }
 
+function checkMark(ok: unknown): HTMLElement {
+  const mark = el("span", "critic-check-mark");
+  if (ok === false) {
+    mark.classList.add("fail");
+    mark.appendChild(icon("x"));
+  } else if (ok === true) {
+    mark.classList.add("ok");
+    mark.appendChild(icon("check"));
+  } else {
+    mark.textContent = "·";
+  }
+  return mark;
+}
+
 function checkRow(check: Dict): HTMLElement {
   const row = el("div", "critic-check");
-  const mark = check.ok === false ? "✗" : check.ok === true ? "✓" : "·";
-  row.appendChild(el("span", "critic-check-mark", mark));
+  row.appendChild(checkMark(check.ok));
   row.appendChild(el("span", "critic-check-tool", str(check.tool)));
   if (str(check.args)) row.appendChild(el("span", "critic-check-args", str(check.args)));
   if (str(check.output)) row.appendChild(el("div", "critic-check-out", str(check.output)));
