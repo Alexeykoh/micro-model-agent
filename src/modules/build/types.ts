@@ -144,6 +144,16 @@ export interface BuildLayerView {
   keys: string[];
 }
 
+/** Разрешённые наборы в describe поставки (W-BC4): без значений конфига. */
+export interface BuildResolvedSetsView {
+  modules: string[];
+  tools: string[];
+  plugins: string[];
+  commands: string[];
+  panels: string[];
+  surfaces: string[];
+}
+
 /** Результат `mma build describe`: итоговые метки/пути без секретов. */
 export interface BuildDescribeView {
   schemaVersion: 1;
@@ -159,4 +169,6 @@ export interface BuildDescribeView {
   policy: BuildPolicy | null;
   layers: BuildLayerView[];
   issues: BuildIssue[];
+  /** Только для артефакта поставки: что реально активирует edition. */
+  resolved?: BuildResolvedSetsView;
 }

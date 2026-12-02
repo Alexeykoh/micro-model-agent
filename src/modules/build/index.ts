@@ -11,7 +11,7 @@ export {
   buildToolCatalog,
   defaultBuildCatalog,
 } from "./catalog";
-export { describeBuildManifest, emptyBuildDescribe } from "./describe";
+export { describeBuildManifest, describeEditionArtifact, emptyBuildDescribe } from "./describe";
 export {
   buildAppliedEntry,
   buildEventLayers,
@@ -65,8 +65,12 @@ export {
 export { readBuildManifest, parseBuildYaml } from "./schema";
 export {
   buildManifestCandidates,
+  bundledEditionCandidates,
   findBuildManifest,
+  findBundledEditionJson,
+  loadBundledEditionAtBoot,
   loadEditionSetsAtBoot,
+  readEditionArtifact,
 } from "./sets";
 export { checkBuildManifest, validateBuildManifest, type CheckedBuild } from "./validate";
 export {
@@ -91,6 +95,7 @@ export {
   type BuildPatchLayer,
   type BuildPolicy,
   type BuildPolicyProvider,
+  type BuildResolvedSetsView,
   type BuildSourceScheme,
   type BuildToolEntry,
   type BuildValidationReport,

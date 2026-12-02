@@ -6,8 +6,13 @@
  * Невалидный манифест — fail closed (INV-BC-9), а не «тихий дефолт».
  */
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { projectMmaDir } from "../../config/paths";
+import {
+  verifyEditionArtifact,
+  type EditionArtifact,
+} from "../../core/build/edition-artifact";
 import { resolveEditionSets, type EditionSets } from "../../core/build/sets";
 import { defaultBuildCatalog } from "./catalog";
 import { checkBuildManifest } from "./validate";
@@ -28,15 +33,58 @@ function formatIssues(issues: readonly BuildIssue[]): string {
 }
 
 /**
+ * Кандидаты встроенного `edition.json`. В бандле `main.js` `import.meta.url`
+ * указывает на `app/main.js`, поэтому артефакт кладётся рядом с ним.
+ */
+export function bundledEditionCandidates(): string[] {
+  const here = dirname(fileURLToPath(import.meta.url));
+  return [
+    join(here, "edition.json"),
+    join(here, "..", "edition.json"),
+    join(here, "..", "..", "edition.json"),
+  ];
+}
+
+/** Первый существующий `edition.json` или `null` (source-режим его не имеет). */
+export function findBundledEditionJson(): string | null {
+  return bundledEditionCandidates().find((path) => existsSync(path)) ?? null;
+}
+
+/** Читает и проверяет артефакт: подмена digest — fail closed. */
+export function readEditionArtifact(path: string): EditionArtifact {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf-8"));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`cannot read edition.json at ${path}: ${message}`);
+  }
+  return verifyEditionArtifact(parsed);
+}
+
+/** Встроенный edition из поставки; битый артефакт — исключение, не дефолт. */
+export function loadBundledEditionAtBoot(): EditionSets | null {
+  const path = findBundledEditionJson();
+  return path ? readEditionArtifact(path).sets : null;
+}
+
+/**
  * Резолвит наборы edition на старте. `null` — манифеста нет, фильтрации нет.
- * @throws если манифест невалиден (включая неизвестные ссылки и critical).
+ * После project/config манифеста проверяется встроенный `edition.json` поставки.
+ * @throws если манифест или артефакт невалиден (включая неизвестные ссылки).
  */
 export function loadEditionSetsAtBoot(input: {
   configDir: string;
   projectDir: string;
+  /** Тестовый шов: явный путь к staged `edition.json`. */
+  bundledJson?: string;
 }): EditionSets | null {
   const path = findBuildManifest(input.projectDir, input.configDir);
-  if (!path) return null;
+  if (!path) {
+    return input.bundledJson
+      ? readEditionArtifact(input.bundledJson).sets
+      : loadBundledEditionAtBoot();
+  }
   const text = readFileSync(path, "utf-8");
   const catalog = defaultBuildCatalog();
   const { manifest, report } = checkBuildManifest({ text, path, catalog });
