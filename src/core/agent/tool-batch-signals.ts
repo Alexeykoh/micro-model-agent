@@ -28,6 +28,7 @@ import { resetSilenceStreak } from "./silence-streak";
 import { canonicalArgsKey } from "./canonical-args";
 import { countDistinctFailingTools } from "./failure-memory";
 import { softBudgetGate } from "./tool-batch-budget";
+import { isFileMutationTool, resetSemanticLoop } from "./loop-nudges";
 
 /** Внешние веб-тулы: длинная серия без не-web действий — «веб-разведка». */
 const RESEARCH_TOOLS = new Set([
@@ -288,6 +289,9 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
 
   // BCP-3 / KE5QXH: прогревшийся бюджет уступает прогрессу до потолка,
   // батч без прогресса уходит в структурный tool-less финал.
+  if (batchHasSuccess && toolCalls.some((c) => isFileMutationTool(c.name))) {
+    resetSemanticLoop(state);
+  }
   if (softBudgetGate(state, progressed, contextManager, logger)) {
     return { finalize: "soft_tool_budget" };
   }
