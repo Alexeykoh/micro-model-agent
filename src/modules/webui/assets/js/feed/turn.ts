@@ -76,7 +76,9 @@ export function onTurnEnd(data: Dict): void {
   // тогда `finishMd` пометил его как черновик. Последний текстовый блок хода
   // и есть итоговый ответ: снимаем с него метку промежуточности.
   if (st && st.turnRoots.length) {
-    st.turnRoots[st.turnRoots.length - 1].classList.remove("interim");
+    const last = st.turnRoots[st.turnRoots.length - 1];
+    // Свёрнутая реплика шага — не финал: снимать с неё метку нечего.
+    if (!last.closest(".group-detail")) last.classList.remove("interim");
   }
   // Interrupted tools never get `tool_end`: drop their pulse so nothing
   // looks alive after the turn is over.
