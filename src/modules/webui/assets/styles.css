@@ -3339,6 +3339,218 @@ body.light .c-dim { --face-c: var(--panel); }
 /* MMART per subagent: row glyph, view header, live grid (top-right). */
 .act .srun-face { flex: 0 0 auto; margin-top: 1px; display: inline-flex; align-items: center; }
 .act .srun-face .mdl { --s: 24px; }
+
+/* ── Delegation card ("Задача субагенту") ──────────────────────────────────
+   The subagent row is a card, not a flat action line. Same MMART as the
+   top-right grid: `.mdl.sm` 22px (the grid cell is 28px, the face the same
+   size). Three variants share one DOM; `data-variant` selects the skin, all
+   colors are theme tokens so console / light / every archetype follows. */
+.act.srun-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "task task"
+    "foot foot";
+  gap: 7px 10px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px 10px;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  box-shadow: none;
+  transition: border-color .16s var(--ease), background .16s var(--ease),
+    box-shadow .16s var(--ease), transform .16s var(--ease);
+}
+.act.srun-card:hover,
+.act.srun-card:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.act.srun-card:active { transform: translateY(1px); }
+.feed > .act.srun-card { margin-top: 4px; }
+.feed > .act.srun-card + .act:not(.srun-card) { margin-top: 6px; }
+.act.srun-card .srun-face { margin: 0; }
+.act.srun-card .srun-face .mdl { --s: 22px; }
+.act.srun-card .srun-card-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.act.srun-card .srun-card-titles {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.act.srun-card .srun-card-kicker {
+  color: var(--fg);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.act.srun-card .srun-card-state {
+  flex: none;
+  color: var(--dim-a);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.act.srun-card .srun-card-state[data-state="running"] { color: var(--accent); }
+.act.srun-card .srun-card-state[data-state="failed"] { color: var(--red); }
+.act.srun-card .srun-card-state[data-state="interrupted"] { color: var(--yellow); }
+.act.srun-card .ok {
+  margin-left: auto;
+  align-self: center;
+  font-size: 11px;
+}
+.act.srun-card .srun-card-task {
+  grid-area: task;
+  margin: 0;
+  min-width: 0;
+  color: var(--fg);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.act.srun-card .srun-card-task:empty { display: none; }
+.act.srun-card .srun-card-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--dim-b);
+  font-size: 10.5px;
+}
+.act.srun-card .srun-card-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.act.srun-card .srun-card-meta:empty { display: none; }
+
+/* A · console — terminal register: flat panel, mono voice, accent rail. */
+.act.srun-card[data-variant="console"] {
+  border-radius: 3px;
+  border-color: var(--border-2);
+  border-left: 2px solid var(--accent);
+  background: linear-gradient(180deg, var(--surface), var(--panel));
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+}
+.act.srun-card[data-variant="console"] .srun-card-kicker {
+  color: var(--dim-a);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.act.srun-card[data-variant="console"] .srun-card-kicker::before {
+  content: "▸ ";
+  color: var(--accent);
+}
+.act.srun-card[data-variant="console"] .srun-card-state {
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.act.srun-card[data-variant="console"] .srun-card-state::before { content: "["; }
+.act.srun-card[data-variant="console"] .srun-card-state::after { content: "]"; }
+.act.srun-card[data-variant="console"] .srun-card-task {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.act.srun-card[data-variant="console"] .srun-card-foot {
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+
+/* B · soft — rounded surface, state pill, normal typography. */
+.act.srun-card[data-variant="soft"] {
+  border-radius: 14px;
+  border-color: var(--border);
+  background: var(--surface);
+  padding: 13px 15px 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035), 0 10px 24px rgba(0, 0, 0, .14);
+}
+body.light .act.srun-card[data-variant="soft"] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 8px 20px rgba(31, 35, 40, .08);
+}
+.act.srun-card[data-variant="soft"] .srun-card-head { gap: 11px; }
+.act.srun-card[data-variant="soft"] .srun-card-kicker { font-size: 13px; font-weight: 600; }
+.act.srun-card[data-variant="soft"] .srun-card-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  font-size: 10.5px;
+}
+.act.srun-card[data-variant="soft"] .srun-card-task {
+  color: var(--muted);
+  font-size: 13px;
+  padding-left: 33px;
+}
+.act.srun-card[data-variant="soft"] .srun-card-foot {
+  padding-left: 33px;
+}
+
+/* C · bracket — no fill; corner ticks and a left rule carry the frame. */
+.act.srun-card[data-variant="bracket"] {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 7px 4px 8px 16px;
+  box-shadow: none;
+}
+.act.srun-card[data-variant="bracket"]::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: linear-gradient(180deg, var(--accent), var(--border) 55%, transparent);
+  opacity: .55;
+}
+.act.srun-card[data-variant="bracket"]::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  width: 9px;
+  height: 9px;
+  border-left: 1px solid var(--accent);
+  border-top: 1px solid var(--accent);
+  opacity: .7;
+}
+.act.srun-card[data-variant="bracket"] .srun-card-kicker {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--dim-a);
+}
+.act.srun-card[data-variant="bracket"] .srun-card-task {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.act.srun-card[data-variant="bracket"] .srun-card-foot { color: var(--dim-c); }
+
+/* Phones: the card spans the feed; variant B drops its left indent. */
+@media (max-width: 640px) {
+  .act.srun-card { padding: 10px 11px 9px; }
+  .act.srun-card[data-variant="soft"] .srun-card-task,
+  .act.srun-card[data-variant="soft"] .srun-card-foot { padding-left: 0; }
+}
+
 .srun-top .srun-face-top { flex: 0 0 auto; align-self: center; display: inline-flex; align-items: center; }
 .srun-top .srun-face-top .mdl { --s: 30px; }
 .srun-grid {
