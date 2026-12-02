@@ -45,7 +45,8 @@ export class CostTracker {
   private reportUnknown(provider: string): void {
     if (this.reportedUnknown.has(this.model)) return;
     this.reportedUnknown.add(this.model);
-    this.logger?.logStructured("pricing_unknown", {
+    // Тестовые логгеры-двойники не обязаны реализовывать весь интерфейс Logger.
+    this.logger?.logStructured?.("pricing_unknown", {
       model: this.model,
       provider,
       operation: "pricing.cost",
