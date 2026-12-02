@@ -10,12 +10,26 @@
 // - llama: official llama.cpp brand icon, CC BY-NC 4.0 with ggml's permission
 //   to use it for identifying the project in software distributions
 //   (github.com/ggml-org/llama-brand/logo/svg/icon/icon-dark.svg)
+// - strata: official Strata brand mark, MIT (github.com/Niko1221/Strata,
+//   app/host/public/brand/strata-mark-dark.svg)
 // Marks stay trademarks of their owners; here they only identify a provider.
 import { icon, SVG_NS } from "../dom.js";
 
+interface BrandRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rx: number;
+  /** Explicit brand colour; omitted = currentColor. */
+  fill?: string;
+}
+
 interface BrandIcon {
   viewBox: string;
-  paths: string[];
+  paths?: string[];
+  /** Rect-based marks (Strata's three bars) keep the original geometry. */
+  rects?: BrandRect[];
   /** OpenCode's two-tone "O": the inner square sits at 40% opacity. */
   dimFirst?: boolean;
 }
@@ -61,6 +75,15 @@ const BRANDS: Record<string, BrandIcon> = {
       "M240 392H0L199.602 46.0254C216.032 17.5463 246.411 3.25756e-05 279.29 0H466.154L240 392Z",
     ],
   },
+  strata: {
+    viewBox: "0 0 48 48",
+    // Три горизонтальные скруглённые полосы; средняя — фирменный зелёный.
+    rects: [
+      { x: 11, y: 9, width: 26, height: 7, rx: 3.5 },
+      { x: 5, y: 20.5, width: 38, height: 7, rx: 3.5, fill: "#34d399" },
+      { x: 11, y: 32, width: 26, height: 7, rx: 3.5 },
+    ],
+  },
   ollama: {
     viewBox: "0 0 24 24",
     paths: [
@@ -73,6 +96,7 @@ const BY_TYPE: Record<string, string> = {
   "openai-compat": "generic",
   lmstudio: "lmstudio",
   llamacpp: "llama",
+  strata: "strata",
   openrouter: "openrouter",
   openai: "openai",
   anthropic: "anthropic",
@@ -83,6 +107,8 @@ const BY_TYPE: Record<string, string> = {
 // Custom entries carry a free-form label: use it to recognize llama.cpp and
 // friends even though their `type` is the generic `openai-compat`.
 const BY_LABEL: Array<[RegExp, string]> = [
+  // *Strata* covers both the original engine and the PolyStrata fork.
+  [/strata/i, "strata"],
   [/ollama/i, "ollama"],
   [/\bllama\b/i, "llama"],
   [/lm\s*studio/i, "lmstudio"],
@@ -115,11 +141,21 @@ export function providerIcon(type: unknown, label?: unknown): SVGElement {
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
   svg.setAttribute("class", "svg-icon provider-icon provider-icon-" + key);
-  brand.paths.forEach((d, i) => {
+  brand.paths?.forEach((d, i) => {
     const path = document.createElementNS(SVG_NS, "path");
     path.setAttribute("d", d);
     if (brand.dimFirst && i === 0) path.setAttribute("fill-opacity", "0.4");
     svg.appendChild(path);
+  });
+  brand.rects?.forEach((r) => {
+    const rect = document.createElementNS(SVG_NS, "rect");
+    rect.setAttribute("x", String(r.x));
+    rect.setAttribute("y", String(r.y));
+    rect.setAttribute("width", String(r.width));
+    rect.setAttribute("height", String(r.height));
+    rect.setAttribute("rx", String(r.rx));
+    if (r.fill) rect.setAttribute("fill", r.fill);
+    svg.appendChild(rect);
   });
   return svg;
 }
