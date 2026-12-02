@@ -413,6 +413,38 @@ describe("detectTestResults", () => {
     expect(r!.failed).toBe(1);
     expect(r!.passed).toBe(7);
   });
+
+  it("detects a pytest summary without the 'collected' line", () => {
+    const r = detectTestResults("7 passed in 2.96s");
+    expect(r).not.toBeNull();
+    expect(r!.framework).toBe("pytest");
+    expect(r!.passed).toBe(7);
+    expect(r!.failed).toBe(0);
+  });
+
+  it("detects a pytest summary that follows a ===== warnings block", () => {
+    const out = [
+      "....... [100%]",
+      "============================== warnings summary ===============================",
+      "app/tests/test_security.py::test_access_token_roundtrip",
+      "  InsecureKeyLengthWarning: The HMAC key is 23 bytes long",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "7 passed, 22 warnings in 2.96s",
+    ].join("\n");
+    const r = detectTestResults(out);
+    expect(r).not.toBeNull();
+    expect(r!.framework).toBe("pytest");
+    expect(r!.passed).toBe(7);
+    expect(r!.failed).toBe(0);
+  });
+
+  it("detects failing pytest counts in either order", () => {
+    const r = detectTestResults("1 failed, 6 passed, 22 warnings in 1.2s");
+    expect(r).not.toBeNull();
+    expect(r!.framework).toBe("pytest");
+    expect(r!.passed).toBe(6);
+    expect(r!.failed).toBe(1);
+  });
 });
 
 describe("emptyCliRunHint (R5)", () => {
