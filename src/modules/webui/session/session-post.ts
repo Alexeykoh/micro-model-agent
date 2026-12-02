@@ -10,6 +10,7 @@ import type {
   WorkspaceStore,
 } from "../state";
 import { inWorkspace } from "./project-scope";
+import type { QueueDisplay } from "../../../runtime/run-pool/queued-message";
 
 /** Входы разбора хода: сессии, пул, workspace. */
 export type PostState = SessionStore &
@@ -54,7 +55,13 @@ export function activeSessionOf(s: PostState): string | null {
 
 /** Разобранное тело `POST /api/message`: текст, картинки, сессия-владелец. */
 export type ParsedPost =
-  | { text: string; images: string[]; target: string; clientTz?: ClientTz }
+  | {
+      text: string;
+      images: string[];
+      target: string;
+      display: QueueDisplay;
+      clientTz?: ClientTz;
+    }
   | { error: string; status: number };
 
 /** Вход `Host.submit`: кто, что и в какую сессию (split W10). */
@@ -62,6 +69,7 @@ export interface PostInput {
   text: string;
   images: string[];
   sessionId?: string;
+  display?: QueueDisplay;
   clientTz?: ClientTz;
 }
 
@@ -93,6 +101,7 @@ export function validatePost(s: PostState, input: PostInput): ParsedPost {
     text: input.text,
     images: input.images,
     target,
+    display: input.display === "chat" ? "chat" : "strip",
     ...(input.clientTz ? { clientTz: input.clientTz } : {}),
   };
 }

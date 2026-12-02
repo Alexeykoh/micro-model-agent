@@ -39,6 +39,7 @@ export function connectSSE(deps: SseDeps): void {
     onCommandOutput,
     onSubagentEvent,
     drainQueuedTurn,
+    onQueueEvent,
     sidebarSessionId,
     sidebarTurnEnd,
     sidebarBusy,
@@ -115,6 +116,7 @@ export function connectSSE(deps: SseDeps): void {
     ["tool_start", onToolStart],
     ["tool_end", onToolEnd],
     ["plan", onPlan],
+    ["queue", onQueueEvent],
     ["question", onQuestion],
     [
       "turn_end",
