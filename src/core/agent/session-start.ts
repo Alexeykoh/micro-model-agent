@@ -9,6 +9,7 @@
 import type { AgentDeps } from "../agent";
 import type { SessionLogger } from "../session-logger";
 import type { SystemPromptBuild } from "./prompt-phase";
+import { hookContext } from "./hook-context";
 import { t } from "../../i18n/index";
 
 /** Входные данные фазы (снимок текущих флагов агента). */
@@ -63,7 +64,7 @@ export async function ensureSessionStart(
   slog: SessionLogger,
 ): Promise<SessionStartResult | null> {
   const { deps } = input;
-  const { contextManager, logger, pluginManager, sessionManager } = deps;
+  const { contextManager, pluginManager } = deps;
   const started =
     input.systemPromptAdded ||
     contextManager.getActiveHistory().some((m) => m.role === "system");
@@ -116,11 +117,7 @@ export async function ensureSessionStart(
     if (excluded.length > 0) {
       slog.logSystem(`[Excluded prompt blocks: ${excluded.length}]`, false);
     }
-    pluginManager.runOnSessionStart({
-      logger,
-      sessionManager: sessionManager?.getActiveMeta(),
-      contextManager,
-    });
+    pluginManager.runOnSessionStart(hookContext(deps));
 
     return { systemPromptAdded: true, overflowResolved, probePassed, overflowFingerprint };
   }
