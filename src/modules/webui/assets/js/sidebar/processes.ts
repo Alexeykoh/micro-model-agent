@@ -5,6 +5,8 @@
 // appears without a manual reload; leaving the tab stops the timer.
 import { api } from "../api.js";
 import { el, icon } from "../dom.js";
+import { formatDuration } from "../duration.js";
+import { fmtDateTime } from "../format.js";
 import { t } from "../i18n.js";
 import { openProcessView, type ProcessViewData } from "../process-view.js";
 import { mqNarrow, sb } from "./state.js";
@@ -54,6 +56,11 @@ function paintIndicator(): void {
   tab.dataset.indicator = running ? "live" : "";
 }
 
+function startedMs(p: ProcessViewData): number {
+  const ms = Date.parse(p.startedAt);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 function statusText(p: ProcessViewData): string {
   if (p.status === "running") return t("web.process.status_running");
   if (p.status === "exited") return t("web.process.status_exited");
@@ -94,11 +101,13 @@ function processRow(p: ProcessViewData): HTMLElement {
   row.appendChild(glyphEl);
   const main = el("span", "sbrun-main");
   main.appendChild(el("span", "sbrun-task", p.command || p.id));
-  const meta = [p.id, "pid " + p.pid, statusText(p)];
+  const meta = ["pid " + p.pid, statusText(p)];
   main.appendChild(el("span", "sbrun-meta", meta.join(" · ")));
+  const timing = [fmtDateTime(p.startedAt), formatDuration(p.durationMs)].filter(Boolean).join(" · ");
+  if (timing) main.appendChild(el("span", "sbrun-meta sbrun-time", timing));
   row.appendChild(main);
   row.tabIndex = 0;
-  row.title = t("web.process.open_title");
+  row.title = t("web.process.open_title") + " · " + p.id;
   row.addEventListener("click", () => openRow(p));
   row.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -148,7 +157,8 @@ async function load(): Promise<void> {
       procs = [];
     } else {
       unavailable = false;
-      procs = r.data.processes;
+      // Порядок «сначала новые» держим и здесь: не полагаемся на порядок провода.
+      procs = [...r.data.processes].sort((a, b) => startedMs(b) - startedMs(a));
     }
     loaded = true;
   } catch {

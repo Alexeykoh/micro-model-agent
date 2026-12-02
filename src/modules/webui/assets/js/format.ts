@@ -211,6 +211,18 @@ export function matchesQuery(haystack: unknown, q: unknown): boolean {
   );
 }
 
+/** Абсолютное время события: `03.12 14:22` (год — только для другого года). */
+export function fmtDateTime(ts: string | number | null | undefined): string {
+  if (!ts) return "";
+  const d = new Date(ts);
+  if (!isFinite(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const year = d.getFullYear() === new Date().getFullYear() ? "" : "." + d.getFullYear();
+  return (
+    pad(d.getDate()) + "." + pad(d.getMonth() + 1) + year + " " + pad(d.getHours()) + ":" + pad(d.getMinutes())
+  );
+}
+
 export function relTime(ts: string | number | null | undefined): string {
   if (!ts) return "";
   const diff = Date.now() - new Date(ts).getTime();
