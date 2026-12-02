@@ -22,6 +22,8 @@ export interface LoadedProfileLayers {
   /** Реально прочитанные файлы (для диагностики), в порядке применения. */
   sources: string[];
   issues: ConfigProfileIssue[];
+  /** Имя edition/profile из файла (для события сборки). */
+  edition?: string;
 }
 
 /** Кандидаты файлов профиля по приоритету (первый существующий — путь по умолчанию). */
@@ -64,10 +66,16 @@ export function readProfileLayers(path: string): LoadedProfileLayers {
       }
       return { layers: [], sources: [path], issues };
     }
-    return { layers: manifest.patches, sources: [path], issues };
+    return { layers: manifest.patches, sources: [path], issues, edition: manifest.edition };
   }
   const profile = parseConfigProfile(text);
-  return { layers: profile.file?.layers ?? [], sources: [path], issues: profile.issues };
+  const result: LoadedProfileLayers = {
+    layers: profile.file?.layers ?? [],
+    sources: [path],
+    issues: profile.issues,
+  };
+  if (profile.file?.profile) result.edition = profile.file.profile;
+  return result;
 }
 
 /** Собирает слои home → project из файлов профиля и манифеста. */
@@ -78,6 +86,7 @@ export function loadProfileLayers(input: {
   const layers: ConfigProfileLayer[] = [];
   const sources: string[] = [];
   const issues: ConfigProfileIssue[] = [];
+  let edition: string | undefined;
   for (const path of [
     join(input.configDir, "config-profile.json"),
     join(projectMmaDir(input.projectDir), "config-profile.json"),
@@ -88,8 +97,11 @@ export function loadProfileLayers(input: {
     layers.push(...loaded.layers);
     sources.push(...loaded.sources);
     issues.push(...loaded.issues);
+    if (loaded.edition) edition = loaded.edition;
   }
-  return { layers, sources, issues };
+  const result: LoadedProfileLayers = { layers, sources, issues };
+  if (edition) result.edition = edition;
+  return result;
 }
 
 /** Человекочитаемая сводка ошибок без значений секретов. */
@@ -102,6 +114,7 @@ export interface BootProfileResult {
   revision: string | null;
   layers: ConfigProfileLayer[];
   attribution: Record<string, ConfigAttribution>;
+  edition?: string;
 }
 
 /**
@@ -125,10 +138,12 @@ export function applyConfigProfileAtBoot(
     throw new Error(`config profile rejected: ${formatProfileIssues(resolved.issues)}`);
   }
   Object.assign(config, resolved.resolution.config);
-  return {
+  const result: BootProfileResult = {
     applied: true,
     revision: resolved.resolution.revision,
     layers: loaded.layers,
     attribution: resolved.resolution.attribution,
   };
+  if (loaded.edition) result.edition = loaded.edition;
+  return result;
 }
