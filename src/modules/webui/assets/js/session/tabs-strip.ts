@@ -72,6 +72,20 @@ export function renderTabstrip(): void {
     });
     tab.appendChild(x);
     const open = () => openTabImpl?.(item.id, item.name, item.kind, true);
+    // Middle click closes the tab, like a browser tab. `auxclick` is the
+    // button-agnostic activation event; preventing the default on the middle
+    // `mousedown` suppresses Chromium's autoscroll cursor. The click on `.stab-x`
+    // bubbles here too, but its own `click` handler is not an `auxclick`, so a
+    // middle click on the close button still closes exactly once.
+    tab.addEventListener("mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
+    tab.addEventListener("auxclick", (e) => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeTabImpl?.(item.id);
+    });
     tab.addEventListener("click", open);
     tab.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
