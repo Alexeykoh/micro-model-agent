@@ -162,7 +162,7 @@ export interface LoopState {
   toolTargetFailures: Map<string, number>; targetFailureNudged: Set<string>;
   /** Ключи-цели, по которым nudge «закрывай задачу» уже отправлен (1 раз на цель). */
   cycleNudgedKeys: Set<string>;
-
+  semanticLoopStopped: boolean; // семантическая петля bash достигла порога → форс-финал
   /** Прогресс тест/спек-артефактов: churn тестов без production-правок. */
   artifactChurn: ArtifactChurnState;
   /** Подряд одиночные question (батчинг) + nudge отправлен. */

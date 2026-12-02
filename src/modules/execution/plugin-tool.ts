@@ -15,6 +15,7 @@ import {
   type ExecutionToolContext,
 } from "./plugin-state";
 import { autoMarkDeletedStep, recordPlanMutation, recordTypecheckOutcome } from "./plugin-plan";
+import { hasEmbeddedExitFailure, isBashNonProgress } from "./tool-progress";
 
 export function runBeforeTool(deps: ExecutionPluginDeps, call: ToolCall): true | string {
   const warning = deps.checkPlanAlignment(call);
@@ -71,6 +72,10 @@ export function runAfterTool(deps: ExecutionPluginDeps, ctx: ToolContext & { onM
   const hasTypeError = /error TS\d+|\[Project typecheck failed\]|\[Syntax check failed\]/.test(
     toolText,
   );
+  // Bash-успех с пустым выводом или вложенным `code: N` — не прогресс:
+  // иначе ложный success сбрасывает stuck-счётчики и петля живёт вечно.
+  const bashNonProgress = call.name === "bash" && isBashNonProgress(toolText);
+  const bashEmbeddedFailure = call.name === "bash" && hasEmbeddedExitFailure(toolText);
   if (hasTypeError) {
     deps.stuckDetector.recordToolError(call.name, toolText.slice(0, 300));
   }
@@ -111,6 +116,16 @@ export function runAfterTool(deps: ExecutionPluginDeps, ctx: ToolContext & { onM
     // error-сигнатур и триггернув веб-поиск на половине порога.
     if (!hasTypeError) {
       deps.stuckDetector.recordToolError(call.name, result.output);
+    }
+  } else if (bashNonProgress) {
+    // Ложный success обёртки или пустой вывод не считается прогрессом:
+    // recordToolSuccess() сбросил бы toolErrors/iterationsOnCurrentStep и
+    // петля повторов никогда не дошла бы до эскалации (GYM-RAT).
+    if (bashEmbeddedFailure) {
+      deps.stuckDetector.recordToolError(call.name, toolText);
+      deps.stuckDetector.recordBashAttempt(false);
+    } else {
+      deps.stuckDetector.recordBashAttempt(true);
     }
   } else {
     // "Успешная" запись/правка может нести type/syntax-ошибку (lint-on-write

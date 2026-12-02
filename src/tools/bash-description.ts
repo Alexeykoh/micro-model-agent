@@ -8,7 +8,8 @@ const BASE_DESCRIPTION =
 
 const WINDOWS_NOTES =
   "Windows: shell is cmd.exe — PowerShell cmdlets (Write-Host, Get-Content) and bash heredocs do NOT work; " +
-  "use read_file/write_file. Chaining and shell operators (| > >> ; &&) are blocked — run one plain command per tool call.";
+  "use read_file/write_file. Prefer one plain command per tool call. When the shell security policy is on, " +
+  "operators (| > >> ; &&) are blocked — split the command, pass workdir=, or use write_file.";
 
 /**
  * Описание bash-тула под платформу.
