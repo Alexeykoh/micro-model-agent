@@ -9,7 +9,7 @@ import { icon } from "../dom.js";
 import { t } from "../i18n.js";
 
 /** Вкладки, всегда видимые в компактном режиме. */
-export const PRIORITY_TABS: readonly string[] = ["session", "files", "git", "subagents"];
+export const PRIORITY_TABS: readonly string[] = ["session", "files", "git", "subagents", "processes"];
 
 /** Класс, прячущий вкладку (возврат = natural display, без хардкода layout). */
 const HIDDEN = "sb-hidden";

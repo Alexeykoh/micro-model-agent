@@ -127,6 +127,8 @@ export const ICONS: Record<string, IconSpec> = {
     ["line", { x1: 9, y1: 3, x2: 9, y2: 21 }],
   ],
   square: [["rect", { width: 14, height: 14, x: 5, y: 5, rx: 2 }]],
+  // Фоновые процессы: терминальный шеврон + строка ввода.
+  terminal: [["path", { d: "m4 17 6-6-6-6" }], ["path", { d: "M12 19h8" }]],
   copy: [
     ["rect", { width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 }],
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" }],
