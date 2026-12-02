@@ -1,0 +1,120 @@
+// Interim narration (the model's own words between steps, e.g. «Прогоню
+// полный набор, чтобы подтвердить 11 passed.») used to hang in the feed as a
+// separate grey `.md.interim` block. It now folds into the step group once a
+// real step follows, while the final answer of the turn stays visible.
+import { describe, it, expect, beforeEach } from "vitest";
+import { setupHappyDom } from "./helpers/happy-dom";
+
+const win = setupHappyDom(`<div id="msgs" class="msgs"></div>`);
+
+const i18n = await import("../src/modules/webui/assets/js/i18n.js");
+i18n.I18N.locale = "en";
+i18n.I18N.dicts = {
+  en: {
+    "web.group.label": "agent steps",
+    "web.group.replies_one": "{count} reply",
+    "web.group.replies_few": "{count} replies",
+    "web.group.replies_many": "{count} replies",
+    "web.group.reads_one": "{count} read",
+    "web.group.reads_few": "{count} reads",
+    "web.group.reads_many": "{count} reads",
+    "web.turn.tools_one": "{count} tool",
+    "web.turn.tools": "{count} tools",
+    "web.action.show": "show",
+    "web.action.hide": "hide",
+    "web.msg.copy": "copy",
+    "web.msg.copy_md": "copy markdown",
+  },
+};
+
+const store = await import("../src/modules/webui/assets/js/store.js");
+const stream = await import("../src/modules/webui/assets/js/feed/stream.js");
+const turn = await import("../src/modules/webui/assets/js/feed/turn.js");
+const group = await import("../src/modules/webui/assets/js/feed/activity-group.js");
+
+function mountTab(id: string): HTMLElement {
+  const feed = win.document.createElement("div");
+  feed.className = "feed";
+  win.document.body.appendChild(feed);
+  store.tabs.tabs.push({ id, feed });
+  return feed as HTMLElement;
+}
+
+function row(cls: string): HTMLElement {
+  const node = win.document.createElement("div");
+  node.className = cls;
+  return node as HTMLElement;
+}
+
+describe("interim narration folds into the step group", () => {
+  beforeEach(() => {
+    store.tabs.tabs = [];
+    store.settings.config = {};
+    win.document.body.textContent = "";
+  });
+
+  it("moves the reply into the collapsed group when the next tool starts", () => {
+    const feed = mountTab("N1");
+    stream.onText("Прогоню полный набор.", "N1");
+    turn.onToolStart({ sessionId: "N1", toolCallId: "c1", name: "read_file", args: {} });
+
+    const note = feed.querySelector(".md") as HTMLElement;
+    const detail = feed.querySelector(".group-detail") as HTMLElement;
+    expect(note.classList.contains("interim")).toBe(true);
+    expect(detail.classList.contains("hidden")).toBe(true);
+    expect(detail.contains(note)).toBe(true);
+    expect(detail.querySelector(".act")).toBeTruthy();
+    expect(feed.querySelector(".group-sum .parts")?.textContent).toContain("1 reply");
+  });
+
+  it("keeps the final answer outside the group with its copy actions", () => {
+    const feed = mountTab("N2");
+    stream.onText("narration", "N2");
+    turn.onToolStart({ sessionId: "N2", toolCallId: "c1", name: "read_file", args: {} });
+    stream.onText("final answer", "N2");
+    turn.onTurnEnd({ sessionId: "N2", success: true, toolCalls: 1 });
+
+    const answers = Array.from(feed.querySelectorAll(".md")) as HTMLElement[];
+    const final = answers[answers.length - 1];
+    expect(final.textContent).toContain("final answer");
+    expect(final.closest(".group-detail")).toBeNull();
+    expect(final.classList.contains("interim")).toBe(false);
+    expect(feed.querySelector(".msg-actions")).not.toBeNull();
+  });
+
+  it("promotes an answer closed early by a gate status instead of hiding it", () => {
+    const feed = mountTab("N3");
+    stream.onText("answer", "N3");
+    stream.onMeta("checking the result", "N3", "status");
+    turn.onTurnEnd({ sessionId: "N3", success: true, toolCalls: 0 });
+
+    const answer = feed.querySelector(".md") as HTMLElement;
+    expect(answer.closest(".group-detail")).toBeNull();
+    expect(answer.classList.contains("interim")).toBe(false);
+  });
+
+  it("replays history the same way and never folds a trailing reply", () => {
+    const feed = mountTab("N4");
+    const note = row("md interim");
+    note.textContent = "middle of the turn";
+    const act = row("act recon");
+    const answer = row("md");
+    answer.textContent = "final";
+    for (const node of [note, act, answer]) feed.appendChild(node);
+
+    group.foldHistory(feed);
+    const detail = feed.querySelector(".group-detail") as HTMLElement;
+    expect(detail.contains(note)).toBe(true);
+    expect(detail.contains(act)).toBe(true);
+    expect(detail.contains(answer)).toBe(false);
+    expect(feed.querySelector(".group-sum .parts")?.textContent).toContain("1 reply");
+
+    // A lone reply has no step after it: it may be the final answer — keep it.
+    const lone = mountTab("N5");
+    const trailing = row("md interim");
+    lone.appendChild(trailing);
+    group.foldHistory(lone);
+    expect(lone.querySelector(".group-sum")).toBeNull();
+    expect(trailing.isConnected).toBe(true);
+  });
+});
