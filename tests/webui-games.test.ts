@@ -218,7 +218,10 @@ describe("match3 presentation scaffolding", () => {
     expect(scene).toContain("from \"../flight/scene.js\"");
     expect(scene).toContain("drawMascotAt(");
     expect(scene).toContain("readPalette()");
-    expect(scene).toContain("export const W = 356");
+    expect(scene).toContain("export const W = 364");
+    expect(scene).toContain("export const H = 392");
+    expect(scene).toContain("const BOARD_X = 28");
+    expect(scene).toContain("const BOARD_Y = 36");
     expect(scene).toContain("const CELL = 44");
     expect(scene).toContain("SIZE");
   });
@@ -261,6 +264,8 @@ describe("match3 modal scaffolding", () => {
     expect(a.css).toContain(".match3-overlay");
     expect(a.css).toContain(".match3-stage");
     expect(a.css).toContain(".match3-stat");
+    expect(a.css).toContain("aspect-ratio:364/392");
+    expect(a.css).toContain("width:min(460px,96vw)");
     expect(a.jsModules?.["js/icons.js"] ?? "").toContain("match3:");
   });
 });
