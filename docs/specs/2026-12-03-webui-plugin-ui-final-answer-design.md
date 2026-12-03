@@ -1,6 +1,9 @@
 # mma web: UI-блоки плагинов — только в финальном ответе
 
 _Дата: 2026-12-03. Ветка: `fix/plugin-ui-final-only`. Задача PFT I23JT5._
+_Плотность блоков позже уточнена:
+[2026-12-03-webui-plugin-ui-compact-design.md](./2026-12-03-webui-plugin-ui-compact-design.md)
+(3BB3F7): виден только последний блок хода, остальные за тогглом._
 _Уточняет [2026-12-02-webui-plugin-ui-sse-design.md](./2026-12-02-webui-plugin-ui-sse-design.md):
 контракт `UiNode`/`ctx.webUi`/SSE `ui_block`/журнала остаётся, меняется только
 **позиция и время показа** блоков в ленте._
