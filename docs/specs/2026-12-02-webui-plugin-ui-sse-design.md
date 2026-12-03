@@ -366,8 +366,9 @@ pending-зоне: он переносит существующий узел и �
 
 ### 8.6 Переключатель и i18n
 
-Переключатель — в композере рядом с кнопкой отправки: две позиции
-`в очередь` / `в очередь + в чат`. Новые ключи — парно `en`/`ru`:
+Переключатель — в нижней строке композера под стрелкой отправки (на месте
+бывшего `?`), dim-текст без рамки: две позиции `только очередь` /
+`очередь + чат`; полное пояснение — в `title`. Новые ключи — парно `en`/`ru`:
 `web.input.send_mode`, `web.input.send_mode_strip`, `web.input.send_mode_chat`,
 `web.queue.pending_badge`, `web.queue.pending_position`,
 `web.queue.actions_run_now`, `web.queue.actions_cancel`, `web.queue.actions_edit`.

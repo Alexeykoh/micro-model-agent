@@ -71,7 +71,6 @@ import {
 import { insertIntoDraft, submitPrompt } from "./js/session/composer.js";
 import { openFilePreview } from "./js/file-view.js";
 import { initShortcuts } from "./js/shortcuts.js";
-import { initHintToggle } from "./js/session/hint-toggle.js";
 import { drainQueuedTurn, applyQueueEvent } from "./js/session/queue.js";
 import { initCursor, loaderStateFor, setFaceState } from "./js/loader.js";
 import {
@@ -253,7 +252,7 @@ async function boot(): Promise<void> {
     initComposerFace();
     initSidebar();
     initSidebarDrawer();
-    initShortcuts(); initHintToggle();
+    initShortcuts();
     initSubagentView(); initToolsPanel();
     applySidebarI18n();
     initFiles({ insertPath: (p) => insertIntoDraft("@" + p + " ") });
