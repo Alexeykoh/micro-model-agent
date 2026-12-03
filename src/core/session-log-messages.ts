@@ -59,11 +59,16 @@ export function toolDefsEntry(toolCount: number, toolNames: string[], iteration:
 }
 
 /** `user`: санитизированный текст и ref'ы приложенных картинок. */
-export function userEntry(content: string, imageRefs?: ToolImageRef[]): LogEntry {
+export function userEntry(
+  content: string,
+  imageRefs?: ToolImageRef[],
+  steer?: { steerId: string },
+): LogEntry {
   return {
     type: "user",
     content,
     ...(imageRefs?.length ? { images: imageRefs } : {}),
+    ...(steer ? { steered: true, steerId: steer.steerId } : {}),
   };
 }
 
