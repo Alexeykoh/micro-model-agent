@@ -23,6 +23,12 @@ bun test tests/arch         # один набор
 | --- | --- |
 | Модуль не импортирует ядро напрямую (INV-3/4) | `tests/arch/module-boundaries.test.ts` |
 | Один путь выполнения хода, MoE удалён (INV-22) | `tests/no-moe-surface.test.ts` |
+| Steering: инбокс вне `SlotQueue`, порт в `core/api` (INV-ST1/ST6) | `tests/arch/steer-boundaries.test.ts` |
+| Steering: инъекция только на границах, не в тулах/forced-final (INV-ST2/ST7) | `tests/core/steer.test.ts`, `tests/core/tool-pairing.test.ts`, `tests/arch/steer-boundaries.test.ts` |
+| Steering: логи до инъекции, `role:"user"`, провенанс (INV-ST3) | `tests/core/steer.test.ts`, `tests/arch/session-provenance.test.ts` |
+| Steering: fallback без потери и с сохранением id (INV-ST4/ST5) | `tests/webui-steer.test.ts`, `tests/core/steer.test.ts` |
+| Steering: только HTTP путь включает режим (INV-ST8) | `tests/webui-steer.test.ts` |
+| Steering: пауза + новое сообщение — явное исключение INV-P2 | `tests/core/steer.test.ts`, `tests/core/agent-pause.test.ts` |
 | Один путь финального вердикта, без второго Goal-верификатора (INV-22) | `tests/arch/single-verification-path.test.ts`; карта — `docs/agents/gate-responsibility-map.md` |
 | Enforcement в одной точке (INV-9/10) | `tests/tools/security-decl.test.ts`, `tests/tools/enforcement-*.test.ts` |
 | Каждый fs-write тул с `pathArgs` покрыт снапшотом или явным исключением | `tests/arch/changes-coverage.test.ts` |
