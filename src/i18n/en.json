@@ -163,6 +163,7 @@
   "bash.cwd_flag_hint": "--cwd is not a standard flag. Pass the directory via the bash tool's \"workdir\" parameter instead (e.g. workdir=\"{workdir}\").",
   "bash.posix_workdir_hint": "workdir \"{workdir}\" is a POSIX path, but this shell is Windows cmd.exe. Use a Windows path, or omit workdir to use the workspace root ({baseDir}).",
   "bash.workdir_blocked": "[SECURITY BLOCKED] Working directory is not allowed: {reason}. Use a directory inside {baseDir}.",
+  "bash.workdir_placeholder": "workdir contains an unresolved data-policy placeholder ({label}) — masked values are not real paths. Pass a real path or a workspace-relative path; do not copy placeholders.",
   "bash.shell_unavailable": "The shell is unavailable on this machine — every shell call will fail the same way. Use file tools for file work: read_file, write_file, edit_file, glob, grep, list_dir. If a command is truly needed, ask the user once with the question tool.",
   "bash.alt_operator": "Use write_file(path, content) for redirection, separate calls for operators, and the workdir parameter instead of cd.",
   "bash.alt_chaining": "Split the chain into separate tool calls.",

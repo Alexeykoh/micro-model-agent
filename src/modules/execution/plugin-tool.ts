@@ -15,7 +15,18 @@ import {
   type ExecutionToolContext,
 } from "./plugin-state";
 import { autoMarkDeletedStep, recordPlanMutation, recordTypecheckOutcome } from "./plugin-plan";
+import { bashMutatesFiles } from "./bash-mutation";
 import { hasEmbeddedExitFailure, isBashNonProgress } from "./tool-progress";
+
+/**
+ * Меняет ли вызов файлы на диске — сигнал финального аудита (нужен ли тест-прогон).
+ * `bash` судится по команде: успешный `netstat`/`nvidia-smi` — не мутация
+ * (иначе ops-задача гоняет тесты чужого проекта, ses_mx75dslb).
+ */
+export function toolMutatesFiles(name: string, args?: Record<string, unknown>): boolean {
+  if (name === "bash") return bashMutatesFiles(String(args?.command ?? ""));
+  return FS_MUTATING_TOOLS.has(name);
+}
 
 export function runBeforeTool(deps: ExecutionPluginDeps, call: ToolCall): true | string {
   const warning = deps.checkPlanAlignment(call);
@@ -54,8 +65,11 @@ export function runToolCall(deps: ExecutionPluginDeps, ctx: ExecutionToolContext
 
 export function runAfterTool(deps: ExecutionPluginDeps, ctx: ToolContext & { onMeta?: (text: string) => void }, call: ToolCall, result: ToolResult): void {
   // Файловая мутация хода → финальному аудиту есть что ломать тестами.
-  // bash/browser/mcp считаются консервативно: успех мог писать на диск.
-  if (result.success && FS_MUTATING_TOOLS.has(call.name)) deps.state.mutatedThisTurn = true;
+  // bash судим по команде, а не по успеху: read-only диагностика (netstat,
+  // nvidia-smi, curl) не должна запускать тестовый прогон проекта.
+  if (result.success && toolMutatesFiles(call.name, call.arguments)) {
+    deps.state.mutatedThisTurn = true;
+  }
   // Запоминаем каждый вызов bash (успех или нет): детекция рассуждает,
   // напр., о повторных прогонах с пустым выводом.
   if (call.name === "bash") {

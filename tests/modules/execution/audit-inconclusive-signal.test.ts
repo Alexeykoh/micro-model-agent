@@ -22,6 +22,8 @@ describe("audit test-run inconclusive signal", () => {
   it("turns a runner crash into an inconclusive note, not a silent null", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mma-audit-inconclusive-"));
     roots.push(dir);
+    // Манифест делает каталог проектом (иначе resolveTestProject → null).
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ scripts: { test: "bun test" } }));
     mkdirSync(join(dir, "test"), { recursive: true });
     writeFileSync(join(dir, "test", "ok.test.ts"), "// ok\n");
     vi.spyOn(auditRunners, "runTests").mockRejectedValue(new Error("spawn EACCES"));
