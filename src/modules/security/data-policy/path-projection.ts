@@ -21,9 +21,18 @@ export function pathEnd(text: string, pos: number): number {
  * Нормализует разделители и регистр для сравнения, но возвращает forward-slash
  * остаток: его принимают файловые тулы и на POSIX, и на Windows.
  */
+/**
+ * Нормализовать разделители для сравнения: `\` → `/`, повторные `/` → один.
+ * JSON-аргументы тулов приходят с экранированными слэшами (`E:\\LLM`), после
+ * простой замены получалось `E://LLM`, и prefix-сравнение промахивалось.
+ */
+function normalizeSeparators(value: string): string {
+  return value.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
+}
+
 export function relativeToBase(pathText: string, baseDir: string): string | null {
-  const p = pathText.replace(/\\/g, "/");
-  const b = baseDir.replace(/\\/g, "/").replace(/\/+$/, "");
+  const p = normalizeSeparators(pathText);
+  const b = normalizeSeparators(baseDir).replace(/\/+$/, "");
   if (!b) return null;
   const ci = process.platform === "win32";
   const pc = ci ? p.toLowerCase() : p;

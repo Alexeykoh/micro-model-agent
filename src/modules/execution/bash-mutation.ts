@@ -71,6 +71,16 @@ const READ_ONLY_VERBS = new Set([
   "test",
   "true",
   "sleep",
+  // Ops-диагностика (ses_mx754thj): неизвестный глагол = «мутация» иначе
+  // включал план-нудж и тестовый прогон аудита на read-only проверках.
+  "nvidia-smi",
+  "tasklist",
+  "netstat",
+  "findstr",
+  "ipconfig",
+  "systeminfo",
+  "sc",
+  "wmic",
 ]);
 
 /**
