@@ -70,6 +70,10 @@ export function onText(chunk: string, sid?: string): void {
   if (!feed) return;
   clearEmpty(feed);
   const st = streamStateFor(feed);
+  // Whitespace-only chunk (providers stream a bare newline before the next tool
+  // call): starting a Markdown block here would call `flushRun` and split one
+  // run into two step summaries around an invisible `.md` row.
+  if (st.curText == null && !chunk.trim()) return;
   if (st.curThink) {
     finishThink(feed);
   }

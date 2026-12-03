@@ -40,6 +40,11 @@ function isActivity(node: HTMLElement): boolean {
   return node.matches(ACTIVITY) && !node.dataset.toolCallId;
 }
 
+/** An empty Markdown row is invisible: it must not split the step run. */
+function isBlankText(node: Element): boolean {
+  return node.matches(".md") && !(node.textContent || "").trim();
+}
+
 /** Neutral notes stay in the detail but are not counted as steps. */
 function kindOf(node: HTMLElement): Kind | null {
   if (node.matches(".errline")) return "failures";
@@ -130,7 +135,7 @@ function groupNode(feed: HTMLElement, node: HTMLElement): void {
           sameRun = true;
           break;
         }
-        if (prev.matches(BOUNDARY)) break;
+        if (prev.matches(BOUNDARY) && !isBlankText(prev)) break;
         prev = prev.previousElementSibling;
       }
       if (!sameRun) g = undefined;
@@ -197,7 +202,7 @@ export function foldHistory(feed: HTMLElement): void {
     if (child.classList.contains("group-sum") || child.classList.contains("group-detail"))
       continue;
     if (isActivity(child)) groupNode(feed, child);
-    else if (child.matches(BOUNDARY)) groups.delete(feed);
+    else if (child.matches(BOUNDARY) && !isBlankText(child)) groups.delete(feed);
   }
 }
 
