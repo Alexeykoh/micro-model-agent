@@ -66,11 +66,16 @@ describe("ui_block final answer", () => {
     expect(feed.querySelector(".ublock")).toBeNull();
 
     turn.onTurnEnd({ sessionId: "A" });
-    const blocks = Array.from(feed.querySelectorAll(".ublock"));
-    expect(blocks.map((b) => b.textContent)).toEqual(["one", "two"]);
     const md = feed.querySelector(".md") as HTMLElement;
-    expect(md.nextElementSibling).toBe(blocks[0]);
-    expect(blocks[1].nextElementSibling?.classList.contains("msg-actions")).toBe(true);
+    const primary = md.nextElementSibling as HTMLElement;
+    expect(primary.classList.contains("ublock")).toBe(true);
+    expect(primary.textContent).toBe("two");
+    const toggle = primary.nextElementSibling as HTMLElement;
+    expect(toggle.classList.contains("ublock-more")).toBe(true);
+    const rest = toggle.nextElementSibling as HTMLElement;
+    expect(rest.classList.contains("ublock-rest")).toBe(true);
+    expect(rest.querySelector(".ublock")?.textContent).toBe("one");
+    expect(rest.nextElementSibling?.classList.contains("msg-actions")).toBe(true);
     // Tool anchor is metadata only: the block is not mounted under the tool row.
     expect(feed.querySelector('[data-ui-anchor="t1"]')).toBeNull();
   });
@@ -118,5 +123,44 @@ describe("ui_block final answer", () => {
       .map((n) => n.textContent);
     expect(rows).toEqual(["final1", "one", "final2", "two"]);
     expect(feed.querySelectorAll(".md.interim")).toHaveLength(0);
+  });
+
+  it("shows only the last block of a turn and keeps the rest behind one toggle", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    stream.onText("Final", "A");
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u1", deferred: true, block: blk("u1", "one") });
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u2", deferred: true, block: blk("u2", "two") });
+    turn.onTurnEnd({ sessionId: "A" });
+
+    const visible = feed.querySelectorAll(".ublock");
+    expect(visible).toHaveLength(2);
+    expect(visible[0].textContent).toBe("two");
+    const toggle = feed.querySelector("button.ublock-more") as HTMLButtonElement;
+    expect(toggle.textContent).toContain("1 block");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const rest = feed.querySelector(".ublock-rest") as HTMLElement;
+    expect(rest.classList.contains("hidden")).toBe(true);
+    expect(rest.querySelector(".ublock")?.textContent).toBe("one");
+  });
+
+  it("reveals and hides the remaining blocks with one toggle", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u1", deferred: true, block: blk("u1", "one") });
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u2", deferred: true, block: blk("u2", "two") });
+    turn.onTurnEnd({ sessionId: "A" });
+
+    const toggle = feed.querySelector("button.ublock-more") as HTMLButtonElement;
+    const rest = feed.querySelector(".ublock-rest") as HTMLElement;
+    toggle.click();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(rest.classList.contains("hidden")).toBe(false);
+    expect(toggle.textContent).toContain("hide");
+
+    toggle.click();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(rest.classList.contains("hidden")).toBe(true);
+    expect(toggle.textContent).toContain("show");
   });
 });
