@@ -265,6 +265,23 @@ describe("match3 modal scaffolding", () => {
   });
 });
 
+describe("match3 registration", () => {
+  it("registers the game through the shared registry", () => {
+    const entries = a.jsModules?.["js/games/index.js"] ?? "";
+    const loop = a.jsModules?.["js/games/match3/index.js"] ?? "";
+    const sound = a.jsModules?.["js/games/match3/sound.js"] ?? "";
+    expect(entries).toContain('from "./match3/index.js"');
+    expect(entries).toContain("openMatch3");
+    expect(entries).toContain('id: "match3"');
+    expect(loop).toContain("export function openMatch3");
+    expect(loop).toContain("playMove(");
+    expect(loop).toContain('e.key === "Escape"');
+    expect(sound).toContain("export function playMatch3Sound");
+    const menu = a.jsModules?.["js/games/menu.js"] ?? "";
+    expect(menu).not.toContain("openMatch3()");
+  });
+});
+
 describe("virtual slot rules", () => {
   it("uses only the agreed MMA-themed symbols", () => {
     const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
