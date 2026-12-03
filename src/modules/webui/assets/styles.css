@@ -4304,20 +4304,21 @@ body.light .act.srun-card[data-variant="soft"] {
 
 /* --- match-3 mini-game ------------------------------------------------- */
 
-.match3-overlay .game-box { width:min(420px,96vw); }
+.match3-overlay .game-box { width:min(460px,96vw); }
 .match3-stage {
-  position:relative; width:100%; aspect-ratio:356/364; overflow:hidden;
-  background:var(--bg); image-rendering:pixelated; touch-action:manipulation;
+  position:relative; width:calc(100% - 28px); aspect-ratio:364/392; overflow:hidden;
+  margin:14px 14px 0; background:var(--bg);
+  image-rendering:pixelated; touch-action:manipulation;
 }
 .match3-canvas { width:100%; height:100%; display:block; image-rendering:pixelated; }
 .match3-canvas:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
 .match3-overlay.spinning .match3-status::after {
   content:""; display:inline-block; width:1ch; animation:slotWait 1s steps(4) infinite;
 }
-.match3-status { min-height:3em; }
+.match3-status { margin:12px 14px 0; min-height:3em; line-height:1.5; }
 .match3-stats {
-  display:flex; gap:8px; padding:6px 0 4px; justify-content:space-between;
-  border-top:1px solid var(--border-2); margin-top:6px;
+  display:flex; gap:12px; padding:12px 0 8px; justify-content:space-between;
+  border-top:1px solid var(--border-2); margin:8px 14px 0;
 }
 .match3-stat { display:flex; flex-direction:column; gap:2px; align-items:center; flex:1; }
 .match3-stat-label {
@@ -4326,9 +4327,9 @@ body.light .act.srun-card[data-variant="soft"] {
 .match3-stat b {
   font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--fg);
 }
-.match3-controls { display:flex; gap:8px; padding-top:8px; }
+.match3-controls { display:flex; gap:12px; padding:0 14px 14px; }
 .match3-restart {
-  flex:1; padding:8px 10px; font:inherit; font-size:12px; color:var(--fg);
+  flex:1; padding:10px 12px; font:inherit; font-size:12px; color:var(--fg);
   background:var(--hover-bg); border:1px solid var(--border-2); border-radius:5px; cursor:pointer;
 }
 .match3-restart:hover { border-color:var(--accent); }

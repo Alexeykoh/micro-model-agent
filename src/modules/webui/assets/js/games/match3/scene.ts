@@ -5,11 +5,12 @@ import type { Palette } from "../flight/world.js";
 import { drawGem } from "./gems.js";
 import { idx, SIZE, type Cell, type Coord } from "./logic/types.js";
 
-export const W = 356;
-export const H = 364;
+export const W = 364;
+export const H = 392;
 const CELL = 44;
-const BOARD_X = 24;
-const BOARD_Y = 24;
+/** 28px on the sides and 36px above/below the 7×7 board — room to breathe. */
+const BOARD_X = 28;
+const BOARD_Y = 36;
 
 export type EffectKind = "swap" | "clear" | "fall" | "win" | "lose";
 export interface Match3Effect {
@@ -145,8 +146,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SceneState): voi
   drawMascotAt(
     ctx,
     p,
-    W - 28,
-    H - 20,
+    W - 30,
+    H - 22,
     state.over ? "over" : "ready",
     0.7,
     true,
