@@ -80,6 +80,25 @@ describe("webui ui_block journal", () => {
     if (block.node.kind === "text") expect(block.node.text.length).toBe(UI_BLOCK_LIMITS.text);
   });
 
+  it("caps cards and keeps icons", () => {
+    const state = host();
+    const bridge = createWebUiBridge(state).bind("weather", "S");
+    const cards = Array.from({ length: 10 }, (_, i) => ({
+      icon: "sun",
+      title: "card " + i,
+      value: "+" + i + "°",
+    }));
+    bridge.emit({ kind: "cards", columns: 9 as 3, cards });
+    const node = [...state.uiBlocks.values()][0].node;
+    expect(node.kind).toBe("cards");
+    if (node.kind === "cards") {
+      expect(node.cards.length).toBe(8);
+      expect(node.columns).toBe(3);
+      expect(node.cards[0].icon).toBe("sun");
+    }
+    expect([...state.uiBlocks.values()][0].truncated).toBe(true);
+  });
+
   it("evicts the oldest block at the per-session cap", () => {
     const state = host();
     const bridge = createWebUiBridge(state).bind("weather", "S");

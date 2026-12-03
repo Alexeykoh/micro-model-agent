@@ -24,7 +24,20 @@ export type UiNode =
   | { kind: "table"; columns: string[]; rows: string[][] }
   | { kind: "callout"; tone: "info" | "warn" | "error"; title?: string; text: string }
   | { kind: "progress"; value: number; max?: number; label?: string }
+  | { kind: "cards"; columns?: 2 | 3 | 4; cards: UiCard[] }
   | { kind: "actions"; actions: UiAction[] };
+
+/**
+ * Карточка-метрика для сетки `cards` (погода, статусы, счётчики). Иконка —
+ * имя из закрытого набора веба; неизвестное имя просто не рисуется.
+ */
+export interface UiCard {
+  icon?: string;
+  title: string;
+  value?: string;
+  detail?: string;
+  tone?: "info" | "warn" | "error";
+}
 
 /** Куда крепится блок: лента или карточка тула (по `toolCallId`). */
 export type UiAnchor = "feed" | { tool: string };

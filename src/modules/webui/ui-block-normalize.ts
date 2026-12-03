@@ -1,7 +1,7 @@
 // Нормализация плагинного UI-блока на сервере: закрытый набор узлов,
 // санитайзинг текста и жёсткие лимиты до записи в журнал и SSE-broadcast.
 // Клиент — вторая линия защиты, но источником правды остаётся сервер.
-import type { UiAction, UiNode } from "../types";
+import type { UiAction, UiCard, UiNode } from "../types";
 import { redactContextSecrets } from "../../core/api";
 import { stripAnsi } from "../../ui/line-math";
 
@@ -16,6 +16,7 @@ export const UI_BLOCK_LIMITS = {
   actions: 5,
   kvRows: 100,
   listItems: 100,
+  cardItems: 8,
 } as const;
 
 interface Ctx {
@@ -136,6 +137,34 @@ function normalizeValueNode(raw: unknown, ctx: Ctx, depth: number): UiNode | nul
       const label = text(r.label, ctx).trim();
       return { kind: "progress", value, max, ...(label ? { label } : {}) };
     }
+    case "cards": {
+      if (!Array.isArray(r.cards)) return null;
+      const cards: UiCard[] = [];
+      for (const item of r.cards) {
+        if (cards.length >= UI_BLOCK_LIMITS.cardItems) {
+          ctx.truncated = true;
+          break;
+        }
+        if (!item || typeof item !== "object") continue;
+        const rr = item as Record<string, unknown>;
+        const title = text(rr.title, ctx).trim();
+        if (!title) continue;
+        const icon = text(rr.icon, ctx).trim().slice(0, 32);
+        const value = text(rr.value, ctx).trim();
+        const detail = text(rr.detail, ctx).trim();
+        const tone = rr.tone === "warn" || rr.tone === "error" ? rr.tone : undefined;
+        cards.push({
+          title,
+          ...(icon ? { icon } : {}),
+          ...(value ? { value } : {}),
+          ...(detail ? { detail } : {}),
+          ...(tone ? { tone } : {}),
+        });
+      }
+      const n = int(r.columns, 3);
+      const columns = n === 2 || n === 4 ? n : 3;
+      return { kind: "cards", columns, cards };
+    }
     case "actions":
       return { kind: "actions", actions: normalizeActions(r.actions, ctx) };
     default:
@@ -167,6 +196,9 @@ function fitBytes(node: UiNode, ctx: Ctx): UiNode {
         break;
       case "table":
         for (const row of n.rows) parts.push(row.join(" · "));
+        break;
+      case "cards":
+        for (const card of n.cards) parts.push([card.title, card.value, card.detail].filter(Boolean).join(" · "));
         break;
       default:
         break;
