@@ -57,16 +57,6 @@ export function notifySettings(configDir?: string): NotifySettings {
   };
 }
 
-/** Настройки `angular11`: проверки воркспейса после записи. */
-export const ANGULAR11_SCHEMA: PluginSettingDef[] = [
-  { key: "writeCheck", type: "boolean", title: "Write check", default: true },
-];
-
-export function angular11Settings(configDir?: string): { writeCheck: boolean } {
-  const s = readBuiltinSettings("angular11", ANGULAR11_SCHEMA, configDir);
-  return { writeCheck: flag(s.writeCheck, true) };
-}
-
 /** Настройки `telegram-notify`: токен, чат и фильтры уведомлений. */
 export const TELEGRAM_NOTIFY_SCHEMA: PluginSettingDef[] = [
   { key: "botToken", type: "string", title: "Bot token", secret: true },

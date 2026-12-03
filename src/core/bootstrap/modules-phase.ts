@@ -11,7 +11,6 @@
 import { join } from "path";
 import { ModuleRegistry } from "../../modules/registry";
 import { PluginLoader } from "../../modules/plugins/loader";
-import { plugin as angular11Plugin } from "../../modules/plugins/builtin/angular11";
 import { plugin as lintOnWritePlugin } from "../../modules/plugins/builtin/lint-on-write";
 import { plugin as notifyPlugin } from "../../modules/plugins/builtin/notify";
 import { plugin as telegramNotifyPlugin } from "../../modules/plugins/builtin/telegram-notify";
@@ -266,7 +265,7 @@ function registerModuleToolsAndPlugins(input: ModulesPhaseInput, moduleHost: Mod
   // Набор builtin-плагинов тоже приходит из edition (W-BC2); без манифеста —
   // все. Внешние плагины грузятся из каталогов и edition-allowlist пока не
   // ограничиваются (граница BC4).
-  const builtinPlugins = [angular11Plugin, lintOnWritePlugin, notifyPlugin, telegramNotifyPlugin];
+  const builtinPlugins = [lintOnWritePlugin, notifyPlugin, telegramNotifyPlugin];
   for (const builtin of selectByName(builtinPlugins, input.editionSets?.plugins)) {
     pluginManager.register(builtin);
   }
