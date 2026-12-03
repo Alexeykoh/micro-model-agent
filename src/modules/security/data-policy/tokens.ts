@@ -63,14 +63,36 @@ export class TokenMap {
 
 /**
  * Ре-гидратировать токены в тексте (аргументы тула, INV-D5). Неизвестный токен
- * остаётся как есть. `map === undefined` → текст без изменений.
+ * остаётся как есть, но сообщается через `onUnknown` (INV-15: fail-open не
+ * молчит — модель могла исказить hex, и это должно быть видно в логе).
+ * `map === undefined` → текст без изменений.
  */
-export function rehydrate(text: string, map: TokenMap | undefined): string {
+export interface RehydrateOptions {
+  /** Токен не найден в карте (чужой/искажённый) — вызвать один раз на токен. */
+  onUnknown?: (token: string) => void;
+}
+
+export function rehydrate(
+  text: string,
+  map: TokenMap | undefined,
+  opts?: RehydrateOptions,
+): string {
   if (!map || text.indexOf("<") === -1) return text;
-  return text.replace(TOKEN_RE, (whole) => map.valueFor(whole) ?? whole);
+  return text.replace(TOKEN_RE, (whole) => {
+    const value = map.valueFor(whole);
+    if (value === undefined) {
+      opts?.onUnknown?.(whole);
+      return whole;
+    }
+    return value;
+  });
 }
 
 /** Заменить в тексте все токены на их значения (алиас `rehydrate`). */
-export function rehydrateArgs(text: string, map: TokenMap | undefined): string {
-  return rehydrate(text, map);
+export function rehydrateArgs(
+  text: string,
+  map: TokenMap | undefined,
+  opts?: RehydrateOptions,
+): string {
+  return rehydrate(text, map, opts);
 }
