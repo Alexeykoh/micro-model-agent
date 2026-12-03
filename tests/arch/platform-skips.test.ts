@@ -202,6 +202,11 @@ export const SKIP_MANIFEST: Array<{ file: string; key: string; reason: string }>
     key: "journals a symlink move with a skipped reason but not an escaping destination",
     reason: "симлинки файлов требуют прав ОС (на Windows без developer mode недоступны)",
   },
+  {
+    file: "tests/security/path-projection.test.ts",
+    key: "регистр буквы диска не мешает prefix-режиму",
+    reason: "регистронезависимость буквы диска — семантика win32; на POSIX это разные пути",
+  },
 ];
 
 describe("gate: platform-conditional skips are declared with a reason (W6)", () => {
