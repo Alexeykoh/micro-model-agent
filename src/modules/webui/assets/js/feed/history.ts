@@ -22,7 +22,7 @@ import {
 import { buildRetractBlock } from "./retract-block.js";
 import { foldHistory } from "./activity-group.js";
 import { applyCardMeta, buildSubagentCard } from "./subagent-card.js";
-import { mountUiBlock } from "./ui-block.js";
+import { mountUiBlock, mountUiBlocks, type UiBlock } from "./ui-block.js";
 
 function renderAssistantText(
   feed: HTMLElement,
@@ -36,10 +36,8 @@ function renderAssistantText(
   // Как и в живой ленте: только последний ответ хода получает рейку/фон.
   if (root && interim) root.classList.add("interim");
   // Plugin blocks continue the final text (not a separate step row).
-  let after: HTMLElement | null = root;
-  for (const entry of blocks) {
-    if (entry.block) after = mountUiBlock(feed, entry.block, after);
-  }
+  const visible = blocks.map((entry) => entry.block).filter(Boolean) as UiBlock[];
+  if (visible.length) mountUiBlocks(feed, visible, root);
   if (root) appendActionsRow(feed, root.innerText || root.textContent || "", raw);
 }
 
