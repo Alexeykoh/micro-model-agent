@@ -41,8 +41,13 @@ export function sessionStartAlreadyLogged(session: SessionManager | undefined): 
 }
 
 /** Сообщение истории для пользователя (текст уже санитизирован). */
-export function userMessage(content: string): SessionMessage {
-  return { role: "user", content, timestamp: new Date().toISOString() };
+export function userMessage(content: string, steer?: { steerId: string }): SessionMessage {
+  return {
+    role: "user",
+    content,
+    timestamp: new Date().toISOString(),
+    ...(steer ? { steered: true, steerId: steer.steerId } : {}),
+  };
 }
 
 /** Сообщение истории для ответа ассистента (+provenance провайдера/модели). */
