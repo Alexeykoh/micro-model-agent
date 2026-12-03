@@ -242,10 +242,9 @@ export const DEFAULTS: AppConfig = {
     budget: 0.15,
   },
   plugins: {
-    // `angular11`, `telegram-notify` — встроенные плагины, выключены по
-    // умолчанию: включаются штатным контуром (`mma plugins enable`,
-    // `/plugins`, тумблер в вебе).
-    disabled: ["angular11", "telegram-notify"],
+    // `telegram-notify` — встроенный плагин, выключен по умолчанию:
+    // включается штатным контуром (`mma plugins enable`, `/plugins`, тумблер в вебе).
+    disabled: ["telegram-notify"],
     maxDrafts: 10,
   },
   hallucination: {
