@@ -229,6 +229,10 @@ describe("match3 presentation scaffolding", () => {
     expect(scene).toContain("state.mascot.mood");
     expect(scene).toContain("state.mascot.hop");
     expect(scene).toContain("fx.swap");
+    expect(gems).toContain("export function drawGem(ctx, x, y, tile, p, time = 0)");
+    expect(gems).toContain("specialColor(");
+    expect(gems).toContain("ctx.globalAlpha");
+    expect(scene).toContain("tile.special !== \"none\"");
   });
 });
 
