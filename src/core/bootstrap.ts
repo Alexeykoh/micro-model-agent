@@ -170,9 +170,9 @@ export async function bootstrap(
     hallucinationDetector: session.hallucinationDetector,
     systemInfoPrompt: workspace.systemInfoPrompt,
     deferredBoot,
+    contextProbePromise: provider.contextProbePromise,
     editionSets,
   });
-
   // Черновики capabilities: грузим только одобренные проектом. Именно здесь,
   // а не в фазе workspace, — менеджер уже знает про плагины, а `toolRegistry`
   // уже подписан на вклад тулов, так что capability сразу попадёт в набор.
