@@ -457,7 +457,7 @@ interface WebUiBridge {
 ```
 
 - Без моста (`REPL`, `mma serve`, one-shot) `available()` — `false`, `emit` возвращает `null`, ошибок нет.
-- `anchor: { tool }` — поле сохраняется для совместимости, но позицию больше не задаёт: блоки, эмитированные во время хода, вставляются после его финального текста (подробности — [спека](./specs/2026-12-03-webui-plugin-ui-final-answer-design.md)); блоки вне хода (`onSessionStart`, `onWebAction`) показываются сразу.
+- `anchor: { tool }` — поле сохраняется для совместимости, но позицию не задаёт: блоки хода идут после финального текста. Виден последний по emit блок, остальные открываются одной строкой «ещё N блоков · показать/скрыть» ([спека](./specs/2026-12-03-webui-plugin-ui-compact-design.md)); блоки вне хода (`onSessionStart`, `onWebAction`) показываются сразу.
 - Узлы: `text`, `markdown`, `code`, `kv`, `list`, `table`, `callout`, `progress`, `cards`, `actions`.
 - `cards` — сетка метрик с иконками из закрытого набора веба и стаггер-анимацией (уважает `prefers-reduced-motion`).
 - Блоки переживают reload: сервер пишет их в `session.jsonl` (`kind: "ui_block"`), `update` перекрывает версию, `remove` оставляет tombstone.
