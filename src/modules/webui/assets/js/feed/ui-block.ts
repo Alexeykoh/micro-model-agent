@@ -7,7 +7,7 @@ import { renderMarkdown } from "../../md.js";
 import { api } from "../api.js";
 import { openConfirm, setIndicator } from "../dialog.js";
 import { appendTo, feedForEvent, insertAfter, mdOpts } from "./core.js";
-import { createUiBlockToggle } from "./ui-block-more.js";
+import { createUiBlockToggle, setUiBlockToggleCount } from "./ui-block-more.js";
 import type { Dict } from "../core/store/types.js";
 
 export interface UiBlock {
@@ -237,7 +237,26 @@ export function onUiBlock(data: Dict): void {
   const existing = feed.querySelector('[data-block-id="' + String(id).replace(/["\\]/g, "") + '"]');
   if (data.op === "remove") {
     pendingFor(feed).delete(id);
-    if (existing) existing.remove();
+    if (!existing) return;
+    const sibling = existing.nextElementSibling;
+    const toggle = sibling?.classList.contains("ublock-more") ? (sibling as HTMLElement) : null;
+    const rest = toggle?.nextElementSibling?.classList.contains("ublock-rest")
+      ? (toggle.nextElementSibling as HTMLElement)
+      : null;
+    if (!toggle || !rest) {
+      existing.remove();
+      return;
+    }
+    const next = rest.querySelector(".ublock") as HTMLElement | null;
+    if (next) existing.replaceWith(next);
+    else existing.remove();
+    const left = rest.querySelectorAll(".ublock").length;
+    if (toggle.isConnected && left === 0) {
+      toggle.remove();
+      rest.remove();
+    } else if (toggle.isConnected) {
+      setUiBlockToggleCount(toggle, rest, left);
+    }
     return;
   }
   if (!block) return;
