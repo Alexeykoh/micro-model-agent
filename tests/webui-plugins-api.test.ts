@@ -8,7 +8,7 @@ import { stubPlugins } from "./helpers/webui-plugins";
 function makeState(overrides?: Partial<ReturnType<typeof stubPlugins>>): WebUiState {
   const s = createWebUiState();
   s.config = structuredClone(DEFAULTS);
-  // Фикстура изолирована от засева `DEFAULTS.plugins.disabled` (там `angular11`).
+  // Фикстура изолирована от засева `DEFAULTS.plugins.disabled` (там `telegram-notify`).
   s.config.plugins = { ...s.config.plugins, disabled: [] };
   s.plugins = { ...stubPlugins([]), ...overrides };
   let saved = 0;

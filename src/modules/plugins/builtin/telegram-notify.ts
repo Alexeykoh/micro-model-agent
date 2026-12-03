@@ -1,7 +1,7 @@
 // Встроенный `telegram-notify`: уведомление в Telegram о завершении хода.
 // Порт пользовательского `~/.mma/plugins/telegram-notify.js` (v1.3.0):
 // без захардкоженного токена — только свой файл настроек и env-оверрайд.
-// Выключен по умолчанию (`DEFAULTS.plugins.disabled`), как `angular11`.
+// Выключен по умолчанию (`DEFAULTS.plugins.disabled`).
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { globalMmaDir, globalPluginsDir } from "../../../config/paths";
