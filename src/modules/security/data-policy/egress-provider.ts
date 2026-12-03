@@ -4,8 +4,9 @@
  * Доверие определяется по **распарсенному** хосту `baseUrl` (loopback или
  * allowlist `security.dataPolicy.trustedHosts`), не по строке целиком (§6.2).
  * Фабрика читает живой конфиг на каждый билд, чтобы `setConfigValue` +
- * `provider.rebuild` подхватывали смену политики. Карта токенов общая для всех
- * записей процесса (INV-D11) — ре-гидратация работает и после failover.
+ * `provider.rebuild` подхватывали смену политики. Карта токенов — на сессию
+ * (INV-D11): внутри одной сессии она общая для всех записей и форков, между
+ * сессиями изолирована. Failover внутри сессии ре-гидратируется нормально.
  */
 import type { AppConfig } from "../../../config/types";
 import { isIpPrivate } from "../ip-guard";
@@ -22,6 +23,12 @@ export interface ProviderEntryRef {
   baseUrl: string;
   /** Сессия, для которой собирается провайдер (маршрутизация журнала DLP). */
   sessionId?: string;
+  /**
+   * Живой id сессии: `ProviderManager` кеширует провайдера по name|model, поэтому
+   * карта не должна привязываться к id на момент сборки. Для форков геттер
+   * возвращает id родителя — они делят карту (INV-D11).
+   */
+  getSessionId?: () => string | undefined;
 }
 
 /** Хост `baseUrl`: пробуем как есть, затем с `http://` (URL без схемы). */
@@ -138,7 +145,28 @@ export function setEgressDiagnosticSink(sink: ((d: GuardDiagnostic) => void) | n
 export function createProviderEgressFactory(
   deps: ProviderEgressDeps,
 ): (entry: ProviderEntryRef) => EgressGuard<unknown, unknown> | undefined {
-  const map = new TokenMap();
+  /**
+   * Карты по сессиям (INV-D11). Один writer — JS-поток; границ нет, форки
+   * получают id родителя и попадают в ту же ячейку. `""` — sessionless-фолбэк
+   * (пробы/контекст-лог без активной сессии). Кэш ограничен, иначе
+   * долгоживущий web-процесс копил бы карты бесконечно.
+   */
+  const maps = new Map<string, TokenMap>();
+  const MAX_SESSION_MAPS = 64;
+  const mapFor = (sessionId: string | undefined): TokenMap => {
+    const key = sessionId ?? "";
+    const existing = maps.get(key);
+    if (existing) {
+      // LRU-штрих: обновляем позицию, чтобы вытеснять действительно старых.
+      maps.delete(key);
+      maps.set(key, existing);
+      return existing;
+    }
+    const created = new TokenMap();
+    maps.set(key, created);
+    if (maps.size > MAX_SESSION_MAPS) maps.delete(maps.keys().next().value as string);
+    return created;
+  };
   return (entry) => {
     const config = deps.getConfig().security?.dataPolicy ?? DEFAULT_DATA_POLICY;
     if (!config.enabled) return undefined;
@@ -146,15 +174,18 @@ export function createProviderEgressFactory(
     // Не смогли распарсить хост — считаем внешним (fail-closed), а не доверенным.
     const trusted = host !== undefined && isTrustedHost(host, config.trustedHosts);
     const target: EgressTarget = { kind: "provider", trusted, host };
+    const sessionId = (): string | undefined => entry.getSessionId?.() ?? entry.sessionId;
     // Назначение нужно и чистому ходу (0 редакций) — запоминаем при сборке.
     noteEgressTarget(entry.sessionId, target);
     return createGuard({
       config,
       target,
       ctx: deps.ctx,
-      map,
-      onDiagnostic: (d) =>
-        diagnosticSink?.(entry.sessionId ? { ...d, sessionId: entry.sessionId } : d),
+      getMap: () => mapFor(sessionId()),
+      onDiagnostic: (d) => {
+        const id = sessionId();
+        diagnosticSink?.(id ? { ...d, sessionId: id } : d);
+      },
     });
   };
 }

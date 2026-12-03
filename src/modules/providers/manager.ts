@@ -225,6 +225,7 @@ export class ProviderManager {
       type: entry.type,
       baseUrl: entry.baseUrl ?? "",
       sessionId: this.opts.getSessionId?.(),
+      getSessionId: this.opts.getSessionId,
     });
     if (egress) provider = new SanitizingProvider(provider, egress);
     this.cache.set(key, provider);
