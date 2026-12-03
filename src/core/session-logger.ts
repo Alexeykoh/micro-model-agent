@@ -29,6 +29,7 @@ import {
   instructionsEntry,
   onboardingEntry,
   reasoningControlEntry,
+  sanitizeSessionLogContent,
   sanitizeToolArgs,
   systemEntry,
   toolCallEntry,
@@ -147,7 +148,7 @@ export class SessionLogger {
   ): void {
     const caller = this.getCaller?.();
     this.session?.appendMessage(
-      toolMessage(call.name, sanitizeLogMessageTargeted(result.output), caller),
+      toolMessage(call.name, sanitizeSessionLogContent(result.output), caller),
     );
     this.log(toolResultEntry(call, result, duration, iteration, imageRefs, caller));
   }
@@ -239,7 +240,7 @@ export class SessionLogger {
 
   /** Инъекция харнесса в контекст модели (не жизненный цикл плана). */
   logDirective(event: string, detail: string, iteration?: number): void {
-    this.log(toolChannelEvent("directive", event, detail, iteration));
+    this.log(toolChannelEvent("directive", event, sanitizeSessionLogContent(detail), iteration));
   }
 
   /** LSP-событие жизненного цикла: фаза в `op`, длительность в `duration`. */

@@ -53,7 +53,7 @@
 | Поверхность | Наружу? | Политика |
 |---|---|---|
 | Терминал / REPL / локальный TUI | Нет (та же машина) | реальные пути **показываем** |
-| `session.jsonl`, context-log | Нет | текущая политика (узкие секреты); пути/PII не редактируем в хранилище |
+| `session.jsonl`, context-log | Нет | узкие секреты маскируются **при записи** (tool_result: content/diff/history); пути/PII в хранилище не редактируем |
 | LLM-провайдер (external) | **Да** | E1 — жёсткая санитизация |
 | LLM-провайдер (доверенный, loopback/allowlist) | Нет | E1 не применяется (кроме `secret`) |
 | `mma web` (localhost-сеть) | **Да** | E2 — фильтр сериализации клиенту |
@@ -61,7 +61,15 @@
 | Framework webhook (audit/callback, V7) | **Да** | DLP-фильтр payload'а |
 
 «Оба режима одинаково» (решение пользователя) означает: `mma web` и `mma serve` скрывают
-пути/PII **несмотря на локальность** web. REPL/хранилище — не редактируем.
+пути/PII **несмотря на локальность** web. REPL/хранилище — не редактируем пути/PII; но секреты в tool_result маскируются на диске.
+
+**Harness change (at-rest, 2026-12-03).** `tool_result.content`/`diff` и history-копия
+проходят через узкую редакцию (`redactContextSecrets` → targeted → `maskTokenIds`)
+до записи в `session.jsonl`/`session.log.tail`/`history.jsonl`; то же через
+`logDirective` применяется к `<system-summary>`-дайджестам тулов. Сценарий: `findstr api_key`
+по конфигу в сессии ses_mx75dslb оставлял ключ открытым текстом при дефолтном
+`sessionEncryption.enabled=false`. Откат: вернуть `sanitizeLogMessageTargeted` в
+`toolResultEntry`/`SessionLogger.logToolResult` (тогда секрет снова пишется на диск).
 
 ### 1.5 Почему нельзя «дописать проверку»
 
@@ -558,8 +566,9 @@ localhost→external — тоже; (c) `/api/state` и SSE без abs-путей
 - `redactContextSecrets` остаётся **узким** (безошибочные секреты); **не расширяем его
   путями** — иначе ломается context-log и `session.jsonl` (комментарий в
   `context-log.ts:19-25`) (Q17).
-- `session.jsonl` (локальный) сохраняет текущую политику (секреты); пути/PII не
-  редактируются в хранилище, а фильтруются на клиентской границе.
+- `session.jsonl` (локальный): пути/PII не редактируются в хранилище, а фильтруются на
+  клиентской границе; **узкие секреты из tool_result маскируются при записи** (YK84YT) —
+  иных изменений формата нет (`type`/`tool`/`success`/маркеры `[SECURITY BLOCKED]` целы).
 - Существующие `scrubToolArgs`/`clipToolOutput`/`redactConfigSecrets` (web/service) →
   тонкие обёртки над новым движком, **второго пути редакции нет** (Q19).
 - **Порядок и context-log (R10):** E1-санитизация выполняется **до** снятия snapshot'а
