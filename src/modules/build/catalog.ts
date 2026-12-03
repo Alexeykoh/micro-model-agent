@@ -9,7 +9,6 @@
  */
 import { registerAllTools, ToolRegistry } from "../../tools";
 import { readMmaVersion } from "../../core/version";
-import { plugin as angular11Plugin } from "../plugins/builtin/angular11";
 import { plugin as lintOnWritePlugin } from "../plugins/builtin/lint-on-write";
 import { plugin as notifyPlugin } from "../plugins/builtin/notify";
 import { plugin as telegramNotifyPlugin } from "../plugins/builtin/telegram-notify";
@@ -69,7 +68,7 @@ export function buildToolCatalog(): BuildToolEntry[] {
 
 /** Имена builtin-плагинов из их инстансов. */
 export function buildPluginCatalog(): string[] {
-  return [angular11Plugin, lintOnWritePlugin, notifyPlugin, telegramNotifyPlugin]
+  return [lintOnWritePlugin, notifyPlugin, telegramNotifyPlugin]
     .map((plugin) => plugin.name)
     .sort();
 }
