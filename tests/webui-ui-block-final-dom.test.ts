@@ -189,4 +189,27 @@ describe("ui_block final answer", () => {
     expect(feed.querySelector(".ublock-rest")).toBeNull();
     expect((feed.querySelector(".ublock") as HTMLElement).textContent).toBe("one");
   });
+
+  it("replays one visible block with the same toggle after reload", async () => {
+    const feed = mountTab("H2");
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "q" },
+        { ts: "t2", kind: "tool_call", name: "pft", args: {}, toolCallId: "c1" },
+        { ts: "t3", kind: "ui_block", block: blk("h1", "one") },
+        { ts: "t4", kind: "ui_block", block: blk("h2", "two") },
+        { ts: "t5", kind: "assistant", text: "final" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
+    await history.loadHistory({ id: "H2", feed } as never);
+
+    const toggle = feed.querySelector("button.ublock-more") as HTMLButtonElement;
+    expect(toggle).not.toBeNull();
+    expect(toggle.textContent).toContain("1 block");
+    expect((feed.querySelector(".ublock-rest .ublock") as HTMLElement).textContent).toBe("one");
+    toggle.click();
+    expect((feed.querySelector(".ublock-rest") as HTMLElement).classList.contains("hidden")).toBe(false);
+  });
 });
