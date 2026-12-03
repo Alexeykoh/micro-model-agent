@@ -245,6 +245,7 @@ describe("match3 modal scaffolding", () => {
       "web.match3.ready",
       "web.match3.swap",
       "web.match3.combo",
+      "web.match3.combo_shout",
       "web.match3.shuffle",
       "web.match3.over",
       "web.match3.invalid",
@@ -257,6 +258,8 @@ describe("match3 modal scaffolding", () => {
     }
     expect(dicts.en["web.match3.combo"]).toContain("{chain}");
     expect(dicts.ru["web.match3.combo"]).toContain("{chain}");
+    expect(dicts.en["web.match3.combo_shout"]).toContain("{chain}");
+    expect(dicts.ru["web.match3.combo_shout"]).toContain("{chain}");
   });
 
   it("has a themed modal shell and an icon", () => {
@@ -290,6 +293,24 @@ describe("match3 registration", () => {
     expect(sound).toContain("export function playMatch3Sound");
     const menu = a.jsModules?.["js/games/menu.js"] ?? "";
     expect(menu).not.toContain("openMatch3()");
+  });
+});
+
+describe("match3 combo feedback", () => {
+  it("shows a COMBO banner, hops the mascot and scales the sound with the chain", () => {
+    const banner = a.jsModules?.["js/games/match3/banner.js"] ?? "";
+    const scene = a.jsModules?.["js/games/match3/scene.js"] ?? "";
+    const sound = a.jsModules?.["js/games/match3/sound.js"] ?? "";
+    const loop = a.jsModules?.["js/games/match3/index.js"] ?? "";
+    expect(banner).toContain("export function drawCombo");
+    expect(banner).toContain("COMBO");
+    expect(scene).toContain("drawCombo(");
+    expect(scene).toContain("effect.chain > 1");
+    expect(sound).toContain("level = 1");
+    expect(sound).toContain("1 + (level - 1) * 0.08");
+    expect(loop).toContain('playMatch3Sound("combo", wave.chain)');
+    expect(loop).toContain("web.match3.combo_shout");
+    expect(loop).toContain("5 + wave.chain * 2");
   });
 });
 
