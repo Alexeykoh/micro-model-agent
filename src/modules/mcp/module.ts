@@ -4,6 +4,7 @@ import type { AgentModule, AgentPlugin } from "../types";
 import type { ToolDefinition } from "../../tools/types";
 import type { AppConfig } from "../../config/types";
 import { MCPClient } from "./client";
+import { discoverAllTools, dropClient } from "./discovery";
 import { MCPRegistry, type MCPServerConfig } from "./registry";
 import type { Logger } from "../../logger/app-logger";
 import { MCP_DISCOVERY_TIMEOUT_MS as DISCOVERY_TIMEOUT_MS } from "../../config/timeouts";
@@ -28,11 +29,16 @@ export class MCPModule implements AgentModule {
   private initialized = false;
   private disposed = false;
   private discoveryPromise: Promise<void> | undefined;
+  /** Жёсткие отказы (спавн/exit/ошибка протокола): сервер больше не пробуем. */
   private failedServers: Set<string> = new Set();
+  /** Discovery не успела в таймаут: сервер остаётся доступен для lazy connect. */
+  private timedOutServers: Set<string> = new Set();
 
   constructor(
     private config: AppConfig,
     private logger?: Logger,
+    /** Тест-хук/переопределение бюджета discovery (по умолчанию из реестра). */
+    private discoveryTimeoutMs: number = DISCOVERY_TIMEOUT_MS,
   ) {}
 
   getFailedServers(): string[] {
@@ -42,19 +48,21 @@ export class MCPModule implements AgentModule {
   getDiscoveryPromise(): Promise<void> | undefined {
     return this.discoveryPromise;
   }
-  private async dropClient(serverName: string, client: MCPClient): Promise<void> {
-    try { await client.disconnect(); }
-    catch (e: unknown) { this.logger?.warn(`disconnect "${serverName}" failed`, { error: String(e) }); }
-  }
   /** Teardown хоста: отменяет опоздавшую discovery и закрывает клиенты. */
   dispose(): void {
     this.disposed = true;
-    for (const [name, client] of this.connections) void this.dropClient(name, client);
+    for (const [name, client] of this.connections) void dropClient(name, client, this.logger);
     this.connections.clear();
   }
   health(): { status: "ok" | "degraded" | "failed"; reason?: string } {
     if (this.failedServers.size > 0) {
       return { status: "degraded", reason: `mcp servers failed: ${[...this.failedServers].join(", ")}` };
+    }
+    if (this.timedOutServers.size > 0) {
+      return {
+        status: "degraded",
+        reason: `mcp servers timed out; connect on demand: ${[...this.timedOutServers].join(", ")}`,
+      };
     }
     return { status: "ok" };
   }
@@ -86,62 +94,22 @@ export class MCPModule implements AgentModule {
     }
     // Discovery в фон (GC9TGK): setImmediate убирает даже спавн; bootstrap обновит тулы.
     this.discoveryPromise = new Promise<void>((resolve) => {
-      setImmediate(() => resolve(this.discoverAllTools()));
+      setImmediate(() =>
+        resolve(
+          discoverAllTools(this.serverConfigs, {
+            discovered: this.discovered,
+            connections: this.connections,
+            failedServers: this.failedServers,
+            timedOutServers: this.timedOutServers,
+            timeoutMs: this.discoveryTimeoutMs,
+            logger: this.logger,
+            isDisposed: () => this.disposed,
+          }),
+        ),
+      );
     });
   }
 
-  /** Параллельный discovery каждого сервера (таймаут DISCOVERY_TIMEOUT_MS). */
-  private async discoverAllTools(): Promise<void> {
-    await Promise.all(
-      [...this.serverConfigs].map(async ([serverName, serverConfig]) => {
-        if (this.disposed || this.failedServers.has(serverName)) return;
-        const client = new MCPClient(serverConfig);
-        let timedOut = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-          await Promise.race([
-            (async () => {
-              await client.connect();
-              // Опоздавшее подключение после teardown закрываем.
-              if (this.disposed) {
-                await this.dropClient(serverName, client);
-                return;
-              }
-              const tools = await client.listTools();
-              if (timedOut || this.disposed) {
-                await this.dropClient(serverName, client);
-                return;
-              }
-              this.connections.set(serverName, client);
-              for (const tool of tools) {
-                this.discovered.push({
-                  serverName,
-                  toolName: tool.name,
-                  description: tool.description || `Tool on MCP server "${serverName}"`,
-                  inputSchema: (tool.inputSchema as Record<string, unknown>) || {},
-                });
-              }
-            })(),
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => reject(new Error("discovery timeout")),
-                DISCOVERY_TIMEOUT_MS,
-              );
-            }),
-          ]);
-        } catch (e: unknown) {
-          timedOut = true;
-          this.failedServers.add(serverName);
-          this.logger?.warn(`MCP server "${serverName}" init failed: ${e instanceof Error ? e.message : String(e)}`);
-          await client.disconnect().catch((err: unknown) => {
-            this.logger?.warn(`cleanup disconnect for "${serverName}" failed`, { error: String(err) });
-          });
-        } finally {
-          if (timer) clearTimeout(timer);
-        }
-      }),
-    );
-  }
   private async ensureConnected(serverName: string): Promise<MCPClient | null> {
     const existing = this.connections.get(serverName);
     if (existing?.isConnected()) return existing;
@@ -152,16 +120,17 @@ export class MCPModule implements AgentModule {
     try {
       await client.connect();
       if (this.disposed) {
-        await this.dropClient(serverName, client);
+        await dropClient(serverName, client, this.logger);
         return null;
       }
       const tools = await client.listTools();
       // Teardown во время listTools — не пускаем клиента после dispose.
       if (this.disposed) {
-        await this.dropClient(serverName, client);
+        await dropClient(serverName, client, this.logger);
         return null;
       }
       this.connections.set(serverName, client);
+      this.timedOutServers.delete(serverName);
       for (const tool of tools) {
         const alreadyDiscovered = this.discovered.some(
           (d) => d.serverName === serverName && d.toolName === tool.name,
@@ -177,9 +146,10 @@ export class MCPModule implements AgentModule {
       }
       return client;
     } catch (e: unknown) {
+      this.timedOutServers.delete(serverName);
       this.failedServers.add(serverName);
       this.logger?.warn(`MCP connect failed for "${serverName}": ${e instanceof Error ? e.message : String(e)}`);
-      await this.dropClient(serverName, client);
+      await dropClient(serverName, client, this.logger);
       return null;
     }
   }
