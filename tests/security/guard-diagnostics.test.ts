@@ -50,6 +50,26 @@ describe("egress guard diagnostics (INV-15)", () => {
     );
   });
 
+  it("искажённый плейсхолдер в аргументах тула оставляет след (INV-D5/INV-15)", () => {
+    const diags: GuardDiagnostic[] = [];
+    const g = guard(false, diags);
+    const foreign = "<PATH:deadbeefdeadbeef>";
+
+    expect(g.rehydrateArgs(`open ${foreign}`)).toBe(`open ${foreign}`);
+    expect(diags).toContainEqual(
+      expect.objectContaining({
+        operation: "rehydrateArgs",
+        kind: "placeholder-integrity",
+        outcome: "passed",
+        count: 1,
+        cause: expect.stringContaining("<PATH>"),
+      }),
+    );
+    // Один и тот же повреждённый токен не спамит лог каждый ход.
+    g.rehydrateArgs(foreign);
+    expect(diags.filter((d) => d.kind === "placeholder-integrity")).toHaveLength(1);
+  });
+
   it("sink пишет egress_blocked / egress_degraded в лог сессии", () => {
     const entries: Array<{ type: string; cause?: string }> = [];
     const fake = {

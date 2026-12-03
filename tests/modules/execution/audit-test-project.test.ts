@@ -66,4 +66,16 @@ describe("audit test project resolution", () => {
   it("detectTestCommand returns null for a directory without markers", () => {
     expect(detectTestCommand(tmp())).toBeNull();
   });
+
+  it("не запускает bun test в корне workspace-контейнера с чужими fixture-тестами", () => {
+    // ses_mx75dslb: workspace E:\LLM — набор проектов. Аудит нашёл fixture-тест
+    // в docs/bench-results/.../acceptance.test.ts и запустил `bun test` в корне,
+    // получив «94 failed / 34 passed» из чужого прогона.
+    const root = tmp();
+    const fixture = join(root, "docs", "bench-results", "fixtures");
+    mkdirSync(fixture, { recursive: true });
+    writeFileSync(join(fixture, "acceptance.test.ts"), "test('x', () => {})");
+
+    expect(resolveTestProject(root)).toBeNull();
+  });
 });

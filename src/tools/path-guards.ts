@@ -68,6 +68,19 @@ export function echoWriteHint(echoWrite: string | null | undefined): string | un
   return t("bash.echo_write_blocked", { path: echoWrite });
 }
 
+/** Метка неразрешённого DLP-плейсхолдера в значении (`<PATH:hash>`). */
+const PLACEHOLDER_RE = /<([A-Za-z]+):[0-9a-f]{8,}>/i;
+
+/**
+ * Неразрешённый плейсхолдер DLP в аргументе тула. Модель может скопировать
+ * `<PATH:…>` из истории (или исказить hex) — это не путь. Возвращаем метку без
+ * id, чтобы ошибка была действенной, но не светила токен.
+ */
+export function unresolvedPlaceholder(value: string): string | null {
+  const m = value.match(PLACEHOLDER_RE);
+  return m ? `<${m[1].toUpperCase()}>` : null;
+}
+
 /**
  * Workdir `bash` (аудит §4.1): рабочий каталог обязан лежать внутри `baseDir`.
  * Скоуп субагента cwd не ограничивает — он даёт/не даёт право записи (см.
@@ -76,6 +89,19 @@ export function echoWriteHint(echoWrite: string | null | undefined): string | un
  * @returns заблокированный результат или `undefined`, если можно исполнять.
  */
 export function assertWorkdirAllowed(ctx: ToolContext, workdir: string): ToolResult | undefined {
+  const placeholder = unresolvedPlaceholder(workdir);
+  if (placeholder) {
+    logSecurityBlock(
+      ctx.sessionId,
+      "bash_command",
+      `Unresolved DLP placeholder in workdir: ${placeholder}`,
+      `workdir: ${workdir}`,
+    );
+    return {
+      success: false,
+      output: t("bash.workdir_placeholder", { label: placeholder, baseDir: ctx.baseDir }),
+    };
+  }
   const check = validateWorkdir(ctx.baseDir, workdir, ctx.scope, ctx.config.security?.paths);
   if (check.allowed) return undefined;
   logSecurityBlock(

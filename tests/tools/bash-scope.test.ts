@@ -27,6 +27,18 @@ function makeCtx(baseDir: string, extra: Record<string, unknown> = {}) {
 }
 
 describe("bash: workdir jail", () => {
+  it("unresolved DLP placeholder in workdir gets an actionable error, not ENOENT", async () => {
+    const ctx = makeCtx(project);
+    const res = await bashTool.handler(ctx, {
+      command: "dir",
+      workdir: "<PATH:deadbeefdeadbeef>",
+    });
+
+    expect(res.success).toBe(false);
+    expect(String(res.output)).toContain("<PATH>");
+    expect(String(res.output)).toMatch(/placeholder|плейсхолдер/i);
+  });
+
   it("blocks a workdir outside the base directory", async () => {
     const ctx = makeCtx(project, {
       config: { security: { paths: { enabled: true, denied: [], allowed: [] } } },
