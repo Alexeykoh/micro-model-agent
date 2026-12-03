@@ -18,6 +18,7 @@ import { makeWebCommands } from "./chat/commands";
 import { installModelSurface } from "./settings/model-surface";
 import { installWebForwarding } from "./event-forward";
 import { installSkillsEvents } from "./skills-events";
+import { createWebUiBridge } from "./ui-bridge";
 import { installWebPromptIO } from "./session/prompt-io";
 import { startServer, stopServer } from "./server";
 import { buildHostState } from "./host-state";
@@ -107,6 +108,9 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
   state.skills = deps.skills;
   const detachSkillsEvents = installSkillsEvents(state, deps.skills);
   state.plugins = deps.plugins;
+  // Плагины рисуют блоки в ленте через `ctx.webUi`; мост живёт на этом
+  // состоянии, чтобы блоки и действия адресовались серверным id и сессии.
+  deps.plugins?.setWebUiBridge?.(createWebUiBridge(state));
   state.workspace = deps.baseDir;
   state.gitCache = createGitCache();
   // Прогрев: первый снимок собирается до первого запроса клиента, а результат

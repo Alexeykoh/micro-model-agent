@@ -181,7 +181,7 @@ export function feedHasContent(feed: HTMLElement): boolean {
   // вкладки — иначе каждый клик плодит ещё одну строку (сессия удалена,
   // сервер отвечает 404, а фид "пуст" снова и снова).
   return !!feed.querySelector(
-    ".u, .md, .ans, .code, .act, .think, .metaln, .errline, .sysline, .detail",
+    ".u, .md, .ans, .code, .act, .think, .metaln, .errline, .sysline, .detail, .ublock",
   );
 }
 

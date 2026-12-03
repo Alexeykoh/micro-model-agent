@@ -10,6 +10,9 @@ import type {
   PluginHookContext,
   PluginSettingsAccess,
   TurnSummary,
+  WebActionOutcome,
+  WebActionRequest,
+  WebUiBridgeBinder,
 } from "../types";
 import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
@@ -60,6 +63,7 @@ export class PluginDispatcher {
     private readonly log: PluginLog,
     private bridgeHost: HostBridge | null = null,
     private readonly settingsProvider?: PluginSettingsProvider,
+    private bridgeWebUi: WebUiBridgeBinder | null = null,
   ) {}
 
   /** REPL регистрирует мост один раз (см. `PluginManager.setHostBridge`). */
@@ -67,16 +71,33 @@ export class PluginDispatcher {
     this.bridgeHost = bridge;
   }
 
+  /** Веб-модуль регистрирует UI-мост (см. `PluginManager.setWebUiBridge`). */
+  setWebUiBridge(bridge: WebUiBridgeBinder | null): void {
+    this.bridgeWebUi = bridge;
+  }
+
+  /** Текущий UI-мост (раннер-клоны наследуют его от главного менеджера). */
+  getWebUiBridge(): WebUiBridgeBinder | null {
+    return this.bridgeWebUi;
+  }
+
   /**
-   * Подмешивает host-мост и доступ к настройкам (значение вызывающего побеждает).
-   * Контекст копируется: мутации плагина не видны вызывающему.
+   * Подмешивает host-мост, UI-мост и доступ к настройкам (значение вызывающего
+   * побеждает). Контекст копируется: мутации плагина не видны вызывающему.
+   * UI-мост привязывается к имени плагина и сессии хука, чтобы `emit` не
+   * требовал служебных полей от самого плагина.
    */
-  private withExtras<T extends object>(ctx: T): T {
+  private withExtras<T extends object>(ctx: T, plugin?: string): T {
     if (!ctx || typeof ctx !== "object") return ctx;
     const raw = ctx as Record<string, unknown>;
     let out = ctx;
     if (this.bridgeHost && raw.hostBridge === undefined) {
       out = { ...(out as object), hostBridge: this.bridgeHost } as T;
+    }
+    if (this.bridgeWebUi && plugin && raw.webUi === undefined) {
+      const meta = raw.sessionManager as { id?: unknown } | undefined;
+      const sessionId = typeof meta?.id === "string" ? meta.id : undefined;
+      out = { ...(out as object), webUi: this.bridgeWebUi.bind(plugin, sessionId) } as T;
     }
     if (this.settingsProvider && raw.settings === undefined) {
       out = { ...(out as object), settings: this.settingsProvider() } as T;
@@ -89,8 +110,8 @@ export class PluginDispatcher {
    * циклов сводятся к одной строке на хук.
    */
   private fanout(rawCtx: PluginHookContext, hook: string, invoke: (plugin: AgentPlugin, ctx: PluginHookContext) => void): void {
-    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
+      const ctx = this.withExtras(rawCtx, plugin.name);
       safeInvoke(this.log, plugin, hook, () => invoke(plugin, ctx));
     }
   }
@@ -109,11 +130,10 @@ export class PluginDispatcher {
    * Возвращает false при блокировке, true при разрешении.
    */
   async runOnBeforeTool(rawCtx: PluginHookContext, call: ToolCall): Promise<boolean> {
-    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onBeforeTool) {
         try {
-          const result = await plugin.onBeforeTool(ctx, call);
+          const result = await plugin.onBeforeTool(this.withExtras(rawCtx, plugin.name), call);
           // Контракт плагина разрешает блокировать `false` ИЛИ строкой-причиной
           // (экзекутор тулов понимает оба). Проигнорировать строку здесь —
           // молча не заблокировать, если путь когда-нибудь задействуют.
@@ -130,11 +150,10 @@ export class PluginDispatcher {
 
   /** Хук после тула: отдаёт вызов и результат всем плагинам. */
   async runOnAfterTool(rawCtx: PluginHookContext, call: ToolCall, result: ToolResult): Promise<void> {
-    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onAfterTool) {
         try {
-          await plugin.onAfterTool(ctx, call, result);
+          await plugin.onAfterTool(this.withExtras(rawCtx, plugin.name), call, result);
         } catch (e) {
           this.log.diagnostic("warn", `plugin "${plugin.name}" onAfterTool failed`, {
             error: String(e),
@@ -146,11 +165,10 @@ export class PluginDispatcher {
 
   /** Хук ошибки агента: рассылает ошибку всем плагинам. */
   async runOnError(rawCtx: PluginHookContext, error: Error): Promise<void> {
-    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onError) {
         try {
-          await plugin.onError(ctx, error);
+          await plugin.onError(this.withExtras(rawCtx, plugin.name), error);
         } catch (e) {
           this.log.diagnostic("warn", `plugin "${plugin.name}" onError failed`, {
             error: String(e),
@@ -195,9 +213,9 @@ export class PluginDispatcher {
   /** Прогоняет текстовый чанк через трансформы; возвращает (возможно заменённый) чанк. */
   runOnText(rawCtx: PluginHookContext, chunk: string): string {
     let out = chunk;
-    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onText) {
+        const ctx = this.withExtras(rawCtx, plugin.name);
         const next = safeInvoke(this.log, plugin, "onText", () => plugin.onText!(ctx, out));
         if (typeof next === "string") out = next;
       }
@@ -208,9 +226,9 @@ export class PluginDispatcher {
   /** Прогоняет мета-чанк через трансформы; возвращает (возможно заменённый) чанк. */
   runOnMeta(rawCtx: PluginHookContext, chunk: string): string {
     let out = chunk;
-    const ctx = this.withExtras(rawCtx);
     for (const plugin of this.active()) {
       if (plugin.onMeta) {
+        const ctx = this.withExtras(rawCtx, plugin.name);
         const next = safeInvoke(this.log, plugin, "onMeta", () => plugin.onMeta!(ctx, out));
         if (typeof next === "string") out = next;
       }
@@ -220,5 +238,21 @@ export class PluginDispatcher {
 
   runOnTurnEnd(rawCtx: PluginHookContext, summary: TurnSummary): void {
     this.fanout(rawCtx, "onTurnEnd", (p, ctx) => p.onTurnEnd?.(ctx, summary));
+  }
+
+  /**
+   * Вызывает `onWebAction` только у плагина-владельца блока. Ошибку не
+   * глотаем: веб-модуль превращает её в честный HTTP-код и диагностику.
+   */
+  async runOnWebAction(
+    rawCtx: PluginHookContext,
+    pluginName: string,
+    req: WebActionRequest,
+  ): Promise<WebActionOutcome> {
+    const plugin = this.active().find((p) => p.name === pluginName);
+    if (!plugin) return "no_plugin";
+    if (!plugin.onWebAction) return "no_handler";
+    await plugin.onWebAction(this.withExtras(rawCtx, plugin.name), req);
+    return "ok";
   }
 }

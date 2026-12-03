@@ -14,6 +14,7 @@
 import type { ServerResponse } from "node:http";
 import type { SessionLogEntry } from "../../session/store";
 import type { SessionMessage } from "../../session/types";
+import type { UiBlock } from "../../types";
 import type { EgressTurnSummary } from "../../security/data-policy/types";
 import { getMessageText } from "../../../llm/provider";
 import { redactContextSecrets } from "../../../core/api";
@@ -34,7 +35,8 @@ export type HistoryKind =
   | "context"
   | "error"
   | "egress"
-  | "retract";
+  | "retract"
+  | "ui_block";
 
 /** Нормализованная запись для браузера; `kind` выбирает визуальную форму. */
 export interface HistoryEntry {
@@ -55,6 +57,8 @@ export interface HistoryEntry {
   source?: string;
   verdict?: string;
   iteration?: number;
+  /** Плагинный UI-блок (`kind: "ui_block"`); update уже склеен в последний. */
+  block?: UiBlock;
 }
 
 function scrub(text: string | undefined): string | undefined {
@@ -156,6 +160,33 @@ function fromMessages(messages: SessionMessage[]): HistoryEntry[] {
   return out;
 }
 
+/**
+ * Применяет запись журнала `ui_block`: `update` перекрывает предыдущую версию
+ * по `blockId`, `removed` вырезает блок, как будто его не было.
+ */
+function applyUiBlock(out: HistoryEntry[], e: SessionLogEntry, sessionId?: string): void {
+  if (!e.blockId) return;
+  const index = out.findIndex((x) => x.kind === "ui_block" && x.block?.id === e.blockId);
+  if (e.removed) {
+    if (index >= 0) out.splice(index, 1);
+    return;
+  }
+  if (!e.node) return;
+  const block: UiBlock = {
+    schema: 1,
+    id: e.blockId,
+    sessionId: sessionId ?? "",
+    plugin: e.plugin ?? "",
+    anchor: e.anchor ?? "feed",
+    node: e.node,
+    ts: Number.isFinite(Date.parse(e.ts)) ? Date.parse(e.ts) : Date.now(),
+    ...(e.truncated ? { truncated: true } : {}),
+  };
+  const entry: HistoryEntry = { ts: e.ts, kind: "ui_block", block };
+  if (index >= 0) out[index] = entry;
+  else out.push(entry);
+}
+
 /** Нормализует сырой лог (или фолбэк истории) и режет до хвоста `tail`. */
 export function normalizeHistory(
   entries: SessionLogEntry[],
@@ -165,6 +196,10 @@ export function normalizeHistory(
 ): HistoryEntry[] {
   const out: HistoryEntry[] = [];
   for (const e of entries) {
+    if (e.type === "ui_block") {
+      applyUiBlock(out, e, sessionId);
+      continue;
+    }
     const mapped = mapLogEntry(e, sessionId);
     if (!mapped) continue;
     if (mapped.kind === "retract") {
