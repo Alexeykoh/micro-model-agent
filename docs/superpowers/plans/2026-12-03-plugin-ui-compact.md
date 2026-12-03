@@ -105,6 +105,7 @@ In `src/i18n/en.json`, next to `"web.ui.unsupported_block"`:
 ```json
   "web.ui.more_blocks": "{count} blocks",
   "web.ui.more_blocks_one": "{count} block",
+  "web.ui.more_blocks_few": "{count} blocks",
   "web.ui.more_blocks_many": "{count} blocks",
 ```
 
