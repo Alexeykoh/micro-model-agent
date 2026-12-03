@@ -209,6 +209,21 @@ describe("mascot games picker", () => {
   });
 });
 
+describe("match3 presentation scaffolding", () => {
+  it("draws pixel tiles and uses the shared theme palette and mascot", () => {
+    const gems = a.jsModules?.["js/games/match3/gems.js"] ?? "";
+    const scene = a.jsModules?.["js/games/match3/scene.js"] ?? "";
+    expect(gems).toContain("export function drawGem");
+    expect(gems).toContain("export function drawSpecialBadge");
+    expect(scene).toContain("from \"../flight/scene.js\"");
+    expect(scene).toContain("drawMascotAt(");
+    expect(scene).toContain("readPalette()");
+    expect(scene).toContain("export const W = 356");
+    expect(scene).toContain("const CELL = 44");
+    expect(scene).toContain("SIZE");
+  });
+});
+
 describe("virtual slot rules", () => {
   it("uses only the agreed MMA-themed symbols", () => {
     const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";
