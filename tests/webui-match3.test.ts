@@ -6,6 +6,7 @@ import {
   isAdjacent,
   type MatchGroup,
 } from "../src/modules/webui/assets/js/games/match3/logic/board.ts";
+import { playMove } from "../src/modules/webui/assets/js/games/match3/logic/resolve.ts";
 import { classify, expandClear } from "../src/modules/webui/assets/js/games/match3/logic/specials.ts";
 import { idx, SIZE, type Tile } from "../src/modules/webui/assets/js/games/match3/logic/types.ts";
 
@@ -98,5 +99,51 @@ describe("match3 specials", () => {
     const protect = new Set([idx(1, 1)]);
     const cells = expandClear(board, [{ r: 1, c: 1 }, { r: 1, c: 2 }], protect, SIZE);
     expect(cells.some((p) => p.r === 1 && p.c === 1)).toBe(false);
+  });
+});
+
+describe("match3 turn resolver", () => {
+  it("rejects a non-adjacent swap without touching the board", () => {
+    const b = createBoard(seeded(3));
+    const before = JSON.stringify(b);
+    expect(playMove(b, { r: 0, c: 0 }, { r: 4, c: 4 }, seeded(4)).ok).toBe(false);
+    expect(JSON.stringify(b)).toBe(before);
+  });
+
+  it("leaves a stable, full board with no matches and a legal move", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const b = createBoard(seeded(seed));
+      const move = findValidMoves(b)[0];
+      if (!move) continue;
+      const result = playMove(b, move[0], move[1], seeded(seed + 100));
+      expect(result.ok).toBe(true);
+      expect(result.waves.length).toBeGreaterThan(0);
+      expect(b).toHaveLength(SIZE * SIZE);
+      expect(b.every((tile) => tile !== null)).toBe(true);
+      expect(findMatches(b)).toHaveLength(0);
+      expect(findValidMoves(b).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("scores cascades with a rising multiplier and never clears a cell twice", () => {
+    const b = createBoard(seeded(9));
+    const move = findValidMoves(b)[0] as [{ r: number; c: number }, { r: number; c: number }];
+    const result = playMove(b, move[0], move[1], seeded(77));
+    expect(result.total).toBe(result.waves.reduce((sum, w) => sum + w.points, 0));
+    expect(result.waves.every((w) => w.points > 0)).toBe(true);
+    for (const wave of result.waves) {
+      const keys = wave.cleared.map((p) => idx(p.r, p.c));
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it("creates a special tile for a line of four", () => {
+    const b = blocked();
+    for (let c = 0; c < 4; c++) b[idx(3, c)] = { id: "gear", special: "none" };
+    b[idx(2, 4)] = { id: "gear", special: "none" };
+    const result = playMove(b, { r: 2, c: 4 }, { r: 3, c: 4 }, seeded(5));
+    expect(result.ok).toBe(true);
+    expect(result.specials.length).toBeGreaterThan(0);
+    expect(result.specials.some((s) => s.tile.special !== "none")).toBe(true);
   });
 });

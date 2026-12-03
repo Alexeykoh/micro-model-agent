@@ -125,7 +125,7 @@ export function wouldMatch(board: readonly Cell[], a: Coord, b: Coord, size = SI
   if (!inBounds(a.r, a.c, size) || !inBounds(b.r, b.c, size) || !isAdjacent(a, b)) return false;
   const ta = board[idx(a.r, a.c, size)];
   const tb = board[idx(b.r, b.c, size)];
-  if (!matchable(ta) || !matchable(tb)) return false;
+  if (!ta || !tb) return false;
   if (ta.special === "color" || tb.special === "color") return true;
   if (ta.id === tb.id) return false;
   const copy = [...board];
