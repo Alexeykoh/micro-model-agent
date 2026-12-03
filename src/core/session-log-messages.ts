@@ -10,6 +10,17 @@ import type { InstructionLogInfo, ToolCall } from "./types";
 
 type LogEntry = Omit<SessionLogEntry, "ts" | "source">;
 
+/**
+ * Узкая редакция секретов перед записью tool_result на диск (YK84YT).
+ * Egress DLP маскирует наружу, но при `sessionEncryption.enabled=false`
+ * результат тула писался как есть — api_key из JSON-конфига оставался в логе.
+ * Состав: JSON/key=value/префиксы/JWT/Bearer + метки DLP-токенов. Длинные
+ * слаги, пути и PII не трогаем (спека DLP §2: локально они доступны).
+ */
+export function sanitizeSessionLogContent(text: string): string {
+  return maskTokenIds(sanitizeLogMessageTargeted(redactContextSecrets(text)));
+}
+
 /** Активный провайдер/модель на момент записи (provenance). */
 export interface LogCaller {
   provider?: string;
@@ -151,8 +162,8 @@ export function toolResultEntry(
     tool: call.name,
     tool_call_id: call.id,
     success: result.success,
-    content: sanitizeLogMessageTargeted(result.output.slice(0, 1000)),
-    diff: result.diff,
+    content: sanitizeSessionLogContent(result.output.slice(0, 1000)),
+    diff: result.diff === undefined ? undefined : sanitizeSessionLogContent(result.diff),
     ...(imageRefs?.length ? { images: imageRefs } : {}),
     duration,
     iteration,
