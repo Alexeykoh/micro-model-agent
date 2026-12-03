@@ -1482,6 +1482,7 @@
   "bash.cwd_flag_hint": "--cwd не стандартный флаг. Передай каталог через параметр \"workdir\" тула bash (например, workdir=\"{workdir}\").",
   "bash.posix_workdir_hint": "workdir \"{workdir}\" — POSIX-путь, но это оболочка Windows cmd.exe. Используй Windows-путь или не указывай workdir, чтобы взять корень workspace ({baseDir}).",
   "bash.workdir_blocked": "[SECURITY BLOCKED] Рабочий каталог запрещён: {reason}. Используй каталог внутри {baseDir}.",
+  "bash.workdir_placeholder": "workdir содержит неразрешённый плейсхолдер data-policy ({label}) — маскированное значение не является путём. Передай реальный путь или путь относительно workspace; не копируй плейсхолдеры.",
   "bash.shell_unavailable": "Шелл недоступен на этой машине — любые shell-вызовы упадут одинаково. Для работы с файлами используй файловые тулы: read_file, write_file, edit_file, glob, grep, list_dir. Если без команды не обойтись — задай пользователю один короткий вопрос через question.",
   "bash.alt_operator": "Для редиректа используй write_file(path, content), для операторов — отдельные вызовы, вместо cd — параметр workdir.",
   "bash.alt_chaining": "Разбей цепочку на отдельные вызовы тулов.",

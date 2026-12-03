@@ -39,4 +39,29 @@ describe("TokenMap псевдонимизация", () => {
   it("без карты текст не меняется", () => {
     expect(rehydrate("<PATH:deadbeef>", undefined)).toBe("<PATH:deadbeef>");
   });
+
+  it("искажённый токен не подставляется, но оставляет сигнал (INV-D5/INV-15)", () => {
+    const map = new TokenMap();
+    const known = map.tokenFor("C:\\work\\app", "path");
+    const seen: string[] = [];
+    const foreign = "<PATH:deadbeefdeadbeef>";
+
+    const out = rehydrate(`a ${known} b ${foreign}`, map, {
+      onUnknown: (token) => seen.push(token),
+    });
+
+    expect(out).toBe(`a C:\\work\\app b ${foreign}`);
+    expect(seen).toEqual([foreign]);
+  });
+
+  it("известный токен не даёт сигнала", () => {
+    const map = new TokenMap();
+    const known = map.tokenFor("C:\\work\\app", "path");
+    const seen: string[] = [];
+
+    expect(rehydrate(`open ${known}`, map, { onUnknown: (t) => seen.push(t) })).toBe(
+      "open C:\\work\\app",
+    );
+    expect(seen).toEqual([]);
+  });
 });

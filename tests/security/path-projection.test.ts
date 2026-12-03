@@ -112,6 +112,18 @@ describe("DLP path projection: JSON-аргументы тулов", () => {
     expect(out).toContain("polystrata/terminal/server.py");
     expect(out).not.toContain("<PATH:");
   });
+
+  it("смешанные разделители не мешают prefix-режиму", () => {
+    const out = projectArgs(winGuard(), { path: "E:/LLM\\polystrata/terminal\\server.py" });
+    expect(out).toContain("polystrata/terminal/server.py");
+    expect(out).not.toContain("<PATH:");
+  });
+
+  it.skipIf(process.platform !== "win32")("регистр буквы диска не мешает prefix-режиму", () => {
+    const out = projectArgs(winGuard(), { path: "e:\\llm\\polystrata\\server.py" });
+    expect(out).toContain("polystrata/server.py");
+    expect(out).not.toContain("<PATH:");
+  });
 });
 
 describe("DLP path projection: режимы и границы", () => {

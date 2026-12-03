@@ -100,6 +100,9 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
     opts.onDiagnostic?.({ module: "security.data-policy", target, ...d });
   };
 
+  /** Искажённые моделью токены репортим один раз на значение, не на каждый вызов. */
+  const unknownPlaceholders = new Set<string>();
+
   const sumStats = (
     acc: Partial<Record<DataClass, number>>,
     add: Partial<Record<DataClass, number>>,
@@ -194,7 +197,21 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
       }
     },
     rehydrateArgs(rawArgs) {
-      return rehydrate(rawArgs, map);
+      return rehydrate(rawArgs, map, {
+        onUnknown: (token) => {
+          // Метка без id: hex — не секрет, но и не повод светить его в логе.
+          const label = token.replace(/:[0-9a-f]+>/i, ">");
+          if (unknownPlaceholders.has(label)) return;
+          unknownPlaceholders.add(label);
+          diag({
+            operation: "rehydrateArgs",
+            kind: "placeholder-integrity",
+            outcome: "passed",
+            count: 1,
+            cause: `unknown placeholder ${label} reached tool arguments — not substituted`,
+          });
+        },
+      });
     },
     filterClient(payload) {
       if (!config.enabled) return payload;
