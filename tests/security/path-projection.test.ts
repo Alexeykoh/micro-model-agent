@@ -66,6 +66,54 @@ describe("DLP path projection: workspace-relative", () => {
   });
 });
 
+describe("DLP path projection: JSON-аргументы тулов", () => {
+  // Сессия ses_mx754thj: абсолютный путь в аргументах тула сериализован как
+  // `E:\\LLM` (JSON-escape). После replace(/\\/g, "/") получалось `E://LLM`,
+  // prefix-сравнение с `E:/LLM` промахивалось, и путь уходил в токен. Модель
+  // видела собственный workdir как `<PATH:hash>` и копировала его обратно.
+  const winCtx: PolicyContext = {
+    baseDir: "E:\\LLM",
+    home: "C:\\Users\\Alexe",
+    hostname: "meza",
+    username: "Alexe",
+    platform: "win32",
+    workspaceRoots: ["C:\\Users\\Alexe\\.mma"],
+  };
+
+  function winGuard() {
+    return createGuard({
+      config: { ...DEFAULT_DATA_POLICY },
+      target: { kind: "provider", trusted: false, host: "opencode.ai" },
+      ctx: winCtx,
+    });
+  }
+
+  function projectArgs(g: ReturnType<typeof winGuard>, args: Record<string, unknown>): string {
+    const messages = g.sanitizeChat([
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          { id: "x", type: "function", function: { name: "bash", arguments: JSON.stringify(args) } },
+        ],
+      },
+    ]).messages as Array<{ tool_calls?: Array<{ function?: { arguments?: string } }> }>;
+    return String(messages[0]?.tool_calls?.[0]?.function?.arguments ?? "");
+  }
+
+  it("workdir с JSON-экранированными слэшами становится относительным", () => {
+    const out = projectArgs(winGuard(), { workdir: "E:\\LLM" });
+    expect(out).toBe('{"workdir":"."}');
+    expect(out).not.toContain("<PATH:");
+  });
+
+  it("вложенный путь в аргументах тоже режется до workspace-relative", () => {
+    const out = projectArgs(winGuard(), { path: "E:\\LLM\\polystrata\\terminal\\server.py" });
+    expect(out).toContain("polystrata/terminal/server.py");
+    expect(out).not.toContain("<PATH:");
+  });
+});
+
 describe("DLP path projection: режимы и границы", () => {
   it("hidden-glob маскирует путь целиком", () => {
     const out = project(guard({ providerBlockGlobs: ["secret/**"] }), "see /workspace/secret/a.txt");

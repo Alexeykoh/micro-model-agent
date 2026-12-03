@@ -26,6 +26,12 @@ const READ_ONLY = [
   "echo hello",
   "sed -n 360,430p current.conf",
   "curl -s http://127.0.0.1:9118/version",
+  // Ops-диагностика из ses_mx754thj: на ней план-нудж сказал «изменяет файлы».
+  "nvidia-smi --query-gpu=memory.used,memory.total --format=csv",
+  "tasklist | findstr /i \"llama-server llama-swap strata\"",
+  "netstat -ano | findstr \":8092 :8093 :8080\"",
+  "ipconfig /all",
+  "findstr /i \"port host api_key\" polystrata\\terminal\\strata-inkling-abl.json",
 ];
 
 const MUTATING = [

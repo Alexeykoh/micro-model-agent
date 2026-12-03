@@ -37,6 +37,12 @@ describe("final audit test-run budget", () => {
 
   /** Проект с одним тестовым файлом и планом, шаг которого уже done. */
   function projectWithTests() {
+    // Манифест делает каталог проектом: без него `resolveTestProject` теперь
+    // возвращает null (workspace-контейнер, ses_mx75dslb).
+    writeFileSync(
+      join(tmpDir, "package.json"),
+      JSON.stringify({ scripts: { test: "bun test" } }),
+    );
     mkdirSync(join(tmpDir, "test"), { recursive: true });
     testFile = join(tmpDir, "test", "ok.test.ts");
     writeFileSync(testFile, "// ok\n");

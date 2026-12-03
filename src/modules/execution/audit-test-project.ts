@@ -119,5 +119,8 @@ export function resolveTestProject(baseDir: string): TestProject | null {
     dir = parent;
   }
   const fallback = detectTestCommand(root);
-  return { dir: root, command: fallback ?? "bun test" };
+  // Корень без маркеров — не проект, а workspace-контейнер (E:\LLM): запуск
+  // `bun test` там подбирает fixture-тесты чужих проектов (ses_mx75dslb).
+  if (!fallback) return null;
+  return { dir: root, command: fallback };
 }
