@@ -195,8 +195,11 @@ function onKey(e: KeyboardEvent): void {
   }
 }
 
-function frame(now: number): void {
+function frame(): void {
   if (!open || !view) return;
+  // rAF's timestamp can have a different origin than performance.now() in
+  // embedded browsers; use one clock for effect progress and mood timeouts.
+  const now = performance.now();
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
   last = now;
   time += dt;
