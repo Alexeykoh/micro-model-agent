@@ -7,6 +7,18 @@ import type { ClientTz } from "../core/prompt-facts";
 import type { ToolDefinition, ToolCall, ToolResult } from "../tools/types";
 import type { OutputEvent } from "../output/types";
 import type { QueueDisplay } from "../runtime/run-pool/queued-message";
+import type { WebActionRequest } from "./plugin-ui-types";
+
+export type {
+  UiAction,
+  UiAnchor,
+  UiBlock,
+  UiNode,
+  WebActionOutcome,
+  WebActionRequest,
+  WebUiBridge,
+  WebUiBridgeBinder,
+} from "./plugin-ui-types";
 
 export interface AgentModule {
   name: string;
@@ -214,6 +226,12 @@ export interface AgentPlugin {
   onMeta?(ctx: PluginHookContext, chunk: string): string | undefined;
   /** Вызывается один раз по завершении `run()` агента (финальный ответ, ошибка или прерывание). */
   onTurnEnd?(ctx: PluginHookContext, summary: TurnSummary): void;
+  /**
+   * Клик по действию в UI-блоке этого плагина (`ctx.webUi`). Обработчик
+   * ограничен по времени веб-модулем; серверный блокируется на время вызова,
+   * повторный клик получает `409 action_in_flight`. Ошибка не влияет на ход.
+   */
+  onWebAction?(ctx: PluginHookContext, req: WebActionRequest): void | Promise<void>;
   /**
    * Вызывается при выгрузке плагина (перезагрузка каталога, `/reload`) —
    * освободить ресурсы: закрыть серверы, снять таймеры.

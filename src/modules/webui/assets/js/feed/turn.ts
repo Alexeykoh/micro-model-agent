@@ -49,6 +49,7 @@ export function onToolStart(data: Dict): void {
     status = el("span", "ok", "");
     line.appendChild(status);
   }
+  line.dataset.uiAnchor = String(data.toolCallId || "");
   line.classList.add("running");
   appendTo(feed, line);
   st.toolNodes.set(data.toolCallId, { status, line });

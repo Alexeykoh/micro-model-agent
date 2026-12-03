@@ -22,6 +22,7 @@ import {
 import { buildRetractBlock } from "./retract-block.js";
 import { foldHistory } from "./activity-group.js";
 import { applyCardMeta, buildSubagentCard } from "./subagent-card.js";
+import { mountUiBlock } from "./ui-block.js";
 
 function renderAssistantText(feed: HTMLElement, text: unknown, interim = false): void {
   const raw = String(text == null ? "" : text);
@@ -48,11 +49,13 @@ function renderHistoryAct(
     // История тоже показывает карточку и MMART; `seedSubagentRuns` свяжет
     // строку с прогоном по toolCallId и выставит фактическое состояние.
     const card = buildSubagentCard({ task: args, toolCallId: entry.toolCallId });
+    if (entry.toolCallId) card.root.dataset.uiAnchor = String(entry.toolCallId);
     feed.appendChild(card.root);
     if (entry.toolCallId) statusNodes.set(entry.toolCallId, card.status);
     return;
   }
   const line = el("div", "act " + categoryOf(entry.name));
+  if (entry.toolCallId) line.dataset.uiAnchor = String(entry.toolCallId);
   line.appendChild(el("span", "g", "◇"));
   line.appendChild(el("span", "lab", labelOf(entry.name)));
   if (args) {
@@ -88,6 +91,7 @@ function renderHistoryResult(
     feed.appendChild(card.root);
   } else {
     const line = el("div", "act " + categoryOf(entry.tool));
+    if (entry.toolCallId) line.dataset.uiAnchor = String(entry.toolCallId);
     line.appendChild(el("span", "g", "↳"));
     line.appendChild(el("span", "lab", labelOf(entry.tool)));
     line.appendChild(el("span", "ok" + (entry.success ? "" : " fail"), mark));
@@ -159,6 +163,9 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         if (badge) feed.appendChild(badge);
         break;
       }
+      case "ui_block":
+        if (entry.block) mountUiBlock(feed, entry.block);
+        break;
       case "system":
         if (entry.text) feed.appendChild(el("div", "sysline", entry.text));
         break;

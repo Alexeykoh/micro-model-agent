@@ -2,6 +2,7 @@
 import type { DiagnosticEvent, Source } from "../../output";
 import type { EgressTurnSummary } from "../security/data-policy/types";
 import type { LlmRequestSnapshot } from "../../llm/request-snapshot";
+import type { UiAnchor, UiNode } from "../types";
 
 /** События онбординга (`meet`/`init`) — явный союз вместо `onboarding_${string}` (W11). */
 export type OnboardingEvent =
@@ -68,6 +69,7 @@ export interface SessionLogEntry {
     | "change"
     | "build_applied"
     | "build_rolled_back"
+    | "ui_block"
     | OnboardingEvent;
   /** Источник записи (INV-13); `llm_usage` пишет origin отдельно (W11). */
   source: Source;
@@ -100,6 +102,18 @@ export interface SessionLogEntry {
   op?: string;
   /** `change`: id аннулированной версии файла. */
   targetId?: string;
+  /** `ui_block`: id блока плагина (update/remove адресуются им). */
+  blockId?: string;
+  /** `ui_block`: имя плагина-владельца (диагностика, в UI не показывается). */
+  plugin?: string;
+  /** `ui_block`: куда крепился блок. */
+  anchor?: UiAnchor;
+  /** `ui_block`: нормализованный узел (в tombstone отсутствует). */
+  node?: UiNode;
+  /** `ui_block`: tombstone — блок убран, запись не попадает в историю. */
+  removed?: boolean;
+  /** `ui_block`: узел был усечён по лимитам. */
+  truncated?: boolean;
   tool_call_id?: string;
   tool_calls?: Array<{
     id: string;
