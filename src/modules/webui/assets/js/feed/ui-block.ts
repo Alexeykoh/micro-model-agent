@@ -179,7 +179,10 @@ export function mountUiBlock(feed: HTMLElement, block: UiBlock): HTMLElement {
       '[data-ui-anchor="' + String(anchor.tool).replace(/["\\]/g, "") + '"]',
     );
     if (line) {
-      insertAfter(line, node);
+      // Строка тула уже может лежать внутри свёрнутого `.group-detail`.
+      // Вставляем блок ПОСЛЕ самой группы, иначе он спрячется вместе с шагами.
+      const detail = line.closest(".group-detail") as HTMLElement | null;
+      insertAfter(detail || line, node);
       return node;
     }
   }
@@ -200,6 +203,12 @@ export function onUiBlock(data: Dict): void {
     return;
   }
   if (!block) return;
-  if (existing) existing.replaceWith(renderUiBlock(block));
-  else mountUiBlock(feed, block);
+  if (existing) {
+    const fresh = renderUiBlock(block);
+    const detail = existing.closest(".group-detail") as HTMLElement | null;
+    if (detail) {
+      existing.remove();
+      insertAfter(detail, fresh);
+    } else existing.replaceWith(fresh);
+  } else mountUiBlock(feed, block);
 }

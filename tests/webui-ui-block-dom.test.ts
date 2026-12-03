@@ -135,6 +135,25 @@ describe("ui_block rendering", () => {
     expect(tail.previousElementSibling?.classList.contains("ublock")).toBe(true);
   });
 
+  it("keeps the block outside a collapsed step group", () => {
+    const feed = mountTab("A");
+    const summary = win.document.createElement("div");
+    summary.className = "group-sum";
+    const detail = win.document.createElement("div");
+    detail.className = "group-detail hidden";
+    const line = win.document.createElement("div");
+    line.className = "act";
+    line.dataset.uiAnchor = "t1";
+    detail.appendChild(line);
+    feed.append(summary, detail);
+
+    ui.mountUiBlock(feed, block({ kind: "text", text: "visible" }, { anchor: { tool: "t1" } }));
+    const node = feed.querySelector(".ublock") as HTMLElement;
+    expect(node).not.toBeNull();
+    expect(node.parentElement).toBe(feed);
+    expect(node.previousElementSibling).toBe(detail);
+  });
+
   it("applies SSE add/update/remove idempotently", () => {
     const feed = mountTab("A");
     store.tabs.activeTabId = "A";
