@@ -73,11 +73,13 @@ interface AgentPlugin {
   onText?(ctx, chunk: string): string | void
   onMeta?(ctx, chunk: string): string | void
   onTurnEnd?(ctx, summary: TurnSummary): void
+  onWebAction?(ctx, req: WebActionRequest): void | Promise<void>  // клик по кнопке UI-блока
 }
 ```
 
-Типы (`AgentPlugin`, `HostBridge`, `TurnSummary`, `PluginRecord`, `PLUGIN_PERMISSIONS`)
-экспортируются из корня пакета — можно импортировать и не дублировать контракт:
+Типы (`AgentPlugin`, `HostBridge`, `TurnSummary`, `PluginRecord`, `PLUGIN_PERMISSIONS`,
+`UiNode`, `UiBlock`, `WebUiBridge`, `WebActionRequest`) экспортируются из корня пакета —
+можно импортировать и не дублировать контракт:
 
 ```ts
 import type { AgentPlugin } from "micro-models-agent";
@@ -233,6 +235,18 @@ in-process плагинов, а не новая граница безопасн�
   ничего не значат и модальное окно врёт.
 - **Никакого `eval`.** Тело хендлера пишется в файл как есть и выполняется обычным загрузчиком
   плагинов; имя тула получает префикс `plugin__<name>__<name>` и тег `plugin:<name>`.
+- **UI в capability.** Необязательный аргумент `ui` принимает `UiNode` из `mma-web-ui`;
+  после успешного вызова такой capability отдаёт блок в чат `mma web`. `uiAnchor: "tool"`
+  (по умолчанию) крепит блок к карточке тула, `uiAnchor: "feed"` — в ленту. `ui` не
+  исполняется как код: сервер нормализует его теми же лимитами, что блоки плагинов.
+
+  ```json
+  {
+    "ui": { "kind": "cards", "columns": 3,
+            "cards": [{ "icon": "sun", "title": "Сейчас", "value": "+18°" }] },
+    "uiAnchor": "tool"
+  }
+  ```
 - **Лимит.** `plugins.maxDrafts` (по умолчанию 10) черновиков на проект, лишние вытесняются по LRU.
 - **Управление из терминала:**
 
@@ -444,7 +458,8 @@ interface WebUiBridge {
 
 - Без моста (`REPL`, `mma serve`, one-shot) `available()` — `false`, `emit` возвращает `null`, ошибок нет.
 - `anchor: { tool }` — блок встаёт под карточкой тула с этим `toolCallId`; без якоря — в ленту.
-- Узлы: `text`, `markdown`, `code`, `kv`, `list`, `table`, `callout`, `progress`, `actions`.
+- Узлы: `text`, `markdown`, `code`, `kv`, `list`, `table`, `callout`, `progress`, `cards`, `actions`.
+- `cards` — сетка метрик с иконками из закрытого набора веба и стаггер-анимацией (уважает `prefers-reduced-motion`).
 - Блоки переживают reload: сервер пишет их в `session.jsonl` (`kind: "ui_block"`), `update` перекрывает версию, `remove` оставляет tombstone.
 - Лимиты: 16 КиБ на узел, 200 блоков на сессию, тексты до 8 000 символов; превышение усекает узел с dim-пометкой.
 
@@ -466,7 +481,7 @@ export default {
 };
 ```
 
-Одно действие на блок в полёте (`409 action_in_flight`), предел обработчика — 10 секунд (`504 action_timeout`), исключение — `500 action_failed`. Демо: `examples/plugins/web-ui-blocks/`.
+Одно действие на блок в полёте (`409 action_in_flight`), предел обработчика — 10 секунд (`504 action_timeout`), исключение — `500 action_failed`. Демо: `examples/plugins/web-ui-blocks/` (блок у каждого тула) и `examples/plugins/weather-widget/` (карточки с иконками и анимацией).
 
 ## `onTurnEnd`
 

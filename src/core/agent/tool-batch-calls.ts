@@ -103,7 +103,7 @@ export class ToolCallRunner {
       args: call.arguments, baseDir: this.init.deps.baseDir,
     });
     pluginManager.runOnToolStart(
-      { iteration, logger, contextManager, baseDir: this.init.deps.baseDir },
+      { iteration, logger, contextManager, sessionManager: this.init.deps.sessionManager, baseDir: this.init.deps.baseDir },
       { id: call.id, name: call.name, arguments: call.arguments },
     );
     const toolIcon = toolExecutor.getRegistry().get(call.name)?.icon;
@@ -199,7 +199,7 @@ export class ToolCallRunner {
     bumpBudgetAfterWriteTooLarge(this.init.state, call, result);
     proactiveBudgetAfterLargeWrite(this.init.state, call, result);
     pluginManager.runOnToolEnd(
-      { iteration, logger, contextManager, baseDir: deps.baseDir },
+      { iteration, logger, contextManager, sessionManager: deps.sessionManager, baseDir: deps.baseDir },
       { id: call.id, name: call.name, arguments: call.arguments },
       result,
       duration,

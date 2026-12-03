@@ -7,7 +7,7 @@ import type { PluginToolSyncResult } from "./tools";
 import type { PluginLoadFailure, PluginRecord } from "./records";
 import { PluginCatalog } from "./manager-catalog";
 import { PluginToolSync } from "./manager-tools";
-import { PluginHooks } from "./manager-hooks";
+import { PluginHooks, propagateWebUiBridge } from "./manager-hooks";
 import { PluginRecordsView } from "./manager-records";
 import { ManagerSettings } from "./manager-settings";
 import { reloadPluginDirs } from "./manager-reload";
@@ -74,10 +74,10 @@ export class PluginManager extends PluginHooks {
     this.inheritBridgesFrom(other);
   }
 
-  /** UI-мост появляется после bootstrap: раздаём его раннер-клонам гейта. */
+  /** UI-мост появляется после bootstrap: раздаём его всем менеджерам гейта. */
   override setWebUiBridge(bridge: import("../types").WebUiBridgeBinder | null): void {
     super.setWebUiBridge(bridge);
-    if (!this.followsGate) for (const peer of this.gate.peers) if (peer !== this) peer.setWebUiBridge(bridge);
+    propagateWebUiBridge(this.gate.peers, this, bridge);
   }
 
   /** Подключить реестр тулов к вкладу плагинов и сразу синхронизировать. */

@@ -2,6 +2,7 @@
 // element builders stay under the 300-line rule; dom.ts re-uses it via icon().
 // Chat status glyphs (◇ ✓ ✗ ✦ ⟡ …) stay textual per docs/design/ui/STYLE.md.
 export type IconSpec = Array<[string, Record<string, string | number>]>;
+import { WEATHER_ICONS } from "./icons-weather.js";
 export const ICONS: Record<string, IconSpec> = {
   shield: [
     [
@@ -281,4 +282,5 @@ export const ICONS: Record<string, IconSpec> = {
     ["path", { d: "M12 12h.01" }],
     ["path", { d: "M16 12h.01" }],
   ],
+  ...WEATHER_ICONS,
 };

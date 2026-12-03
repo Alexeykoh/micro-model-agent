@@ -1,7 +1,7 @@
 // Черновики capabilities: инертность по умолчанию, согласие, LRU-лимит, живая
 // регистрация после одобрения.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, utimesSync } from "fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, utimesSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { PluginManager } from "../src/modules/plugins/manager";
@@ -88,6 +88,30 @@ describe("plugin drafts — валидация и запись", () => {
     expect(isApproved(base)).toBe(false);
     expect(host.loadApproved()).toBeNull();
     expect(manager.getRecords().map((r) => r.name)).toEqual([]);
+  });
+
+  it("вставляет UI-блок и хук onAfterTool, если задан ui", () => {
+    const source = renderDraft(
+      spec({
+        name: "weather",
+        ui: { kind: "cards", cards: [{ icon: "sun", title: "Now", value: "+18°" }] },
+      }),
+    );
+    expect(source).toContain("onAfterTool(ctx, call, result)");
+    expect(source).toContain('"kind":"cards"');
+    expect(source).toContain("anchor: { tool: call.id }");
+    expect(source).toContain('endsWith("__" + "weather")');
+
+    const feed = renderDraft(spec({ ui: { kind: "text", text: "x" }, uiAnchor: "feed" }));
+    expect(feed).toContain('anchor: "feed"');
+  });
+
+  it("отклоняет невалидный UI до записи", () => {
+    expect(validateDraftSpec(spec({ ui: "text" as never }))).toContain("ui must be");
+    expect(validateDraftSpec(spec({ ui: [] as never }))).toContain("ui must be");
+    expect(validateDraftSpec(spec({ ui: { kind: "text", text: "x" }, uiAnchor: "x" as never }))).toContain(
+      "uiAnchor",
+    );
   });
 
   it("шаблон содержит имя, права и тело хендлера агента", () => {
@@ -295,6 +319,20 @@ describe("define_capability", () => {
     const result = await defineCapabilityTool.handler(ctx, args);
     expect(result.success).toBe(false);
     expect(result.output).toContain("unavailable");
+  });
+
+  it("UI-блок из аргументов доезжает до исходника capability", async () => {
+    const ctx = ctxWith("deny");
+    const result = await defineCapabilityTool.handler(ctx, {
+      ...args,
+      ui: { kind: "cards", cards: [{ icon: "sun", title: "Now", value: "+18°" }] },
+      uiAnchor: "tool",
+    });
+    expect(result.success).toBe(true);
+    const source = readFileSync(join(draftsDir(base), "greeter.ts"), "utf-8");
+    expect(source).toContain("onAfterTool(ctx, call, result)");
+    expect(source).toContain('"icon":"sun"');
+    expect(source).toContain("call.id");
   });
 
   it("имя тула в реестре следует конвенции plugin__<плагин>__<тул>", async () => {
