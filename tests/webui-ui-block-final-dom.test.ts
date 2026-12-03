@@ -17,6 +17,11 @@ i18n.I18N.dicts = {
     "web.code.copy_failed": "copy failed",
     "web.msg.copy": "copy",
     "web.msg.copy_md": "copy as markdown",
+    "web.ui.more_blocks": "{count} blocks",
+    "web.ui.more_blocks_one": "{count} block",
+    "web.ui.more_blocks_many": "{count} blocks",
+    "web.action.show": "show",
+    "web.action.hide": "hide",
   },
 };
 
