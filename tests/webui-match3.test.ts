@@ -131,6 +131,9 @@ describe("match3 turn resolver", () => {
     const result = playMove(b, move[0], move[1], seeded(77));
     expect(result.total).toBe(result.waves.reduce((sum, w) => sum + w.points, 0));
     expect(result.waves.every((w) => w.points > 0)).toBe(true);
+    expect(result.waves.every((w) => w.before.length === SIZE * SIZE && w.after.length === SIZE * SIZE)).toBe(true);
+    const last = result.waves[result.waves.length - 1];
+    expect(last?.after).toEqual(b.map((tile) => (tile ? { ...tile } : null)));
     for (const wave of result.waves) {
       const keys = wave.cleared.map((p) => idx(p.r, p.c));
       expect(new Set(keys).size).toBe(keys.length);
