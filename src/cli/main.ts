@@ -14,6 +14,7 @@ import { relaunchCli } from "./relaunch";
 import { getDefaultChannel, setLogsToStderr, writeMachineJson } from "../output";
 import { buildJsonError } from "./json-payload";
 import { errMsg } from "../utils";
+import { cliErrorText } from "./error-text";
 import { saveConfig, loadConfig } from "../config/config";
 import { t, setLocale } from "../i18n/index";
 import { pc } from "../ui/colors";
@@ -275,7 +276,7 @@ main().catch((err) => {
     writeMachineJson(buildJsonError(errMsg(err)));
   } else {
     getDefaultChannel().writeLine(
-      err instanceof Error ? (err.stack ?? err.message) : String(err),
+      pc.red(`  ${cliErrorText(err, process.argv.includes("--verbose"))}`),
       "stderr",
     );
   }

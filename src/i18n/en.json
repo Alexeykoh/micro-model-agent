@@ -849,6 +849,7 @@
   "cli.web.no_open": "do not open the browser automatically",
   "cli.web_started": "web ui → {url} (directory: {dir})",
   "cli.web_invalid_port": "invalid --port \"{port}\": expected an integer between 1 and 65535",
+  "cli.web_port_in_use": "port {port} on {host} is already in use — close the process listening on it or pass another --port",
   "cli.serve.description": "Run the agent as an HTTP service (Agent Service API v1)",
   "cli.serve.port": "fixed port (default: service.port config, 7331)",
   "cli.serve.host": "bind address (default: 127.0.0.1)",

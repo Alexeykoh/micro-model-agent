@@ -7,6 +7,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createWebUiState, type WebUiState, type WebUiAssets } from "./state";
+import { listenError } from "./listen-error";
 import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
 import { skillsEventPayload } from "./skills-events";
@@ -258,7 +259,7 @@ export function startServer(
     const srv = createServer((req, res) => handleRequest(req, res, assets, s));
     srv.on("error", (err) => {
       s.starting = null;
-      reject(err);
+      reject(listenError(err, s.host, desired));
     });
     srv.listen(desired, s.host, () => {
       s.server = srv;
