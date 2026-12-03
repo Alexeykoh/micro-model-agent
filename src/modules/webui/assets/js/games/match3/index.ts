@@ -202,7 +202,7 @@ function frame(now: number): void {
   time += dt;
   if (effect) {
     const span = effect.kind === "swap" ? SWAP_MS : effect.kind === "clear" ? CLEAR_MS : FALL_MS;
-    effect = { ...effect, t: Math.min(1, (now - effectStart) / span) };
+    effect = { ...effect, t: Math.max(0, Math.min(1, (now - effectStart) / span)) };
   }
   if (phase !== "over" && now > moodUntil) mascot = { mood: "ok", hop: 0 };
   const ctx = view.canvas.getContext("2d");
