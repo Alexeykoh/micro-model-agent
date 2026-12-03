@@ -4,7 +4,9 @@ import {
   findMatches,
   findValidMoves,
   isAdjacent,
+  type MatchGroup,
 } from "../src/modules/webui/assets/js/games/match3/logic/board.ts";
+import { classify, expandClear } from "../src/modules/webui/assets/js/games/match3/logic/specials.ts";
 import { idx, SIZE, type Tile } from "../src/modules/webui/assets/js/games/match3/logic/types.ts";
 
 export function seeded(seed: number): () => number {
@@ -54,5 +56,47 @@ describe("match3 board", () => {
     const b = createBoard(seeded(11));
     for (let c = 0; c < 3; c++) b[idx(0, c)] = { id: "star", special: "color" };
     expect(findMatches(b)).toHaveLength(0);
+  });
+});
+
+describe("match3 specials", () => {
+  const group = (
+    n: number,
+    h: number,
+    v: number,
+    longest: number,
+    corner: { r: number; c: number } | null = null,
+  ): MatchGroup => ({
+    cells: Array.from({ length: n }, (_, i) => ({ r: 0, c: i })),
+    id: "gear",
+    h,
+    v,
+    longest,
+    corner,
+  });
+
+  it("classifies shapes by priority 5 > L/T > 4", () => {
+    expect(classify(group(5, 1, 0, 5))).toBe("color");
+    expect(classify(group(5, 1, 1, 3, { r: 0, c: 0 }))).toBe("bomb");
+    expect(classify(group(4, 0, 1, 4))).toBe("lineV");
+    expect(classify(group(4, 1, 0, 4))).toBe("lineH");
+    expect(classify(group(3, 1, 0, 3))).toBe("none");
+  });
+
+  it("expands a 3x3 bomb into a row bomb via BFS", () => {
+    const board: Tile[] = Array.from({ length: SIZE * SIZE }, () => ({ id: "bulb", special: "none" }));
+    board[idx(2, 2)] = { id: "gear", special: "bomb" };
+    board[idx(2, 3)] = { id: "star", special: "lineH" };
+    const cells = expandClear(board, [{ r: 2, c: 2 }], new Set(), SIZE);
+    expect(cells.some((p) => p.r === 2 && p.c === 6)).toBe(true);
+    expect(cells.some((p) => p.r === 3 && p.c === 3)).toBe(true);
+  });
+
+  it("protects freshly spawned specials from the same clear", () => {
+    const board: Tile[] = Array.from({ length: SIZE * SIZE }, () => ({ id: "bulb", special: "none" }));
+    board[idx(1, 1)] = { id: "gear", special: "bomb" };
+    const protect = new Set([idx(1, 1)]);
+    const cells = expandClear(board, [{ r: 1, c: 1 }, { r: 1, c: 2 }], protect, SIZE);
+    expect(cells.some((p) => p.r === 1 && p.c === 1)).toBe(false);
   });
 });
