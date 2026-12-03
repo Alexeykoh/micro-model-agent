@@ -29,8 +29,10 @@ export interface ProviderEgressGuard {
 export interface EgressEntryRef {
   type: string;
   baseUrl: string;
-  /** Сессия сборки: журнал DLP маршрутизирует диагностику по ней. */
+  /** Сессия сборки: журнал DLP и скоуп карты токенов (INV-D11). */
   sessionId?: string;
+  /** Живой id сессии: guard переживает кеш провайдера и смену сессии. */
+  getSessionId?: () => string | undefined;
 }
 
 /** Фабрика guard'а: `undefined` — политика выключена (kill-switch). */
