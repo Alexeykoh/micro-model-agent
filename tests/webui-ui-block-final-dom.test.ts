@@ -163,4 +163,30 @@ describe("ui_block final answer", () => {
     expect(rest.classList.contains("hidden")).toBe(true);
     expect(toggle.textContent).toContain("show");
   });
+
+  it("updates a hidden block in place without duplicating it", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u1", deferred: true, block: blk("u1", "one") });
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u2", deferred: true, block: blk("u2", "two") });
+    turn.onTurnEnd({ sessionId: "A" });
+
+    ui.onUiBlock({ sessionId: "A", op: "update", blockId: "u1", deferred: true, block: blk("u1", "updated") });
+    const blocks = feed.querySelectorAll(".ublock");
+    expect(blocks).toHaveLength(2);
+    expect((feed.querySelector(".ublock-rest") as HTMLElement).textContent).toBe("updated");
+  });
+
+  it("promotes the last hidden block when the visible one is removed", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u1", deferred: true, block: blk("u1", "one") });
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u2", deferred: true, block: blk("u2", "two") });
+    turn.onTurnEnd({ sessionId: "A" });
+    ui.onUiBlock({ sessionId: "A", op: "remove", blockId: "u2", deferred: true });
+
+    expect(feed.querySelector("button.ublock-more")).toBeNull();
+    expect(feed.querySelector(".ublock-rest")).toBeNull();
+    expect((feed.querySelector(".ublock") as HTMLElement).textContent).toBe("one");
+  });
 });
