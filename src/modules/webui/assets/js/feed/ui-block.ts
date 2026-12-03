@@ -22,6 +22,22 @@ interface UiBlock {
 
 const GLYPH: Record<string, string> = { info: "↳", warn: "⚠", error: "✗" };
 
+/**
+ * Блоки хода (`deferred: true`) живут здесь до `turn_end`: пользователь не
+ * успевает их прочитать по ходу, а они мешают читать промежуточные реплики.
+ * Ключ — лента вкладки, чтобы параллельные сессии не смешивались.
+ */
+const pending = new WeakMap<HTMLElement, Map<string, UiBlock>>();
+
+function pendingFor(feed: HTMLElement): Map<string, UiBlock> {
+  let buf = pending.get(feed);
+  if (!buf) {
+    buf = new Map();
+    pending.set(feed, buf);
+  }
+  return buf;
+}
+
 function actionError(status: number): string {
   if (status === 409) return t("web.ui.action_in_flight");
   if (status === 504) return t("web.ui.action_timeout");
@@ -170,24 +186,28 @@ export function renderUiBlock(block: UiBlock): HTMLElement {
   return wrap;
 }
 
-/** Куда вставить блок: после карточки тула (anchor) или в конец ленты. */
-export function mountUiBlock(feed: HTMLElement, block: UiBlock): HTMLElement {
+/**
+ * Единственная точка монтирования. `anchor` больше не задаёт позицию: блок —
+ * продолжение итогового ответа, поэтому он ставится после `after` (финальный
+ * текст) или в конец ленты. Один путь и для SSE, и для истории.
+ */
+export function mountUiBlock(feed: HTMLElement, block: UiBlock, after?: HTMLElement | null): HTMLElement {
   const node = renderUiBlock(block);
-  const anchor = block.anchor;
-  if (anchor && typeof anchor === "object" && anchor.tool) {
-    const line = feed.querySelector(
-      '[data-ui-anchor="' + String(anchor.tool).replace(/["\\]/g, "") + '"]',
-    );
-    if (line) {
-      // Строка тула уже может лежать внутри свёрнутого `.group-detail`.
-      // Вставляем блок ПОСЛЕ самой группы, иначе он спрячется вместе с шагами.
-      const detail = line.closest(".group-detail") as HTMLElement | null;
-      insertAfter(detail || line, node);
-      return node;
-    }
-  }
-  appendTo(feed, node);
+  if (after && after.parentNode === feed) insertAfter(after, node);
+  else appendTo(feed, node);
   return node;
+}
+
+/** Drain отложенных блоков хода: сразу после финального текста, до actions. */
+export function flushPendingUiBlocks(feed?: HTMLElement | null, after?: HTMLElement | null): void {
+  if (!feed) return;
+  const buf = pending.get(feed);
+  if (!buf || !buf.size) return;
+  pending.delete(feed);
+  let ref = after ?? null;
+  for (const block of buf.values()) {
+    ref = mountUiBlock(feed, block, ref);
+  }
 }
 
 /** SSE `ui_block`: add/update заменяет блок на месте, remove убирает. */
@@ -199,16 +219,21 @@ export function onUiBlock(data: Dict): void {
   if (!id) return;
   const existing = feed.querySelector('[data-block-id="' + String(id).replace(/["\\]/g, "") + '"]');
   if (data.op === "remove") {
+    pendingFor(feed).delete(id);
     if (existing) existing.remove();
     return;
   }
   if (!block) return;
   if (existing) {
-    const fresh = renderUiBlock(block);
-    const detail = existing.closest(".group-detail") as HTMLElement | null;
-    if (detail) {
-      existing.remove();
-      insertAfter(detail, fresh);
-    } else existing.replaceWith(fresh);
-  } else mountUiBlock(feed, block);
+    // Уже показанный блок (например, после button action) обновляем на месте.
+    existing.replaceWith(renderUiBlock(block));
+    return;
+  }
+  if (data.deferred === true) {
+    // Пока ход идёт, блок живёт только в буфере; update/remove применяются
+    // к нему идемпотентно по blockId.
+    pendingFor(feed).set(id, block);
+    return;
+  }
+  mountUiBlock(feed, block);
 }

@@ -24,13 +24,23 @@ import { foldHistory } from "./activity-group.js";
 import { applyCardMeta, buildSubagentCard } from "./subagent-card.js";
 import { mountUiBlock } from "./ui-block.js";
 
-function renderAssistantText(feed: HTMLElement, text: unknown, interim = false): void {
+function renderAssistantText(
+  feed: HTMLElement,
+  text: unknown,
+  interim = false,
+  blocks: Dict[] = [],
+): void {
   const raw = String(text == null ? "" : text);
-  if (!raw.trim()) return;
-  const root = renderMarkdown(feed, raw, mdOpts());
+  if (!raw.trim() && !blocks.length) return;
+  const root = raw.trim() ? renderMarkdown(feed, raw, mdOpts()) : null;
   // Как и в живой ленте: только последний ответ хода получает рейку/фон.
-  if (interim) root.classList.add("interim");
-  appendActionsRow(feed, root.innerText || root.textContent || "", raw);
+  if (root && interim) root.classList.add("interim");
+  // Plugin blocks continue the final text (not a separate step row).
+  let after: HTMLElement | null = root;
+  for (const entry of blocks) {
+    if (entry.block) after = mountUiBlock(feed, entry.block, after);
+  }
+  if (root) appendActionsRow(feed, root.innerText || root.textContent || "", raw);
 }
 
 function renderThinkBlock(feed: HTMLElement, text: unknown): void {
@@ -107,6 +117,21 @@ function renderHistoryResult(
   }
 }
 
+/**
+ * Which final assistant owns a journaled block: the first final answer of the
+ * same turn (block emitted during tool steps) or the last one before the block
+ * (e.g. an action result). `null` means the block belongs to no turn.
+ */
+function finalForUiBlock(index: number, finals: number[], users: number[]): number | null {
+  const nextUser = users.find((u) => u > index) ?? Infinity;
+  const ahead = finals.find((f) => f >= index && f < nextUser);
+  if (ahead !== undefined) return ahead;
+  const behind = finals.filter((f) => f < index);
+  const last = behind[behind.length - 1];
+  if (last !== undefined && !users.some((u) => u > last && u < index)) return last;
+  return null;
+}
+
 function renderHistory(feed: HTMLElement, entries: Dict[]): void {
   const statusNodes = new Map<string, HTMLElement>();
   // Последний assistant в ходе — финальный ответ (рейка/фон); всё, что было
@@ -123,6 +148,22 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
     }
   });
   if (lastInTurn >= 0) finalAssistant.add(lastInTurn);
+  // Blocks are rendered with the final answer of their own turn, as in live.
+  const finals = [...finalAssistant].sort((a, b) => a - b);
+  const users = entries.flatMap((e, i) => (e?.kind === "user" ? [i] : []));
+  const deferred = new Map<number, Dict[]>();
+  const inlineBlocks = new Set<number>();
+  entries.forEach((entry, i) => {
+    if (entry?.kind !== "ui_block") return;
+    const owner = finalForUiBlock(i, finals, users);
+    if (owner === null) {
+      inlineBlocks.add(i);
+      return;
+    }
+    const list = deferred.get(owner) ?? [];
+    list.push(entry);
+    deferred.set(owner, list);
+  });
   entries.forEach((entry, i) => {
     if (!entry || typeof entry.kind !== "string") return;
     switch (entry.kind) {
@@ -130,7 +171,7 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         feed.appendChild(userBlock(entry.text || "", entry.images));
         break;
       case "assistant":
-        renderAssistantText(feed, entry.text || "", !finalAssistant.has(i));
+        renderAssistantText(feed, entry.text || "", !finalAssistant.has(i), deferred.get(i));
         break;
       case "reasoning":
         renderThinkBlock(feed, entry.text || "");
@@ -164,7 +205,7 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         break;
       }
       case "ui_block":
-        if (entry.block) mountUiBlock(feed, entry.block);
+        if (entry.block && inlineBlocks.has(i)) mountUiBlock(feed, entry.block);
         break;
       case "system":
         if (entry.text) feed.appendChild(el("div", "sysline", entry.text));

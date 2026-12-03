@@ -121,7 +121,7 @@ describe("ui_block rendering", () => {
     expect(node.textContent).toContain("truncated");
   });
 
-  it("mounts a tool-anchored block right after its action row", () => {
+  it("ignores tool anchor and appends to the feed", () => {
     const feed = mountTab("A");
     const line = win.document.createElement("div");
     line.className = "act";
@@ -131,8 +131,8 @@ describe("ui_block rendering", () => {
     feed.appendChild(tail);
 
     ui.mountUiBlock(feed, block({ kind: "text", text: "under tool" }, { anchor: { tool: "t1" } }));
-    expect(line.nextElementSibling?.classList.contains("ublock")).toBe(true);
-    expect(tail.previousElementSibling?.classList.contains("ublock")).toBe(true);
+    expect(line.nextElementSibling).toBe(tail);
+    expect(tail.nextElementSibling?.classList.contains("ublock")).toBe(true);
   });
 
   it("keeps the block outside a collapsed step group", () => {
