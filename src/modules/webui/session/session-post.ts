@@ -59,7 +59,8 @@ export type ParsedPost =
       text: string;
       images: string[];
       target: string;
-      display: QueueDisplay;
+      display: "strip" | "steer";
+      clientId?: string;
       clientTz?: ClientTz;
     }
   | { error: string; status: number };
@@ -69,7 +70,8 @@ export interface PostInput {
   text: string;
   images: string[];
   sessionId?: string;
-  display?: QueueDisplay;
+  display?: "strip" | "chat" | "steer";
+  clientId?: string;
   clientTz?: ClientTz;
 }
 
@@ -101,7 +103,8 @@ export function validatePost(s: PostState, input: PostInput): ParsedPost {
     text: input.text,
     images: input.images,
     target,
-    display: input.display === "chat" ? "chat" : "strip",
+    display: input.display === "steer" ? "steer" : "strip",
+    ...(input.clientId ? { clientId: input.clientId } : {}),
     ...(input.clientTz ? { clientTz: input.clientTz } : {}),
   };
 }

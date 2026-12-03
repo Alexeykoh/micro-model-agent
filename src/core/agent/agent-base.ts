@@ -225,6 +225,17 @@ export class AgentBase {
     return applyClientTz(this.deps, tz);
   }
 
+  /** Привязывает per-session инбокс steering перед стартом хода. */
+  setSteerPort(
+    port: import("../api/steer").SteerPort,
+    sessionId: string,
+    events?: (e: import("../api/steer").SteerEvent) => void,
+  ): void {
+    this.deps.steer = port;
+    this.deps.steerSessionId = sessionId;
+    if (events) this.deps.steerEvents = events;
+  }
+
   /** Общий ToolContext (бросает, если bootstrap его не дал). */
   get toolContext(): import("../../tools/types").ToolContext {
     return requireToolContext(this.deps);

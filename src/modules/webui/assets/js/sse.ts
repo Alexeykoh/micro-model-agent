@@ -18,6 +18,7 @@ import { loadModels } from "./settings/write.js";
 import { applySkillsEvent } from "./session/skills-indicator.js";
 import { railTurnEnd } from "./rail.js";
 import { sidebarGitChanged } from "./sidebar.js";
+import { onSteerEvent } from "./session/steer-sse.js";
 export function connectSSE(deps: SseDeps): void {
   const {
     token,
@@ -117,6 +118,7 @@ export function connectSSE(deps: SseDeps): void {
     ["tool_end", onToolEnd],
     ["plan", onPlan],
     ["queue", onQueueEvent],
+    ["steer", onSteerEvent],
     ["question", onQuestion],
     [
       "turn_end",

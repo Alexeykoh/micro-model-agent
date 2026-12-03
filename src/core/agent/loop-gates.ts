@@ -59,6 +59,8 @@ export interface GatesInput {
   isShutdownRequested?: () => boolean;
   /** Буфер черновика (`ui.draftMode: after-review`); live-режим — no-op. */
   draft?: DraftSink;
+  /** Инъекция steering до принятия ответа, чтобы правка не потерялась. */
+  drainSteered?: () => Promise<number>;
 }
 
 /** Прогоняет hallucination/critic/audit и возвращает сигнал управления. */
@@ -66,12 +68,17 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
   const { contextManager, logger, hallucinationDetector, config } = host;
   const { state, textContent, reasoningContent, input, slog, onChunk, onMeta } = inp;
   const timings = inp.timings;
+  // После steering задача хода обновлена — гейты обязаны судить по правке,
+  // а не по исходному тексту, иначе критик вернёт ответ к старому заданию.
+  const task = contextManager.lastUserTask && contextManager.lastUserTask !== input
+    ? `${input}\n[правка пользователя] ${contextManager.lastUserTask}`
+    : input;
 
   const hallucinationStarted = Date.now();
   const verdict = await inp.hallucinationGate.evaluate({
     state,
     textContent,
-    input,
+    input: task,
     exitOnComplete: host.exitOnComplete ?? false,
     hasFinalAudit: !!host.finalAudit,
     logger,
@@ -170,7 +177,7 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
     logger,
     contextManager,
     slog,
-    task: input,
+    task,
     baseDir: host.baseDir,
     planSummary: host.planSummary?.() ?? undefined,
     planPendingSteps: host.planPendingSteps?.() ?? undefined,
@@ -232,6 +239,18 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
     inp.auditGate.discard?.();
     inp.draft?.discard();
     return { kind: "continue" };
+  }
+
+  // Steering, пришедший пока шли hallucination/critic, должен попасть в
+  // СЛЕДУЮЩИЙ вызов модели того же хода, а не в уже принятый ответ.
+  if (inp.drainSteered && state.iteration < config.maxToolIterations && !state.finalizeReason) {
+    const injected = await inp.drainSteered();
+    if (injected > 0) {
+      inp.draft?.discard();
+      inp.auditGate.discard?.();
+      state.finalAnswerAccepted = false;
+      return { kind: "continue" };
+    }
   }
 
   const auditStarted = Date.now();

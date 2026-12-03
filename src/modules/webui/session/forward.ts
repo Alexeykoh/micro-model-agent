@@ -11,6 +11,7 @@
 import type { SseEvent, RuntimeState, SseTransport } from "../state";
 import { broadcast } from "../state";
 import { syncBusy } from "./session-status";
+import { flushSteer } from "./steer-events";
 import { redactContextSecrets } from "../../../core/api";
 import { sanitizeOutputPlain } from "../../../ui/sanitize-output";
 import type { MetaKind, RetractInfo, StopReason } from "../../../core/types";
@@ -255,6 +256,8 @@ export function makeForwarder(
       flush();
       s.busy = false;
       s.agentRunning = false;
+      // Неизъятые steering-сообщения не теряются: уходят в обычную очередь.
+      flushSteer(s, opts.ownerRef?.current ?? null);
       s.pool.forceRelease(opts.ownerRef?.current ?? null);
       syncBusy(s);
       s.turnSeq += 1;
