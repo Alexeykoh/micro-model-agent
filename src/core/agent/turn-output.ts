@@ -144,7 +144,9 @@ export async function streamFinalAnswer(
 ): Promise<{ text: string; decodeMs: number }> {
   const { contextManager, logger, llmProvider, pluginManager } = host.deps;
   // Taint (T3): форс-финал идёт по тому же правилу, что и обычная итерация.
-  const trusted = contextLogGuard(host.deps.config)?.target.trusted ?? false;
+  const trusted =
+    contextLogGuard(host.deps.config, host.deps.sessionManager?.getActiveMeta()?.id)?.target
+      .trusted ?? false;
   if (typeof contextManager.setEgressTrusted === "function") {
     contextManager.setEgressTrusted(trusted);
   }
