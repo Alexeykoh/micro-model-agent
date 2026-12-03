@@ -233,6 +233,9 @@ describe("match3 presentation scaffolding", () => {
     expect(gems).toContain("specialColor(");
     expect(gems).toContain("ctx.globalAlpha");
     expect(scene).toContain("tile.special !== \"none\"");
+    // The emerald is a full faceted diamond, not a four-point cross.
+    expect(gems).toContain("box(0, 3, p.green, 9)");
+    expect(gems).toContain("box(5, 3, p.bg, 1, 3)");
   });
 });
 

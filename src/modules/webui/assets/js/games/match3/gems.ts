@@ -134,13 +134,21 @@ export function drawGem(
     box(3, 7, p.yellow, 3);
     box(4, 8, p.yellow);
   } else if (tile.id === "diamond") {
-    box(4, 1, p.accent);
-    box(3, 2, p.accent, 3);
-    box(2, 3, p.accent, 5);
-    box(1, 4, p.accent, 7);
-    box(2, 5, p.accent, 5);
-    box(3, 6, p.accent, 3);
-    box(4, 7, p.accent);
+    // Emerald: a full faceted diamond with a bright left edge and a shaded right facet.
+    box(3, 0, p.green, 3);
+    box(2, 1, p.green, 5);
+    box(1, 2, p.green, 7);
+    box(0, 3, p.green, 9);
+    box(1, 4, p.green, 7);
+    box(2, 5, p.green, 5);
+    box(3, 6, p.green, 3);
+    box(4, 7, p.green);
+    box(3, 1, p.fg);
+    box(3, 2, p.fg, 1, 2);
+    box(2, 4, p.fg, 1, 2);
+    box(5, 3, p.bg, 1, 3);
+    box(6, 4, p.bg, 1, 2);
+    box(3, 5, p.fg);
   } else {
     box(3, 0, p.yellow, 3);
     box(2, 1, p.yellow, 5);
