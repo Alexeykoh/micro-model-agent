@@ -4438,3 +4438,33 @@ body.light .act.srun-card[data-variant="soft"] {
 .ublock-progress .bar { color: var(--accent); letter-spacing: 0.5px; }
 .ublock-progress .lab { color: var(--dim-b); }
 .ublock-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+
+/* Generic metric cards for plugin blocks (weather/status widgets). Loose
+   metrics, not boxed panels: spacing + icon accent carry the hierarchy. */
+.ublock-cards { display: grid; gap: 6px 18px; margin: 6px 0; }
+.ublock-cards.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ublock-cards.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ublock-cards.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .ublock-cards.cols-3, .ublock-cards.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ublock-card {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto;
+  column-gap: 8px; align-items: baseline; min-width: 0;
+  animation: ublockCardIn 260ms ease-out both; animation-delay: calc(var(--i, 0) * 55ms);
+}
+.ublock-card .ico { grid-row: 1 / span 3; align-self: center; color: var(--accent); display: flex; }
+.ublock-card .ico svg { width: 22px; height: 22px; }
+.ublock-card .ttl { color: var(--dim-b); font-size: 11.5px; }
+.ublock-card .val { color: var(--fg); font-size: 20px; line-height: 1.15; font-weight: 600; letter-spacing: 0.2px; }
+.ublock-card .det { color: var(--dim-b); font-size: 11.5px; }
+.ublock-card.warn .val, .ublock-card.warn .ico { color: var(--yellow); }
+.ublock-card.error .val, .ublock-card.error .ico { color: var(--err); }
+.ublock { animation: ublockIn 200ms ease-out both; }
+.ublock-card .ico svg { animation: ublockFloat 3.2s ease-in-out infinite; }
+@keyframes ublockIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes ublockCardIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes ublockFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .ublock, .ublock-card, .ublock-card .ico svg { animation: none; }
+}

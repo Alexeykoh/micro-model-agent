@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { PluginManager } from "../../src/modules/plugins/manager";
+import { runAfterToolPlugins } from "../../src/tools/executor-hooks";
+import type { ToolContext } from "../../src/tools/types";
 import type { UiNode, WebUiBridge, WebUiBridgeBinder } from "../../src/modules/types";
 
 const node: UiNode = { kind: "text", text: "hello" };
@@ -82,6 +84,29 @@ describe("ctx.webUi bridge", () => {
     await expect(mgr.runOnWebAction(ctx, "other", req)).resolves.toBe("no_handler");
     await expect(mgr.runOnWebAction(ctx, "missing", req)).resolves.toBe("no_plugin");
     expect(seen).toEqual(["go"]);
+  });
+
+  it("injects webUi into ToolExecutor's direct onAfterTool path", async () => {
+    const bridge = fakeBridge();
+    const mgr = new PluginManager();
+    mgr.setWebUiBridge({ bind: () => bridge });
+    let seen: unknown;
+    const plugin = {
+      name: "weather",
+      onAfterTool(ctx: Record<string, unknown>) {
+        seen = ctx.webUi;
+      },
+    };
+    const ctx = { sessionId: "S1", logger: console } as unknown as ToolContext;
+    await runAfterToolPlugins(
+      ctx,
+      { id: "t1", name: "bash", arguments: {} },
+      { success: true, output: "ok" },
+      undefined,
+      [plugin],
+    );
+    expect(seen).toBe(bridge);
+    mgr.setWebUiBridge(null);
   });
 
   it("inherits the UI bridge in runner clones sharing the gate", () => {

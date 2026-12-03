@@ -4,7 +4,24 @@
  */
 import type { ToolContext, ToolResult, ToolCall, PluginHook } from "./types";
 import type { PluginHookContext } from "../modules/types";
+import { bindWebUiForHook } from "../modules/plugins/dispatch";
 import { t } from "../i18n/index";
+
+/** Контекст хука: ToolContext + `ctx.webUi` для плагинного блока в чате. */
+function hookContext(ctx: ToolContext, plugin: PluginHook, signal?: AbortSignal): PluginHookContext {
+  const name = (plugin as { name?: string }).name || plugin.constructor?.name || "unknown";
+  const sessionId = ctx.sessionId ?? ctx.sessionManager?.getActiveMeta?.()?.id;
+  // Спред теряет не-enumerable геттеры `sessionId`/`sessionManager`; возвращаем
+  // их явно, иначе плагинный мост не знает сессию вызова.
+  const base = {
+    ...ctx,
+    ...(sessionId ? { sessionId } : {}),
+    ...(ctx.sessionManager ? { sessionManager: ctx.sessionManager } : {}),
+  };
+  if (signal) (base as Record<string, unknown>).signal = signal;
+  const webUi = bindWebUiForHook(base, name);
+  return (webUi ? { ...base, webUi } : base) as unknown as PluginHookContext;
+}
 
 /**
  * Прогон `onBeforeTool` по всем плагинам (под hookLock). Возвращает
@@ -18,7 +35,7 @@ export async function runBeforeToolPlugins(
   for (const plugin of plugins) {
     if (!plugin.onBeforeTool) continue;
     try {
-      const proceed = await plugin.onBeforeTool(ctx as unknown as PluginHookContext, call);
+      const proceed = await plugin.onBeforeTool(hookContext(ctx, plugin), call);
       if (proceed === false || typeof proceed === "string") {
         const pluginName =
           (plugin as { name?: string }).name || plugin.constructor?.name || "unknown";
@@ -48,11 +65,10 @@ export async function runAfterToolPlugins(
   signal: AbortSignal | undefined,
   plugins: PluginHook[],
 ): Promise<void> {
-  const pluginCtx = signal ? { ...ctx, signal } : ctx;
   for (const plugin of plugins) {
     if (!plugin.onAfterTool) continue;
     try {
-      await plugin.onAfterTool(pluginCtx as unknown as PluginHookContext, call, result);
+      await plugin.onAfterTool(hookContext(ctx, plugin, signal), call, result);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
       ctx.logger.warn(`Plugin onAfterTool error: ${message}`);

@@ -28,6 +28,7 @@ export type {
   UiAction,
   UiAnchor,
   UiBlock,
+  UiCard,
   UiNode,
   WebActionRequest,
   WebUiBridge,

@@ -15,6 +15,24 @@ import type { AgentPhase, LLMResponse } from "../../core/types";
 import { PluginDispatcher, type PluginSettingsProvider } from "./dispatch";
 import type { PluginLog } from "./log";
 
+/** Защита от рекурсии при раздаче UI-моста между менеджерами одного гейта. */
+let sharingWebUiBridge = false;
+
+/** Раздать мост всем менеджерам гейта (включая раннер-клоны), без рекурсии. */
+export function propagateWebUiBridge(
+  peers: Iterable<{ setWebUiBridge(b: WebUiBridgeBinder | null): void }>,
+  self: object,
+  bridge: WebUiBridgeBinder | null,
+): void {
+  if (sharingWebUiBridge) return;
+  sharingWebUiBridge = true;
+  try {
+    for (const peer of peers) if (peer !== self) peer.setWebUiBridge(bridge);
+  } finally {
+    sharingWebUiBridge = false;
+  }
+}
+
 /** База `PluginManager`: диспатчер хуков и его публичная поверхность. */
 export abstract class PluginHooks {
   private readonly dispatcher: PluginDispatcher;

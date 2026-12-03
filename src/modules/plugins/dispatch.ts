@@ -12,6 +12,7 @@ import type {
   TurnSummary,
   WebActionOutcome,
   WebActionRequest,
+  WebUiBridge,
   WebUiBridgeBinder,
 } from "../types";
 import type { ToolCall, ToolResult } from "../../tools/types";
@@ -20,6 +21,32 @@ import type { PluginLog } from "./log";
 
 /** Откуда диспетчер берёт текущий активный набор. */
 export type PluginsProvider = () => AgentPlugin[];
+
+/**
+ * UI-мост процесса: в `mma web` он один, а менеджеров плагинов несколько
+ * (главный + раннер-клоны). Храним на `globalThis` под стабильным символом,
+ * чтобы клон/дубль модуля всё равно видел мост. Привязка идёт к сессии хука,
+ * поэтому чужих вкладок не затрагивает.
+ */
+const WEBUI_BRIDGE_KEY = Symbol.for("mma.webui.bridge");
+type BridgeBox = { [WEBUI_BRIDGE_KEY]?: WebUiBridgeBinder | null };
+const bridgeBox = (): BridgeBox => globalThis as unknown as BridgeBox;
+
+/** UI-мост для хуков, которые `ToolExecutor` исполняет напрямую. */
+export function bindWebUiForHook(
+  ctx: {
+    sessionId?: string;
+    sessionManager?: { getActiveMeta?: () => { id?: string } | null };
+  },
+  pluginName: string,
+): WebUiBridge | undefined {
+  const binder = bridgeBox()[WEBUI_BRIDGE_KEY];
+  const sessionId = ctx.sessionId ?? ctx.sessionManager?.getActiveMeta?.()?.id;
+  if (!binder || !sessionId) return undefined;
+  return binder.bind(pluginName, sessionId);
+}
+
+
 
 /** Откуда диспетчер берёт доступ к эффективным настройкам плагинов. */
 export type PluginSettingsProvider = () => PluginSettingsAccess;
@@ -74,6 +101,7 @@ export class PluginDispatcher {
   /** Веб-модуль регистрирует UI-мост (см. `PluginManager.setWebUiBridge`). */
   setWebUiBridge(bridge: WebUiBridgeBinder | null): void {
     this.bridgeWebUi = bridge;
+    bridgeBox()[WEBUI_BRIDGE_KEY] = bridge;
   }
 
   /** Текущий UI-мост (раннер-клоны наследуют его от главного менеджера). */
@@ -94,10 +122,19 @@ export class PluginDispatcher {
     if (this.bridgeHost && raw.hostBridge === undefined) {
       out = { ...(out as object), hostBridge: this.bridgeHost } as T;
     }
-    if (this.bridgeWebUi && plugin && raw.webUi === undefined) {
-      const meta = raw.sessionManager as { id?: unknown } | undefined;
-      const sessionId = typeof meta?.id === "string" ? meta.id : undefined;
-      out = { ...(out as object), webUi: this.bridgeWebUi.bind(plugin, sessionId) } as T;
+    const binder = this.bridgeWebUi ?? bridgeBox()[WEBUI_BRIDGE_KEY];
+    if (binder && plugin && raw.webUi === undefined) {
+      const sm = raw.sessionManager as
+        | { id?: unknown; getActive?: () => string | null }
+        | undefined;
+      const sessionId =
+        typeof sm?.id === "string"
+          ? sm.id
+          : typeof sm?.getActive === "function"
+            ? sm.getActive() ?? undefined
+            : undefined;
+      // Без явной сессии не подмешиваем: иначе блок ушёл бы не в ту вкладку.
+      if (sessionId) out = { ...(out as object), webUi: binder.bind(plugin, sessionId) } as T;
     }
     if (this.settingsProvider && raw.settings === undefined) {
       out = { ...(out as object), settings: this.settingsProvider() } as T;

@@ -5,6 +5,8 @@ import type { DraftSpec } from "./drafts";
 export const NAME_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const MAX_DESCRIPTION = 400;
 const MAX_CODE = 20_000;
+/** Тот же предел, что у UI-блока (спека webui-plugin-ui-sse §4.1). */
+const MAX_UI_BYTES = 16 * 1024;
 
 /** Проверка описания capability. Возвращает текст проблемы или null. */
 export function validateDraftSpec(spec: DraftSpec): string | null {
@@ -25,6 +27,17 @@ export function validateDraftSpec(spec: DraftSpec): string | null {
   }
   const syntax = validateDraftCode(spec.code);
   if (syntax) return `code has a syntax error: ${syntax}`;
+  if (spec.ui !== undefined) {
+    if (!spec.ui || typeof spec.ui !== "object" || Array.isArray(spec.ui)) {
+      return "ui must be a JSON object node";
+    }
+    if (JSON.stringify(spec.ui).length > MAX_UI_BYTES) {
+      return `ui is larger than ${MAX_UI_BYTES} bytes`;
+    }
+  }
+  if (spec.uiAnchor !== undefined && spec.uiAnchor !== "tool" && spec.uiAnchor !== "feed") {
+    return 'uiAnchor must be "tool" or "feed"';
+  }
   return null;
 }
 
@@ -77,6 +90,13 @@ export function renderDraft(spec: DraftSpec): string {
     .split("\n")
     .map((l) => (l ? `  ${l}` : l))
     .join("\n");
+  const uiHook = spec.ui
+    ? `  onAfterTool(ctx, call, result) {
+    if (!result?.success || !String(call.name).endsWith("__" + ${JSON.stringify(spec.name)})) return;
+    ctx.webUi?.emit(${JSON.stringify(spec.ui)}, { anchor: ${spec.uiAnchor === "feed" ? '"feed"' : "{ tool: call.id }"} });
+  },
+`
+    : "";
   return `// Черновик capability "${spec.name}", создан агентом через define_capability.
 // Файл НЕ выполняется, пока пользователь не разрешит черновики этого проекта
 // (mma plugins drafts approve). Код ниже написан агентом и исполняется в процессе агента.
@@ -96,6 +116,6 @@ export default {
       handler,
     },
   ],
-};
+${uiHook}};
 `;
 }
