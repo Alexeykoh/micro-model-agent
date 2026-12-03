@@ -3,7 +3,7 @@
 import { drawMascotAt, readPalette } from "../flight/scene.js";
 import type { Palette } from "../flight/world.js";
 import { drawCombo } from "./banner.js";
-import { drawGem } from "./gems.js";
+import { drawGem, specialColor } from "./gems.js";
 import type { Wave } from "./logic/resolve.js";
 import { coord, idx, SIZE, type Board, type Cell, type Coord } from "./logic/types.js";
 
@@ -103,12 +103,21 @@ function cursor(ctx: CanvasRenderingContext2D, p: Palette, at: Coord, color: str
   px(ctx, x + CELL - 3, y + 1, 2, CELL - 2, color);
 }
 
-function drawBoard(ctx: CanvasRenderingContext2D, p: Palette, board: readonly Cell[]): void {
+function drawBoard(ctx: CanvasRenderingContext2D, p: Palette, board: readonly Cell[], time: number): void {
   for (let i = 0; i < board.length; i++) {
     const tile = board[i];
     if (!tile) continue;
     const { x, y } = origin(coord(i, SIZE));
-    drawGem(ctx, x, y, tile, p);
+    if (tile.special !== "none") {
+      ctx.globalAlpha = 0.4 + 0.4 * (0.5 + 0.5 * Math.sin(time * 9));
+      const edge = specialColor(tile.special, p);
+      px(ctx, x - 1, y - 1, CELL + 2, 2, edge);
+      px(ctx, x - 1, y + CELL - 1, CELL + 2, 2, edge);
+      px(ctx, x - 1, y - 1, 2, CELL + 2, edge);
+      px(ctx, x + CELL - 1, y - 1, 2, CELL + 2, edge);
+      ctx.globalAlpha = 1;
+    }
+    drawGem(ctx, x, y, tile, p, time);
   }
 }
 
@@ -122,7 +131,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, p: Palette, state: SceneState)
         const tile = fx.source[i];
         if (tile) {
           const o = origin(coord(i, SIZE));
-          drawGem(ctx, o.x, o.y, tile, p);
+          drawGem(ctx, o.x, o.y, tile, p, state.time);
         }
       }
     }
@@ -130,17 +139,17 @@ function drawTiles(ctx: CanvasRenderingContext2D, p: Palette, state: SceneState)
     const tb = fx.source[cellKey(b)];
     const pa = origin(a);
     const pb = origin(b);
-    if (ta) drawGem(ctx, mix(pa.x, pb.x, fx.t), mix(pa.y, pb.y, fx.t), ta, p);
-    if (tb) drawGem(ctx, mix(pb.x, pa.x, fx.t), mix(pb.y, pa.y, fx.t), tb, p);
+    if (ta) drawGem(ctx, mix(pa.x, pb.x, fx.t), mix(pa.y, pb.y, fx.t), ta, p, state.time);
+    if (tb) drawGem(ctx, mix(pb.x, pa.x, fx.t), mix(pb.y, pa.y, fx.t), tb, p, state.time);
     return;
   }
   if (fx?.kind === "clear" && fx.wave) {
-    drawBoard(ctx, p, fx.wave.before);
+    drawBoard(ctx, p, fx.wave.before, state.time);
     ctx.globalAlpha = 1 - 0.85 * fx.t;
     for (const at of fx.wave.cleared) {
       const o = origin(at);
       const tile = fx.wave.before[cellKey(at)];
-      if (tile) drawGem(ctx, o.x, o.y - fx.t * 6, tile, p);
+      if (tile) drawGem(ctx, o.x, o.y - fx.t * 6, tile, p, state.time);
     }
     ctx.globalAlpha = 1;
     return;
@@ -155,7 +164,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, p: Palette, state: SceneState)
       const tile = wave.after[i];
       if (tile) {
         const o = origin(coord(i, SIZE));
-        drawGem(ctx, o.x, o.y, tile, p);
+        drawGem(ctx, o.x, o.y, tile, p, state.time);
       }
     }
     const eased = 1 - Math.pow(1 - fx.t, 3);
@@ -164,15 +173,15 @@ function drawTiles(ctx: CanvasRenderingContext2D, p: Palette, state: SceneState)
       if (!tile) continue;
       const from = origin(move.from);
       const to = origin(move.to);
-      drawGem(ctx, mix(from.x, to.x, eased), mix(from.y, to.y, eased), tile, p);
+      drawGem(ctx, mix(from.x, to.x, eased), mix(from.y, to.y, eased), tile, p, state.time);
     }
     for (const spawn of wave.spawns) {
       const o = origin(spawn.at);
-      drawGem(ctx, o.x, mix(o.y - spawn.drop * CELL, o.y, eased), spawn.tile, p);
+      drawGem(ctx, o.x, mix(o.y - spawn.drop * CELL, o.y, eased), spawn.tile, p, state.time);
     }
     return;
   }
-  drawBoard(ctx, p, state.board);
+  drawBoard(ctx, p, state.board, state.time);
 }
 
 function effect(ctx: CanvasRenderingContext2D, p: Palette, state: SceneState): void {
