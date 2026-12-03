@@ -43,7 +43,6 @@ let raf = 0;
 let timers: number[] = [];
 let observer: MutationObserver | null = null;
 let returnFocus: HTMLElement | null = null;
-
 let mascot: MascotState = { mood: "ok", hop: 0 };
 let moodUntil = 0;
 
@@ -58,8 +57,14 @@ function startWave(wave: Wave): void {
   phase = "clear";
   effect = { kind: "clear", cells: wave.cleared, t: 0, chain: wave.chain, wave, source: wave.before };
   effectStart = performance.now();
-  react("ok", 3 + wave.chain, CLEAR_MS);
-  playMatch3Sound(wave.chain > 1 ? "combo" : "clear");
+  if (wave.chain > 1) {
+    playMatch3Sound("combo", wave.chain);
+    view.status.textContent = t("web.match3.combo_shout", { chain: wave.chain });
+    react("ok", 5 + wave.chain * 2, CLEAR_MS + FALL_MS);
+  } else {
+    playMatch3Sound("clear");
+    react("ok", 3 + wave.chain, CLEAR_MS);
+  }
   schedule(timers, () => {
     if (!open || !view) return;
     phase = "fall";
