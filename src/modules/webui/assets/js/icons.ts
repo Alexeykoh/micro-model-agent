@@ -282,5 +282,12 @@ export const ICONS: Record<string, IconSpec> = {
     ["path", { d: "M12 12h.01" }],
     ["path", { d: "M16 12h.01" }],
   ],
+  match3: [
+    ["rect", { x: 3, y: 3, width: 5, height: 5, rx: 1 }],
+    ["rect", { x: 9.5, y: 3, width: 5, height: 5, rx: 1 }],
+    ["rect", { x: 16, y: 3, width: 5, height: 5, rx: 1 }],
+    ["path", { d: "M3 12h5M9.5 12h5M16 12h5" }],
+    ["path", { d: "M3 18h5M9.5 18h5M16 18h5" }],
+  ],
   ...WEATHER_ICONS,
 };
