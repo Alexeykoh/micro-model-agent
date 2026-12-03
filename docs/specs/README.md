@@ -97,4 +97,5 @@
 - [Service tier/scopes: проверенный principal](./2026-12-01-service-tier-scopes-design.md) — HMAC-токен control plane, scopes на маршрутах, fail closed
 - [mma web: UI плагинов, очередь+чат и SSE-контракт](./2026-12-02-webui-plugin-ui-sse-design.md) — эпик 895FRP: блоки `mma-web-ui`, `ui_block`/`queue`, разблокирует DTR1CE/8U9MDH/W3
 - [mma web: UI плагинов только в финальном ответе](./2026-12-03-webui-plugin-ui-final-answer-design.md) — I23JT5: блоки хода до `turn_end` не видны, `anchor` не позиция
+- [mma web: один UI-блок плагина в ленте](./2026-12-03-webui-plugin-ui-compact-design.md) — 3BB3F7: последний по emit виден, остальные за одной строкой-тогглом
 - [Steering: подмешивание сообщения в текущий ход](./2026-12-03-agent-steering-design.md) — замена `chat` на `steer`, инбокс в `RunPool`, границы инъекции; задача JDGWXM
