@@ -30,12 +30,19 @@ function readSpec(args: Record<string, unknown>): DraftSpec {
     args.parameters && typeof args.parameters === "object"
       ? (args.parameters as Record<string, unknown>)
       : {};
+  const ui =
+    args.ui && typeof args.ui === "object" && !Array.isArray(args.ui)
+      ? (args.ui as Record<string, unknown>)
+      : undefined;
+  const uiAnchor = args.uiAnchor === "feed" ? "feed" : args.uiAnchor === "tool" ? "tool" : undefined;
   return {
     name: String(args.name ?? "").trim(),
     description: String(args.description ?? "").trim(),
     parameters,
     code: String(args.code ?? ""),
     permissions,
+    ...(ui ? { ui } : {}),
+    ...(uiAnchor ? { uiAnchor } : {}),
   };
 }
 
@@ -73,6 +80,8 @@ export const defineCapabilityTool: ToolDefinition = {
     "(code) and declared permissions. " +
     "The handler body is plain statements ending with `return { output: string, success?: boolean }`; " +
     "inside you can use `ctx` (logger, baseDir, config, toolExecutor) and `args` (parsed arguments). " +
+    "Optionally pass `ui` (an mma-web-ui UiNode JSON, e.g. cards/kv/callout) to attach a rendered " +
+    "block to the tool card in mma web; `uiAnchor` picks tool (default) or feed. " +
     "No imports or top-level code — only the body. The body is syntax-checked; a broken one is rejected. " +
     "The draft does NOT run until the user approves it (you will be asked with the full code shown); " +
     "if it fails to load after approval, you get the error back and the file is discarded. " +
@@ -106,6 +115,18 @@ export const defineCapabilityTool: ToolDefinition = {
         description:
           "Declared permissions, at least one of: config:read, fs:read, fs:write, process, " +
           "network, session:write. Required — the user sees this list before approving.",
+      },
+      ui: {
+        type: "object",
+        description:
+          "Optional mma-web-ui node shown after a successful call. Closed set: text, markdown, " +
+          "code, kv, list, table, callout, progress, cards, actions. Example: " +
+          '{"kind":"cards","cards":[{"icon":"sun","title":"Now","value":"+18°"}]}.',
+      },
+      uiAnchor: {
+        type: "string",
+        enum: ["tool", "feed"],
+        description: "Where to attach `ui`: the tool card (default) or the feed.",
       },
     },
     required: ["name", "description", "parameters", "code", "permissions"],

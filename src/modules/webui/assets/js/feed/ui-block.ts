@@ -1,7 +1,7 @@
 // Rendering for plugin UI blocks (`mma-web-ui`): a closed set of data nodes
 // becomes localized feed chrome. The server normalizes and caps the payload;
 // this module only paints it (one path for live SSE and history replay).
-import { el } from "../dom.js";
+import { el, icon } from "../dom.js";
 import { t } from "../i18n.js";
 import { renderMarkdown } from "../../md.js";
 import { api } from "../api.js";
@@ -127,6 +127,27 @@ function renderNode(block: UiBlock, node: Dict): HTMLElement {
       line.appendChild(el("span", "bar", progressText(node.value, node.max)));
       if (node.label) line.appendChild(el("span", "lab", String(node.label)));
       return line;
+    }
+    case "cards": {
+      const n = node.columns === 2 || node.columns === 4 ? Number(node.columns) : 3;
+      const grid = el("div", "ublock-cards cols-" + n);
+      const cards = Array.isArray(node.cards) ? node.cards : [];
+      cards.forEach((card, i) => {
+        if (!card || typeof card !== "object") return;
+        const c = card as Dict;
+        const box = el("div", "ublock-card" + (c.tone === "warn" || c.tone === "error" ? " " + c.tone : ""));
+        box.style.setProperty("--i", String(i));
+        if (typeof c.icon === "string" && c.icon) {
+          const ico = el("span", "ico");
+          ico.appendChild(icon(c.icon, "ublock-ico"));
+          box.appendChild(ico);
+        }
+        box.appendChild(el("span", "ttl", String(c.title || "")));
+        if (c.value) box.appendChild(el("span", "val", String(c.value)));
+        if (c.detail) box.appendChild(el("span", "det", String(c.detail)));
+        grid.appendChild(box);
+      });
+      return grid;
     }
     case "actions": {
       const row = el("div", "ublock-actions");

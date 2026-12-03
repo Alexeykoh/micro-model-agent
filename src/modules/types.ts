@@ -13,6 +13,7 @@ export type {
   UiAction,
   UiAnchor,
   UiBlock,
+  UiCard,
   UiNode,
   WebActionOutcome,
   WebActionRequest,

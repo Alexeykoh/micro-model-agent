@@ -47,10 +47,10 @@ export interface ToolBatchDeps {
   hallucinationDetector: HallucinationDetector;
   compactionService: CompactionService;
   logger: Logger;
+  sessionManager?: import("../../modules/session/manager").SessionManager;
   baseDir: string;
   memoryStore: MemoryStore | undefined;
   costTracker: CostTracker;
-  /** Статусная строка активного плана для <system-summary>. */
   planSummary: (() => string | null) | undefined;
   /** Текущий AbortSignal (для прерывания тула). */
   getAbortSignal: () => AbortSignal | undefined;

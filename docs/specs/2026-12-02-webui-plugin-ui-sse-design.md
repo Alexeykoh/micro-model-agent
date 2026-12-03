@@ -81,7 +81,17 @@ type UiNode =
   | { kind: "table"; columns: string[]; rows: string[][] }
   | { kind: "callout"; tone: "info" | "warn" | "error"; title?: string; text: string }
   | { kind: "progress"; value: number; max?: number; label?: string }
+  | { kind: "cards"; columns?: 2 | 3 | 4; cards: UiCard[] }
   | { kind: "actions"; actions: UiAction[] };
+
+interface UiCard {
+  /** Имя иконки из закрытого набора веба; неизвестное — без иконки. */
+  icon?: string;
+  title: string;
+  value?: string;
+  detail?: string;
+  tone?: "info" | "warn" | "error";
+}
 
 interface UiAction {
   /** Стабильный id внутри блока: по нему приходит клик. */
@@ -103,6 +113,9 @@ interface UiAction {
   `info`), **не** рамка и не панель: канон
   [STYLE.md](../design/ui/STYLE.md) переносится на веб-канвас по аналогии.
 - `progress` — `▰▱`-полоса, `value` зажимается в `[0, max ?? 100]`.
+- `cards` — сетка метрик (`2`–`4` колонки, максимум 8 карточек) с иконкой из
+  закрытого набора веба; карточки входят со стаггером, иконка плавно парит.
+  `prefers-reduced-motion` отключает анимацию.
 - `actions` — ряд кнопок `.btn` в языке композера; максимум 5 действий.
 
 Лимиты (проверяются на сервере до записи и broadcast):
@@ -113,6 +126,7 @@ interface UiAction {
 | Глубина вложенности | 4 (`list` внутри `list` внутри …) |
 | Узлов в дереве | 200 |
 | Строк в `table` | 100; колонок — 12 |
+| Карточек в `cards` | 8; колонок — 2–4 |
 | Длина одного текста | 8 000 символов |
 
 Превышение → усечение по границе узла плюс dim-строка «обрезано»; блок не

@@ -82,6 +82,21 @@ describe("ui_block rendering", () => {
     expect(progress.querySelector(".bar")?.textContent).toContain("▰");
     expect(progress.textContent).toContain("half");
 
+    const cards = ui.renderUiBlock(
+      block({
+        kind: "cards",
+        columns: 4,
+        cards: [
+          { icon: "sun", title: "Now", value: "+18°", detail: "clear" },
+          { title: "Wind", value: "3 m/s" },
+        ],
+      }),
+    );
+    expect(cards.querySelector(".ublock-cards.cols-4")).not.toBeNull();
+    expect(cards.querySelectorAll(".ublock-card").length).toBe(2);
+    expect(cards.querySelector(".ublock-card svg")).not.toBeNull();
+    expect(cards.textContent).toContain("+18°");
+
     const actions = ui.renderUiBlock(
       block({
         kind: "actions",

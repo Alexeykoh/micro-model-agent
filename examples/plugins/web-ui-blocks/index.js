@@ -72,7 +72,8 @@ const plugin = {
   },
 };
 
-module.exports = plugin;
+// Loader reads `mod.default || mod.plugin` (same shape as `export default`).
+module.exports = { default: plugin };
 
 // Per-instance bookkeeping (the loader may keep one instance per process).
 Object.defineProperty(plugin, "_blocks", { value: new Set(), enumerable: false });
