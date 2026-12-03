@@ -457,7 +457,7 @@ interface WebUiBridge {
 ```
 
 - Без моста (`REPL`, `mma serve`, one-shot) `available()` — `false`, `emit` возвращает `null`, ошибок нет.
-- `anchor: { tool }` — блок встаёт под карточкой тула с этим `toolCallId`; без якоря — в ленту.
+- `anchor: { tool }` — поле сохраняется для совместимости, но позицию больше не задаёт: блоки, эмитированные во время хода, вставляются после его финального текста (подробности — [спека](./specs/2026-12-03-webui-plugin-ui-final-answer-design.md)); блоки вне хода (`onSessionStart`, `onWebAction`) показываются сразу.
 - Узлы: `text`, `markdown`, `code`, `kv`, `list`, `table`, `callout`, `progress`, `cards`, `actions`.
 - `cards` — сетка метрик с иконками из закрытого набора веба и стаггер-анимацией (уважает `prefers-reduced-motion`).
 - Блоки переживают reload: сервер пишет их в `session.jsonl` (`kind: "ui_block"`), `update` перекрывает версию, `remove` оставляет tombstone.

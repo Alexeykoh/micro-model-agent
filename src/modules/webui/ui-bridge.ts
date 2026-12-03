@@ -23,10 +23,20 @@ export interface UiBridgeHost {
   clients: Set<ServerResponse>;
   uiBlocks: Map<string, UiBlock>;
   logger?: Pick<Logger, "logSilent">;
+  /** Per-session слоты прогонов: по ним отличаем блок хода от внеходного. */
+  pool?: { busyIds(): string[] };
   sessionManager?: {
     getActive?(): string | null;
     appendLog?(entry: SessionLogEntry, id?: string): void;
   };
+}
+
+/**
+ * Блок, эмитированный во время хода, клиент прячет до `turn_end` (P-F1 новой
+ * спеки). Без пула (тестовый хост, ancillary surface) — false: старое поведение.
+ */
+function isDeferred(state: UiBridgeHost, sessionId: string): boolean {
+  return state.pool?.busyIds().includes(sessionId) ?? false;
 }
 
 function log(state: UiBridgeHost, message: string, cause?: unknown): void {
@@ -136,6 +146,7 @@ export function createWebUiBridge(state: UiBridgeHost): WebUiBridgeBinder {
         op: "add",
         blockId: block.id,
         plugin,
+        deferred: isDeferred(state, sessionId),
         block,
       },
       state,
@@ -167,6 +178,7 @@ export function createWebUiBridge(state: UiBridgeHost): WebUiBridgeBinder {
         op: "update",
         blockId: id,
         plugin,
+        deferred: isDeferred(state, block.sessionId),
         block,
       },
       state,
@@ -187,6 +199,7 @@ export function createWebUiBridge(state: UiBridgeHost): WebUiBridgeBinder {
         op: "remove",
         blockId: id,
         plugin,
+        deferred: isDeferred(state, existing.sessionId),
       },
       state,
     );

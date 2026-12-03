@@ -6,11 +6,12 @@ import { normalizeHistory } from "../src/modules/webui/session/history-api";
 import type { SessionLogEntry } from "../src/modules/session/store";
 import { UI_BLOCK_LIMITS } from "../src/modules/webui/ui-block-normalize";
 
-function host(): UiBridgeHost & { log: SessionLogEntry[] } {
+function host(busyIds: string[] = []): UiBridgeHost & { log: SessionLogEntry[] } {
   const log: SessionLogEntry[] = [];
   return {
     clients: new Set(),
     uiBlocks: new Map(),
+    pool: { busyIds: () => busyIds },
     log,
     logger: { logSilent: () => {} },
     sessionManager: {
@@ -110,5 +111,31 @@ describe("webui ui_block journal", () => {
     expect(state.uiBlocks.has(first)).toBe(false);
     const history = normalizeHistory(state.log, 1000, [], "S");
     expect(history.filter((h) => h.kind === "ui_block")).toHaveLength(UI_BLOCKS_PER_SESSION);
+  });
+
+  it("marks blocks emitted during a turn as deferred", () => {
+    const payloads: string[] = [];
+    const state = host(["S"]);
+    state.clients.add({
+      write: (chunk: string) => {
+        payloads.push(chunk);
+        return true;
+      },
+      end: () => {},
+    } as never);
+    const bridge = createWebUiBridge(state).bind("weather", "S");
+    const id = bridge.emit({ kind: "text", text: "during" }) as string;
+    let event = JSON.parse(payloads[payloads.length - 1].split("\n\n")[0].split("\ndata: ")[1]);
+    expect(event).toMatchObject({ type: "ui_block", op: "add", blockId: id, deferred: true });
+
+    bridge.update(id, { kind: "text", text: "updated" });
+    event = JSON.parse(payloads[payloads.length - 1].split("\n\n")[0].split("\ndata: ")[1]);
+    expect(event.deferred).toBe(true);
+
+    // Outside the turn the same block is shown immediately.
+    state.pool = { busyIds: () => [] };
+    bridge.emit({ kind: "text", text: "after" });
+    event = JSON.parse(payloads[payloads.length - 1].split("\n\n")[0].split("\ndata: ")[1]);
+    expect(event.deferred).toBe(false);
   });
 });

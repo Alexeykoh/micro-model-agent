@@ -1,0 +1,117 @@
+// I23JT5: plugin UI blocks are the supplement to the FINAL answer, not live
+// step chatter. They stay buffered until `turn_end`, land right after the final
+// text, and history replay puts them in the same place.
+import { describe, it, expect, beforeEach } from "vitest";
+import { setupHappyDom } from "./helpers/happy-dom";
+
+const win = setupHappyDom(`<div id="msgs" class="msgs"></div>`);
+
+const i18n = await import("../src/modules/webui/assets/js/i18n.js");
+i18n.I18N.locale = "en";
+i18n.I18N.dicts = {
+  en: {
+    "web.ui.unsupported_block": "unsupported block",
+    "web.ui.truncated": "truncated",
+    "web.code.copy": "copy",
+    "web.code.copied": "copied",
+    "web.code.copy_failed": "copy failed",
+    "web.msg.copy": "copy",
+    "web.msg.copy_md": "copy as markdown",
+  },
+};
+
+const store = await import("../src/modules/webui/assets/js/store.js");
+const ui = await import("../src/modules/webui/assets/js/feed/ui-block.js");
+const stream = await import("../src/modules/webui/assets/js/feed/stream.js");
+const turn = await import("../src/modules/webui/assets/js/feed/turn.js");
+const history = await import("../src/modules/webui/assets/js/feed/history.js");
+
+function blk(id: string, text: string): Record<string, unknown> {
+  return {
+    schema: 1,
+    id,
+    sessionId: "A",
+    plugin: "demo",
+    anchor: { tool: "t1" },
+    node: { kind: "text", text },
+  };
+}
+
+function mountTab(id: string): HTMLElement {
+  const feed = win.document.createElement("div");
+  feed.className = "feed";
+  win.document.body.appendChild(feed);
+  store.tabs.tabs.push({ id, kind: "session", feed: feed as HTMLElement });
+  return feed as HTMLElement;
+}
+
+beforeEach(() => {
+  store.tabs.tabs = [];
+  store.tabs.activeTabId = null;
+});
+
+describe("ui_block final answer", () => {
+  it("hides deferred blocks during the turn and flushes them after final text", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    stream.onText("Final answer", "A");
+
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u1", deferred: true, block: blk("u1", "one") });
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u2", deferred: true, block: blk("u2", "two") });
+    expect(feed.querySelector(".ublock")).toBeNull();
+
+    turn.onTurnEnd({ sessionId: "A" });
+    const blocks = Array.from(feed.querySelectorAll(".ublock"));
+    expect(blocks.map((b) => b.textContent)).toEqual(["one", "two"]);
+    const md = feed.querySelector(".md") as HTMLElement;
+    expect(md.nextElementSibling).toBe(blocks[0]);
+    expect(blocks[1].nextElementSibling?.classList.contains("msg-actions")).toBe(true);
+    // Tool anchor is metadata only: the block is not mounted under the tool row.
+    expect(feed.querySelector('[data-ui-anchor="t1"]')).toBeNull();
+  });
+
+  it("applies update and remove inside the buffer without rendering", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u1", deferred: true, block: blk("u1", "v1") });
+    ui.onUiBlock({ sessionId: "A", op: "update", blockId: "u1", deferred: true, block: blk("u1", "v2") });
+    ui.onUiBlock({ sessionId: "A", op: "remove", blockId: "u1", deferred: true });
+    turn.onTurnEnd({ sessionId: "A" });
+    expect(feed.querySelector(".ublock")).toBeNull();
+  });
+
+  it("renders blocks outside a turn immediately", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    ui.onUiBlock({ sessionId: "A", op: "add", blockId: "u1", deferred: false, block: blk("u1", "now") });
+    expect(feed.querySelector(".ublock")?.textContent).toBe("now");
+  });
+
+  it("replays journaled blocks after the final answer of their own turn", async () => {
+    const feed = mountTab("H");
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "q1" },
+        { ts: "t2", kind: "tool_call", name: "pft", args: {}, toolCallId: "c1" },
+        { ts: "t3", kind: "ui_block", block: blk("u1", "one") },
+        { ts: "t4", kind: "assistant", text: "final1" },
+        { ts: "t5", kind: "user", text: "q2" },
+        { ts: "t6", kind: "tool_call", name: "pft", args: {}, toolCallId: "c2" },
+        { ts: "t7", kind: "ui_block", block: blk("u2", "two") },
+        { ts: "t8", kind: "assistant", text: "final2" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    await history.loadHistory({ id: "H", feed } as never);
+
+    const rows = Array.from(feed.children)
+      .filter((n) => n.classList.contains("md") || n.classList.contains("ublock"))
+      .map((n) => n.textContent);
+    expect(rows).toEqual(["final1", "one", "final2", "two"]);
+    expect(feed.querySelectorAll(".md.interim")).toHaveLength(0);
+  });
+});
