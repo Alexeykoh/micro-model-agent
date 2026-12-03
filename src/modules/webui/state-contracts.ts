@@ -7,7 +7,13 @@ import type { Logger } from "../../logger/app-logger";
 import type { LspDiagnosis } from "../lsp/diagnose";
 import type { MemoryStore } from "../memory/store";
 import type { PluginLoadFailure, PluginRecord } from "../plugins/records";
-import type { AgentPlugin } from "../types";
+import type {
+  AgentPlugin,
+  PluginHookContext,
+  WebActionOutcome,
+  WebActionRequest,
+  WebUiBridgeBinder,
+} from "../types";
 import type { WebSessionManager } from "./state-session";
 
 /** Статические веб-ассеты (снапшот на старт; live-перечитывание — через `assetSource`). */
@@ -114,6 +120,14 @@ export interface WebPluginManager {
    * без него менеджер может отдать устаревшие значения в хуки плагинов.
    */
   invalidateSettings?(name?: string): void;
+  /** UI-мост блоков (`ctx.webUi`); без него плагины не рисуют блоки. */
+  setWebUiBridge?(bridge: WebUiBridgeBinder | null): void;
+  /** Вызов `onWebAction` у плагина-владельца блока. */
+  runOnWebAction?(
+    ctx: PluginHookContext,
+    pluginName: string,
+    req: WebActionRequest,
+  ): Promise<WebActionOutcome>;
 }
 
 /** Минимальный вид тула для панели Tools (реестр ядра удовлетворяет структурно). */

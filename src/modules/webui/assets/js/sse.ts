@@ -19,6 +19,7 @@ import { applySkillsEvent } from "./session/skills-indicator.js";
 import { railTurnEnd } from "./rail.js";
 import { sidebarGitChanged } from "./sidebar.js";
 import { onSteerEvent } from "./session/steer-sse.js";
+import { onUiBlock } from "./feed/ui-block.js";
 export function connectSSE(deps: SseDeps): void {
   const {
     token,
@@ -119,6 +120,7 @@ export function connectSSE(deps: SseDeps): void {
     ["plan", onPlan],
     ["queue", onQueueEvent],
     ["steer", onSteerEvent],
+    ["ui_block", onUiBlock],
     ["question", onQuestion],
     [
       "turn_end",
