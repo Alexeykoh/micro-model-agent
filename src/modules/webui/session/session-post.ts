@@ -10,7 +10,6 @@ import type {
   WorkspaceStore,
 } from "../state";
 import { inWorkspace } from "./project-scope";
-import type { QueueDisplay } from "../../../runtime/run-pool/queued-message";
 
 /** Входы разбора хода: сессии, пул, workspace. */
 export type PostState = SessionStore &

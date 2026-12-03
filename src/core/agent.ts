@@ -7,7 +7,7 @@ import type { ContentPart } from "../llm/provider";
 import { finalizeWithoutTools as phaseFinalizeWithoutTools } from "./agent/turn-output";
 import { runTurn, type TurnRunHost } from "./agent/turn-run";
 import { executeAgentLoop } from "./agent/loop-run";
-import { injectSteered } from "./agent/steer-inject";
+import { drainSteered } from "./agent/steer-inject";
 import { AgentBase } from "./agent/agent-base";
 import { setContext, shutdownAgent } from "./agent/surface";
 import {
@@ -172,6 +172,17 @@ export class Agent extends AgentBase {
     return runTurn(this as unknown as TurnRunHost, input, onChunk, onMeta, onTool, onPhase, onReasoning);
   }
 
+  /** Per-session инбокс steering привязывается веб-раннером перед ходом. */
+  setSteerPort(
+    port: import("./api/steer").SteerPort,
+    sessionId: string,
+    events?: (e: import("./api/steer").SteerEvent) => void,
+  ): void {
+    this.deps.steer = port;
+    this.deps.steerSessionId = sessionId;
+    if (events) this.deps.steerEvents = events;
+  }
+
   // biome-ignore lint/correctness/noUnusedPrivateClassMembers: вызывается через TurnRunHost
   private async executeSingleAgentLoop(
     input: string,
@@ -194,24 +205,7 @@ export class Agent extends AgentBase {
         },
         isShutdownRequested: () => this.shutdownRequested,
         waitWhilePaused: () => this.waitWhilePaused(),
-        drainSteered: async () =>
-          this.deps.steer && this.deps.steerEvents && this.deps.steerSessionId
-            ? injectSteered({
-                port: this.deps.steer,
-                sessionId: this.deps.steerSessionId,
-                slog,
-                contextManager: this.deps.contextManager,
-                emit: this.deps.steerEvents,
-                onDegraded: (cause) =>
-                  this.deps.onDiagnostic?.({
-                    source: "core",
-                    operation: "steer.inject",
-                    kind: "degraded",
-                    cause,
-                    recoverable: true,
-                  }),
-              })
-            : 0,
+        drainSteered: () => drainSteered(this.deps, slog),
         loopSetupHost: () => loopSetupHost(view),
         iterationPrologueHost: () => iterationPrologueHost(view),
         llmPhaseHost: () => llmPhaseHost(view),

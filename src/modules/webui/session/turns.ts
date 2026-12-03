@@ -19,6 +19,7 @@ import { pushState, releaseBusy, reserveBusy, syncBusy } from "./session-status"
 import { pushQueue } from "./queue-events";
 import { pushSteer } from "./steer-events";
 import { steerInbox } from "../../../runtime/run-pool/pool-steer";
+import { bindSteer } from "./steer-wiring";
 import type { QueueDisplay } from "../../../runtime/run-pool/queued-message";
 import { makeForwarder } from "./forward";
 import { makeRunAgent } from "./run-agent";
@@ -92,18 +93,7 @@ function runRunnerTurn(
   if (typeof setTz === "function") {
     setTz.call(runner.agent, s.pool.getClientTz(sessionId));
   }
-  const setSteer = (
-    runner.agent as {
-      setSteerPort?: (
-        port: import("../../../core/api/steer").SteerPort,
-        id: string,
-        events?: (e: import("../../../core/api/steer").SteerEvent) => void,
-      ) => void;
-    }
-  ).setSteerPort;
-  if (typeof setSteer === "function") {
-    setSteer.call(runner.agent, steerInbox(s.pool), sessionId, (e) => pushSteer(s, e));
-  }
+  bindSteer(runner, s, sessionId);
   s.activeSessionId = sessionId;
   const dlpEnabled = s.config?.security?.dataPolicy?.enabled ?? true;
   if (dlpEnabled) beginEgressTurn(sessionId);
