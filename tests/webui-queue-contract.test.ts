@@ -46,7 +46,7 @@ function queueEvents(chunks: string[]): Array<Record<string, unknown>> {
 }
 
 describe("queue display contract", () => {
-  it("keeps display:'chat' on the queued message and echoes it back", async () => {
+  it("keeps display:'strip' on the queued message and echoes it back", async () => {
     const s = createWebUiState();
     s.minPostIntervalMs = 0;
     withRunner(s);
@@ -58,16 +58,16 @@ describe("queue display contract", () => {
       const res = await postJson(base, "/api/message", {
         text: "later",
         sessionId: "A",
-        display: "chat",
+        display: "strip",
       });
       expect(res.status).toBe(202);
-      expect(res.json).toMatchObject({ ok: true, display: "chat", queuedForSession: 1 });
+      expect(res.json).toMatchObject({ ok: true, display: "strip", queuedForSession: 1 });
 
       const snapshot = await doFetch(`${base}/api/queue?sessionId=A`);
       expect(snapshot.status).toBe(200);
       const body = (await snapshot.json()) as { items: Array<Record<string, unknown>> };
       expect(body.items).toEqual([
-        { id: expect.any(String), text: "later", display: "chat", images: 0, ts: expect.any(Number) },
+        { id: expect.any(String), text: "later", display: "strip", images: 0, ts: expect.any(Number) },
       ]);
     });
 
@@ -82,8 +82,12 @@ describe("queue display contract", () => {
       images: [],
       display: "strip",
     });
-    expect(parseMessageBody(JSON.stringify({ text: "x", display: "chat" }))).toMatchObject({
-      display: "chat",
+    expect(parseMessageBody(JSON.stringify({ text: "x", display: "steer", clientId: "c1" }))).toMatchObject({
+      display: "steer",
+      clientId: "c1",
+    });
+    expect(parseMessageBody(JSON.stringify({ text: "x", display: "chat" }))).toEqual({
+      error: "bad_display",
     });
     expect(parseMessageBody(JSON.stringify({ text: "x", display: "weird" }))).toEqual({
       error: "bad_display",
@@ -98,6 +102,26 @@ describe("queue display contract", () => {
       const res = await postJson(base, "/api/message", { text: "x", sessionId: "A", display: "x" });
       expect(res.status).toBe(400);
       expect(res.json).toEqual({ error: "bad_display" });
+    });
+  });
+
+  it("accepts steer while busy without queueing or interrupting", async () => {
+    const s = createWebUiState();
+    s.minPostIntervalMs = 0;
+    withRunner(s);
+    s.pool.reserve("A");
+    await withServer(s, async (base) => {
+      const res = await postJson(base, "/api/message", {
+        text: "minsk",
+        sessionId: "A",
+        display: "steer",
+        clientId: "c1",
+      });
+      expect(res.status).toBe(202);
+      expect(res.json).toMatchObject({ ok: true, steered: true });
+      expect(res.json).not.toHaveProperty("queued");
+      const snapshot = await doFetch(`${base}/api/queue?sessionId=A`);
+      expect(((await snapshot.json()) as { items: unknown[] }).items).toEqual([]);
     });
   });
 

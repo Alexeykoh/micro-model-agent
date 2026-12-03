@@ -75,6 +75,10 @@ export interface SessionLogEntry {
    * Модуль-владелец записи (INV-13), без префикса `module:` — например `mcp`.
    */
   module?: string;
+  /** `user`: сообщение пришло через динамическое перенаправление (steer). */
+  steered?: boolean;
+  /** `user`: id steered-сообщения (спека §5.3, INV-ST3). */
+  steerId?: string;
   /** `instructions_updated`: отпечаток набора источников после обновления. */
   fingerprint?: string;
   /** `instructions_updated`: какие источники изменились (без содержимого). */

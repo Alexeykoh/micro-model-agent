@@ -71,9 +71,12 @@ describe("composer send-mode button", () => {
   });
 
   it("writes clear mode labels", () => {
-    expect(EN["web.input.send_mode_strip_short"]).toBe("queue only");
-    expect(RU["web.input.send_mode_strip_short"]).toBe("только очередь");
-    expect(EN["web.input.send_mode_chat_short"]).toBe("queue + chat");
-    expect(RU["web.input.send_mode_chat_short"]).toBe("очередь + чат");
+    expect(EN["web.input.send_mode_strip_short"]).toBe("queue");
+    expect(RU["web.input.send_mode_strip_short"]).toBe("в очередь");
+    expect(EN["web.input.send_mode_steer_short"]).toBe("into turn");
+    expect(RU["web.input.send_mode_steer_short"]).toBe("в ход");
+    expect(RU["web.input.steering"]).toBe("в ходе");
+    expect(EN).not.toHaveProperty("web.input.send_mode_chat_short");
+    expect(RU).not.toHaveProperty("web.input.send_mode_chat_short");
   });
 });

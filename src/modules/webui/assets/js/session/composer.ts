@@ -14,9 +14,6 @@ import {
   appendTo,
   scrollToBottom,
   clearFeed,
-  finishMd,
-  resetTurnText,
-  finishThink,
   showBusy,
   userBlock,
 } from "../feed.js";
@@ -30,6 +27,13 @@ export { renderAttachments };
 import { renderQueueStrip, initQueueHooks } from "./queue.js";
 import { applyQueued } from "./composer-queue.js";
 import { sendMode, initSendMode } from "./send-mode.js";
+import {
+  appendSteeredBlock,
+  appendUserBlock,
+  newClientId,
+  shouldSteer,
+  steerButton,
+} from "./steer-send.js";
 import { initSessBar } from "./sess-bar.js";
 import { logClientCommand } from "./client-command-log.js";
 import { draftForModel } from "./draft.js";
@@ -111,11 +115,7 @@ async function send(): Promise<void> {
   if (trimmed.startsWith("/")) {
     // Слэш-команда — не ход: закрываем текущий потоковый блок, чтобы её вывод
     // не слился с ответом.
-    finishMd(feed);
-    resetTurnText(feed);
-    finishThink(feed);
-    appendTo(feed, userBlock(trimmed));
-    scrollToBottom();
+    appendUserBlock(feed, trimmed);
     dropDraft(tab);
     const name = trimmed.slice(1).split(/\s+/)[0].toLowerCase();
     // `/clear` and `/new` are browser-side feed/tab operations (the server has
@@ -178,7 +178,8 @@ async function send(): Promise<void> {
   }
   dropDraft(tab);
   if (sessionId && !ownTurnRunning) deps.setTabStatus(sessionId, "working");
-  const body: Record<string, unknown> = { text, display: sendMode() };
+  const clientId = newClientId();
+  const body: Record<string, unknown> = { text, display: sendMode(), clientId };
   if (images.length) body.images = images;
   if (sessionId) body.sessionId = sessionId;
   // B18b: часовой пояс клиента — сервер подставляет его в Date системного
@@ -209,6 +210,10 @@ async function send(): Promise<void> {
     if (r.data.notice) appendTo(feed, el("div", "detail", String(r.data.notice)));
     return;
   }
+  if (r.data && r.data.steered) {
+    appendSteeredBlock(feed, text, images, clientId, postedUser);
+    return;
+  }
   if (r.data && r.data.queued) {
     if (postedUser) postedUser.remove();
     applyQueued(tab, r.data, text, images);
@@ -217,13 +222,7 @@ async function send(): Promise<void> {
   }
   // Started immediately. If the block was withheld (the slot looked busy but
   // freed before the POST), render it now, before the stream.
-  if (!postedUser) {
-    finishMd(feed);
-    resetTurnText(feed);
-    finishThink(feed);
-    appendTo(feed, userBlock(text, images));
-    scrollToBottom();
-  }
+  if (!postedUser) appendUserBlock(feed, text, images);
   // Delay the spinner so fast first tokens never flash it: `showBusy`
   // itself skips when a stream/think block already started.
   window.setTimeout(() => showBusy(feed), 180);
@@ -267,7 +266,7 @@ if (sendBtn) {
     // Стоп — только свой ход: чужая вкладка шлёт как обычно (встанет в очередь).
     const tab = deps.activeTab();
     const own = tab && tab.kind === "session" && session.runningSessionIds.includes(tab.id);
-    if (own) void interrupt();
+    if (own && !shouldSteer()) void interrupt();
     else void send();
   });
 }
@@ -284,10 +283,10 @@ export function reflectBusy(): void {
   // Send button doubles as stop while OWN turn is running; the Esc hint is
   // only meaningful then.
   if (sendBtn) {
-    const label = own ? t("web.input.stop") : t("web.input.send");
+    const { label, stop } = steerButton(own);
     sendBtn.textContent = "";
-    sendBtn.appendChild(icon(own ? "square" : "arrow-up"));
-    sendBtn.classList.toggle("busy", own);
+    sendBtn.appendChild(icon(stop ? "square" : "arrow-up"));
+    sendBtn.classList.toggle("busy", stop);
     sendBtn.title = label;
     sendBtn.setAttribute("aria-label", label);
   }
