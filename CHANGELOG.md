@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- **Web UI: plugin UI in chat.** Plugins describe data nodes (`UiNode`) through `ctx.webUi`; MMA renders text, cards, tables, callouts, progress and actions with `onWebAction`. Blocks are validated, capped, written to `session.jsonl` and survive reload (895FRP).
+
+### Fixed
+
+- **Web UI: plugin UI appears only in the final answer.** Blocks emitted during a turn stay buffered until `turn_end` and render right after the final text; `anchor: { tool }` no longer puts them under a tool card mid-run (I23JT5).
+
 ## [0.26.3] - 2026-12-01
 
 ### Added
