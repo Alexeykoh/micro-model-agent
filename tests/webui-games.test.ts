@@ -224,6 +224,11 @@ describe("match3 presentation scaffolding", () => {
     expect(scene).toContain("const BOARD_Y = 36");
     expect(scene).toContain("const CELL = 44");
     expect(scene).toContain("SIZE");
+    expect(scene).toContain("wave.before");
+    expect(scene).toContain("wave.after");
+    expect(scene).toContain("state.mascot.mood");
+    expect(scene).toContain("state.mascot.hop");
+    expect(scene).toContain("fx.swap");
   });
 });
 
@@ -280,6 +285,7 @@ describe("match3 registration", () => {
     expect(entries).toContain('id: "match3"');
     expect(loop).toContain("export function openMatch3");
     expect(loop).toContain("playMove(");
+    expect(loop).toContain("react(");
     expect(loop).toContain('e.key === "Escape"');
     expect(sound).toContain("export function playMatch3Sound");
     const menu = a.jsModules?.["js/games/menu.js"] ?? "";

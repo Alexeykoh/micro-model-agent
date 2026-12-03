@@ -12,6 +12,17 @@ export interface Wave {
   moves: MoveEvent[];
   spawns: SpawnEvent[];
   points: number;
+  /** Board snapshots bracketing this wave, so the scene can animate real movement. */
+  before: Board;
+  after: Board;
+}
+
+/** Columns touched by falling tiles — used for the scene's motion cue. */
+export function fallColumns(wave: Wave): Coord[] {
+  const cols = new Set<number>();
+  for (const move of wave.moves) cols.add(move.to.c);
+  for (const spawn of wave.spawns) cols.add(spawn.at.c);
+  return [...cols].map((c) => ({ r: 0, c }));
 }
 export interface TurnResult {
   ok: boolean;
@@ -104,6 +115,7 @@ export function playMove(
     colorTarget = undefined;
     bombAt = undefined;
     for (const s of spawned) board[idx(s.at.r, s.at.c, size)] = s.tile;
+    const before = board.map((tile) => (tile ? { ...tile } : null));
     const points = cleared.length * 10 * chain + spawned.length * 50;
     total += points;
     for (const p of cleared) {
@@ -112,7 +124,8 @@ export function playMove(
     }
     const moves = collapse(board, size);
     const spawns = refill(board, rng, size, ids);
-    waves.push({ chain, cleared, moves, spawns, points });
+    const after = board.map((tile) => (tile ? { ...tile } : null));
+    waves.push({ chain, cleared, moves, spawns, points, before, after });
     specials.push(...spawned);
     if (chain > 100) break; // defensive cap against pathological RNG
   }

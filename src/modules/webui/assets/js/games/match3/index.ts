@@ -4,10 +4,11 @@ import { t } from "../../i18n.js";
 import { arrowStep, cellAt, focusables } from "./input.js";
 import { createBoard } from "./logic/board.js";
 import { idx, SIZE, type Board, type Coord } from "./logic/types.js";
-import { playMove, type Wave } from "./logic/resolve.js";
-import { drawScene, H, refreshPalette, W, type Match3Effect } from "./scene.js";
+import { fallColumns, playMove, type Wave } from "./logic/resolve.js";
+import { drawScene, H, refreshPalette, W, type MascotMood, type MascotState, type Match3Effect } from "./scene.js";
 import { loadBest, saveBest } from "./storage.js";
 import { playMatch3Sound } from "./sound.js";
+import { clearTimers, schedule } from "./timers.js";
 import { applyMatch3I18n, buildView, paintMatch3, type Match3View } from "./view.js";
 
 const MOVES = 20;
@@ -43,35 +44,30 @@ let timers: number[] = [];
 let observer: MutationObserver | null = null;
 let returnFocus: HTMLElement | null = null;
 
-function schedule(fn: () => void, ms: number): void {
-  timers.push(window.setTimeout(fn, ms));
-}
+let mascot: MascotState = { mood: "ok", hop: 0 };
+let moodUntil = 0;
 
-function clearTimers(): void {
-  for (const id of timers) window.clearTimeout(id);
-  timers = [];
-}
-
-function fallCells(wave: Wave): Coord[] {
-  const cols = new Set<number>();
-  for (const move of wave.moves) cols.add(move.to.c);
-  for (const spawn of wave.spawns) cols.add(spawn.at.c);
-  return [...cols].map((c) => ({ r: 0, c }));
+/** Mascot reacts to a move, then settles back to idle when `ms` elapses. */
+function react(mood: MascotMood, hop: number, ms: number): void {
+  mascot = { mood, hop };
+  moodUntil = performance.now() + ms;
 }
 
 function startWave(wave: Wave): void {
   if (!open || !view) return;
   phase = "clear";
-  effect = { kind: "clear", cells: wave.cleared, t: 0, chain: wave.chain };
+  effect = { kind: "clear", cells: wave.cleared, t: 0, chain: wave.chain, wave, source: wave.before };
   effectStart = performance.now();
+  react("ok", 3 + wave.chain, CLEAR_MS);
   playMatch3Sound(wave.chain > 1 ? "combo" : "clear");
-  schedule(() => {
+  schedule(timers, () => {
     if (!open || !view) return;
     phase = "fall";
-    effect = { kind: "fall", cells: fallCells(wave), t: 0, chain: wave.chain };
+    effect = { kind: "fall", cells: fallColumns(wave), t: 0, chain: wave.chain, wave, source: wave.before };
     effectStart = performance.now();
+    react("ok", 2, FALL_MS);
     playMatch3Sound("fall");
-    schedule(() => {
+    schedule(timers, () => {
       if (open) startWaveFromQueue();
     }, FALL_MS);
   }, CLEAR_MS);
@@ -88,6 +84,7 @@ function finishMove(): void {
   phase = movesLeft <= 0 ? "over" : "idle";
   effect = null;
   if (phase === "over") {
+    mascot = { mood: "sad", hop: 0 };
     playMatch3Sound("over");
     view.status.textContent = t("web.match3.over");
   } else if (shuffled) {
@@ -105,11 +102,10 @@ function tryMove(a: Coord, b: Coord): void {
   const result = playMove(board, a, b, Math.random);
   if (!result.ok) {
     view.status.textContent = t("web.match3.invalid");
+    react("warning", 4, 700);
     return;
   }
-  displayBoard = before.slice();
-  displayBoard[idx(a.r, a.c)] = before[idx(b.r, b.c)];
-  displayBoard[idx(b.r, b.c)] = before[idx(a.r, a.c)];
+  displayBoard = [...board];
   movesLeft -= 1;
   score += result.total;
   if (score > best) {
@@ -121,10 +117,11 @@ function tryMove(a: Coord, b: Coord): void {
   paintMatch3(view, score, movesLeft, best);
   queue = [...result.waves];
   phase = "swap";
-  effect = { kind: "swap", cells: [a, b], t: 0, chain: 0 };
+  effect = { kind: "swap", cells: [a, b], t: 0, chain: 0, source: before, swap: { a, b } };
   effectStart = performance.now();
+  react("ok", 3, SWAP_MS);
   playMatch3Sound("swap");
-  schedule(() => {
+  schedule(timers, () => {
     if (!open || !view) return;
     displayBoard = [...board];
     startWaveFromQueue();
@@ -136,6 +133,7 @@ function select(at: Coord): void {
   cursor = at;
   if (!selected) {
     selected = at;
+    react("ok", 2, 220);
     playMatch3Sound("select");
     return;
   }
@@ -197,15 +195,19 @@ function onKey(e: KeyboardEvent): void {
   }
 }
 
-function frame(now: number): void {
+function frame(): void {
   if (!open || !view) return;
+  // rAF's timestamp can have a different origin than performance.now() in
+  // embedded browsers; use one clock for effect progress and mood timeouts.
+  const now = performance.now();
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
   last = now;
   time += dt;
   if (effect) {
     const span = effect.kind === "swap" ? SWAP_MS : effect.kind === "clear" ? CLEAR_MS : FALL_MS;
-    effect = { ...effect, t: Math.min(1, (now - effectStart) / span) };
+    effect = { ...effect, t: Math.max(0, Math.min(1, (now - effectStart) / span)) };
   }
+  if (phase !== "over" && now > moodUntil) mascot = { mood: "ok", hop: 0 };
   const ctx = view.canvas.getContext("2d");
   if (ctx) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -214,7 +216,7 @@ function frame(now: number): void {
       view.canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    drawScene(ctx, { board: displayBoard, selected, cursor, time, effect, over: phase === "over" });
+    drawScene(ctx, { board: displayBoard, selected, cursor, time, effect, mascot, over: phase === "over" });
   }
   raf = requestAnimationFrame(frame);
 }
@@ -233,6 +235,7 @@ export function openMatch3(): void {
         phase = "idle";
         queue = [];
         effect = null;
+        mascot = { mood: "ok", hop: 0 };
         paintMatch3(view as Match3View, score, movesLeft, best);
         if (view) view.status.textContent = t("web.match3.ready");
       },
@@ -256,6 +259,7 @@ export function openMatch3(): void {
   effect = null;
   newBest = false;
   shuffled = false;
+  mascot = { mood: "ok", hop: 0 };
   refreshPalette();
   paintMatch3(view, score, movesLeft, best);
   view.status.textContent = t("web.match3.ready");
@@ -277,7 +281,7 @@ export function openMatch3(): void {
 export function closeMatch3(): void {
   if (!open || !view) return;
   open = false;
-  clearTimers();
+  clearTimers(timers);
   cancelAnimationFrame(raf);
   raf = 0;
   document.removeEventListener("keydown", onKey, true);
