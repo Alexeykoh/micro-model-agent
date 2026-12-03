@@ -50,7 +50,9 @@ export class SteerInbox implements SteerPort {
     const item = this.claimed.get(id);
     if (!item) return;
     this.claimed.delete(id);
-    this.push(item);
+    const list = this.list(item.sessionId);
+    list.push(item);
+    list.sort((a, b) => a.ts - b.ts); // restored item can never be dropped (INV-ST4)
   }
 
   clear(sessionId: string): void {
