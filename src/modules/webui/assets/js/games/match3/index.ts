@@ -6,10 +6,10 @@ import { createBoard } from "./logic/board.js";
 import { idx, SIZE, type Board, type Coord } from "./logic/types.js";
 import { playMove, type Wave } from "./logic/resolve.js";
 import { drawScene, H, refreshPalette, W, type Match3Effect } from "./scene.js";
+import { loadBest, saveBest } from "./storage.js";
 import { playMatch3Sound } from "./sound.js";
 import { applyMatch3I18n, buildView, paintMatch3, type Match3View } from "./view.js";
 
-const BEST_KEY = "mma-match3-best";
 const MOVES = 20;
 const REDUCED =
   typeof window !== "undefined" &&
@@ -42,26 +42,6 @@ let raf = 0;
 let timers: number[] = [];
 let observer: MutationObserver | null = null;
 let returnFocus: HTMLElement | null = null;
-
-function loadBest(): number {
-  try {
-    const raw = localStorage.getItem(BEST_KEY);
-    if (raw === null) return 0;
-    const n = Number(raw);
-    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
-  } catch {
-    // Storage may be blocked; the best score is a game extra, not a dependency.
-    return 0;
-  }
-}
-
-function saveBest(value: number): void {
-  try {
-    localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Private mode: skip persistence, keep playing.
-  }
-}
 
 function schedule(fn: () => void, ms: number): void {
   timers.push(window.setTimeout(fn, ms));
