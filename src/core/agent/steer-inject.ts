@@ -10,6 +10,7 @@ interface InjectDeps {
   contextManager: {
     addMessage(m: { role: "user"; content: string }): void;
     addPendingImage(part: ContentPart): void;
+    setSteerTask?(text: string): void;
   };
   emit(e: SteerEvent): void;
   onDegraded(cause: string): void;
@@ -22,6 +23,7 @@ export async function injectSteered(d: InjectDeps): Promise<number> {
     try {
       for (const image of item.images) d.contextManager.addPendingImage(imagePart(image));
       d.slog.logUser(item.text, undefined, { steerId: item.id });
+      d.contextManager.setSteerTask?.(item.text);
       d.contextManager.addMessage({ role: "user", content: item.text });
       d.port.confirm(item.id);
       d.emit({ action: "consume", sessionId: item.sessionId, id: item.id, clientId: item.clientId });

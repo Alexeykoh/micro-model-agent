@@ -894,7 +894,7 @@ body.light .selectors > .sel > button { border: 0; }
   display: none;
 }
 .skills-btn .skills-badge:not(:empty) { display: inline-block; }
-/* Send-mode toggle in the hint row (under the send arrow): queue only ↔ queue + chat. */
+/* Send-mode toggle in the hint row (under the send arrow): queue only ↔ steer into the turn. */
 .send-mode-btn {
   flex: 0 0 auto; margin-left: auto; padding: 0 2px; border: 0; background: none;
   color: var(--dim-a); font: inherit; font-size: 11.5px; line-height: 1.2;
@@ -1070,6 +1070,7 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
   padding-left: 2ch; margin-top: 4px; font-size: 12px; color: var(--dim-a);
 }
 .u-queue-chip { color: var(--accent); flex: none; }
+.u-steer-chip { color: var(--dim-b); font-size: 11px; margin-top: 4px; }
 .u-queue-att { color: var(--dim-b); flex: none; }
 
 /* Queue edit popup (`session/queue-edit.ts`, UX spec 2026-11-07): textarea in the

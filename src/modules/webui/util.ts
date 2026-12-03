@@ -11,11 +11,11 @@ import { errMsg } from "../../utils/error";
 export { checkAuth, sameOrigin, SECURITY_HEADERS, setAuthCookie } from "./auth";
 export type { AuthState } from "./auth";
 import { redactContextSecrets } from "../../core/api";
+import type { SendMode } from "../../core/api/steer";
 import { parseClientTz, type ClientTz } from "../../core/prompt-facts";
 import { MAX_BODY_BYTES, bodyCapFor } from "./limits";
 import { readEnv } from "../../config/env";
 import { BodyTooLargeError, readBody as readBodyRaw } from "../../runtime/http-body";
-import type { QueueDisplay } from "../../runtime/run-pool/queued-message";
 
 // Тело и сетевые предикаты живут в нейтральном runtime-слое (их делят web и
 // service); здесь — реэкспорт, чтобы внешние импорты web не менялись.
@@ -67,7 +67,7 @@ function requestPath(req: IncomingMessage): string {
 
 /** Разобранное тело POST /api/message: текст, картинки, режим показа, пояс клиента. */
 export type ParsedMessageBody =
-  | { text: string; images: string[]; display: QueueDisplay; clientTz?: ClientTz }
+  | { text: string; images: string[]; display: SendMode; clientId?: string; clientTz?: ClientTz }
   | { error: string };
 
 /** Достаёт `{ text, images }` из распарсенного тела; битый JSON и пусто — разные ошибки. */
@@ -99,14 +99,19 @@ export function parseMessageBody(raw: string): ParsedMessageBody {
   const display =
     rec.display === undefined || rec.display === "strip"
       ? "strip"
-      : rec.display === "chat"
-        ? "chat"
+      : rec.display === "steer"
+        ? "steer"
         : null;
   if (!display) return { error: "bad_display" };
+  const clientId = typeof rec.clientId === "string" && rec.clientId.trim().length > 0
+    ? rec.clientId.slice(0, 120)
+    : undefined;
   // Пояс клиента — best-effort: кривой/отсутствующий молча игнорируем
   // (fail-open в серверное время), тело при этом валидно.
   const clientTz = parseClientTz(rec.clientTz);
-  return clientTz ? { text, images, display, clientTz } : { text, images, display };
+  return clientTz
+    ? { text, images, display, ...(clientId ? { clientId } : {}), clientTz }
+    : { text, images, display, ...(clientId ? { clientId } : {}) };
 }
 
 /**

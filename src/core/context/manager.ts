@@ -142,6 +142,15 @@ export class ContextManager {
   /** Кладёт картинку в очередь на аттач к следующему user-сообщению. */
   addPendingImage(part: ContentPart): void { this.s.pendingImages.add(part); }
 
+  /** Steering: правка пользователя становится задачей текущего хода без сброса компакции. */
+  setSteerTask(text: string): void {
+    this.s.lastUserTask = text.trim().slice(0, 400);
+    this.s.lastUserFeedback = "";
+  }
+
+  /** Актуальная задача хода (для гейтов после steering). */
+  get lastUserTask(): string { return this.s.lastUserTask; }
+
   /** True, если есть картинки, ждущие аттача. */
   hasPendingImages(): boolean { return this.s.pendingImages.has(); }
 

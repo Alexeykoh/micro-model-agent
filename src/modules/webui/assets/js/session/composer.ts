@@ -178,7 +178,8 @@ async function send(): Promise<void> {
   }
   dropDraft(tab);
   if (sessionId && !ownTurnRunning) deps.setTabStatus(sessionId, "working");
-  const body: Record<string, unknown> = { text, display: sendMode() };
+  const clientId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const body: Record<string, unknown> = { text, display: sendMode(), clientId };
   if (images.length) body.images = images;
   if (sessionId) body.sessionId = sessionId;
   // B18b: часовой пояс клиента — сервер подставляет его в Date системного
@@ -207,6 +208,20 @@ async function send(): Promise<void> {
     // Пустой сабмит — сервер вернул no-op с подсказкой, хода нет.
     if (postedUser) postedUser.remove();
     if (r.data.notice) appendTo(feed, el("div", "detail", String(r.data.notice)));
+    return;
+  }
+  if (r.data && r.data.steered) {
+    // Steering: правка уже в ленте и будет подмешана в текущий ход.
+    if (postedUser) postedUser.remove();
+    finishMd(feed);
+    resetTurnText(feed);
+    finishThink(feed);
+    const block = userBlock(text, images);
+    block.dataset.steerId = clientId;
+    const chip = el("div", "u-steer-chip", t("web.input.steering"));
+    block.appendChild(chip);
+    appendTo(feed, block);
+    scrollToBottom();
     return;
   }
   if (r.data && r.data.queued) {
@@ -267,7 +282,8 @@ if (sendBtn) {
     // Стоп — только свой ход: чужая вкладка шлёт как обычно (встанет в очередь).
     const tab = deps.activeTab();
     const own = tab && tab.kind === "session" && session.runningSessionIds.includes(tab.id);
-    if (own) void interrupt();
+    if (own && sendMode() === "steer") void send();
+    else if (own) void interrupt();
     else void send();
   });
 }
@@ -284,10 +300,11 @@ export function reflectBusy(): void {
   // Send button doubles as stop while OWN turn is running; the Esc hint is
   // only meaningful then.
   if (sendBtn) {
-    const label = own ? t("web.input.stop") : t("web.input.send");
+    const steering = own && sendMode() === "steer";
+    const label = steering ? t("web.input.send") : own ? t("web.input.stop") : t("web.input.send");
     sendBtn.textContent = "";
-    sendBtn.appendChild(icon(own ? "square" : "arrow-up"));
-    sendBtn.classList.toggle("busy", own);
+    sendBtn.appendChild(icon(!steering && own ? "square" : "arrow-up"));
+    sendBtn.classList.toggle("busy", own && !steering);
     sendBtn.title = label;
     sendBtn.setAttribute("aria-label", label);
   }
