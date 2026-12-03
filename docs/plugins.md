@@ -427,6 +427,47 @@ export default {
 };
 ```
 
+## Web UI Bridge — блоки в чате `mma web`
+
+Плагин может украшать ответы и карточки тулов, не трогая фронтенд: веб-модуль
+регистрирует мост, а диспетчер подмешивает его как `ctx.webUi`. Плагин описывает
+**данные** (`UiNode`), разметку и темы рисует веб:
+
+```ts
+interface WebUiBridge {
+  available(): boolean;                 // мост есть только в mma web
+  emit(node: UiNode, opts?: { sessionId?: string; anchor?: { tool: string } }): string | null;
+  update(id: string, node: UiNode): boolean;
+  remove(id: string): boolean;
+}
+```
+
+- Без моста (`REPL`, `mma serve`, one-shot) `available()` — `false`, `emit` возвращает `null`, ошибок нет.
+- `anchor: { tool }` — блок встаёт под карточкой тула с этим `toolCallId`; без якоря — в ленту.
+- Узлы: `text`, `markdown`, `code`, `kv`, `list`, `table`, `callout`, `progress`, `actions`.
+- Блоки переживают reload: сервер пишет их в `session.jsonl` (`kind: "ui_block"`), `update` перекрывает версию, `remove` оставляет tombstone.
+- Лимиты: 16 КиБ на узел, 200 блоков на сессию, тексты до 8 000 символов; превышение усекает узел с dim-пометкой.
+
+Кнопки `actions` вызывают `onWebAction` только у плагина-владельца блока:
+
+```ts
+export default {
+  name: "weather",
+  onAfterTool(ctx, call, result) {
+    const block = ctx.webUi?.emit(
+      { kind: "kv", rows: [{ key: "tool", value: call.name }] },
+      { anchor: { tool: call.id } },
+    );
+    if (block) this.last = block;
+  },
+  onWebAction(ctx, req) {
+    if (req.actionId === "refresh") ctx.webUi?.update(req.blockId, { kind: "text", text: "…" });
+  },
+};
+```
+
+Одно действие на блок в полёте (`409 action_in_flight`), предел обработчика — 10 секунд (`504 action_timeout`), исключение — `500 action_failed`. Демо: `examples/plugins/web-ui-blocks/`.
+
 ## `onTurnEnd`
 
 Вызывается **один раз** на каждый завершённый `Agent.run()` — финальный ответ, ошибка или прерывание:

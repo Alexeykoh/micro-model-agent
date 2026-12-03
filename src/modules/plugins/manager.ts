@@ -71,21 +71,21 @@ export class PluginManager extends PluginHooks {
     this.gate = other.gate;
     this.gate.peers.add(this);
     this.followsGate = true;
+    this.inheritBridgesFrom(other);
   }
 
-  /**
-   * Подключить реестр тулов к вкладу плагинов и сразу синхронизировать: реестр
-   * мог быть собран до последней перезагрузки плагинов.
-   */
+  /** UI-мост появляется после bootstrap: раздаём его раннер-клонам гейта. */
+  override setWebUiBridge(bridge: import("../types").WebUiBridgeBinder | null): void {
+    super.setWebUiBridge(bridge);
+    if (!this.followsGate) for (const peer of this.gate.peers) if (peer !== this) peer.setWebUiBridge(bridge);
+  }
+
+  /** Подключить реестр тулов к вкладу плагинов и сразу синхронизировать. */
   attachToolRegistry(registry: ToolRegistry): PluginToolSyncResult {
     return this.toolSync.attach(registry);
   }
 
-  /**
-   * Отключить реестр и снять с него вклад плагинов. Вызывается при остановке
-   * раннера: иначе менеджер держал бы реестр выключенной сессии и пытался бы
-   * вносить в него тулы после reload.
-   */
+  /** Отключить реестр и снять вклад плагинов (остановка раннера). */
   detachToolRegistry(registry: ToolRegistry): void {
     this.toolSync.detach(registry);
   }

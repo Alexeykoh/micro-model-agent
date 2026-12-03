@@ -4400,3 +4400,41 @@ body.light .act.srun-card[data-variant="soft"] {
   .setup-themes { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
   .setup-smoke { flex-direction: column; }
 }
+
+/* Plugin UI blocks (`mma-web-ui`): data rendered as native feed chrome.
+   No frames/panels: hierarchy comes from spacing, glyphs and dim accents
+   (docs/design/ui/STYLE.md). */
+.ublock { margin: 4px 0 6px; max-width: 100%; min-width: 0; }
+.ublock-line { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.ublock-md { color: var(--fg); overflow-wrap: anywhere; }
+.ublock-md > :first-child { margin-top: 0; }
+.ublock-md > :last-child { margin-bottom: 0; }
+.ublock-code {
+  margin: 4px 0; padding: 8px 10px; overflow-x: auto; border-radius: 4px;
+  background: var(--hover-bg-2); color: var(--fg);
+  font: 12.5px/1.5 ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+}
+.ublock-code code { white-space: pre; }
+.ublock-kv { display: flex; flex-direction: column; gap: 1px; }
+.ublock-kv-row { display: flex; gap: 1ch; min-width: 0; }
+.ublock-kv-row .k { color: var(--dim-b); flex: 0 0 auto; }
+.ublock-kv-row .v { color: var(--fg); overflow-wrap: anywhere; }
+.ublock-list { margin: 2px 0; padding-left: 3ch; color: var(--fg); }
+.ublock-list li { margin: 1px 0; }
+.ublock-table { border-collapse: collapse; margin: 4px 0; font-size: 12.5px; }
+.ublock-table th, .ublock-table td {
+  padding: 3px 10px 3px 0; text-align: left; vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.ublock-table th { color: var(--dim-b); font-weight: 500; }
+.ublock-callout { display: flex; gap: 8px; align-items: baseline; color: var(--fg); }
+.ublock-callout .g { flex: none; }
+.ublock-callout.info .g { color: var(--dim-b); }
+.ublock-callout.warn { color: var(--yellow); }
+.ublock-callout.error { color: var(--err); }
+.ublock-callout .ttl { color: inherit; font-weight: 600; }
+.ublock-callout .txt { overflow-wrap: anywhere; }
+.ublock-progress { display: flex; gap: 8px; align-items: baseline; color: var(--fg); }
+.ublock-progress .bar { color: var(--accent); letter-spacing: 0.5px; }
+.ublock-progress .lab { color: var(--dim-b); }
+.ublock-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
