@@ -97,10 +97,10 @@ export class SessionLogger {
   /** Версия инструкций без содержимого файлов. */
   logInstructions(info: InstructionLogInfo): void { this.log(instructionsEntry(info)); }
   /** Пишет сообщение пользователя (санитизированное) и историю сессии. */
-  logUser(content: string, imageRefs?: ToolImageRef[]): void {
+  logUser(content: string, imageRefs?: ToolImageRef[], steer?: { steerId: string }): void {
     const sanitized = sanitizeLogMessageTargeted(content);
-    this.session?.appendMessage(userMessage(sanitized));
-    this.log(userEntry(sanitized, imageRefs));
+    this.session?.appendMessage(userMessage(sanitized, steer));
+    this.log(userEntry(sanitized, imageRefs, steer));
   }
 
   /**

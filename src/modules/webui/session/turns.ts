@@ -17,6 +17,9 @@ import type {
 import { broadcast } from "../state";
 import { pushState, releaseBusy, reserveBusy, syncBusy } from "./session-status";
 import { pushQueue } from "./queue-events";
+import { pushSteer } from "./steer-events";
+import { steerInbox } from "../../../runtime/run-pool/pool-steer";
+import { bindSteer } from "./steer-wiring";
 import type { QueueDisplay } from "../../../runtime/run-pool/queued-message";
 import { makeForwarder } from "./forward";
 import { makeRunAgent } from "./run-agent";
@@ -30,7 +33,7 @@ import type { ClientTz } from "../../../core/prompt-facts";
 import { applyInitContext } from "../../onboarding/init-run";
 
 /** Внутренний флаг веб-команды `/init`: ход с ограничениями онбординга. */
-export type WebTurnOptions = HostBridgeSubmitOptions & { init?: boolean };
+export type WebTurnOptions = HostBridgeSubmitOptions & { init?: boolean; clientId?: string };
 
 /**
  * Стартует ход в уже зарезервированном слоте сессии: спавн/подъём её раннера.
@@ -90,6 +93,7 @@ function runRunnerTurn(
   if (typeof setTz === "function") {
     setTz.call(runner.agent, s.pool.getClientTz(sessionId));
   }
+  bindSteer(runner, s, sessionId);
   s.activeSessionId = sessionId;
   const dlpEnabled = s.config?.security?.dataPolicy?.enabled ?? true;
   if (dlpEnabled) beginEgressTurn(sessionId);
@@ -202,6 +206,7 @@ export type SubmitOutcome =
       queuedForSession?: number;
       id?: string;
       display?: QueueDisplay;
+      steered?: true;
     }
   | { ok: false; status: number; error: string };
 
@@ -216,16 +221,33 @@ function dispatchTurn(
     text: string;
     images: string[];
     target: string;
-    display: QueueDisplay;
+    display: "strip" | "steer";
+    clientId?: string;
     clientTz?: ClientTz;
   },
   init: boolean,
+  allowSteer = false,
 ): SubmitOutcome {
-  const { text, images, target, display, clientTz } = parsed;
+  const { text, images, target, display, clientId, clientTz } = parsed;
   if (clientTz) s.pool.setClientTz(target, clientTz);
   if (s.pool.isBusy(target) && init) return { ok: false, status: 409, error: "busy" };
   if (s.pool.isBusy(target)) {
-    const queued = s.pool.enqueue(target, text, images, target, display);
+    if (allowSteer && display === "steer") {
+      const id = `st${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const result = steerInbox(s.pool).push({
+        id,
+        clientId: clientId || id,
+        sessionId: target,
+        text,
+        images,
+        ts: Date.now(),
+      });
+      if (result === "full") return { ok: false, status: 429, error: "steer_full" };
+      pushState(s, target);
+      pushSteer(s, { action: "add", sessionId: target, id, clientId: clientId || id, text, images: images.length });
+      return { ok: true, sessionId: target, steered: true, id };
+    }
+    const queued = s.pool.enqueue(target, text, images, target, "strip");
     if (queued === null) return { ok: false, status: 429, error: "queue_full" };
     pushState(s, target);
     pushQueue(s, target, "add", queued.id);
@@ -256,16 +278,18 @@ export async function submitTurnFromHost(
   s: SessionStore & RuntimeState & ConfigStore & HttpTransport & SseTransport & WorkspaceStore,
   text: string,
   opts: WebTurnOptions = {},
+  allowSteer = false,
 ): Promise<SubmitOutcome> {
   const parsed = validatePost(s, {
     text,
     images: opts.images ?? [],
     ...(opts.sessionId ? { sessionId: opts.sessionId } : {}),
     ...(opts.display ? { display: opts.display } : {}),
+    ...(opts.clientId ? { clientId: opts.clientId } : {}),
     ...(opts.clientTz ? { clientTz: opts.clientTz } : {}),
   });
   if ("error" in parsed) return { ok: false, status: parsed.status, error: parsed.error };
-  return dispatchTurn(s, parsed, opts.init === true);
+  return dispatchTurn(s, parsed, opts.init === true, allowSteer);
 }
 
 

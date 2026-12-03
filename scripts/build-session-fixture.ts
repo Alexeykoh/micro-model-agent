@@ -27,6 +27,8 @@ const KEEP = new Set([
   // Provenance (INV-13): не персональные данные — `core`/`module:<name>`/`tool:<name>`.
   // Без него обезличенную запись нельзя связать с автором события (W11).
   "source", "module", "origin",
+  // Steer-провенанс (INV-ST3): метка и id перенаправленного сообщения.
+  "steered", "steerId",
 ]);
 
 /**

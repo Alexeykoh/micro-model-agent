@@ -49,4 +49,8 @@ export interface SessionMessage {
   provider?: string;
   /** Модель, обслужившая сообщение. */
   model?: string;
+  /** Сообщение пришло через динамическое перенаправление (steer). */
+  steered?: boolean;
+  /** id steered-сообщения (спека §5.3, INV-ST3). */
+  steerId?: string;
 }

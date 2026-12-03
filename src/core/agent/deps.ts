@@ -13,6 +13,7 @@ import type { ToolScope } from "../../tools/types";
 import type { PromptBlock } from "../types";
 import type { EnvironmentReport } from "../environment";
 import type { SessionManager } from "../../modules/session/manager";
+import type { SteerEvent, SteerPort } from "../api/steer";
 import type { ModuleRegistry } from "../../modules/registry";
 import type { MemoryStore } from "../../modules/memory/store";
 import type { ContextLogger } from "./context-log";
@@ -64,6 +65,10 @@ export interface AgentDeps {
   toolExecutor: ToolExecutor;
   pluginManager: PluginManager;
   contextManager: ContextManager;
+  /** Per-session steering inbox and its SSE sink (web surface only). */
+  steer?: SteerPort;
+  steerSessionId?: string;
+  steerEvents?: (e: SteerEvent) => void;
   hallucinationDetector: HallucinationDetector;
   logger: Logger;
   /** Сток fail-open петли (INV-15); ставится bootstrap-фазой. */

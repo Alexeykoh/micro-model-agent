@@ -225,6 +225,7 @@ export class AgentBase {
     return applyClientTz(this.deps, tz);
   }
 
+
   /** Общий ToolContext (бросает, если bootstrap его не дал). */
   get toolContext(): import("../../tools/types").ToolContext {
     return requireToolContext(this.deps);
