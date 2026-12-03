@@ -7,9 +7,10 @@ import { renderMarkdown } from "../../md.js";
 import { api } from "../api.js";
 import { openConfirm, setIndicator } from "../dialog.js";
 import { appendTo, feedForEvent, insertAfter, mdOpts } from "./core.js";
+import { createUiBlockToggle } from "./ui-block-more.js";
 import type { Dict } from "../core/store/types.js";
 
-interface UiBlock {
+export interface UiBlock {
   schema: 1;
   id: string;
   sessionId: string;
@@ -198,16 +199,32 @@ export function mountUiBlock(feed: HTMLElement, block: UiBlock, after?: HTMLElem
   return node;
 }
 
+/**
+ * One visible block per turn: the last one by emit order. Earlier blocks stay
+ * in the DOM inside a hidden container and are revealed by one toggle.
+ */
+export function mountUiBlocks(
+  feed: HTMLElement,
+  blocks: UiBlock[],
+  after?: HTMLElement | null,
+): void {
+  if (!blocks.length) return;
+  const primary = mountUiBlock(feed, blocks[blocks.length - 1], after);
+  const earlier = blocks.slice(0, -1);
+  if (!earlier.length) return;
+  const group = createUiBlockToggle(earlier.length);
+  insertAfter(primary, group.toggle);
+  insertAfter(group.toggle, group.rest);
+  for (const block of earlier) group.rest.appendChild(renderUiBlock(block));
+}
+
 /** Drain отложенных блоков хода: сразу после финального текста, до actions. */
 export function flushPendingUiBlocks(feed?: HTMLElement | null, after?: HTMLElement | null): void {
   if (!feed) return;
   const buf = pending.get(feed);
   if (!buf || !buf.size) return;
   pending.delete(feed);
-  let ref = after ?? null;
-  for (const block of buf.values()) {
-    ref = mountUiBlock(feed, block, ref);
-  }
+  mountUiBlocks(feed, [...buf.values()], after);
 }
 
 /** SSE `ui_block`: add/update заменяет блок на месте, remove убирает. */
