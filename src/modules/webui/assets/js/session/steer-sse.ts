@@ -2,6 +2,8 @@
 // fallback, если сообщение ушло в обычную очередь.
 import type { Dict } from "../core/store/types.js";
 import { t } from "../i18n.js";
+import { tabs as tabState } from "../store.js";
+import { appendUserBlock } from "./steer-send.js";
 
 function block(id: string, clientId: string): HTMLElement | null {
   const root = document.querySelector("#msgs");
@@ -20,8 +22,19 @@ export function onSteerEvent(d: Dict): void {
   const node = block(id, clientId);
   if (action === "add") {
     if (node || !d.text) return;
-    // Другие вкладки: блок добавит общий путь user-события; здесь только
-    // помечаем, чтобы не дублировать локальный optimistic-блок.
+    // Other tabs: strict session lookup — never fall back to the active feed,
+    // otherwise a steer for session A lands in an unrelated session B.
+    const sessionId = String(d.sessionId || "");
+    const tab = tabState.tabs.find((x) => x.id === sessionId);
+    const feed = tab?.feed as HTMLElement | undefined;
+    if (!feed) return;
+    const added = appendUserBlock(feed, String(d.text));
+    if (!added) return;
+    added.dataset.steerId = clientId || id;
+    added.appendChild(Object.assign(document.createElement("div"), {
+      className: "u-steer-chip",
+      textContent: t("web.input.steering"),
+    }));
     return;
   }
   if (!node) return;

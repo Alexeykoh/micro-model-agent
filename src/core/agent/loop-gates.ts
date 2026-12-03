@@ -22,6 +22,7 @@ import { MAX_EMPTY_RESPONSE_RETRIES } from "./constants";
 const MAX_CRITIC_DEGRADED_RETRIES = 1;
 import { t } from "../../i18n/index";
 import { checkBlockedClaim, collectBlockedResults } from "./blocked-claim-gate";
+import { steerTaskOf } from "./steer-inject";
 
 /** Итог гейтов: сигнал для петли. */
 export type GatesOutcome =
@@ -70,8 +71,9 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
   const timings = inp.timings;
   // После steering задача хода обновлена — гейты обязаны судить по правке,
   // а не по исходному тексту, иначе критик вернёт ответ к старому заданию.
-  const task = contextManager.lastUserTask && contextManager.lastUserTask !== input
-    ? `${input}\n[правка пользователя] ${contextManager.lastUserTask}`
+  const steered = steerTaskOf(contextManager);
+  const task = steered && steered !== input
+    ? `${input}\n[правка пользователя] ${steered}`
     : input;
 
   const hallucinationStarted = Date.now();
