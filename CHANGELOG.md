@@ -8,11 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- **Web UI: plugin UI in chat.** Plugins describe data nodes (`UiNode`) through `ctx.webUi`; MMA renders text, cards, tables, callouts, progress and actions with `onWebAction`. Blocks are validated, capped, written to `session.jsonl` and survive reload (895FRP).
+- **CLI: harness inspection.** Three read-only commands — `mma harness show [--session <id>] [--json]`, `mma harness diff <a> <b>` and `mma harness validate` — expose the exact system prompt, tool schemas and request parameters that reach the model, from a session or the live build, with a structural diff and a pass/warn/fail gate wired into `bun run quality` (H18.1–H18.5).
+- **Observability: LLM request purpose.** `llm_request` snapshots carry `purpose`, so `mma harness show` picks the main agent call by contract rather than by prompt-shape heuristics.
+- **Build composition (BC0–BC4).** A declarative edition manifest with validation; ordered config patch layers with provenance, effects and rollback (`mma build apply|rollback`); editions select their own module/tool/plugin sets; build events with a signed-remote policy; `bun run build:edition --edition core-only` stages a core-only edition artifact alongside the regular release.
+- **Service API: verified tier/scopes.** `mma serve` can validate a signed principal token and enforce per-route scopes from that token instead of client-supplied headers, with audited refusals; enforcement is opt-in for backward compatibility.
+- **Web UI: git actions in Changes.** Stage, unstage, discard and commit from the browser through a two-step approval with single-use tokens; paths come from the live `git status` and argv is assembled on the server.
+- **CLI: interactive `/config` pager.** In a TTY, long config output pages with arrow keys and closes on q/Esc/Enter; non-TTY keeps the `page N` fallback.
+- **Observability: honest signals across the remaining subsystems.** W5 covers service, web, updater, audit and pricing; W6 covers context, plan, config, compaction and finalize — degradations leave typed records in the logs and appear in Trace instead of silent success.
+- **Web UI: mid-turn steering.** A message sent while a turn runs is shown in the chat immediately and injected into the *current* turn at safe boundaries; a bounded per-session inbox falls back to the normal queue when injection is not safe.
+- **Web UI: plugin UI in chat.** Plugins describe data nodes (`UiNode`) through `ctx.webUi`; MMA renders text, cards, tables, callouts, progress and actions with `onWebAction`, one block per turn with a toggle of the others. Blocks are validated, capped, written to `session.jsonl` and survive reload. Tool hooks can emit blocks, `define_capability` drafts can render them, and the weather-widget example ships with icon cards (895FRP).
+- **Web UI: queue in chat and send modes.** Queued messages appear in the transcript with stable ids and a queue snapshot; the composer hint row switches between `strip` (run as the next turn) and `steer` (inject into the current one).
+- **Web UI: Processes tab and live output popup.** Running processes get a dedicated tab with start time and duration plus a popup with live output; process rows and subagent delegation get readable cards and Lucide status icons, and session tabs can be closed with a middle click.
+- **Providers: Strata.** Strata is available as a first-class local provider with a preset and brand icon in the pickers.
+- **Web UI: match3 game.** A self-contained match3 modal with animated tiles, special gems and chain expansion, synthesized sound and mascot reactions.
 
-### Fixed
+### Removed
 
-- **Web UI: plugin UI appears only in the final answer.** Blocks emitted during a turn stay buffered until `turn_end` and render right after the final text; `anchor: { tool }` no longer puts them under a tool card mid-run (I23JT5).
+- **Built-in `angular11` plugin.** The bundled Angular 11 knowledge/check plugin is no longer shipped; external plugins are unaffected.
 
 ## [0.26.3] - 2026-12-01
 
