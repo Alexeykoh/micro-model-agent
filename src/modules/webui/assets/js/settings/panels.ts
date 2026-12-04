@@ -7,9 +7,10 @@ import { el } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import type { Dict } from "../core/store/types.js";
+import { session } from "../store.js";
 import { setIndicator } from "../dialog.js";
 import { getUpdateInfo } from "../update-state.js";
-import { PANEL_SECTIONS } from "./controls.js";
+import { isPanelVisible, sectionsFor } from "./panel-visibility.js";
 import { buildThemeCard } from "./theme-panel.js";
 import { defFor, row, renderSections } from "./panels-shared.js";
 
@@ -17,8 +18,10 @@ export function renderPanel(panel: string): void {
   const container = document.querySelector('[data-panel="' + panel + '"]');
   if (!container) return;
   container.textContent = "";
+  // Скрытая edition-панель не должна получать даже кастомную карточку.
+  if (!isPanelVisible(panel)) return;
   if (panel === "general") container.appendChild(aboutCard());
-  renderSections(panel, PANEL_SECTIONS[panel] || []);
+  renderSections(panel, sectionsFor(panel));
 }
 
 // General panel "about" row: installed version + update dot + install button.
@@ -38,6 +41,17 @@ function aboutCard(): HTMLElement {
     const v = el("span", "val", String(ver));
     v.title = String(ver);
     left.appendChild(v);
+  }
+  // Та же метка dev-сборки, что и в футере: один источник (host state).
+  if (session.host?.dev === true) {
+    const id = session.host.devBuildId;
+    const dev = el(
+      "span",
+      "val dev-badge",
+      typeof id === "string" && id ? t("web.env.dev_label", { id }) : t("web.env.dev"),
+    );
+    dev.title = t("web.env.dev_title");
+    left.appendChild(dev);
   }
   r.appendChild(left);
   if (upd) {
@@ -77,8 +91,9 @@ export function renderUiPanel(): void {
   const container = document.querySelector<HTMLElement>('[data-panel="ui"]');
   if (!container) return;
   container.textContent = "";
+  if (!isPanelVisible("ui")) return;
   container.appendChild(buildThemeCard(renderUiPanel, row));
-  renderSections("ui", PANEL_SECTIONS.ui || []);
+  renderSections("ui", sectionsFor("ui"));
 }
 
 export { renderSecurityPanel } from "./panels-security.js";
