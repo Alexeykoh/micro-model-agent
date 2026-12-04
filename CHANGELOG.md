@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.26.3] - 2026-12-04
+
 ### Added
 
 - **CLI: harness inspection.** Three read-only commands — `mma harness show [--session <id>] [--json]`, `mma harness diff <a> <b>` and `mma harness validate` — expose the exact system prompt, tool schemas and request parameters that reach the model, from a session or the live build, with a structural diff and a pass/warn/fail gate wired into `bun run quality` (H18.1–H18.5).
@@ -21,15 +23,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - **Web UI: Processes tab and live output popup.** Running processes get a dedicated tab with start time and duration plus a popup with live output; process rows and subagent delegation get readable cards and Lucide status icons, and session tabs can be closed with a middle click.
 - **Providers: Strata.** Strata is available as a first-class local provider with a preset and brand icon in the pickers.
 - **Web UI: match3 game.** A self-contained match3 modal with animated tiles, special gems and chain expansion, synthesized sound and mascot reactions.
-
-### Removed
-
-- **Built-in `angular11` plugin.** The bundled Angular 11 knowledge/check plugin is no longer shipped; external plugins are unaffected.
-
-## [0.26.3] - 2026-12-01
-
-### Added
-
 - **Documents: PDF page citations.** `page` flows from PDF blocks and bookmarks into chunks, search hits and the document map, so `document_find` prints `(p.N)` and a knowledge-base answer can cite the page; the corpus cache stores it (`CACHE_VERSION=3`).
 - **Documents: PDF page-range continuation.** `document_read` accepts `pages:<from>-<to>` and parses only that window, so the tail of a PDF larger than `MAX_PAGES` is readable; `meta.pages` stays true and degradation names the shown range.
 - **Documents: background indexing.** The first `document_find` on a folder of 50+ documents starts indexing out of band instead of blocking the turn; `document_index` exposes `action=status/cancel` and `background=true`, partial results are labelled honestly, and the index is saved every 10 documents.
@@ -37,6 +30,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Changed
 
 - **Documents: BM25 search with RU/EN stemming.** `document_find` now tokenizes and stems query and text, ranks with BM25 (IDF + length normalization), weights section matches and treats the file name only as a tie-break — so «договоры» finds «договор», and a query by extension no longer returns every file.
+
+### Removed
+
+- **Built-in `angular11` plugin.** The bundled Angular 11 knowledge/check plugin is no longer shipped; external plugins are unaffected.
 
 ### Fixed
 
