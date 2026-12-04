@@ -336,6 +336,7 @@ describe("webui server", () => {
         sessionId: "A",
         queuedForSession: 1,
         id: expect.any(String),
+        display: "strip",
       });
       expect(stub("A").started).toEqual(["first"]);
       expect(s.pool.queueLen("A")).toBe(1);
@@ -477,6 +478,7 @@ describe("webui server", () => {
           sessionId: "A",
           queuedForSession: i + 1,
           id: expect.any(String),
+          display: "strip",
         });
       }
       const full = await postMsg(base, "overflow", "A");
@@ -664,7 +666,7 @@ describe("webui message body validation", () => {
   it("accepts up to MAX_IMAGES data-url images", () => {
     const images = Array.from({ length: MAX_IMAGES }, () => img());
     const body = parseMessageBody(JSON.stringify({ text: "hi", images }));
-    expect(body).toEqual({ text: "hi", images });
+    expect(body).toEqual({ text: "hi", images, display: "strip" });
   });
 
   it("rejects more than MAX_IMAGES images", () => {
@@ -737,6 +739,7 @@ describe("webui parallel sessions (runner factory)", () => {
         sessionId: "A",
         queuedForSession: 1,
         id: expect.any(String),
+        display: "strip",
       });
       expect(stub("A").started).toEqual(["task-a"]);
 

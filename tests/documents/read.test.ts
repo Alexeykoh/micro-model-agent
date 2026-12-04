@@ -20,6 +20,7 @@ describe("read", () => {
   it("parseSelector разбирает section и blocks", () => {
     expect(parseSelector("section:B")).toEqual({ kind: "section", arg: "B" });
     expect(parseSelector("blocks:2-3")).toEqual({ kind: "blocks", arg: [2, 3] });
+    expect(parseSelector("pages:4-6")).toEqual({ kind: "pages", arg: [4, 6] });
     expect(parseSelector("all")).toEqual({ kind: "all" });
     expect(parseSelector("")).toEqual({ kind: "all" });
   });
@@ -89,6 +90,33 @@ describe("read", () => {
       ok: false,
       kind: "unknown-selector",
       arg: "page:3",
+    });
+  });
+
+  it("pages выбирает блоки по номеру страницы", () => {
+    const paged: DocumentIR = {
+      meta: { format: "pdf", bytes: 1, pages: 3 },
+      outline: [],
+      blocks: [
+        { kind: "paragraph", text: "one", page: 1 },
+        { kind: "paragraph", text: "two", page: 2 },
+        { kind: "paragraph", text: "three", page: 3 },
+      ],
+    };
+    const out = renderDocumentRead(paged, { kind: "pages", arg: [2, 3] });
+    expect(out.ok).toBe(true);
+    if (out.ok) {
+      expect(out.text).toContain("two");
+      expect(out.text).toContain("three");
+      expect(out.text).not.toContain("one");
+    }
+  });
+
+  it("pages на формате без страниц — явный отказ, не весь документ", () => {
+    expect(renderDocumentRead(ir, { kind: "pages", arg: [1, 2] })).toEqual({
+      ok: false,
+      kind: "no-pages",
+      arg: "1-2",
     });
   });
 });

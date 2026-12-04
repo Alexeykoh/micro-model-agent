@@ -119,6 +119,14 @@ describe("doc tools", () => {
       }),
     );
   });
+  it("document_read: pages на формате без страниц — явный отказ, не весь документ", async () => {
+    const res = await documentReadTool(mdReg, coreImageResize).handler(ctx(), {
+      path: "b.md",
+      selector: "pages:1-1",
+    });
+    expect(res.success).toBe(false);
+    expect(String(res.output)).toContain(t("documents.pages_unsupported"));
+  });
   it("тулы несут security.fs=read и pathArgs", () => {
     expect(documentMapTool(reg).security.caps).toContainEqual({ fs: "read" });
     expect(documentMapTool(reg).security.pathArgs).toContain("path");

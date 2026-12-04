@@ -10,6 +10,17 @@ import type { InstructionLogInfo, ToolCall } from "./types";
 
 type LogEntry = Omit<SessionLogEntry, "ts" | "source">;
 
+/**
+ * Узкая редакция секретов перед записью tool_result на диск (YK84YT).
+ * Egress DLP маскирует наружу, но при `sessionEncryption.enabled=false`
+ * результат тула писался как есть — api_key из JSON-конфига оставался в логе.
+ * Состав: JSON/key=value/префиксы/JWT/Bearer + метки DLP-токенов. Длинные
+ * слаги, пути и PII не трогаем (спека DLP §2: локально они доступны).
+ */
+export function sanitizeSessionLogContent(text: string): string {
+  return maskTokenIds(sanitizeLogMessageTargeted(redactContextSecrets(text)));
+}
+
 /** Активный провайдер/модель на момент записи (provenance). */
 export interface LogCaller {
   provider?: string;
@@ -48,11 +59,16 @@ export function toolDefsEntry(toolCount: number, toolNames: string[], iteration:
 }
 
 /** `user`: санитизированный текст и ref'ы приложенных картинок. */
-export function userEntry(content: string, imageRefs?: ToolImageRef[]): LogEntry {
+export function userEntry(
+  content: string,
+  imageRefs?: ToolImageRef[],
+  steer?: { steerId: string },
+): LogEntry {
   return {
     type: "user",
     content,
     ...(imageRefs?.length ? { images: imageRefs } : {}),
+    ...(steer ? { steered: true, steerId: steer.steerId } : {}),
   };
 }
 
@@ -151,8 +167,8 @@ export function toolResultEntry(
     tool: call.name,
     tool_call_id: call.id,
     success: result.success,
-    content: sanitizeLogMessageTargeted(result.output.slice(0, 1000)),
-    diff: result.diff,
+    content: sanitizeSessionLogContent(result.output.slice(0, 1000)),
+    diff: result.diff === undefined ? undefined : sanitizeSessionLogContent(result.diff),
     ...(imageRefs?.length ? { images: imageRefs } : {}),
     duration,
     iteration,
@@ -168,6 +184,7 @@ export function auditEntry(
   durationMs?: number,
   tests?: string,
   typecheck?: LogEntry["typecheck"],
+  status?: "skipped",
 ): LogEntry {
   return {
     type: "audit",
@@ -176,6 +193,7 @@ export function auditEntry(
     duration: durationMs,
     ...(tests ? { tests } : {}),
     ...(typecheck ? { typecheck } : {}),
+    ...(status ? { status } : {}),
   };
 }
 

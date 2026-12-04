@@ -130,7 +130,7 @@
           <button class="skills-btn" id="skillsBtn" type="button" hidden aria-label="Loaded skills"></button>
           <button class="send-btn" id="sendBtn" type="button" aria-label="send">↑</button>
         </div>
-        <div class="inp-meta"><span id="hintEnter">Enter — send</span><span id="hintShift">Shift+Enter — newline</span><span id="hintEsc" hidden>Esc — stop</span><span id="hintAttach">Ctrl+V — attach</span><span id="hintShort">Ctrl+K — sessions · Ctrl+P — files</span><span id="hintTouch">tap ↑ — send</span><button class="hint-more" id="hintMore" type="button" title="?" aria-label="?" aria-expanded="false">?</button></div>
+        <div class="inp-meta"><span id="hintEnter">Enter — send</span><span id="hintShift">Shift+Enter — newline</span><span id="hintEsc" hidden>Esc — stop</span><span id="hintAttach">Ctrl+V — attach</span><span id="hintShort">Ctrl+K — sessions · Ctrl+P — files</span><span id="hintTouch">tap ↑ — send</span><button class="send-mode-btn" id="sendModeBtn" type="button" aria-pressed="false" title="mid-turn: queue only">queue only</button></div>
       </div>
       <div class="ws-line" id="wsLine" hidden></div>
     </div>
@@ -167,6 +167,10 @@
       </button>
       <button class="sb-tab" type="button" role="tab" data-tab="subagents" aria-selected="false" aria-controls="pane-subagents" title="Subagents">
         <span class="sb-ico" data-icon="subagents" aria-hidden="true"></span>
+        <span class="sb-dot" aria-hidden="true"></span>
+      </button>
+      <button class="sb-tab" type="button" role="tab" data-tab="processes" aria-selected="false" aria-controls="pane-processes" title="Processes">
+        <span class="sb-ico" data-icon="processes" aria-hidden="true"></span>
         <span class="sb-dot" aria-hidden="true"></span>
       </button>
       <button class="sb-tab" type="button" role="tab" data-tab="plugins" aria-selected="false" aria-controls="pane-plugins" title="Plugins">
@@ -228,6 +232,12 @@
     <div class="sb-pane" id="pane-subagents" role="tabpanel" data-pane="subagents" hidden>
       <div class="sec map-sec">
         <div class="sec-body" id="subagentsBody"></div>
+      </div>
+    </div>
+
+    <div class="sb-pane" id="pane-processes" role="tabpanel" data-pane="processes" hidden>
+      <div class="sec map-sec">
+        <div class="sec-body" id="processesBody"></div>
       </div>
     </div>
 

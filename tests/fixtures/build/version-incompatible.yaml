@@ -1,0 +1,17 @@
+edition: old-core
+version: 0.25.0
+base: core-v1
+modules:
+  include: [session, execution, indexer, lsp, mcp, memory, skills, documents, browser]
+  exclude: []
+tools:
+  tags: [code]
+  deny: []
+plugins:
+  bundles: []
+  allowlist: []
+patches: []
+surfaces: [repl]
+policy:
+  provider: local-file
+  ref: null

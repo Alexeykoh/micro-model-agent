@@ -5,7 +5,7 @@ import { el, icon } from "../dom.js";
 import { t } from "../i18n.js";
 import { settings } from "../store.js";
 import type { Dict } from "../core/store/types.js";
-import { keyToPanel } from "./controls.js";
+import { visibleKeyToPanel } from "./panel-visibility.js";
 import { configLabel, descFor, defFor } from "./panels.js";
 import { selectSettingsPanel } from "./modal.js";
 
@@ -25,7 +25,7 @@ interface SearchEntry {
 }
 
 function searchIndex(): SearchEntry[] {
-  const owner = keyToPanel();
+  const owner = visibleKeyToPanel();
   return (settings.registry || [])
     .filter((def) => def && typeof def.key === "string")
     .map((def) => {

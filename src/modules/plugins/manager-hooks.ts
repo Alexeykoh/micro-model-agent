@@ -1,11 +1,37 @@
 // Хуки реестра плагинов: публичные `runOn*` методы — тонкая обёртка над
 // `PluginDispatcher`. Вынесены в базовый класс, чтобы `PluginManager` занимался
 // состоянием реестра, а не пятнадцатью делегирующими сигнатурами.
-import type { AgentPlugin, HostBridge, PluginHookContext, TurnSummary } from "../types";
+import type {
+  AgentPlugin,
+  HostBridge,
+  PluginHookContext,
+  TurnSummary,
+  WebActionOutcome,
+  WebActionRequest,
+  WebUiBridgeBinder,
+} from "../types";
 import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
 import { PluginDispatcher, type PluginSettingsProvider } from "./dispatch";
 import type { PluginLog } from "./log";
+
+/** Защита от рекурсии при раздаче UI-моста между менеджерами одного гейта. */
+let sharingWebUiBridge = false;
+
+/** Раздать мост всем менеджерам гейта (включая раннер-клоны), без рекурсии. */
+export function propagateWebUiBridge(
+  peers: Iterable<{ setWebUiBridge(b: WebUiBridgeBinder | null): void }>,
+  self: object,
+  bridge: WebUiBridgeBinder | null,
+): void {
+  if (sharingWebUiBridge) return;
+  sharingWebUiBridge = true;
+  try {
+    for (const peer of peers) if (peer !== self) peer.setWebUiBridge(bridge);
+  } finally {
+    sharingWebUiBridge = false;
+  }
+}
 
 /** База `PluginManager`: диспатчер хуков и его публичная поверхность. */
 export abstract class PluginHooks {
@@ -21,6 +47,28 @@ export abstract class PluginHooks {
   /** Регистрирует host-мост (ставит REPL один раз). */
   setHostBridge(bridge: HostBridge): void {
     this.dispatcher.setHostBridge(bridge);
+  }
+
+  /** Регистрирует UI-мост (ставит веб-модуль один раз). */
+  setWebUiBridge(bridge: WebUiBridgeBinder | null): void {
+    this.dispatcher.setWebUiBridge(bridge);
+  }
+
+  /**
+   * Перенять мосты от менеджера, с которым делим гейт: раннер-клоны веба
+   * создаются после регистрации моста и должны видеть `ctx.webUi`.
+   */
+  protected inheritBridgesFrom(other: PluginHooks): void {
+    this.dispatcher.setWebUiBridge(other.dispatcher.getWebUiBridge());
+  }
+
+  /** Вызвать `onWebAction` у плагина-владельца блока (веб-модуль). */
+  runOnWebAction(
+    rawCtx: PluginHookContext,
+    pluginName: string,
+    req: WebActionRequest,
+  ): Promise<WebActionOutcome> {
+    return this.dispatcher.runOnWebAction(rawCtx, pluginName, req);
   }
 
   runOnBuildPrompt(): (string | null)[] {

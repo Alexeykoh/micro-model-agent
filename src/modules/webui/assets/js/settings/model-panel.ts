@@ -8,7 +8,7 @@ import { t } from "../i18n.js";
 import { settings } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 import { contextLabel } from "../format.js";
-import { PANEL_SECTIONS } from "./controls.js";
+import { sectionsFor } from "./panel-visibility.js";
 import { chip, renderSectionsInto, settingsSection } from "./panels.js";
 import { postConfig, loadModels, ensureModelsLoaded } from "./write.js";
 import { capabilityEditButton } from "./model-capabilities-form.js";
@@ -253,7 +253,7 @@ export function renderModelPanel(): void {
     (settings.providers && settings.providers.active) ||
     "—";
 
-  const sections = PANEL_SECTIONS.model || [];
+  const sections = sectionsFor("model");
   const fallbackSections = sections.filter((s) => s.id === "model.fallback");
   const panes: Record<string, HTMLElement> = {
     providers: providersPane(entries, activeName, fallbackSections),

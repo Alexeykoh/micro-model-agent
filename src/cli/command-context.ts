@@ -53,6 +53,28 @@ export interface CommandOutput {
 }
 
 /**
+ * Запрос постраничного просмотра выдачи (пейджер `/config`).
+ *
+ * Кадр принадлежит пейджеру: команда только рисует страницу в выданный
+ * `sink`, а фронтенд решает, как перерисовать её (TTY — стирает прошлый кадр
+ * и ловит `↑`/`↓`, лента — просто печатает страницу).
+ */
+export interface CommandPagerRequest {
+  /** Всего страниц, минимум 1. */
+  readonly pages: number;
+  /** Начальная страница, 1-based. */
+  readonly initial?: number;
+  /**
+   * Рисует одну страницу в `sink`. Пейджер вызывает это на каждый кадр
+   * (начальный и после листания); ничего печатать напрямую в `output` не нужно.
+   */
+  render(page: number, sink: CommandOutput): void;
+}
+
+/** Реализация пейджера конкретным фронтендом. */
+export type CommandPager = (request: CommandPagerRequest) => Promise<void>;
+
+/**
  * Ввод команды — то, что нужно интерактивным командам (сейчас `/config
  * reset --all` и `/wizard`). Отделён от `LineInput`: TUI реализует его через
  * свой фокус/оверлей, не подсовывая чужой построчный редактор.
@@ -75,6 +97,14 @@ export interface CommandInput {
   question(prompt: string): Promise<string>;
   /** Одиночное подтверждение yes/no. */
   confirm(prompt: string): Promise<boolean>;
+  /**
+   * Постраничный просмотр: `↑`/`↓`, PageUp/PageDown, Home/End листают,
+   * `q`/Esc/Enter закрывают. Фронтенд без одиночных клавиш (пайп, non-TTY,
+   * сервис) честно печатает начальную страницу и возвращает управление —
+   * без чтения клавиш и без зависания. Подсказка `/config page N` живёт в
+   * подписи страницы (`config.page_footer`).
+   */
+  pager(request: CommandPagerRequest): Promise<void>;
 }
 
 /** Ввод/вывод команды как единый шов к фронтенду. */
@@ -157,6 +187,7 @@ export function createCommandInput(
   rl: LineInput,
   ask: (prompt: string) => Promise<string>,
   exclusive: <T>(fn: () => Promise<T>) => Promise<T>,
+  pager: CommandPager,
 ): CommandInput {
   return {
     withInput: (fn) => exclusive(() => fn(rl)),
@@ -165,5 +196,6 @@ export function createCommandInput(
       const answer = await ask(prompt);
       return /^y(es)?$/i.test(answer.trim());
     },
+    pager,
   };
 }

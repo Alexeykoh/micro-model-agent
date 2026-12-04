@@ -25,6 +25,13 @@ export type {
   PluginSettingsAccess,
   PluginSettingType,
   TurnSummary,
+  UiAction,
+  UiAnchor,
+  UiBlock,
+  UiCard,
+  UiNode,
+  WebActionRequest,
+  WebUiBridge,
 } from "./modules/types";
 export { PLUGIN_PERMISSIONS } from "./modules/plugins/records";
 export type { PluginLoadFailure, PluginRecord } from "./modules/plugins/records";

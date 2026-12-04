@@ -110,11 +110,12 @@ describe("webui assets", () => {
     expect(a.css).toContain(".q .qopt");
   });
 
-  it("wires the OutputBus log event and the immediate busy indicator", () => {
+  it("wires the OutputBus log event and the shared turn clock", () => {
     const a = loadAssets();
     expect(js(a)).toContain('["log", onLog]');
     expect(js(a)).toContain("showBusy(");
-    expect(a.css).toContain(".busy .busytime");
+    // The phase/time indicator lives only in the input area: no in-feed `.busy`.
+    expect(a.css).not.toContain(".msgs .busy");
   });
 
   it("renders diagnostic log lines only in verbose mode", () => {
@@ -627,12 +628,25 @@ describe("webui assets", () => {
       "trace",
       "security",
       "subagents",
+      "processes",
       "plugins",
       "mcp",
       "map",
     ]);
     const htmlOrder = [...a.html.matchAll(/data-tab="([a-z]+)"/g)].map((m) => m[1]);
     expect(htmlOrder).toEqual(order);
+
+    // Processes is mandatory in the compact strip (right after Subagents) and
+    // owns a unique icon: it must not disappear behind the «more» arrow.
+    const compact = a.jsModules?.["js/sidebar/compact-tabs.js"] || "";
+    const priority = (compact.match(/PRIORITY_TABS[^=]*=\s*\[([^\]]*)\]/)?.[1] || "")
+      .split(",")
+      .map((s) => s.trim().replace(/"/g, ""))
+      .filter(Boolean);
+    expect(priority).toEqual(["session", "files", "git", "subagents", "processes"]);
+    expect(order.indexOf("processes")).toBe(order.indexOf("subagents") + 1);
+    expect(state).toContain('processes: "terminal"');
+    expect((state.match(/"terminal"/g) || []).length).toBe(1);
   });
 
   it("keeps the Files tree beside the viewer (split, resizable, with history)", () => {

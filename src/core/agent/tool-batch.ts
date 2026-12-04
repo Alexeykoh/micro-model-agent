@@ -18,7 +18,6 @@ import { RECOVERY_MAX_TERMINALS } from "../../modules/recovery/constants";
 
 /** Дефолтный кап конкурентных тулов одного batch'а (см. security.rateLimits). */
 const DEFAULT_MAX_PARALLEL_TOOLS = 5;
-
 /** Пул воркеров с лимитом и сохранением порядка результатов (results[i] = items[i]). */
 async function runWithConcurrency<T, R>(
   items: T[],
@@ -48,9 +47,10 @@ export interface ToolBatchDeps {
   hallucinationDetector: HallucinationDetector;
   compactionService: CompactionService;
   logger: Logger;
+  sessionManager?: import("../../modules/session/manager").SessionManager;
+  baseDir: string;
   memoryStore: MemoryStore | undefined;
   costTracker: CostTracker;
-  /** Статусная строка активного плана для <system-summary>. */
   planSummary: (() => string | null) | undefined;
   /** Текущий AbortSignal (для прерывания тула). */
   getAbortSignal: () => AbortSignal | undefined;
@@ -242,7 +242,7 @@ export class ToolBatchExecutor {
       let recovered = false;
       const candidate = runner.recoveryCandidate;
       if (
-        isRecoverableTerminal(signals.finalize) &&
+        isRecoverableTerminal(signals.finalize) && !state.semanticLoopStopped &&
         this.deps.recovery &&
         candidate &&
         !this.deps.isShutdownRequested()

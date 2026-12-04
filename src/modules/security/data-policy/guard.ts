@@ -34,6 +34,12 @@ export interface CreateGuardOptions {
   ctx: PolicyContext;
   /** Общая карта токенов сессии (шарится форками, INV-D11). */
   map?: TokenMap;
+  /**
+   * Живой источник карты для guard'а, переживающего смену сессии: фабрика
+   * провайдеров кеширует обёртку по name|model, поэтому карту нельзя
+   * привязывать к моменту сборки (INV-D11).
+   */
+  getMap?: () => TokenMap;
   onDiagnostic?: (d: GuardDiagnostic) => void;
 }
 
@@ -93,12 +99,17 @@ function stripImageParts<T>(value: T): { value: T; removed: boolean } {
 /** Создать guard для заданной цели. */
 export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unknown> {
   const { config, target, ctx } = opts;
-  const map = opts.map ?? new TokenMap();
-  const policy: ProjectPolicy = { config, target, ctx, map };
+  const ownMap = opts.map ?? new TokenMap();
+  /** Карта берётся на каждый вызов: активная сессия может измениться. */
+  const currentMap = (): TokenMap => opts.getMap?.() ?? ownMap;
+  const policyFor = (): ProjectPolicy => ({ config, target, ctx, map: currentMap() });
 
   const diag = (d: Omit<GuardDiagnostic, "module" | "target">): void => {
     opts.onDiagnostic?.({ module: "security.data-policy", target, ...d });
   };
+
+  /** Искажённые моделью токены репортим один раз на значение, не на каждый вызов. */
+  const unknownPlaceholders = new Set<string>();
 
   const sumStats = (
     acc: Partial<Record<DataClass, number>>,
@@ -126,6 +137,7 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
           !target.trusted && !config.allowImagesToExternal
             ? stripImageParts(messages)
             : { value: messages, removed: false };
+        const policy = policyFor();
         const msgProj = projectDeep(stripped.value, policy, {
           sink: hitSink,
           locator: (path): HitLocator => {
@@ -194,12 +206,26 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
       }
     },
     rehydrateArgs(rawArgs) {
-      return rehydrate(rawArgs, map);
+      return rehydrate(rawArgs, currentMap(), {
+        onUnknown: (token) => {
+          // Метка без id: hex — не секрет, но и не повод светить его в логе.
+          const label = token.replace(/:[0-9a-f]+>/i, ">");
+          if (unknownPlaceholders.has(label)) return;
+          unknownPlaceholders.add(label);
+          diag({
+            operation: "rehydrateArgs",
+            kind: "placeholder-integrity",
+            outcome: "passed",
+            count: 1,
+            cause: `unknown placeholder ${label} reached tool arguments — not substituted`,
+          });
+        },
+      });
     },
     filterClient(payload) {
       if (!config.enabled) return payload;
       try {
-        return projectDeep(payload, policy).messages;
+        return projectDeep(payload, policyFor()).messages;
       } catch (e) {
         const cause = e instanceof Error ? e.message : String(e);
         if (config.failClosed) {

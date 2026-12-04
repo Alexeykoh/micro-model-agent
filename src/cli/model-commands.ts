@@ -8,6 +8,11 @@ import { dirname } from "path";
 import { getDefaultChannel } from "../output";
 import { globalConfigFile } from "../config/paths";
 import { readMmaVersion } from "../core/version";
+import {
+  managedConfigWriteRejection,
+  managedModelRejection,
+} from "../modules/build/policy-runtime";
+import { fail } from "./exit-code";
 
 const version = readMmaVersion();
 
@@ -70,6 +75,13 @@ export function buildModelCommands(program: Command): void {
     .action(async (name: string) => {
       const configPath = globalConfigFile();
       const { config } = await bootstrap();
+      // enforce: модель вне allowlist; read-only: любая запись конфига.
+      // `managedModelRejection` одна не покрывает read-only (INV-BC-10).
+      const blocked = managedModelRejection(name) ?? managedConfigWriteRejection("model", name);
+      if (blocked) {
+        fail(t("cli.model_policy_denied", { name, reason: blocked }), 1);
+        return;
+      }
       config.model = name;
       saveConfig(config, configPath, dirname(configPath));
       getDefaultChannel().writeLine(t("cli.model_set", { name }));

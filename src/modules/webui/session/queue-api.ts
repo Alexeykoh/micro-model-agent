@@ -15,6 +15,7 @@ import type {
   WorkspaceStore,
 } from "../state";
 import { pushState } from "./session-status";
+import { pushQueue, queueView } from "./queue-events";
 import { finishTurn } from "./turns";
 import { interruptSlot } from "../chat/actions-api";
 
@@ -81,6 +82,7 @@ export function handleQueueCancel(req: IncomingMessage, res: ServerResponse, s: 
       return;
     }
     pushState(s, sessionId);
+    pushQueue(s, sessionId, "cancel", id);
     sendJson(res, 200, { ok: true });
   });
 }
@@ -98,6 +100,8 @@ export function handleQueueStart(req: IncomingMessage, res: ServerResponse, s: Q
       sendJson(res, 404, { error: "not_queued" });
       return;
     }
+    // Порядок в очереди изменился: клиент перерисовывает позиции по снимку.
+    pushQueue(s, sessionId, "edit", id);
     if (s.pool.isBusy(sessionId)) {
       interruptSlot(s, sessionId);
       pushState(s, sessionId);
@@ -134,9 +138,28 @@ export function handleQueueEdit(req: IncomingMessage, res: ServerResponse, s: Qu
         return;
       }
       pushState(s, sessionId);
+      pushQueue(s, sessionId, "edit", id);
       sendJson(res, 200, { ok: true });
     })
     .catch((err: unknown) => {
       requestError(req, res, err);
     });
+}
+
+/**
+ * `GET /api/queue?sessionId=…` — снимок очереди с текстом (восстановление
+ * после загрузки/reconnect; SSE `queue` даёт те же данные по изменениям).
+ */
+export function handleQueueGet(req: IncomingMessage, res: ServerResponse, s: QueueState): void {
+  let sessionId = "";
+  try {
+    sessionId = new URL(req.url ?? "/", "http://localhost").searchParams.get("sessionId")?.trim() ?? "";
+  } catch {
+    /* битый URL — ниже отдаём 400 */
+  }
+  if (!sessionId) {
+    sendJson(res, 400, { error: "bad_request" });
+    return;
+  }
+  sendJson(res, 200, { ok: true, items: queueView(s, sessionId) });
 }

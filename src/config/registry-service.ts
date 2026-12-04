@@ -92,6 +92,14 @@ export const SERVICE_DEFS: ConfigKeyDef[] = [
       c.service.tenant = value;
     },
   ),
+  bool(
+    "service.authz.enforce",
+    (c) => c.service.authz?.enforce ?? false,
+    (c, v) => {
+      c.service.authz ??= {};
+      c.service.authz.enforce = Boolean(v);
+    },
+  ),
   int(
     "service.resultRetentionDays",
     1,

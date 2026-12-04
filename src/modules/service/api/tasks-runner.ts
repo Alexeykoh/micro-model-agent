@@ -3,12 +3,13 @@
  * таймаут, drain очереди и webhook. Вынесено из `tasks-api.ts` (правило 6).
  */
 import type { SessionRunner } from "../../../core/bootstrap/session-runner";
-import { defaultOutputBus } from "../../../output";
+import type { Diagnostic } from "../../../output/types";
 import { errMsg } from "../../../utils/error";
 import { apiGuard } from "../../../runtime/egress";
 import { emitEvent } from "../runtime/emit";
 import { attachSubagentSink } from "../runtime/subagent-events";
 import { makeServiceForwarder } from "../runtime/event-bridge";
+import { logServiceDiagnostic } from "../runtime/diagnostics";
 import { newEventId } from "../runtime/ids";
 import { problem, type ProblemDetails } from "../runtime/problem";
 import { installServicePromptIO } from "../runtime/prompt-io";
@@ -117,6 +118,8 @@ function tenantParts(tenant: TenantContext): string[] {
   const parts: string[] = [];
   if (tenant.tenantId) parts.push(`tenant=${tenant.tenantId}`);
   if (tenant.principalId) parts.push(`principal=${tenant.principalId}`);
+  if (tenant.tier) parts.push(`tier=${tenant.tier}`);
+  if (tenant.scopes?.length) parts.push(`scopes=${tenant.scopes.join(",")}`);
   if (tenant.runId) parts.push(`run=${tenant.runId}`);
   return parts;
 }
@@ -124,11 +127,16 @@ function tenantParts(tenant: TenantContext): string[] {
 /** Структурные tenant-поля записи журнала. */
 function tenantFields(
   tenant: TenantContext,
-): Pick<import("../../session/store").SessionLogEntry, "tenantId" | "principalId" | "runId"> {
+): Pick<
+  import("../../session/store").SessionLogEntry,
+  "tenantId" | "principalId" | "runId" | "tier" | "scopes"
+> {
   return {
     ...(tenant.tenantId ? { tenantId: tenant.tenantId } : {}),
     ...(tenant.principalId ? { principalId: tenant.principalId } : {}),
     ...(tenant.runId ? { runId: tenant.runId } : {}),
+    ...(tenant.tier ? { tier: tenant.tier } : {}),
+    ...(tenant.scopes?.length ? { scopes: tenant.scopes } : {}),
   };
 }
 
@@ -205,6 +213,8 @@ function finishFailure(s: AgentServiceState, task: TaskRecord, pd: ProblemDetail
 export function sendWebhook(s: AgentServiceState, task: TaskRecord): void {
   const rec = s.tasks.get(task.jobId);
   if (!rec?.callbackUrl || !isTerminal(rec.status)) return;
+  const signal = (diag: Diagnostic): void =>
+    logServiceDiagnostic(s, "delivery_degraded", diag, task.sessionId);
   void deliverWebhook({
     url: rec.callbackUrl,
     secret: s.config.service.webhookSecret,
@@ -214,13 +224,31 @@ export function sendWebhook(s: AgentServiceState, task: TaskRecord): void {
     timeoutMs: s.config.service.callbackTimeoutMs,
     networkConfig: s.config.security?.network,
     allowHttp: s.config.service.webhookAllowHttp ?? false,
-    onDiagnostic: (diag) => {
-      defaultOutputBus.log("warn", diag.source, `${diag.operation}: ${diag.cause}`, {
-        diagnostic: true,
-      });
-    },
+    onDiagnostic: signal,
     ...(s.deps.webhookFetch ? { fetchImpl: s.deps.webhookFetch } : {}),
-  }).catch(() => {
-    /* pull доступен и при недоставке push */
-  });
+  })
+    .then((result) => {
+      // `blocked` уже оставил сигнал через onDiagnostic — не дублируем.
+      if (result.ok || result.blocked) return;
+      const status = result.lastStatus !== undefined ? `, last status ${result.lastStatus}` : "";
+      signal({
+        source: "module:service",
+        operation: "service.webhook.deliver",
+        kind: "failed",
+        cause: `webhook not delivered after ${result.attempts} attempt(s)${status}`,
+        recoverable: true,
+        detail: { jobId: rec.jobId, attempts: result.attempts, ...(result.lastStatus !== undefined ? { lastStatus: result.lastStatus } : {}) },
+      });
+    })
+    .catch((err: unknown) => {
+      // Pull доступен и при недоставке push, но отказ обязан быть виден.
+      signal({
+        source: "module:service",
+        operation: "service.webhook.deliver",
+        kind: "failed",
+        cause: `webhook delivery threw: ${errMsg(err)}`,
+        recoverable: true,
+        detail: { jobId: rec.jobId },
+      });
+    });
 }

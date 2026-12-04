@@ -2,6 +2,11 @@
 import type { PricingConfig } from "../../config/types";
 import { calculateCostDetailed, formatCost, type CacheCostInput } from "./prices";
 
+/** `app.jsonl`-канал: неизвестная цена — не «бесплатно», а отсутствие данных. */
+export interface PricingLogger {
+  logStructured(type: string, data: Record<string, unknown>): void;
+}
+
 /** Одна строка разбивки: провайдер и его суммарная стоимость. */
 export interface CostBreakdownEntry {
   provider: string;
@@ -17,19 +22,37 @@ export interface CostBreakdownEntry {
 export class CostTracker {
   private config?: PricingConfig;
   private model: string;
+  private logger?: PricingLogger;
   private _total = 0;
   private _saved = 0;
   private _known = false;
   private byProvider = new Map<string, { total: number; known: boolean }>();
+  /** Один сигнал на модель за сессию: иначе журнал растёт на каждый вызов. */
+  private reportedUnknown = new Set<string>();
 
-  constructor(model: string, config?: PricingConfig) {
+  constructor(model: string, config?: PricingConfig, logger?: PricingLogger) {
     this.model = model;
     this.config = config;
+    this.logger = logger;
   }
 
   /** Сменяет модель (при /model switch). Дальнейшие записи — по новой цене. */
   setModel(model: string): void {
     this.model = model;
+  }
+
+  /** Сигнал «цены нет» — один раз на модель, без токенов и содержимого. */
+  private reportUnknown(provider: string): void {
+    if (this.reportedUnknown.has(this.model)) return;
+    this.reportedUnknown.add(this.model);
+    // Тестовые логгеры-двойники не обязаны реализовывать весь интерфейс Logger.
+    this.logger?.logStructured?.("pricing_unknown", {
+      model: this.model,
+      provider,
+      operation: "pricing.cost",
+      kind: "degraded",
+      cause: "no price for model",
+    });
   }
 
   /**
@@ -51,7 +74,10 @@ export class CostTracker {
       this.config,
       cache,
     );
-    if (!result) return;
+    if (!result) {
+      this.reportUnknown(key);
+      return;
+    }
     this._known = true;
     this._total += result.cost;
     this._saved += result.saved;

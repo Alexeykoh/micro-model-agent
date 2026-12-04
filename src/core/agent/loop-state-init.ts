@@ -71,6 +71,7 @@ export function createLoopState(
     toolTargetFailures: new Map(),
     targetFailureNudged: new Set(),
     cycleNudgedKeys: new Set(),
+    semanticLoopStopped: false,
     artifactChurn: createArtifactChurnState(),
     consecutiveSingleQuestions: 0,
     questionBatchNudged: false,

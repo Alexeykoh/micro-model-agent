@@ -15,6 +15,7 @@ import { setLayout } from "../rail.js";
 import { syncThemeFromConfig, loadOsTheme } from "./theme.js";
 import { setSwitching } from "../session/switch-state.js";
 import { loadModels, setModelsLoadHooks } from "./models-load.js";
+import { setEditionPanels } from "./panel-visibility.js";
 
 // Re-export the loader from its new home so existing importers of `write.js`
 // (SSE, selectors, panels) keep working unchanged.
@@ -213,11 +214,18 @@ export async function postConfig(
 }
 
 export async function loadConfig(): Promise<void> {
-  const r = await api<{ config?: Dict; registry?: Dict[]; webToken?: string }>("/api/config");
+  const r = await api<{
+    config?: Dict;
+    registry?: Dict[];
+    webToken?: string;
+    editionPanels?: string[];
+  }>("/api/config");
   if (!r.ok || !r.data) return;
   settings.config = r.data.config || {};
   settings.registry = Array.isArray(r.data.registry) ? r.data.registry : [];
   settings.webToken = typeof r.data.webToken === "string" ? r.data.webToken : null;
+  // Allowlist панелей активного edition; отсутствие поля = путь без манифеста.
+  setEditionPanels(r.data.editionPanels);
   hooks.afterConfig?.();
   // The OS snapshot must land before syncThemeFromConfig: on Linux the
   // `omarchy` skin reads colours from the active OS theme; elsewhere it is absent.

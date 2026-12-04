@@ -188,6 +188,7 @@ export async function runLlmPhase(
       slog,
       pluginManager,
       contextManager,
+      baseDir: deps.baseDir,
       model: config.model,
       textLength: stream.textContent.length,
       llmStart,
@@ -235,7 +236,7 @@ export async function runLlmPhase(
   }
 
   pluginManager.runOnAfterThink(
-    { iteration: state.iteration, logger, contextManager },
+    { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
     buildLlmResponse(stream),
   );
   recordLlmOutput(deps.contextLogger, state, stream);

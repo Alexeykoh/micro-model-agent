@@ -116,6 +116,25 @@ Changelog is part of the GitHub Release artifact set and is visible in the repos
    существующим `scripts/install.sh` / `scripts/install.ps1`.
 7. Инвариант «версия ветки ↔ тип тега» проверяет гейт `tests/arch/release-branches.test.ts`.
 
+### Edition-поставка (W-BC4)
+
+Конкретный edition собирается из манифеста `.mma/build.yaml`: схема и ссылки проверяются BC0,
+наборы модулей/тулов/плагинов/команд/панелей разрешаются BC2, а в артефакт рядом с
+`app/main.js` кладётся `edition.json` (манифест + resolved sets + `revision`/`digest`).
+Обычный `bun run build:release` без edition не меняется.
+
+```bash
+bun run build:edition --edition core-only          # editions/core-only.yaml
+bun run build:edition --manifest <path> --out <dir> # свой манифест
+# результат: release/editions/<edition>/, артефакт запускается как
+# bun release/editions/core-only/app/main.js -d <ws> build describe --json
+```
+
+`digest` считается по каноническому JSON без timestamp: два прогона на одном входе дают
+одинаковый digest и байтово одинаковый `edition.json`. Smoke и проверка воспроизводимости —
+`bun test tests/build/edition-release.test.ts`; тот же артефакт проходит `build describe --json`
+и `--version`. Невалидный манифест или неизвестный модуль — fail closed до создания каталога.
+
 ### Commands that require MINOR bump
 
 - New CLI subcommand (`mma <new-cmd>`)

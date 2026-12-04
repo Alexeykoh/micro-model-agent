@@ -19,7 +19,10 @@ export function renderDocumentMap(ir: DocumentIR): string {
     ir.meta.degraded ? `degraded: ${ir.meta.degraded.reason}` : null,
   ].filter(Boolean);
   const outline = ir.outline
-    .map((n) => `${"  ".repeat(Math.max(0, n.level - 1))}- ${n.title}`)
+    .map((n) => {
+      const page = n.page !== undefined ? ` (p.${n.page})` : "";
+      return `${"  ".repeat(Math.max(0, n.level - 1))}- ${n.title}${page}`;
+    })
     .join("\n");
   return boundText(`${head.join("\n")}\n\n${outline}`.trim(), DEFAULT_DOC_LIMITS);
 }

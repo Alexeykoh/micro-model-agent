@@ -14,6 +14,8 @@ export const PROBLEM_TYPES = {
   noSession: "https://mma.dev/errors/no-session",
   noTask: "https://mma.dev/errors/no-task",
   tenantMismatch: "https://mma.dev/errors/tenant-mismatch",
+  unauthorized: "https://mma.dev/errors/unauthorized",
+  forbidden: "https://mma.dev/errors/forbidden",
   toolForbidden: "https://mma.dev/errors/tool-forbidden",
   outputInvalid: "https://mma.dev/errors/output-invalid",
   providerUnavailable: "https://mma.dev/errors/provider-unavailable",

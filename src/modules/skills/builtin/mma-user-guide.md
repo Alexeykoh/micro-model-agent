@@ -22,7 +22,8 @@ command surface — when the user asks "how do I… with MMA", answer from it.
 ## Providers and models
 
 - Built-in provider types: `openai-compat` (LM Studio/Ollama/vLLM), `lmstudio`
-  (localhost:1234), `openrouter`, `openai`, `anthropic`, `opencode-zen`, `opencode-go`.
+  (localhost:1234), `llamacpp` (localhost:8080), `strata` (Strata/PolyStrata,
+  localhost:8080), `openrouter`, `openai`, `anthropic`, `opencode-zen`, `opencode-go`.
 - CLI: `mma provider list | use <name> | check [--timeout ms] | add <name> [--url <url>]
   [--key <key>] [--priority <n>] [--context-window <n>] [--rpm <n>] [--parallel <n>]`
   (hosted names resolve their URL automatically; custom ones need `--url`).

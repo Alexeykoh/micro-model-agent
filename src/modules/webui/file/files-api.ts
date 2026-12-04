@@ -6,9 +6,15 @@
 // Джейл/защита путей — общий резолвер (`./paths`). Шум фильтруется теми же
 // примитивами индексатора (IGNORE_DIRS, `.gitignore`/`.mmaignore`), чтобы дерево
 // и карта проекта не расходились.
-import { stat } from "node:fs/promises";
+import { promises as fsPromises } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { hiddenReason, listDir, type PathPolicyStore, resolveWorkspacePath } from "../../../runtime/workspace-fs";
+import {
+  hiddenReason,
+  isMissingFsError,
+  listDir,
+  type PathPolicyStore,
+  resolveWorkspacePath,
+} from "../../../runtime/workspace-fs";
 import { sendJson } from "../util";
 import { apiHiddenGlobs } from "./hidden";
 
@@ -35,7 +41,7 @@ export function handleFilesApi(
     return true;
   }
   const raw = reqUrl.searchParams.get("path") ?? "";
-  void serveList(res, base, raw, apiHiddenGlobs(s.config));
+  void serveList(res, base, raw, apiHiddenGlobs(s.config), s.logger);
   return true;
 }
 
@@ -45,6 +51,7 @@ async function serveList(
   base: string,
   raw: string,
   hiddenGlobs: readonly string[],
+  logger?: PathPolicyStore["logger"],
 ): Promise<void> {
   const resolved = await resolveWorkspacePath(base, raw || ".");
   if (!resolved.ok) {
@@ -57,13 +64,25 @@ async function serveList(
     return;
   }
   try {
-    if (!(await stat(resolved.absReal)).isDirectory()) {
+    if (!(await fsPromises.stat(resolved.absReal)).isDirectory()) {
       sendJson(res, 404, { error: "not_found" });
       return;
     }
     const { entries, truncated } = await listDir(resolved.baseReal, resolved.absReal, hiddenGlobs);
     sendJson(res, 200, { path: raw || "", entries, truncated });
-  } catch {
-    sendJson(res, 404, { error: "not_found" });
+  } catch (err) {
+    // Отказ чтения — не «папки нет»: 404 остаётся только для отсутствующих.
+    if (isMissingFsError(err)) {
+      sendJson(res, 404, { error: "not_found" });
+      return;
+    }
+    const cause = `read failed (${(err as NodeJS.ErrnoException | undefined)?.code ?? "unknown"})`;
+    logger?.logSilent("warn", `webui.files.read: ${cause}`, {
+      source: "module:webui",
+      operation: "webui.files.read",
+      kind: "failed",
+      cause,
+    });
+    sendJson(res, 500, { error: "read_failed" });
   }
 }

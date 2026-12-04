@@ -31,7 +31,14 @@ function escapePdfText(s: string): string {
 /** Content stream страницы: `BT … Tj ET` с текстом, либо пустой поток. */
 function contentStream(text: string | undefined): string {
   if (!text) return "";
-  return `BT /F1 24 Tf 72 100 Td (${escapePdfText(text)}) Tj ET`;
+  const lines = text.split("\n");
+  const ops = ["BT", "/F1 24 Tf", "72 100 Td"];
+  for (const [i, line] of lines.entries()) {
+    if (i > 0) ops.push("0 -14 Td");
+    ops.push(`(${escapePdfText(line)}) Tj`);
+  }
+  ops.push("ET");
+  return ops.join(" ");
 }
 
 /**

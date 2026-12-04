@@ -16,6 +16,13 @@ import { excludedRanges, overlapsAny } from "../normalize";
 /** Символы, допустимые в «сыром» значении: буквы, цифры и разделители. */
 const VALUE_CHARS = "A-Za-z0-9_\\-.\\/+~";
 
+/**
+ * Префикс идентификатора (`MA_CANARY_TOKEN`, `SERVICE_API_KEY`): сегменты из
+ * букв/цифр с разделителем `_` или `-`. Без него `\bTOKEN` не матчится, потому
+ * что перед TOKEN стоит подчёркивание — символ слова.
+ */
+const KEY_PREFIX = "(?:[A-Za-z0-9]+[_-])*";
+
 /** Идентификаторы ключа, за которыми может стоять секрет. */
 const KEY_ID = "(?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|token|secret[_-]?key|private[_-]?key|client[_-]?secret|secret|password|passwd|pwd)";
 
@@ -40,14 +47,14 @@ interface SecretPattern {
 const PATTERNS: SecretPattern[] = [
   // `api_key = "…"` — значение в кавычках.
   {
-    re: new RegExp(`\\b${KEY_ID}\\s*[:=]\\s*(["'])([${VALUE_CHARS}]{6,})\\1`, "gi"),
+    re: new RegExp(`\\b${KEY_PREFIX}${KEY_ID}\\s*[:=]\\s*(["'])([${VALUE_CHARS}]{6,})\\1`, "gi"),
     valueGroup: 2,
     quoted: true,
     kind: "secret:key",
   },
   // `api_key = …` — значение без кавычек.
   {
-    re: new RegExp(`\\b${KEY_ID}\\s*[:=]\\s*([${VALUE_CHARS}]{8,})`, "gi"),
+    re: new RegExp(`\\b${KEY_PREFIX}${KEY_ID}\\s*[:=]\\s*([${VALUE_CHARS}]{8,})`, "gi"),
     valueGroup: 1,
     quoted: false,
     kind: "secret:key",

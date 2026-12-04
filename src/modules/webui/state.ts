@@ -12,6 +12,7 @@ import { SubagentRunStore } from "./session/subagent-runs";
 import { MAX_BODY_BYTES } from "./limits";
 import { readEnv } from "../../config/env";
 import type { ToolOverrideSet, WebUiWiring } from "./state-contracts";
+import type { UiBlock } from "../types";
 
 export type { QueuedMessage, WebSessionManager } from "./state-session";
 export type {
@@ -133,6 +134,21 @@ export interface WebUiState extends WebUiWiring {
    * TTL/single-flight из `git/snapshot-cache`. Поллинга нет.
    */
   gitCache?: import("./git/snapshot-cache").GitCacheState;
+  /**
+   * Одноразовые разрешения на пишущие git-действия вкладки Changes
+   * (`POST /api/git/approve`): живут в процессе, TTL — `actions-core`.
+   */
+  gitApprovals: Map<string, import("./git/actions-core").GitApproval>;
+  /** Идёт исполнение git-action: второй запрос получает 409, а не гонку. */
+  gitActionInFlight: boolean;
+  /**
+   * Живые UI-блоки плагинов по id — адресат `onWebAction` и `update/remove`.
+   * Журнал (`session.jsonl`) — источник истины после reload; эта мапа нужна,
+   * чтобы сервер знал владельца блока и не доверял клиенту.
+   */
+  uiBlocks: Map<string, UiBlock>;
+  /** Одно действие на блок в полёте: повторный клик получает 409. */
+  uiActionsInFlight: Set<string>;
 }
 
 /**
@@ -246,6 +262,10 @@ export function createWebUiState(): WebUiState {
     sessionUsage: {},
     subagentRuns: new SubagentRunStore(),
     filesRevision: 0,
+    gitApprovals: new Map(),
+    gitActionInFlight: false,
+    uiBlocks: new Map(),
+    uiActionsInFlight: new Set(),
   };
 }
 

@@ -132,6 +132,8 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     hallucinationDetector,
     compactionService,
     logger,
+    sessionManager: deps.sessionManager,
+    baseDir: deps.baseDir,
     memoryStore: deps.memoryStore,
     costTracker: host.costTracker,
     planSummary: deps.planSummary,

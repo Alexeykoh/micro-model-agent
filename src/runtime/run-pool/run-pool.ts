@@ -15,7 +15,7 @@
  */
 import type { SessionRunner } from "../../core/bootstrap/session-runner";
 import type { ClientTz } from "../../core/prompt-facts";
-import type { QueuedMessage } from "./queued-message";
+import type { QueueDisplay, QueuedMessage } from "./queued-message";
 import { MAX_QUEUE_LENGTH } from "./limits";
 import { startSweeper, stopSweeper, sweepIfDue, sweepRunners, type SweepState } from "./pool-sweep";
 
@@ -155,9 +155,9 @@ export class RunPool {
     id: string | null,
     text: string,
     images: string[],
-    sessionId: string | null,
+    sessionId: string | null, display: QueueDisplay = "strip",
   ): QueuedMessage | null {
-    return this.slotFor(id).queue.enqueue(text, images, sessionId, this.maxQueue);
+    return this.slotFor(id).queue.enqueue(text, images, sessionId, this.maxQueue, display);
   }
 
   /** Упорядоченные id очереди сессии (для проекций состояния/клиента). */
@@ -165,11 +165,12 @@ export class RunPool {
     return this.slotFor(id).queue.ids();
   }
 
+  /** Сообщения очереди сессии без создания слота (REST/SSE снимок). */
+  queueItems(id: string | null): QueuedMessage[] { return this.peekSlot(id)?.queue.all() ?? []; }
   /** Id очередей по сессиям (без legacy-слота, как `queuedCounts`). */
   queuedIdsBySession(): Record<string, string[]> {
     return queuedIdsBySessionOf(this.slots);
   }
-
   /** Убирает сообщение очереди по id; undefined — такого уже нет. */
   removeQueued(id: string | null, messageId: string): QueuedMessage | undefined {
     return this.slotFor(id).queue.remove(messageId);

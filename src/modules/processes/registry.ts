@@ -18,6 +18,8 @@ export interface ManagedProcess {
   status: ProcessStatus;
   exitCode: number | null;
   startedAt: string;
+  /** Момент фактического завершения; `undefined`, пока процесс бежит. */
+  endedAt?: string;
   log: string[];
   /** Ставится, когда ребёнок не спавнится (битый cwd, нет шелла и т.п.). */
   spawnError?: string;
@@ -40,6 +42,11 @@ export function newProcessId(now = Date.now()): string {
 
 /** Реэкспорт килла дерева для потребителей реестра. */
 export { killTree, type KillableProcess } from "./kill-tree";
+
+/** Фиксирует конец процесса, если он ещё не отмечен (идемпотентно). */
+function markEnded(entry: ManagedProcess, at = new Date().toISOString()): void {
+  entry.endedAt = at;
+}
 
 interface ExitWaiter {
   promise: Promise<void>;
@@ -95,6 +102,7 @@ class ProcessRegistry {
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
       entry.status = "killed";
+      markEnded(entry);
       entry.spawnError = message;
       entry.log.push(`[process error] ${entry.spawnError}`);
       return entry;
@@ -122,6 +130,7 @@ class ProcessRegistry {
       if (entry.status === "running") {
         entry.status = "killed";
       }
+      markEnded(entry);
       entry.spawnError = err.message;
       // Пишем прямо в лог, не через `append`: упавший спавн часто вообще
       // не эмитит `close`, и буферизованная строка не сбросилась бы —
@@ -135,6 +144,7 @@ class ProcessRegistry {
       if (entry.status === "running") {
         entry.status = "exited";
       }
+      markEnded(entry);
       entry.exitCode = code;
       this.children.delete(id);
       resolveExit();
@@ -180,6 +190,7 @@ class ProcessRegistry {
     if (!entry) return false;
     if (entry.status === "running") {
       entry.status = "killed";
+      markEnded(entry);
       const child = this.children.get(id);
       if (child) {
         killTree(child);

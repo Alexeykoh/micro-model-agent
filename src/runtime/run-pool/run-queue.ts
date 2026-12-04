@@ -3,7 +3,7 @@
 // Вынесено из `run-pool.ts`: очередь — самостоятельная структура с
 // собственными правилами и своим тестом, а не поле бога-объекта
 // (правило 6 AGENTS).
-import type { QueuedMessage } from "./queued-message";
+import type { QueueDisplay, QueuedMessage } from "./queued-message";
 
 /** Очередь сообщений слота: FIFO, монотонный id, кап по длине. */
 export class SlotQueue {
@@ -26,6 +26,7 @@ export class SlotQueue {
     images: string[],
     sessionId: string | null,
     max: number,
+    display: QueueDisplay = "strip",
   ): QueuedMessage | null {
     if (this.items.length >= max) return null;
     const message: QueuedMessage = {
@@ -34,6 +35,7 @@ export class SlotQueue {
       images,
       sessionId,
       ts: Date.now(),
+      display,
     };
     this.items.push(message);
     return message;

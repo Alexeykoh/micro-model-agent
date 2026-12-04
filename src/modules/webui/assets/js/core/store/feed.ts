@@ -28,10 +28,6 @@ export interface FeedStreamState {
   runFails: number;
   runNodes: HTMLElement[];
   runDuration: number;
-  // biome-ignore lint/suspicious/noExplicitAny: opaque timer handle.
-  busyTimer: any;
-  /** Отписка от обновления фазы хода для строки «думаю» (см. `core/activity.ts`). */
-  busyUnsub: (() => void) | null;
   pendingArgs: Map<string, Dict>;
   toolNodes: Map<string, ToolNode>;
   // Buffered streaming text for the next animation frame (per feed).
@@ -67,8 +63,6 @@ function createStreamState(): FeedStreamState {
     runFails: 0,
     runNodes: [],
     runDuration: 0,
-    busyTimer: null,
-    busyUnsub: null,
     pendingArgs: new Map(),
     toolNodes: new Map(),
     pendingText: "",

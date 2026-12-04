@@ -109,6 +109,27 @@ export function buildStartupAuditBlocks(
 }
 
 /**
+ * Запускает стартовый dry-run переполнения в правильный момент.
+ *
+ * При `contextAuto` окно ещё не измерено: проба провайдера резолвится фоном и
+ * может поднять 32K до 1M. Считать бюджет до неё — значит показать ложное
+ * «AGENTS.md будет обрезан» и подсказать лишний `mma context 65536`. Поэтому
+ * предупреждение откладывается до пробы (fail-open: её отказ тоже запускает
+ * проверку — тогда стартовое окно действительно актуально).
+ */
+export function scheduleStartupOverflow(
+  input: ModulesPhaseInput,
+  run: () => void,
+): void {
+  const probe = input.contextProbePromise;
+  if (!probe || input.config.contextAuto === false) {
+    run();
+    return;
+  }
+  void probe.then(run, run);
+}
+
+/**
  * Стартовый dry-run переполнения (баннер, A3): тот же синхронный набор блоков,
  * что возьмёт первая сборка Agent (статика + динамика через
  * `collectDynamicPromptBlocks` + `onBuildPrompt` плагинов), наружу —

@@ -39,6 +39,20 @@ export function setFaceState(face: HTMLElement | null, state: FaceState): void {
   handles.get(face)?.setState(state);
 }
 
+/**
+ * Re-measures mascot canvases under `root` (defaults to the document). A feed
+ * that is detached while a run view or another sidebar tab is open loses its
+ * CSS box; on return the backing store can stay at 8×8 and the face reads as a
+ * blurry square. Call this right after re-attaching a saved feed.
+ */
+export function remeasureFaces(root?: ParentNode | null): void {
+  const scope = root || (typeof document !== "undefined" ? document : null);
+  if (!scope) return;
+  for (const face of Array.from(scope.querySelectorAll(".mdl.has-canvas"))) {
+    handles.get(face as HTMLElement)?.remeasure();
+  }
+}
+
 // ---- cursor tracking and click-to-blink for idle faces (`.track` / `.poke`) ----
 let cursorWired = false;
 

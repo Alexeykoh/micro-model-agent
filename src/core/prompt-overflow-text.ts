@@ -43,6 +43,7 @@ export async function collectText(
     maxTokens,
     reasoningEffort: "none",
     sessionId,
+    purpose: "overflow",
   })) {
     if (chunk.type === "text" && chunk.content) text += chunk.content;
   }

@@ -15,6 +15,12 @@ export interface ConfigTableSink {
 /** Сколько строк настроек показываем на странице (аудит §8.14). */
 export const CONFIG_PAGE_ROWS = 40;
 
+/** Сколько страниц займёт таблица (минимум одна — даже пустая). */
+export function configPageCount(defs?: readonly ConfigKeyDef[]): number {
+  const list = defs ?? configDefs();
+  return Math.max(1, Math.ceil(list.length / CONFIG_PAGE_ROWS));
+}
+
 /** Короткие подсказки «как поменять» для частых ключей. */
 const SUGAR_HINTS: Record<string, string> = {
   model: "/model use <name>",
@@ -35,8 +41,8 @@ function changeHint(def: ConfigKeyDef): string {
 
 /**
  * Таблица настроек (текущее значение + подсказка по смене), постранично:
- * без пагинации список настроек — это простыня (аудит §8.14).
- * DEBT(config-pager-keys): интерактивного пейджера с `↑`/`↓` пока нет.
+ * без пагинации список настроек — это простыня (аудит §8.14). Листание —
+ * общий пейджер команд (`CommandInput.pager`), а не только `/config page N`.
  */
 export function printConfigTable(
   ctx: ConfigTableSink,
@@ -51,7 +57,7 @@ export function printConfigTable(
     def.domain,
     changeHint(def),
   ]);
-  const pages = Math.max(1, Math.ceil(allRows.length / CONFIG_PAGE_ROWS));
+  const pages = configPageCount(list);
   const current = Math.min(Math.max(1, page), pages);
   const rows = allRows.slice((current - 1) * CONFIG_PAGE_ROWS, current * CONFIG_PAGE_ROWS);
   ctx.writeLine(pc.bold(t("config.header")));

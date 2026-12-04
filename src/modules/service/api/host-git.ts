@@ -2,8 +2,9 @@
  * `/v1/host/git*` — read-only git для панели Changes (split W4b-2).
  *
  * Только чтение, как и веб-v1: `GET .../git` (снимок), `.../git/changes`
- * (porcelain), `.../git/diff?path=&staged=`. Пишущих git-действий нет
- * (DEBT(git-actions-ui-v2)).
+ * (porcelain), `.../git/diff?path=&staged=`. Пишущих git-действий нет: веб-вкладка
+ * Changes ходит в свои `/api/git/*` (см. `webui/git/actions-api.ts`), service API
+ * остаётся read-only.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { relative } from "node:path";

@@ -59,6 +59,7 @@ export async function reconcile(
         size: it.size,
         outline: ir.outline.map((n) => n.title),
         chunks: chunkIR(ir, chunkOpts),
+        ...(ir.meta.degraded ? { degraded: ir.meta.degraded.reason } : {}),
       });
     } catch {
       // Стал неподдержанным/битым — запись не добавляем, но изменение учтено.

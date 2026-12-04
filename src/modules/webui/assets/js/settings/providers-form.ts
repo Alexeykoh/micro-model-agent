@@ -85,6 +85,7 @@ export const PROVIDER_TYPES = [
   "openai-compat",
   "lmstudio",
   "llamacpp",
+  "strata",
   "openrouter",
   "openai",
   "anthropic",

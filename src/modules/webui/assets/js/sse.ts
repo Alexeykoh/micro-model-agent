@@ -17,6 +17,9 @@ import { attachActivityStream } from "./core/activity-stream.js";
 import { loadModels } from "./settings/write.js";
 import { applySkillsEvent } from "./session/skills-indicator.js";
 import { railTurnEnd } from "./rail.js";
+import { sidebarGitChanged } from "./sidebar.js";
+import { onSteerEvent } from "./session/steer-sse.js";
+import { onUiBlock } from "./feed/ui-block.js";
 export function connectSSE(deps: SseDeps): void {
   const {
     token,
@@ -38,6 +41,7 @@ export function connectSSE(deps: SseDeps): void {
     onCommandOutput,
     onSubagentEvent,
     drainQueuedTurn,
+    onQueueEvent,
     sidebarSessionId,
     sidebarTurnEnd,
     sidebarBusy,
@@ -114,6 +118,9 @@ export function connectSSE(deps: SseDeps): void {
     ["tool_start", onToolStart],
     ["tool_end", onToolEnd],
     ["plan", onPlan],
+    ["queue", onQueueEvent],
+    ["steer", onSteerEvent],
+    ["ui_block", onUiBlock],
     ["question", onQuestion],
     [
       "turn_end",
@@ -218,6 +225,12 @@ export function connectSSE(deps: SseDeps): void {
   });
   // Files tab: workspace watcher fired — re-read the expanded directories.
   es.addEventListener("files", () => sidebarFilesChanged());
+  // Git action succeeded (stage/commit/discard): re-read the Changes list and
+  // the snapshot (chips) without waiting for the next state tick.
+  es.addEventListener("git", () => {
+    sidebarGitChanged();
+    void refreshSidebar?.();
+  });
   es.addEventListener("plugins", () => {
     sidebarPluginsEvent();
     sidebarMcpEvent();

@@ -54,7 +54,14 @@ export function activeSessionOf(s: PostState): string | null {
 
 /** Разобранное тело `POST /api/message`: текст, картинки, сессия-владелец. */
 export type ParsedPost =
-  | { text: string; images: string[]; target: string; clientTz?: ClientTz }
+  | {
+      text: string;
+      images: string[];
+      target: string;
+      display: "strip" | "steer";
+      clientId?: string;
+      clientTz?: ClientTz;
+    }
   | { error: string; status: number };
 
 /** Вход `Host.submit`: кто, что и в какую сессию (split W10). */
@@ -62,6 +69,8 @@ export interface PostInput {
   text: string;
   images: string[];
   sessionId?: string;
+  display?: "strip" | "chat" | "steer";
+  clientId?: string;
   clientTz?: ClientTz;
 }
 
@@ -93,6 +102,8 @@ export function validatePost(s: PostState, input: PostInput): ParsedPost {
     text: input.text,
     images: input.images,
     target,
+    display: input.display === "steer" ? "steer" : "strip",
+    ...(input.clientId ? { clientId: input.clientId } : {}),
     ...(input.clientTz ? { clientTz: input.clientTz } : {}),
   };
 }

@@ -53,8 +53,30 @@ describe("compact composer markup", () => {
     expect(CSS).not.toMatch(/\.selectors > \.sel > button > svg\.svg-icon:last-child \{[^}]*opacity:\s*0/);
   });
 
-  it("has a hint toggle for the compact hint row", () => {
-    expect(HTML).toContain('id="hintMore"');
-    expect(CSS).toMatch(/\.inp-meta\s+#hintShift\s*\{\s*display:\s*none/);
+  it("keeps the send-mode toggle in the hint row under the send arrow", () => {
+    expect(HTML.indexOf('id="hintEnter"')).toBeLessThan(HTML.indexOf('id="sendModeBtn"'));
+    expect(HTML).not.toContain('id="hintMore"');
+    expect(CSS).toMatch(/\.send-mode-btn\s*\{[^}]*margin-left:\s*auto/);
+    expect(CSS).not.toMatch(/\.send-mode-btn\s*\{[^}]*border:\s*1px/);
+  });
+});
+
+describe("composer send-mode button", () => {
+  const EN = JSON.parse(read("../src/i18n/en.json")) as Record<string, string>;
+  const RU = JSON.parse(read("../src/i18n/ru.json")) as Record<string, string>;
+
+  it("sits in the hint row as a borderless text control", () => {
+    expect(CSS).toMatch(/\.send-mode-btn\s*\{[^}]*margin-left:\s*auto/);
+    expect(CSS).not.toMatch(/\.send-mode-btn\s*\{[^}]*border:\s*1px/);
+  });
+
+  it("writes clear mode labels", () => {
+    expect(EN["web.input.send_mode_strip_short"]).toBe("queue");
+    expect(RU["web.input.send_mode_strip_short"]).toBe("в очередь");
+    expect(EN["web.input.send_mode_steer_short"]).toBe("into turn");
+    expect(RU["web.input.send_mode_steer_short"]).toBe("в ход");
+    expect(RU["web.input.steering"]).toBe("в ходе");
+    expect(EN).not.toHaveProperty("web.input.send_mode_chat_short");
+    expect(RU).not.toHaveProperty("web.input.send_mode_chat_short");
   });
 });

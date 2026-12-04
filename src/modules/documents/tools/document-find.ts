@@ -12,16 +12,40 @@ import type { ToolDefinition, ToolResult } from "../../../tools/types";
 import { boundText, DEFAULT_DOC_LIMITS } from "../bound";
 import { buildEntries, DocumentsCache, fingerprint, inventoryDir } from "../corpus";
 import type { DocEntry } from "../corpus";
+import {
+  BACKGROUND_MIN_DOCS,
+  getIndexJob,
+  getIndexJobEntries,
+  startIndexJob,
+} from "../jobs";
 import { reconcile } from "../reconcile";
 import type { DocumentRegistry } from "../registry";
 import { FIND_LIMIT, searchChunks, type SearchHit } from "../search";
 import { causeOf, failResult, rejectResult } from "./run";
 
-/** Одна строка выдачи: `rel:section — сниппет` (или `rel — сниппет`). */
+/** Одна строка выдачи: `rel:section (p.N) — сниппет`. */
 function formatHits(hits: SearchHit[]): string {
   return hits
-    .map((h) => `- ${h.section ? `${h.rel}:${h.section}` : h.rel} — ${h.snippet}`)
+    .map((h) => {
+      const where = h.section ? `${h.rel}:${h.section}` : h.rel;
+      const page = h.page !== undefined ? ` (p.${h.page})` : "";
+      return `- ${where}${page} — ${h.snippet}`;
+    })
     .join("\n");
+}
+
+/** Имена документов с деградацией разбора (не больше пяти + счётчик остальных). */
+function degradedNames(entries: DocEntry[]): string {
+  const names = entries.filter((e) => e.degraded).map((e) => e.rel);
+  if (names.length === 0) return "";
+  const shown = names.slice(0, 5).join(", ");
+  return names.length > 5 ? `${shown} +${names.length - 5}` : shown;
+}
+
+/** Честная оговорка о документах без текстового слоя (пусто, если таких нет). */
+function degradedNote(entries: DocEntry[]): string {
+  const names = degradedNames(entries);
+  return names ? `${t("documents.find_degraded", { files: names })}\n\n` : "";
 }
 
 /** Тул `document_find`: поиск по корпусу с ленивой сборкой/освежением индекса (INV-D5/D6). */
@@ -57,11 +81,59 @@ export function documentFindTool(registry: DocumentRegistry, logger?: Logger): T
         if (inv.error) return rejectResult(ctx, "document_find", inv.error, inv.error);
         const signature = fingerprint(inv.items);
         let entries: DocEntry[];
+        let progressNote = "";
         if (!cached || cached.length === 0) {
-          // Нет/пуст кэш — полная сборка по инвентарю (INV-D5).
-          entries = (await buildEntries(inv.items, { baseDir: ctx.baseDir, registry, logger: log }))
-            .entries;
-          if (entries.length > 0) cache.save(entries, signature);
+          const job = getIndexJob(root);
+          const partial = job ? (getIndexJobEntries(root) ?? []) : [];
+          if (job?.status === "running") {
+            // Индекс ещё строится: показываем прогресс, а не блокируем вызов.
+            if (partial.length === 0) {
+              return {
+                success: true,
+                output: boundText(
+                  t("documents.index_running", {
+                    done: String(job.processed),
+                    total: String(job.total),
+                  }),
+                  DEFAULT_DOC_LIMITS,
+                ),
+              };
+            }
+            entries = partial;
+            progressNote =
+              t("documents.index_partial", {
+                done: String(job.processed),
+                total: String(job.total),
+              }) + "\n\n";
+          } else if (job?.status === "error") {
+            return failResult(ctx, "document_find", job.error ?? "index job failed");
+          } else if (partial.length > 0) {
+            entries = partial;
+          } else if (inv.items.length >= BACKGROUND_MIN_DOCS) {
+            // Большой каталог: уходим в фон, чтобы не держать ход агента.
+            const started = startIndexJob({
+              baseDir: ctx.baseDir,
+              dir,
+              root,
+              registry,
+              logger: log,
+              items: inv.items,
+              signature,
+            });
+            return {
+              success: true,
+              output: boundText(
+                t("documents.index_started", { total: String(started.total), dir }),
+                DEFAULT_DOC_LIMITS,
+              ),
+            };
+          } else {
+            // Нет/пуст кэш и небольшая папка — синхронная сборка (INV-D5).
+            entries = (
+              await buildEntries(inv.items, { baseDir: ctx.baseDir, registry, logger: log })
+            ).entries;
+            if (entries.length > 0) cache.save(entries, signature);
+          }
         } else {
           // Сверка с инвентарём: переиспользовать/пересобрать/удалить (INV-D4/D5).
           const rec = await reconcile(cached, inv.items, {
@@ -82,13 +154,14 @@ export function documentFindTool(registry: DocumentRegistry, logger?: Logger): T
           );
         }
         const hits = searchChunks(entries, query, FIND_LIMIT);
+        const note = progressNote + degradedNote(entries);
         if (hits.length === 0) {
           return {
             success: true,
-            output: boundText(t("documents.no_matches", { query }), DEFAULT_DOC_LIMITS),
+            output: boundText(note + t("documents.no_matches", { query }), DEFAULT_DOC_LIMITS),
           };
         }
-        return { success: true, output: boundText(formatHits(hits), DEFAULT_DOC_LIMITS) };
+        return { success: true, output: boundText(note + formatHits(hits), DEFAULT_DOC_LIMITS) };
       } catch (err) {
         return failResult(ctx, "document_find", causeOf(err));
       }

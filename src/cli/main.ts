@@ -14,6 +14,7 @@ import { relaunchCli } from "./relaunch";
 import { getDefaultChannel, setLogsToStderr, writeMachineJson } from "../output";
 import { buildJsonError } from "./json-payload";
 import { errMsg } from "../utils";
+import { cliErrorText } from "./error-text";
 import { saveConfig, loadConfig } from "../config/config";
 import { t, setLocale } from "../i18n/index";
 import { pc } from "../ui/colors";
@@ -109,6 +110,15 @@ async function main(): Promise<void> {
   const commandNames = new Set(program.commands.map((c) => c.name()));
   setSessionAutocreate(sessionNeededFor(firstPositional, commandNames));
 
+  // Машинный stdout подкоманд (`config show` JSON, `session export --out -`):
+  // диагностические log-события → stderr, иначе `mma -j ... | jq` ломается на
+  // первой INFO/WARN-строке. Ставим ДО parse: commander исполняет action
+  // синхронно из parse, и поздний вызов не успевал к первому логу. Блоки
+  // `writeLine` остаются в stdout.
+  if (firstPositional && commandNames.has(firstPositional) && !onboardingStart) {
+    setLogsToStderr(true);
+  }
+
   program.parse(process.argv);
 
   const opts = program.opts();
@@ -149,10 +159,6 @@ async function main(): Promise<void> {
     program.args.length > 0 && commandNames.has(program.args[0]) && !onboardingStart;
 
   if (isSubcommand) {
-    // Машинный stdout подкоманд (config show JSON и т. п.): диагностические
-    // логи → stderr. Блоки writeLine остаются в stdout. Зеркалит A-14
-    // (`session export --out -`).
-    setLogsToStderr(true);
     return;
   }
 
@@ -193,9 +199,14 @@ async function main(): Promise<void> {
     try {
       const { hasDomainFiles } = await import("../config/domains");
       hasAnyConfig = hasDomainFiles(mmaDir);
-    } catch {
-      // Пробник доменов best-effort: отсутствующий/битый модуль не блокирует
-      // CLI. Фолбэк — проверка legacy config.json выше.
+    } catch (err) {
+      // Пробник доменов best-effort: сбой модуля не блокирует CLI, но не должен
+      // выглядеть как «конфига нет» (иначе визард первого запуска затрёт настройки).
+      const { reportConfigDegraded } = await import("../config/degraded");
+      reportConfigDegraded(
+        "config.manifest_probe",
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
@@ -249,12 +260,12 @@ async function main(): Promise<void> {
     logger,
     true,
     envReport,
-    undefined,
+    join(configDir, "repl-history"),
     execModule,
     contextProbe,
   );
 
-  startAutoUpdate(config);
+  startAutoUpdate(config, logger);
   await repl.start();
 }
 
@@ -265,7 +276,7 @@ main().catch((err) => {
     writeMachineJson(buildJsonError(errMsg(err)));
   } else {
     getDefaultChannel().writeLine(
-      err instanceof Error ? (err.stack ?? err.message) : String(err),
+      pc.red(`  ${cliErrorText(err, process.argv.includes("--verbose"))}`),
       "stderr",
     );
   }

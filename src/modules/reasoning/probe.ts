@@ -115,6 +115,7 @@ async function countReasoningChars(
   for await (const chunk of provider.chat(PROBE_MESSAGES, undefined, signal, {
     maxTokens: 512,
     reasoningEffort: level,
+    purpose: "probe",
   })) {
     if (chunk.type === "reasoning") chars += chunk.content?.length ?? 1;
   }

@@ -17,7 +17,8 @@ import { clearBusy, flushRun } from "./busy.js";
 import { finishMd, finishThink, clearStatusLines } from "./stream.js";
 import { finishToolEnd, appendImageCards } from "./tool-render.js";
 import { egressBadge } from "./egress.js";
-import { createFace } from "../loader.js";
+import { buildSubagentCard } from "./subagent-card.js";
+import { flushPendingUiBlocks } from "./ui-block.js";
 
 export function onToolStart(data: Dict): void {
   const feed = feedForEvent(data.sessionId);
@@ -28,30 +29,28 @@ export function onToolStart(data: Dict): void {
   finishThink(feed);
   const st = streamStateFor(feed);
   st.pendingArgs.set(data.toolCallId, data.args || {});
-  const line = el("div", "act " + categoryOf(data.name));
-  const isSubagent = data.name === "subagent";
-  if (isSubagent) {
-    // У субагента вместо глифа — собственный MMART: его состояние ведёт
-    // `feed/subagent.ts` по событиям прогона (think/read/create/run/done…).
-    const slot = el("span", "srun-face");
-    slot.appendChild(createFace("think", "sm"));
-    line.appendChild(slot);
-  } else {
-    line.appendChild(el("span", "g", "◇"));
-  }
-  line.appendChild(el("span", "lab", labelOf(data.name)));
-  if (isSubagent && data.toolCallId != null) {
-    // Привязка к прогону появится в SSE `subagent.start`; id нужен и для
-    // фолбэка «клик до прихода start» (REST по toolCallId).
-    line.dataset.toolCallId = String(data.toolCallId);
-  }
   const args = argText(data.args);
-  if (args) {
-    line.appendChild(el("span", "sep", "·"));
-    line.appendChild(el("span", "args", args));
+  let line: HTMLElement;
+  let status: HTMLElement;
+  if (data.name === "subagent") {
+    // Delegation is a card, not a row: the same MMART the top-right grid
+    // shows, plus the task and live state. `feed/subagent.ts` keeps the face
+    // (think/read/create/run/done…) and the state chip in sync with SSE.
+    const card = buildSubagentCard({ task: args, toolCallId: data.toolCallId });
+    line = card.root;
+    status = card.status;
+  } else {
+    line = el("div", "act " + categoryOf(data.name));
+    line.appendChild(el("span", "g", "◇"));
+    line.appendChild(el("span", "lab", labelOf(data.name)));
+    if (args) {
+      line.appendChild(el("span", "sep", "·"));
+      line.appendChild(el("span", "args", args));
+    }
+    status = el("span", "ok", "");
+    line.appendChild(status);
   }
-  const status = el("span", "ok", "");
-  line.appendChild(status);
+  line.dataset.uiAnchor = String(data.toolCallId || "");
   line.classList.add("running");
   appendTo(feed, line);
   st.toolNodes.set(data.toolCallId, { status, line });
@@ -123,6 +122,10 @@ export function onTurnEnd(data: Dict): void {
     const badge = egressBadge(data.egress);
     if (badge) appendTo(feed, badge);
   }
+  // Блоки плагина — дополнение итогового текста, не реплики по ходу: вскрываем
+  // буфер только здесь, сразу после финального `.md` и до рейки копирования.
+  const finalRoot = st.turnRoots[st.turnRoots.length - 1] ?? null;
+  flushPendingUiBlocks(feed, finalRoot);
   const plain = st.turnRoots.map((r) => r.innerText || r.textContent || "").join("\n\n");
   appendActionsRow(feed, plain, st.turnMd);
   // Close the group only after the turn's error/metric/status rows landed, so
