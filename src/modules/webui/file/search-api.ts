@@ -38,6 +38,17 @@ export function handleSearchApi(
   return true;
 }
 
+/** Одна типизированная запись отказа: по префиксу `webui.` — `module_degraded`. */
+function logSearchFailure(logger: PathPolicyStore["logger"], code: string): void {
+  const cause = `search failed (${code})`;
+  logger?.logSilent("warn", `webui.files.search: ${cause}`, {
+    source: "module:webui",
+    operation: "webui.files.search",
+    kind: "failed",
+    cause,
+  });
+}
+
 /** Резолвит реальный корень workspace и отдаёт результат поиска как JSON. */
 async function serveSearch(
   res: ServerResponse,
@@ -54,16 +65,15 @@ async function serveSearch(
   }
   try {
     const result = await searchWorkspace(resolved.baseReal, query, hiddenGlobs, { namesOnly });
+    // Проглоченные обходом отказы чтения не должны выглядеть пустым успехом.
+    if (result.readErrors > 0) {
+      logSearchFailure(logger, result.readErrorCode ?? "unknown");
+      sendJson(res, 500, { error: "search_failed" });
+      return;
+    }
     sendJson(res, 200, result);
   } catch (err) {
-    // Обход не должен выглядеть пустым успехом: ошибка видна клиенту и в логе.
-    const cause = `search failed (${(err as NodeJS.ErrnoException | undefined)?.code ?? "unknown"})`;
-    logger?.logSilent("warn", `webui.files.search: ${cause}`, {
-      source: "module:webui",
-      operation: "webui.files.search",
-      kind: "failed",
-      cause,
-    });
+    logSearchFailure(logger, (err as NodeJS.ErrnoException | undefined)?.code ?? "unknown");
     sendJson(res, 500, { error: "search_failed" });
   }
 }

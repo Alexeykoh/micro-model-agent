@@ -12,8 +12,7 @@
 // Игноры и защита — те же примитивы, что у дерева/индексатора:
 // `IGNORE_DIRS`/`IGNORE_FILE_NAMES`, `.gitignore`/`.mmaignore`, скрытые globs
 // политики данных, `matchProtectedPath`. Симлинки не разворачиваются.
-import { readFileSync, type Dirent } from "node:fs";
-import { promises as fsPromises } from "node:fs";
+import { promises as fsPromises, readFileSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 import { loadIgnoreMatcher, type IgnoreMatcher } from "../modules/indexer/gitignore";
 import { isIgnoredDirName, isIgnoredFileName } from "../modules/indexer/walker";
@@ -45,12 +44,15 @@ const GENERATED_FILE_SUFFIXES = [".tsbuildinfo"];
 export type SearchHit =
   { kind: "path"; path: string } | { kind: "content"; path: string; line: number; text: string };
 
-/** Результат поиска: строки + признаки упора в кап. */
+/** Результат поиска: строки, признаки упора в кап и честный сигнал деградации. */
 export interface SearchResult {
   results: SearchHit[];
   truncated: boolean;
   ms: number;
   scanned: number;
+  /** Число отказов чтения ФС; `readErrorCode` — код первой ошибки без пути. */
+  readErrors: number;
+  readErrorCode?: string;
 }
 
 /** Внутренние капы; тесты могут сузить их, не раздувая workspace. */
@@ -70,6 +72,7 @@ interface WalkState {
   scanned: number;
   bytes: number;
   truncated: boolean;
+  readErrors: number; readErrorCode?: string;
   deadline: number;
   needle: string;
   maxResults: number;
@@ -110,6 +113,14 @@ function outOfTime(state: WalkState): boolean {
   return Date.now() > state.deadline;
 }
 
+/** Отказ чтения: исчезновение файла — гонка, всё остальное — деградация. */
+function noteReadError(state: WalkState, err: unknown): void {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  if (code === "ENOENT" || code === "ENOTDIR") return;
+  state.readErrors++;
+  state.readErrorCode ??= code ?? "unknown";
+}
+
 /** Прочитанный файл: пропускает бинарные и слишком большие, копит байты. */
 async function scanFile(fullPath: string, relPath: string, state: WalkState): Promise<boolean> {
   const info = await fsPromises.stat(fullPath);
@@ -142,7 +153,8 @@ async function walkDir(
   let entries: Dirent[];
   try {
     entries = await fsPromises.readdir(dirAbs, { withFileTypes: true });
-  } catch {
+  } catch (err) {
+    noteReadError(state, err);
     return true; // нечитаемый каталог — пропускаем, идём дальше
   }
   entries.sort((a, b) => a.name.localeCompare(b.name));
@@ -181,8 +193,9 @@ async function walkDir(
     }
     try {
       if (!(await scanFile(fullPath, relChild, state))) return false;
-    } catch {
-      // Нечитаемый/исчезнувший файл не отменяет остальные.
+    } catch (err) {
+      // Нечитаемый/исчезнувший файл не отменяет остальные, но деградацию считаем.
+      noteReadError(state, err);
     }
   }
   return true;
@@ -251,6 +264,7 @@ export async function searchWorkspace(
     scanned: 0,
     bytes: 0,
     truncated: false,
+    readErrors: 0,
     deadline: started + (opts.maxMs ?? MAX_SEARCH_MS),
     needle: normalizeNeedle(query),
     maxResults: opts.maxResults ?? MAX_SEARCH_RESULTS,
@@ -258,7 +272,12 @@ export async function searchWorkspace(
     maxBytes: opts.maxBytes ?? MAX_SEARCH_BYTES,
     namesOnly: opts.namesOnly === true,
   };
-  await walkDir(base, base, "", matcher, hiddenGlobs, state);
+  try {
+    await walkDir(base, base, "", matcher, hiddenGlobs, state);
+  } catch (err) {
+    // Сломанный листинг/неожиданный отказ обхода не должен выглядеть пустым успехом.
+    noteReadError(state, err);
+  }
   // Имена всегда первыми, но среди них — по релевантности запроса (не по алфавиту
   // обхода): `@`-автодополнение должно ставить самый вероятный файл наверх.
   const rankedPathHits = state.pathHits.slice().sort(byRelevance(state.needle));
@@ -273,5 +292,8 @@ export async function searchWorkspace(
       ? { kind: "path", path: toPosix(h.path) }
       : { kind: "content", path: toPosix(h.path), line: h.line, text: h.text },
   );
-  return { results, truncated: state.truncated, ms: Date.now() - started, scanned: state.scanned };
+  return {
+    results, truncated: state.truncated, ms: Date.now() - started, scanned: state.scanned,
+    readErrors: state.readErrors, ...(state.readErrorCode ? { readErrorCode: state.readErrorCode } : {}),
+  };
 }

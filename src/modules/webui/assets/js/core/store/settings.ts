@@ -7,6 +7,8 @@ export interface SettingsSlice {
   config: Dict | null;
   registry: Dict[];
   webToken: string | null;
+  /** Allowlist панелей активного edition; null — фильтра нет (дефолтный путь). */
+  editionPanels: string[] | null;
   models: Dict[];
   /** Список моделей активного провайдера уже запрошен (даже если пуст). */
   modelsReady: boolean;
@@ -40,6 +42,7 @@ export const settings: SettingsSlice = {
   config: null,
   registry: [],
   webToken: null,
+  editionPanels: null,
   models: [],
   modelsReady: false,
   modelsStatus: "idle",
