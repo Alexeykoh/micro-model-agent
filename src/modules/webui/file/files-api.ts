@@ -6,7 +6,7 @@
 // Джейл/защита путей — общий резолвер (`./paths`). Шум фильтруется теми же
 // примитивами индексатора (IGNORE_DIRS, `.gitignore`/`.mmaignore`), чтобы дерево
 // и карта проекта не расходились.
-import { stat } from "node:fs/promises";
+import { promises as fsPromises } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   hiddenReason,
@@ -64,7 +64,7 @@ async function serveList(
     return;
   }
   try {
-    if (!(await stat(resolved.absReal)).isDirectory()) {
+    if (!(await fsPromises.stat(resolved.absReal)).isDirectory()) {
       sendJson(res, 404, { error: "not_found" });
       return;
     }

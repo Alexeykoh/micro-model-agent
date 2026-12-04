@@ -12,6 +12,7 @@ import { loadHistory, resetSpeedChip } from "../feed.js";
 import { sidebarSessionChanged, setSessionLoading } from "../sidebar.js";
 import { session } from "../store.js";
 import { loadQueue } from "./queue.js";
+import { loadSteer } from "./steer-sse.js";
 
 let switchSeq = 0;
 
@@ -59,6 +60,7 @@ export function activateServerSession(tab: Dict, seq: number, deps: ActivateDeps
     void deps.loadSessions();
   });
   void loadQueue(tab);
+  void loadSteer(tab);
   loadHistory(tab).then((st) => {
     if (st && st.gone) deps.markTabDead(id);
     deps.afterHistory(id); // история → строки субагентов + MMART

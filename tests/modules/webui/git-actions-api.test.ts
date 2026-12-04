@@ -1,9 +1,11 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
+import type { ServerResponse } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createWebUiState } from "../../../src/modules/webui/state";
+import type { WebDaemonHost } from "../../../src/modules/webui/daemon-contracts";
 import { withServer, doFetch, postJson } from "../../helpers/webui-server";
 
 /**
@@ -318,6 +320,47 @@ describe("webui git actions", () => {
         body: "{}",
       });
       expect(res.status).toBe(405);
+    });
+  });
+
+  it("broadcasts git SSE only on success and rejects writes in daemon mode", async () => {
+    const ws = makeRepo();
+    writeFileSync(join(ws, "a.txt"), "two\n");
+    const s = createWebUiState();
+    s.workspace = ws;
+    const chunks: string[] = [];
+    s.clients.add({
+      write: (chunk: string) => {
+        chunks.push(chunk);
+        return true;
+      },
+      end: () => {},
+    } as unknown as ServerResponse);
+
+    await withServer(s, async (base) => {
+      const a = await approve(base, { action: "stage", paths: ["a.txt"] });
+      expect(a.status).toBe(200);
+      expect(chunks.some((c) => c.includes("event: git"))).toBe(false);
+      const done = await action(base, {
+        action: "stage",
+        paths: ["a.txt"],
+        approvalId: a.json.approvalId,
+      });
+      expect(done.status).toBe(200);
+      const events = chunks.filter((c) => c.includes("event: git"));
+      expect(events).toHaveLength(1);
+      expect(events[0]).toContain('"action":"stage"');
+
+      // Daemon delegates every /api route: unhandled git writes get an honest 501.
+      s.daemon = {} as unknown as WebDaemonHost;
+      const denied = [
+        await approve(base, { action: "stage", paths: ["a.txt"] }),
+        await action(base, { action: "stage", paths: ["a.txt"], approvalId: "none" }),
+      ];
+      for (const res of denied) {
+        expect(res.status).toBe(501);
+        expect(res.json.error).toContain("daemon");
+      }
     });
   });
 });

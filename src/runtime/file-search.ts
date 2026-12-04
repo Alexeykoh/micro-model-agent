@@ -13,7 +13,7 @@
 // `IGNORE_DIRS`/`IGNORE_FILE_NAMES`, `.gitignore`/`.mmaignore`, скрытые globs
 // политики данных, `matchProtectedPath`. Симлинки не разворачиваются.
 import { readFileSync, type Dirent } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { promises as fsPromises } from "node:fs";
 import { join } from "node:path";
 import { loadIgnoreMatcher, type IgnoreMatcher } from "../modules/indexer/gitignore";
 import { isIgnoredDirName, isIgnoredFileName } from "../modules/indexer/walker";
@@ -112,13 +112,13 @@ function outOfTime(state: WalkState): boolean {
 
 /** Прочитанный файл: пропускает бинарные и слишком большие, копит байты. */
 async function scanFile(fullPath: string, relPath: string, state: WalkState): Promise<boolean> {
-  const info = await stat(fullPath);
+  const info = await fsPromises.stat(fullPath);
   if (!info.isFile() || info.size > MAX_SEARCH_FILE_BYTES) return true;
   if (state.bytes + info.size > state.maxBytes) {
     state.truncated = true;
     return false;
   }
-  const buf = await readFile(fullPath);
+  const buf = await fsPromises.readFile(fullPath);
   state.bytes += buf.length;
   state.scanned++;
   const { text, binary } = decodeText(buf);
@@ -141,7 +141,7 @@ async function walkDir(
   }
   let entries: Dirent[];
   try {
-    entries = await readdir(dirAbs, { withFileTypes: true });
+    entries = await fsPromises.readdir(dirAbs, { withFileTypes: true });
   } catch {
     return true; // нечитаемый каталог — пропускаем, идём дальше
   }
