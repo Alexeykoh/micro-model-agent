@@ -20,6 +20,8 @@ i18n.I18N.dicts = {
     "web.ui.more_blocks": "{count} blocks",
     "web.ui.more_blocks_one": "{count} block",
     "web.ui.more_blocks_many": "{count} blocks",
+    "web.ui.show_answer": "show answer",
+    "web.ui.hide_answer": "hide answer",
     "web.action.show": "show",
     "web.action.hide": "hide",
   },
@@ -188,6 +190,89 @@ describe("ui_block final answer", () => {
     expect(feed.querySelector("button.ublock-more")).toBeNull();
     expect(feed.querySelector(".ublock-rest")).toBeNull();
     expect((feed.querySelector(".ublock") as HTMLElement).textContent).toBe("one");
+  });
+
+  it("collapses a duplicated final answer behind a toggle in the live feed", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    stream.onText("Oslo: +18°, wind 3 m/s", "A");
+    ui.onUiBlock({
+      sessionId: "A",
+      op: "add",
+      blockId: "w1",
+      deferred: true,
+      block: blk("w1", "+18°"),
+    });
+    turn.onTurnEnd({ sessionId: "A" });
+
+    const md = feed.querySelector(".md") as HTMLElement;
+    const btn = md.previousElementSibling as HTMLButtonElement;
+    expect(btn.classList.contains("ans-more")).toBe(true);
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(btn.textContent).toContain("show answer");
+    expect(md.style.display).toBe("none");
+    // The text stays in the DOM — copy/markdown and replay can still reach it.
+    expect(md.textContent).toContain("Oslo");
+    expect(md.nextElementSibling?.classList.contains("ublock")).toBe(true);
+    expect(feed.querySelector(".msg-actions")).not.toBeNull();
+
+    btn.click();
+    expect(md.style.display).toBe("");
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    expect(btn.textContent).toContain("hide answer");
+    btn.click();
+    expect(md.style.display).toBe("none");
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("leaves the answer alone when the turn has no UI blocks", () => {
+    const feed = mountTab("A");
+    store.tabs.activeTabId = "A";
+    stream.onText("plain answer", "A");
+    turn.onTurnEnd({ sessionId: "A" });
+    expect(feed.querySelector("button.ans-more")).toBeNull();
+    expect((feed.querySelector(".md") as HTMLElement).style.display).not.toBe("none");
+  });
+
+  it("collapses and expands a replayed answer after reload", async () => {
+    const feed = mountTab("H3");
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "q" },
+        { ts: "t2", kind: "tool_call", name: "weather", args: {}, toolCallId: "c1" },
+        { ts: "t3", kind: "ui_block", block: blk("h1", "+18°") },
+        { ts: "t4", kind: "assistant", text: "weather: +18°" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
+    await history.loadHistory({ id: "H3", feed } as never);
+
+    const md = feed.querySelector(".md") as HTMLElement;
+    const btn = md.previousElementSibling as HTMLButtonElement;
+    expect(btn.classList.contains("ans-more")).toBe(true);
+    expect(md.style.display).toBe("none");
+    expect(md.textContent).toContain("+18°");
+    btn.click();
+    expect(md.style.display).toBe("");
+    expect(md.nextElementSibling?.classList.contains("ublock")).toBe(true);
+    btn.click();
+    expect(md.style.display).toBe("none");
+  });
+
+  it("leaves a replayed answer alone when no blocks belong to its turn", async () => {
+    const feed = mountTab("H4");
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "q" },
+        { ts: "t2", kind: "assistant", text: "plain history answer" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
+    await history.loadHistory({ id: "H4", feed } as never);
+    expect(feed.querySelector("button.ans-more")).toBeNull();
+    expect((feed.querySelector(".md") as HTMLElement).style.display).not.toBe("none");
   });
 
   it("replays one visible block with the same toggle after reload", async () => {

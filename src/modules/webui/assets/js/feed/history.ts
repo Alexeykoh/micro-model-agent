@@ -23,6 +23,7 @@ import { buildRetractBlock } from "./retract-block.js";
 import { foldHistory } from "./activity-group.js";
 import { applyCardMeta, buildSubagentCard } from "./subagent-card.js";
 import { mountUiBlock, mountUiBlocks, type UiBlock } from "./ui-block.js";
+import { collapseAnswer } from "./answer-collapse.js";
 
 function renderAssistantText(
   feed: HTMLElement,
@@ -37,7 +38,11 @@ function renderAssistantText(
   if (root && interim) root.classList.add("interim");
   // Plugin blocks continue the final text (not a separate step row).
   const visible = blocks.map((entry) => entry.block).filter(Boolean) as UiBlock[];
-  if (visible.length) mountUiBlocks(feed, visible, root);
+  if (visible.length) {
+    mountUiBlocks(feed, visible, root);
+    // Как в живой ленте: текст, дублирующий виджет, свёрнут, но остаётся в DOM.
+    if (root) collapseAnswer(root);
+  }
   if (root) appendActionsRow(feed, root.innerText || root.textContent || "", raw);
 }
 
