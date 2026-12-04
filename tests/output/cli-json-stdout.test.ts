@@ -28,7 +28,8 @@ function run(args: string[], configDir: string) {
 }
 
 describe("CLI: stdout подкоманды остаётся машинным документом", () => {
-  it("`-j config show` при битом домене: JSON в stdout, WARN в stderr", () => {
+  // Подпроцесс bun под полным quality не укладывается в дефолтные 5 с.
+  it("`-j config show` при битом домене: JSON в stdout, WARN в stderr", { timeout: 30000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), "mma-json-stdout-"));
     try {
       mkdirSync(join(dir, "config"), { recursive: true });
@@ -49,7 +50,7 @@ describe("CLI: stdout подкоманды остаётся машинным д�
     }
   });
 
-  it("`config show` без `-j` тоже держит stdout чистым", () => {
+  it("`config show` без `-j` тоже держит stdout чистым", { timeout: 30000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), "mma-json-stdout-"));
     try {
       mkdirSync(join(dir, "config"), { recursive: true });
