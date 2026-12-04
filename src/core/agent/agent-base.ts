@@ -91,7 +91,7 @@ export class AgentBase {
 
   constructor(deps: AgentDeps) {
     this.deps = deps;
-    this.costTracker = new CostTrackerCtor(deps.config.model, deps.config.pricing);
+    this.costTracker = new CostTrackerCtor(deps.config.model, deps.config.pricing, deps.logger);
     this.contextRenderer = new ContextRenderer();
     this.policyState = createPolicyState();
     this.probePassed = deps.reasoningProbePassed ?? false;
@@ -224,6 +224,7 @@ export class AgentBase {
   setClientTz(tz: import("../prompt-facts").ClientTz | undefined): boolean {
     return applyClientTz(this.deps, tz);
   }
+
 
   /** Общий ToolContext (бросает, если bootstrap его не дал). */
   get toolContext(): import("../../tools/types").ToolContext {

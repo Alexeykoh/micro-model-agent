@@ -11,6 +11,7 @@ import {
   type DocSource,
   type DocumentHandler,
   type HandlerGroup,
+  type PageRange,
   type ParseContext,
 } from "./handler";
 import type { DocumentIR } from "./ir";
@@ -68,9 +69,9 @@ export function buildRegistry(opts: RegistryOptions = {}): DocumentRegistry {
   return { resolve, parse, active: activeHealth };
 }
 
-/** Контекст разбора из логера и дефолтных лимитов. */
-export function parseCtx(logger: Logger): ParseContext {
-  return { logger, limits: DEFAULT_DOC_LIMITS };
+/** Контекст разбора из логера, дефолтных лимитов и необязательного окна страниц. */
+export function parseCtx(logger: Logger, pageRange?: PageRange): ParseContext {
+  return pageRange ? { logger, limits: DEFAULT_DOC_LIMITS, pageRange } : { logger, limits: DEFAULT_DOC_LIMITS };
 }
 
 export { detectHead };

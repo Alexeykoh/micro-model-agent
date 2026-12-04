@@ -30,8 +30,8 @@ export function hiddenToolCounts(
  * Это essential-блок: даже если каталог выброшен бюджетом, модель знает,
  * что вызывать можно только схемы и как получить недостающий capability.
  */
-export function buildToolContractBlock(counts: ToolCounts): string {
-  return [
+export function buildToolContractBlock(counts: ToolCounts, pluginTags: readonly string[] = []): string {
+  const lines = [
     "TOOL AVAILABILITY — READ ONCE",
     "The only tools you can CALL are the JSON function schemas sent with this request.",
     "Catalog below is KNOWLEDGE: locked, not callable. Count only schemas.",
@@ -45,7 +45,13 @@ export function buildToolContractBlock(counts: ToolCounts): string {
     "IF asked to use a locked name → say it is locked and enable it;",
     "never pretend you called it.",
     "IF a tool is disabled by the user → treat it as locked.",
-  ].join("\n");
+  ];
+  // Плагинные теги — essential discovery: каталог ниже low-priority и его может
+  // выкинуть бюджет, а без тега модель вообще не узнает, что плагин есть.
+  if (pluginTags.length > 0) {
+    lines.push(`Plugin tools: ${pluginTags.join(", ")} (enable_tools with the tag).`);
+  }
+  return lines.join("\n");
 }
 
 /**

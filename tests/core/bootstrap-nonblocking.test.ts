@@ -15,6 +15,7 @@ import {
 } from "../../src/core/bootstrap/mcp-discovery-sync";
 import { buildMcpPromptBlock } from "../../src/modules/mcp/tool-shape";
 import { MCPModule } from "../../src/modules/mcp/module";
+import { scheduleStartupOverflow } from "../../src/core/bootstrap/modules-prompt";
 import { Logger } from "../../src/logger/app-logger";
 import { ToolRegistry, type RegisteredTool } from "../../src/tools/registry";
 import { registerOwnedTools } from "../../src/core/module-host";
@@ -276,7 +277,7 @@ describe("bootstrap heavy steps are deferred", () => {
     expect(block.estimatedTokens).toBeGreaterThan(0);
   });
 
-  it("marks the MCP prompt block degraded when every server fails", async () => {
+  it("marks the MCP prompt block degraded when every server fails hard", async () => {
     const logger = new Logger("error");
     const mcp = new MCPModule(
       {
@@ -284,9 +285,11 @@ describe("bootstrap heavy steps are deferred", () => {
           dead: {
             enabled: true,
             name: "dead",
+            // Жёсткий отказ (exit), а не таймаут: таймаут оставляет сервер
+            // доступным для lazy connect и не должен помечать блок degraded.
             command: process.execPath,
-            args: ["-e", "setTimeout(() => {}, 2000)"],
-            timeout: 100,
+            args: ["-e", "process.exit(1)"],
+            timeout: 5000,
           },
         },
       } as never,
@@ -300,5 +303,36 @@ describe("bootstrap heavy steps are deferred", () => {
 
     expect(block.content).not.toContain("not yet connected");
     expect(block.degraded?.reason).toMatch(/discovery failed/);
+  });
+});
+
+describe("startup overflow check waits for auto context probe", () => {
+  it("does not warn before the probe resolves when contextAuto is on", async () => {
+    let release!: () => void;
+    const probe = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let runs = 0;
+
+    scheduleStartupOverflow(
+      { config: { contextAuto: true }, contextProbePromise: probe } as never,
+      () => runs++,
+    );
+    expect(runs).toBe(0);
+
+    release();
+    await probe;
+    await Promise.resolve();
+    expect(runs).toBe(1);
+  });
+
+  it("checks immediately when there is no probe or contextAuto is off", () => {
+    let runs = 0;
+    scheduleStartupOverflow({ config: { contextAuto: true } } as never, () => runs++);
+    scheduleStartupOverflow(
+      { config: { contextAuto: false }, contextProbePromise: new Promise(() => {}) } as never,
+      () => runs++,
+    );
+    expect(runs).toBe(2);
   });
 });

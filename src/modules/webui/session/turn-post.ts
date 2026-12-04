@@ -24,6 +24,8 @@ function sendOutcome(res: ServerResponse, outcome: SubmitOutcome): void {
         ? { queuedForSession: outcome.queuedForSession }
         : {}),
       ...(outcome.id ? { id: outcome.id } : {}),
+      ...(outcome.display ? { display: outcome.display } : {}),
+      ...(outcome.steered ? { steered: true } : {}),
     });
     return;
   }
@@ -66,11 +68,22 @@ export function handleMessagePost(
       const opts = {
         ...(body.images.length ? { images: body.images } : {}),
         ...(target ? { sessionId: target } : {}),
+        ...(body.clientId ? { clientId: body.clientId } : {}),
         ...(body.clientTz ? { clientTz: body.clientTz } : {}),
       };
-      const outcome = s.bridge
-        ? ((await s.bridge.submit(body.text, opts)) as SubmitOutcome)
-        : await submitTurnFromHost(s, body.text, opts);
+      // Steer — только web-путь: HostBridge остаётся queue-only (INV-ST8).
+      const outcome =
+        body.display === "steer"
+          ? await submitTurnFromHost(s, body.text, { ...opts, display: "steer" }, true)
+          : s.bridge
+            ? ((await s.bridge.submit(body.text, {
+                ...opts,
+                display: body.display === "strip" ? "strip" : undefined,
+              })) as SubmitOutcome)
+            : await submitTurnFromHost(s, body.text, {
+                ...opts,
+                display: body.display === "strip" ? "strip" : undefined,
+              });
       sendOutcome(res, outcome);
     })
     .catch((err: unknown) => {

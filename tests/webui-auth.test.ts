@@ -122,6 +122,7 @@ describe("webui auth + limits", () => {
         sessionId: "A",
         queuedForSession: 1,
         id: expect.any(String),
+        display: "strip",
       });
     });
   });

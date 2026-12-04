@@ -3,7 +3,6 @@
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { categoryOf, labelOf, argText, formatMs } from "../format.js";
-import { createFace } from "../loader.js";
 import { renderMarkdown } from "../../md.js";
 import { api } from "../api.js";
 import { imageCard } from "./image-card.js";
@@ -22,14 +21,24 @@ import {
 } from "./core.js";
 import { buildRetractBlock } from "./retract-block.js";
 import { foldHistory } from "./activity-group.js";
+import { applyCardMeta, buildSubagentCard } from "./subagent-card.js";
+import { mountUiBlock, mountUiBlocks, type UiBlock } from "./ui-block.js";
 
-function renderAssistantText(feed: HTMLElement, text: unknown, interim = false): void {
+function renderAssistantText(
+  feed: HTMLElement,
+  text: unknown,
+  interim = false,
+  blocks: Dict[] = [],
+): void {
   const raw = String(text == null ? "" : text);
-  if (!raw.trim()) return;
-  const root = renderMarkdown(feed, raw, mdOpts());
+  if (!raw.trim() && !blocks.length) return;
+  const root = raw.trim() ? renderMarkdown(feed, raw, mdOpts()) : null;
   // Как и в живой ленте: только последний ответ хода получает рейку/фон.
-  if (interim) root.classList.add("interim");
-  appendActionsRow(feed, root.innerText || root.textContent || "", raw);
+  if (root && interim) root.classList.add("interim");
+  // Plugin blocks continue the final text (not a separate step row).
+  const visible = blocks.map((entry) => entry.block).filter(Boolean) as UiBlock[];
+  if (visible.length) mountUiBlocks(feed, visible, root);
+  if (root) appendActionsRow(feed, root.innerText || root.textContent || "", raw);
 }
 
 function renderThinkBlock(feed: HTMLElement, text: unknown): void {
@@ -43,19 +52,20 @@ function renderHistoryAct(
   entry: Dict,
   statusNodes: Map<string, HTMLElement>,
 ): void {
-  const line = el("div", "act " + categoryOf(entry.name));
-  if (entry.name === "subagent" && entry.toolCallId) {
-    // История тоже показывает MMART; `seedSubagentRuns` свяжет строку с
-    // прогоном по toolCallId и выставит фактическое состояние.
-    const slot = el("span", "srun-face");
-    slot.appendChild(createFace("think", "sm"));
-    line.appendChild(slot);
-    line.dataset.toolCallId = String(entry.toolCallId);
-  } else {
-    line.appendChild(el("span", "g", "◇"));
-  }
-  line.appendChild(el("span", "lab", labelOf(entry.name)));
   const args = argText(entry.args);
+  if (entry.name === "subagent") {
+    // История тоже показывает карточку и MMART; `seedSubagentRuns` свяжет
+    // строку с прогоном по toolCallId и выставит фактическое состояние.
+    const card = buildSubagentCard({ task: args, toolCallId: entry.toolCallId });
+    if (entry.toolCallId) card.root.dataset.uiAnchor = String(entry.toolCallId);
+    feed.appendChild(card.root);
+    if (entry.toolCallId) statusNodes.set(entry.toolCallId, card.status);
+    return;
+  }
+  const line = el("div", "act " + categoryOf(entry.name));
+  if (entry.toolCallId) line.dataset.uiAnchor = String(entry.toolCallId);
+  line.appendChild(el("span", "g", "◇"));
+  line.appendChild(el("span", "lab", labelOf(entry.name)));
   if (args) {
     line.appendChild(el("span", "sep", "·"));
     line.appendChild(el("span", "args", args));
@@ -78,8 +88,18 @@ function renderHistoryResult(
     status.textContent = mark;
     if (!entry.success) status.classList.add("fail");
     statusNodes.delete(entry.toolCallId);
+  } else if (entry.tool === "subagent") {
+    // Older logs keep only `tool_result` (no args): still show the card so the
+    // delegation does not degrade into a bare "↳ Sub-agent task" line.
+    const card = buildSubagentCard({ task: "", toolCallId: entry.toolCallId });
+    applyCardMeta(card.root, {
+      status: entry.success ? "done" : "failed",
+      durationMs: entry.duration,
+    });
+    feed.appendChild(card.root);
   } else {
     const line = el("div", "act " + categoryOf(entry.tool));
+    if (entry.toolCallId) line.dataset.uiAnchor = String(entry.toolCallId);
     line.appendChild(el("span", "g", "↳"));
     line.appendChild(el("span", "lab", labelOf(entry.tool)));
     line.appendChild(el("span", "ok" + (entry.success ? "" : " fail"), mark));
@@ -93,6 +113,21 @@ function renderHistoryResult(
       if (card) feed.appendChild(card);
     }
   }
+}
+
+/**
+ * Which final assistant owns a journaled block: the first final answer of the
+ * same turn (block emitted during tool steps) or the last one before the block
+ * (e.g. an action result). `null` means the block belongs to no turn.
+ */
+function finalForUiBlock(index: number, finals: number[], users: number[]): number | null {
+  const nextUser = users.find((u) => u > index) ?? Infinity;
+  const ahead = finals.find((f) => f >= index && f < nextUser);
+  if (ahead !== undefined) return ahead;
+  const behind = finals.filter((f) => f < index);
+  const last = behind[behind.length - 1];
+  if (last !== undefined && !users.some((u) => u > last && u < index)) return last;
+  return null;
 }
 
 function renderHistory(feed: HTMLElement, entries: Dict[]): void {
@@ -111,6 +146,22 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
     }
   });
   if (lastInTurn >= 0) finalAssistant.add(lastInTurn);
+  // Blocks are rendered with the final answer of their own turn, as in live.
+  const finals = [...finalAssistant].sort((a, b) => a - b);
+  const users = entries.flatMap((e, i) => (e?.kind === "user" ? [i] : []));
+  const deferred = new Map<number, Dict[]>();
+  const inlineBlocks = new Set<number>();
+  entries.forEach((entry, i) => {
+    if (entry?.kind !== "ui_block") return;
+    const owner = finalForUiBlock(i, finals, users);
+    if (owner === null) {
+      inlineBlocks.add(i);
+      return;
+    }
+    const list = deferred.get(owner) ?? [];
+    list.push(entry);
+    deferred.set(owner, list);
+  });
   entries.forEach((entry, i) => {
     if (!entry || typeof entry.kind !== "string") return;
     switch (entry.kind) {
@@ -118,7 +169,7 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         feed.appendChild(userBlock(entry.text || "", entry.images));
         break;
       case "assistant":
-        renderAssistantText(feed, entry.text || "", !finalAssistant.has(i));
+        renderAssistantText(feed, entry.text || "", !finalAssistant.has(i), deferred.get(i));
         break;
       case "reasoning":
         renderThinkBlock(feed, entry.text || "");
@@ -151,6 +202,9 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         if (badge) feed.appendChild(badge);
         break;
       }
+      case "ui_block":
+        if (entry.block && inlineBlocks.has(i)) mountUiBlock(feed, entry.block);
+        break;
       case "system":
         if (entry.text) feed.appendChild(el("div", "sysline", entry.text));
         break;

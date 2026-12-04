@@ -5,6 +5,7 @@ import { PROTOCOL_VERSION } from "../../daemon/protocol";
 import { preflightFromConfig } from "../../providers/preflight";
 import { errMsg } from "../../../utils/error";
 import { sendJson, sendProblem } from "../http/respond";
+import { logServiceDiagnostic } from "../runtime/diagnostics";
 import { problem } from "../runtime/problem";
 import type { AgentServiceState } from "../state";
 
@@ -31,7 +32,9 @@ export async function handleReady(
   res: ServerResponse,
   s: AgentServiceState,
 ): Promise<void> {
-  const retryAfterMs = cachedReady(s) ? 0 : consumeReadyBudget(s, req.socket.remoteAddress ?? "unknown");
+  // Свежий кэш не должен повторять сигнал на каждый опрос мониторинга.
+  const cached = cachedReady(s);
+  const retryAfterMs = cached ? 0 : consumeReadyBudget(s, req.socket.remoteAddress ?? "unknown");
   if (retryAfterMs > 0) {
     sendProblem(
       res,
@@ -51,6 +54,17 @@ export async function handleReady(
       sendJson(res, 200, { status: "ready" });
       return;
     }
+    // INV-15: «не готов» — не только 503 клиенту, но и след в `app.jsonl`.
+    if (!cached) {
+      logServiceDiagnostic(s, "provider_degraded", {
+        source: "module:service",
+        operation: "provider.health_probe",
+        kind: "degraded",
+        cause: r.reason,
+        recoverable: true,
+        detail: { readiness: "not_ready" },
+      });
+    }
     sendProblem(
       res,
       problem({
@@ -63,6 +77,17 @@ export async function handleReady(
       }),
     );
   } catch (err) {
+    // Проба бросила — это тоже отказ проверить, а не «провайдер не настроен».
+    if (!cached) {
+      logServiceDiagnostic(s, "provider_degraded", {
+        source: "module:service",
+        operation: "provider.health_probe",
+        kind: "failed",
+        cause: errMsg(err),
+        recoverable: true,
+        detail: { readiness: "probe_failed" },
+      });
+    }
     sendProblem(
       res,
       problem({

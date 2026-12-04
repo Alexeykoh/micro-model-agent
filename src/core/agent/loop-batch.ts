@@ -43,6 +43,14 @@ export async function runToolBatchPhase(
   const { state, toolCalls, boundedToolNames, textContent, reasoningContent, input, slog } = inp;
   const { onTool, onMeta, cycleNudges, toolBatch } = inp;
 
+  // Семантическая петля: одна bash-цель достигла жёсткого порога. Не исполняем
+  // очередной вариант той же команды — завершаем ход честным финалом.
+  if (state.semanticLoopStopped) {
+    deps.logger.diagnostic("warn", "Semantic loop — forcing final answer");
+    state.finalizeReason = "duplicate";
+    return "break";
+  }
+
   const batch = await toolBatch.execute(
     state,
     toolCalls,

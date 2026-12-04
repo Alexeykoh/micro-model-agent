@@ -48,6 +48,10 @@ export interface DraftSpec {
   code: string;
   /** Права, которые capability запрашивает. Для черновика — обязательны. */
   permissions: string[];
+  /** Необязательный `UiNode` в чат `mma web` после успешного вызова. */
+  ui?: Record<string, unknown>;
+  /** Куда крепить `ui`: к карточке тула (по умолчанию) или в ленту. */
+  uiAnchor?: "tool" | "feed";
 }
 
 /** Сколько черновиков держим на проект; лишние вытесняются по LRU. */

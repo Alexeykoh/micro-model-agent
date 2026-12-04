@@ -22,6 +22,8 @@ import {
   sidebarGitChanged, sidebarBusy,
 } from "./js/sidebar.js";
 import { setUpdateInfo } from "./js/update-state.js";
+import { ensureQueueFor, loadQueue } from "./js/session/queue.js";
+import { loadSteer } from "./js/session/steer-sse.js";
 
 // Track the workspace file-change counter: a rise (missed SSE fallback) makes
 // the Files tab re-read its expanded directories.
@@ -30,6 +32,10 @@ let lastFilesRevision = -1;
 // Last seen latest-update version; guards the empty-feed refresh from running
 // on every state tick.
 let lastUpdLatest = "";
+
+// Dev-метка приходит с первым state-снапшотом, а карточка «О программе»
+// рендерится раньше него — ре-рендерим один раз при появлении/id смене.
+let lastDevBuildId = "";
 
 // Renders the active tab's stored snapshot into the sidebar chrome. `session.host`
 // mirrors it for the render helpers (plan/usage/env/…), which read it directly.
@@ -74,6 +80,11 @@ export function renderActiveState(): void {
   renderWorkspace(host);
   // Update fact is global (not per-tab): publish it to the chrome readers and
   // badge the settings gear; refresh an empty feed so the update card appears.
+  const devBuildId = typeof host.devBuildId === "string" ? host.devBuildId : "";
+  if (devBuildId !== lastDevBuildId) {
+    lastDevBuildId = devBuildId;
+    renderSettings();
+  }
   const updLatest = host.updateAvailable?.latest ?? "";
   setUpdateInfo(host.updateAvailable || null);
   const gear = document.getElementById("openSettings");
@@ -99,6 +110,9 @@ export function applyState(d: Dict): void {
   const renderActive = routeState(d);
   reflectBusy();
   reconcileTabStatuses();
+  // A queue we have no text for (first state tick / another tab enqueued):
+  // fetch the snapshot once; the event stream keeps it fresh afterwards.
+  ensureQueueFor(d);
   if (d.state && typeof d.state.sessionId === "string") {
     updateTabName(d.state.sessionId, d.state.sessionName);
   }
@@ -160,6 +174,8 @@ export function resyncAfterReconnect(): void {
     if (tab.kind !== "session") continue;
     tab.state = null;
     void ensureTabState(tab.id);
+    void loadQueue(tab);
+    void loadSteer(tab);
   }
   void refresh();
   void loadSessions();

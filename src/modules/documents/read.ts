@@ -11,15 +11,18 @@ export type Selector =
   | { kind: "all" }
   | { kind: "section"; arg: string }
   | { kind: "blocks"; arg: [number, number] }
+  | { kind: "pages"; arg: [number, number] }
   | { kind: "unknown"; arg: string };
 
 /** Результат рендера среза: текст либо явная причина отказа (INV-D5). */
 export type ReadOutcome =
   | { ok: true; text: string }
   | { ok: false; kind: "section-not-found"; arg: string; available: string[] }
+  | { ok: false; kind: "no-pages"; arg: string }
+  | { ok: false; kind: "page-range-empty"; arg: string }
   | { ok: false; kind: "unknown-selector"; arg: string };
 
-/** Разбор строки-селектора: all | section:<title> | blocks:<a>-<b>. */
+/** Разбор строки-селектора: all | section:<title> | blocks:<a>-<b> | pages:<a>-<b>. */
 export function parseSelector(sel: string): Selector {
   const s = (sel || "all").trim();
   if (s === "" || /^all$/i.test(s)) return { kind: "all" };
@@ -27,6 +30,8 @@ export function parseSelector(sel: string): Selector {
   if (sec) return { kind: "section", arg: sec[1].trim() };
   const bl = /^blocks:(\d+)-(\d+)$/i.exec(s);
   if (bl) return { kind: "blocks", arg: [Number(bl[1]), Number(bl[2])] };
+  const pg = /^pages:(\d+)-(\d+)$/i.exec(s);
+  if (pg) return { kind: "pages", arg: [Number(pg[1]), Number(pg[2])] };
   return { kind: "unknown", arg: s };
 }
 
@@ -38,6 +43,10 @@ export function selectorDisplay(sel: Selector): string {
   if (sel.kind === "blocks") {
     const [from, to] = sel.arg;
     return t("documents.read_blocks", { from: String(from), to: String(to) });
+  }
+  if (sel.kind === "pages") {
+    const [from, to] = sel.arg;
+    return t("documents.read_pages", { from: String(from), to: String(to) });
   }
   if (sel.kind === "section") return t("documents.read_section", { title: sel.arg });
   return "";
@@ -100,6 +109,15 @@ export function renderDocumentRead(
     blocks = ir.blocks.slice(found.start, end);
   } else if (sel.kind === "blocks") {
     blocks = ir.blocks.slice(Math.max(0, sel.arg[0] - 1), sel.arg[1]);
+  } else if (sel.kind === "pages") {
+    const [from, to] = sel.arg;
+    const range = `${from}-${to}`;
+    const hasPages = ir.meta.pages !== undefined || ir.blocks.some((b) => b.page !== undefined);
+    if (!hasPages) return { ok: false, kind: "no-pages", arg: range };
+    blocks = ir.blocks.filter(
+      (b) => b.page !== undefined && b.page >= from && b.page <= to,
+    );
+    if (blocks.length === 0) return { ok: false, kind: "page-range-empty", arg: range };
   } else if (sel.kind === "unknown") {
     return { ok: false, kind: "unknown-selector", arg: sel.arg };
   } else {

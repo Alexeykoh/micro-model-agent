@@ -6,14 +6,16 @@
 ## Как прогнать
 
 ```bash
-bun test                    # всё, включая гейты ниже
-bun run quality             # typecheck + frontend + check:arch + lint + fallow
+bun test tests/arch tests/output  # гейты (целевые)
+bun run quality             # typecheck + frontend + check:arch + lint + fallow + quality:harness
+bun run quality:harness     # только структурная валидация харнесса
 bun run check:arch          # только tests/arch + tests/output
 bun test tests/arch         # один набор
+# полный bun test — только при деплое/релизе
 ```
 
-`bun run quality` **не** запускает всю сюиту — только архитектурные гейты. Полный прогон —
-`bun test`.
+`bun run quality` **не** запускает всю сюиту — только архитектурные гейты. В работе гоняй тесты,
+относящиеся к задаче; полный прогон — при деплое/релизе и в CI.
 
 ## Инвариант → гейт
 
@@ -21,6 +23,12 @@ bun test tests/arch         # один набор
 | --- | --- |
 | Модуль не импортирует ядро напрямую (INV-3/4) | `tests/arch/module-boundaries.test.ts` |
 | Один путь выполнения хода, MoE удалён (INV-22) | `tests/no-moe-surface.test.ts` |
+| Steering: инбокс вне `SlotQueue`, порт в `core/api` (INV-ST1/ST6) | `tests/arch/steer-boundaries.test.ts` |
+| Steering: инъекция только на границах, не в тулах/forced-final (INV-ST2/ST7) | `tests/core/steer.test.ts`, `tests/core/tool-pairing.test.ts`, `tests/arch/steer-boundaries.test.ts` |
+| Steering: логи до инъекции, `role:"user"`, провенанс (INV-ST3) | `tests/core/steer.test.ts`, `tests/arch/session-provenance.test.ts` |
+| Steering: fallback без потери и с сохранением id (INV-ST4/ST5) | `tests/webui-steer.test.ts`, `tests/core/steer.test.ts` |
+| Steering: только HTTP путь включает режим (INV-ST8) | `tests/webui-steer.test.ts` |
+| Steering: пауза + новое сообщение — явное исключение INV-P2 | `tests/core/steer.test.ts`, `tests/core/agent-pause.test.ts` |
 | Один путь финального вердикта, без второго Goal-верификатора (INV-22) | `tests/arch/single-verification-path.test.ts`; карта — `docs/agents/gate-responsibility-map.md` |
 | Enforcement в одной точке (INV-9/10) | `tests/tools/security-decl.test.ts`, `tests/tools/enforcement-*.test.ts` |
 | Каждый fs-write тул с `pathArgs` покрыт снапшотом или явным исключением | `tests/arch/changes-coverage.test.ts` |
@@ -43,6 +51,7 @@ bun test tests/arch         # один набор
 | Тенант и авторизация сервиса | `tests/service/tenant-authz.test.ts` |
 | XSS/HTML-стоки во фронтенде | `tests/webui-xss-guard.test.ts` |
 | Бета: версия < 1.0.0 | `tests/version-beta.test.ts` |
+| Харнесс проекта структурно валиден (system/тулы/скиллы/AGENTS.md/память, только ошибки) | `bun run quality:harness`, `tests/harness/quality-gate.test.ts` |
 | Ссылки в Markdown резолвятся | `tests/docs-link-check.test.ts` |
 | package.json ↔ bun.lock согласованы (supply-chain) | `tests/check-lockfile.test.ts`, pre-commit `.githooks/pre-commit` |
 | High/critical advisory без причины и срока не игнорируется | `tests/check-audit.test.ts`, CI `supply-chain` |
@@ -56,6 +65,7 @@ bun test tests/arch         # один набор
 | `tests/tools/` | поведение тулов и их границы (scope, allowlist, SSRF, workdir-jail) |
 | `tests/security/` | DLP, taint, SSRF, egress, шифрование at-rest |
 | `tests/core/` | петля, контекст, компакция, провайдеры, сессии |
+| `tests/harness/` | `mma harness show/diff/validate`: представление, diff, структурный гейт |
 | `tests/modules/` | lsp, indexer, skills, memory, browser, setup, updater |
 | `tests/webui-*.test.ts` | веб-поверхность: лимиты, SSE, XSS, i18n, DOM |
 | `tests/service/` | HTTP API v1: тенант, идемпотентность, SSE-лимиты |
@@ -66,15 +76,15 @@ bun test tests/arch         # один набор
 
 | Где | Что гоняет |
 | --- | --- |
-| `bun run quality` (локально и CI) | typecheck, frontend typecheck, `check:arch`, Biome, fallow |
+| `bun run quality` (локально и CI) | typecheck, frontend typecheck, `check:arch`, Biome, fallow, `quality:harness` |
 | CI `quality` | плюс coverage **87% funcs / 90% lines**, `evals:check`, `tests/replay` |
-| CI `quality-posix` | `tests/arch`, `tests/core`, `tests/tools` на Linux |
+| CI `quality-posix` | `quality:harness`, `tests/arch`, `tests/core`, `tests/tools` на Linux |
 | CI `supply-chain` (еженедельно + вручную) | `bun audit --json` + `scripts/check-audit.ts`, guard `scripts/check-lockfile.ts` |
 | pre-push на `master`/`main` | `bun run quality && bun test` (обход `--no-verify`) |
 | pre-commit | `scripts/check-lockfile.ts`: согласованность package.json и bun.lock (без сети) |
 
-Coverage-порог — `scripts/coverage-check.ts`. Это значит: локально зелёные `bun test` и `quality`
-не гарантируют зелёный CI — проверяй затронутые гейты и покрытие.
+Coverage-порог — `scripts/coverage-check.ts`. Это значит: локально зелёные целевые тесты по задаче
+и `quality` не гарантируют зелёный CI — полная сюита и покрытие проверяются при деплое/в CI.
 
 ## Правила пополнения
 

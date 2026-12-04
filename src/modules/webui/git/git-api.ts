@@ -1,14 +1,13 @@
-// DEBT(git-actions-ui-v2): stage/commit из веб-вкладки — следующая итерация
-// (read-only v1, спека git-workflow §6.1/§11).
-// Git-роуты веба (спека git-workflow §6.1): **только чтение**, только GET.
+// Git-роуты веба (спека git-workflow §6.1): **чтение**, только GET.
 //
 // `GET /api/git` — снимок (ветка/dirty/worktree/теги) из TTL-кеша;
 // `GET /api/git/changes` — список изменённых файлов (porcelain -z);
 // `GET /api/git/diff?path=<f>&staged=0|1` — diff одного файла с капом ответа.
 //
-// Пишущих git-роутов в v1 нет (решение пользователя §1): stage/commit — долг
-// `git-actions-ui-v2`. Вне репозитория — `repo:false` и 200: чипы молча
-// скрываются, это не ошибка.
+// Пишущие git-действия вкладки Changes (stage/unstage/commit/discard) живут в
+// `./actions-api.ts` (`POST /api/git/{approve,action}`, approval-поток, спека
+// `2026-12-01-web-git-actions-design`): этот файл остаётся read-only. Вне
+// репозитория — `repo:false` и 200: чипы молча скрываются, это не ошибка.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { relative } from "node:path";
 import { runGit, capDiff, gitSnapshot, type GitSnapshot } from "../../../tools/git-core";

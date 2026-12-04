@@ -6,6 +6,13 @@ import type { SessionLogger } from "../session-logger";
 import type { LoopState } from "./loop-state";
 import { FORCED_COMPACTION_COOLDOWN, QUALITY_TRIGGER_THRESHOLD } from "./constants";
 import { computeMinReduction, earlySmallReason } from "./compaction-early";
+import {
+  compactLegacyInterval,
+  compactLegacyOverflow,
+  compactLegacyQuality,
+  logSkippedNoReduction,
+  type LegacyCompactionDeps,
+} from "./compaction-legacy";
 
 export { computeMinReduction } from "./compaction-early";
 
@@ -35,6 +42,17 @@ export class CompactionService {
     return this.deps.contextManager.getPolicy?.() === "v2";
   }
 
+  /** Срез зависимостей для legacy-триггеров (вынесены в `compaction-legacy`). */
+  private legacyDeps(): LegacyCompactionDeps {
+    return {
+      contextManager: this.deps.contextManager,
+      logger: this.deps.logger,
+      slog: this.deps.slog,
+      hallucinationDetector: this.deps.hallucinationDetector,
+      summarize: () => this.summarizeOldTurns(),
+    };
+  }
+
   /** LLM-сводка удалённых turns; при ошибке/отсутствии — null (fail-open). */
   private async summarizeOldTurns(): Promise<string | null> {
     const cm = this.deps.contextManager;
@@ -52,9 +70,10 @@ export class CompactionService {
    */
   async compactIfNeeded(state: LoopState): Promise<void> {
     if (!this.isV2()) {
-      await this.compactOnInterval(state.iteration);
-      await this.compactOnQuality(state);
-      await this.compactOnOverflow(state.iteration);
+      const deps = this.legacyDeps();
+      await compactLegacyInterval(deps, state.iteration);
+      await compactLegacyQuality(deps, state);
+      await compactLegacyOverflow(deps, state.iteration);
       return;
     }
     await this.compactIfNeededV2(state);
@@ -72,7 +91,10 @@ export class CompactionService {
     if (!contextManager.needsCompaction()) return;
     const llmSummary = await this.summarizeOldTurns();
     const result = contextManager.compact(llmSummary ? { llmSummary } : undefined);
-    if (!result) return;
+    if (!result) {
+      logSkippedNoReduction(this.legacyDeps(), state.iteration);
+      return;
+    }
     this.deps.logger.debug("Context compacted after tool result");
     this.deps.slog.logCompaction({ reason: "after_tool", iteration: state.iteration, ...result });
     this.deps.hallucinationDetector.addKnownFiles(contextManager.getKnownFiles());
@@ -232,66 +254,5 @@ export class CompactionService {
     this.deps.slog.logCompaction({ reason, iteration: state.iteration, ...result });
     this.deps.hallucinationDetector.addKnownFiles(contextManager.getKnownFiles());
     return { compacted: true, reducedBy: result.reducedBy };
-  }
-
-  // ── legacy ────────────────────────────────────────────────────────────────
-
-  private async compactOnInterval(iteration: number): Promise<void> {
-    const { contextManager } = this.deps;
-    if (!contextManager.needsCompaction()) return;
-    const llmSummary = await this.summarizeOldTurns();
-    const result = contextManager.compact(llmSummary ? { llmSummary } : undefined);
-    if (!result) return;
-    this.deps.logger.debug("Context compacted");
-    this.deps.slog.logCompaction({ reason: "interval", iteration, ...result });
-    this.deps.hallucinationDetector.addKnownFiles(contextManager.getKnownFiles());
-  }
-
-  private async compactOnQuality(state: LoopState): Promise<void> {
-    const { contextManager } = this.deps;
-    const iteration = state.iteration;
-    const quality = contextManager.getQuality();
-    const cooldownElapsed =
-      iteration - state.lastForcedCompactionIteration >= FORCED_COMPACTION_COOLDOWN;
-    if (
-      quality < QUALITY_TRIGGER_THRESHOLD &&
-      contextManager.getCompactionCount() > 0 &&
-      cooldownElapsed
-    ) {
-      state.lastForcedCompactionIteration = iteration;
-      const llmSummary = await this.summarizeOldTurns();
-      const result = contextManager.compact(llmSummary ? { llmSummary } : undefined);
-      if (!result) return;
-      this.deps.logger.diagnostic(
-        "warn",
-        `Low context quality (${quality}%) — forced compaction`,
-      );
-      this.deps.slog.logCompaction({
-        reason: `quality-triggered (${quality}% < ${QUALITY_TRIGGER_THRESHOLD}%)`,
-        iteration,
-        ...result,
-      });
-      this.deps.hallucinationDetector.addKnownFiles(contextManager.getKnownFiles());
-    }
-  }
-
-  private async compactOnOverflow(iteration: number): Promise<void> {
-    const { contextManager } = this.deps;
-    const currentTokens = contextManager.getEstimatedTokens();
-    const budget = contextManager.getBudget();
-    if (currentTokens <= budget.history) return;
-    const llmSummary = await this.summarizeOldTurns();
-    const result = contextManager.compact(llmSummary ? { llmSummary } : undefined);
-    if (!result) return;
-    this.deps.logger.diagnostic(
-      "warn",
-      `Context overflow (${currentTokens} > ${budget.history}), forced compaction`,
-    );
-    this.deps.slog.logCompaction({
-      reason: `overflow (${currentTokens} > ${budget.history})`,
-      iteration,
-      ...result,
-    });
-    this.deps.hallucinationDetector.addKnownFiles(contextManager.getKnownFiles());
   }
 }

@@ -12,6 +12,15 @@ export interface LineInput {
   question(query: string, cb: (answer: string) => void): void;
   close(): void;
   printAbove?(text: string): void;
+  /**
+   * Временно перехватить одиночные клавиши до редактора. `handler` получает
+   * декодированный keypress и возвращает true, если клавиша поглощена.
+   * Возвращает функцию снятия захвата.
+   *
+   * Есть только у TTY-редактора: построчный `readline` (пайп/non-TTY) клавиш
+   * не отдаёт — фронтенд обязан уйти в fallback.
+   */
+  captureKeys?(handler: (str: string, key: unknown) => boolean): () => void;
   on(event: "line", listener: (line: string) => void): this;
   on(event: "close", listener: () => void): this;
 }

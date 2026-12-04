@@ -23,6 +23,7 @@ export interface SseDeps {
   onCommandOutput: typeof import("./feed.js").onCommandOutput;
   onSubagentEvent: typeof import("./feed/subagent.js").onSubagentEvent;
   drainQueuedTurn: typeof import("./session/queue.js").drainQueuedTurn;
+  onQueueEvent: typeof import("./session/queue.js").applyQueueEvent;
   sidebarSessionId: typeof import("./sidebar.js").sidebarSessionId;
   sidebarTurnEnd: typeof import("./sidebar.js").sidebarTurnEnd;
   sidebarBusy: typeof import("./sidebar.js").sidebarBusy;

@@ -11,6 +11,7 @@ import { errMsg } from "../../utils/error";
 export { checkAuth, sameOrigin, SECURITY_HEADERS, setAuthCookie } from "./auth";
 export type { AuthState } from "./auth";
 import { redactContextSecrets } from "../../core/api";
+import type { SendMode } from "../../core/api/steer";
 import { parseClientTz, type ClientTz } from "../../core/prompt-facts";
 import { MAX_BODY_BYTES, bodyCapFor } from "./limits";
 import { readEnv } from "../../config/env";
@@ -64,9 +65,9 @@ function requestPath(req: IncomingMessage): string {
   return idx >= 0 ? raw.slice(0, idx) : raw;
 }
 
-/** Разобранное тело POST /api/message: текст, картинки, опциональный пояс клиента. */
+/** Разобранное тело POST /api/message: текст, картинки, режим показа, пояс клиента. */
 export type ParsedMessageBody =
-  | { text: string; images: string[]; clientTz?: ClientTz }
+  | { text: string; images: string[]; display: SendMode; clientId?: string; clientTz?: ClientTz }
   | { error: string };
 
 /** Достаёт `{ text, images }` из распарсенного тела; битый JSON и пусто — разные ошибки. */
@@ -93,10 +94,24 @@ export function parseMessageBody(raw: string): ParsedMessageBody {
     images.push(img);
   }
   if (text.trim().length === 0 && images.length === 0) return { error: "empty" };
+  // Режим показа: неизвестное значение — явная ошибка, а не тихий фолбэк
+  // (иначе клиент считает, что включил «в очередь + в чат», а сервер молчит).
+  const display =
+    rec.display === undefined || rec.display === "strip"
+      ? "strip"
+      : rec.display === "steer"
+        ? "steer"
+        : null;
+  if (!display) return { error: "bad_display" };
+  const clientId = typeof rec.clientId === "string" && rec.clientId.trim().length > 0
+    ? rec.clientId.slice(0, 120)
+    : undefined;
   // Пояс клиента — best-effort: кривой/отсутствующий молча игнорируем
   // (fail-open в серверное время), тело при этом валидно.
   const clientTz = parseClientTz(rec.clientTz);
-  return clientTz ? { text, images, clientTz } : { text, images };
+  return clientTz
+    ? { text, images, display, ...(clientId ? { clientId } : {}), clientTz }
+    : { text, images, display, ...(clientId ? { clientId } : {}) };
 }
 
 /**

@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.26.3] - 2026-12-04
+
+### Added
+
+- **CLI: harness inspection.** Three read-only commands — `mma harness show [--session <id>] [--json]`, `mma harness diff <a> <b>` and `mma harness validate` — expose the exact system prompt, tool schemas and request parameters that reach the model, from a session or the live build, with a structural diff and a pass/warn/fail gate wired into `bun run quality` (H18.1–H18.5).
+- **Observability: LLM request purpose.** `llm_request` snapshots carry `purpose`, so `mma harness show` picks the main agent call by contract rather than by prompt-shape heuristics.
+- **Build composition (BC0–BC4).** A declarative edition manifest with validation; ordered config patch layers with provenance, effects and rollback (`mma build apply|rollback`); editions select their own module/tool/plugin sets; build events with a signed-remote policy; `bun run build:edition --edition core-only` stages a core-only edition artifact alongside the regular release.
+- **Service API: verified tier/scopes.** `mma serve` can validate a signed principal token and enforce per-route scopes from that token instead of client-supplied headers, with audited refusals; enforcement is opt-in for backward compatibility.
+- **Web UI: git actions in Changes.** Stage, unstage, discard and commit from the browser through a two-step approval with single-use tokens; paths come from the live `git status` and argv is assembled on the server.
+- **CLI: interactive `/config` pager.** In a TTY, long config output pages with arrow keys and closes on q/Esc/Enter; non-TTY keeps the `page N` fallback.
+- **Observability: honest signals across the remaining subsystems.** W5 covers service, web, updater, audit and pricing; W6 covers context, plan, config, compaction and finalize — degradations leave typed records in the logs and appear in Trace instead of silent success.
+- **Web UI: mid-turn steering.** A message sent while a turn runs is shown in the chat immediately and injected into the *current* turn at safe boundaries; a bounded per-session inbox falls back to the normal queue when injection is not safe.
+- **Web UI: plugin UI in chat.** Plugins describe data nodes (`UiNode`) through `ctx.webUi`; MMA renders text, cards, tables, callouts, progress and actions with `onWebAction`, one block per turn with a toggle of the others. Blocks are validated, capped, written to `session.jsonl` and survive reload. Tool hooks can emit blocks, `define_capability` drafts can render them, and the weather-widget example ships with icon cards (895FRP).
+- **Web UI: queue in chat and send modes.** Queued messages appear in the transcript with stable ids and a queue snapshot; the composer hint row switches between `strip` (run as the next turn) and `steer` (inject into the current one).
+- **Web UI: Processes tab and live output popup.** Running processes get a dedicated tab with start time and duration plus a popup with live output; process rows and subagent delegation get readable cards and Lucide status icons, and session tabs can be closed with a middle click.
+- **Providers: Strata.** Strata is available as a first-class local provider with a preset and brand icon in the pickers.
+- **Web UI: match3 game.** A self-contained match3 modal with animated tiles, special gems and chain expansion, synthesized sound and mascot reactions.
+- **Documents: PDF page citations.** `page` flows from PDF blocks and bookmarks into chunks, search hits and the document map, so `document_find` prints `(p.N)` and a knowledge-base answer can cite the page; the corpus cache stores it (`CACHE_VERSION=3`).
+- **Documents: PDF page-range continuation.** `document_read` accepts `pages:<from>-<to>` and parses only that window, so the tail of a PDF larger than `MAX_PAGES` is readable; `meta.pages` stays true and degradation names the shown range.
+- **Documents: background indexing.** The first `document_find` on a folder of 50+ documents starts indexing out of band instead of blocking the turn; `document_index` exposes `action=status/cancel` and `background=true`, partial results are labelled honestly, and the index is saved every 10 documents.
+
+### Changed
+
+- **Documents: BM25 search with RU/EN stemming.** `document_find` now tokenizes and stems query and text, ranks with BM25 (IDF + length normalization), weights section matches and treats the file name only as a tie-break — so «договоры» finds «договор», and a query by extension no longer returns every file.
+
+### Removed
+
+- **Built-in `angular11` plugin.** The bundled Angular 11 knowledge/check plugin is no longer shipped; external plugins are unaffected.
+
+### Fixed
+
+- **Documents: honest "almost scan" degradation.** PDFs with text on few pages or almost no characters per page report `meta.degraded`; `document_index` and `document_find` name degraded files instead of presenting empty pages as confident matches.
+- **Documents: PDF sections read by bookmark.** `section:<title>` now resolves bookmark destinations to pages and anchors heading blocks, so every section in `document_map` is readable; bookmarks beyond `MAX_PAGES` leave the map.
+
 ## [0.26.2] - 2026-12-01
 
 ### Added

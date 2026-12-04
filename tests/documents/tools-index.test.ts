@@ -6,6 +6,7 @@ import { t } from "../../src/i18n/index";
 import { type DocEntry, DocumentsCache } from "../../src/modules/documents/corpus";
 import { buildRegistry } from "../../src/modules/documents/registry";
 import { FIND_LIMIT, searchChunks } from "../../src/modules/documents/search";
+import { waitIndexJob } from "../../src/modules/documents/jobs";
 import { documentFindTool } from "../../src/modules/documents/tools/document-find";
 import { documentIndexTool } from "../../src/modules/documents/tools/document-index";
 import type { ToolContext } from "../../src/tools/types";
@@ -53,6 +54,28 @@ describe("searchChunks", () => {
     const scores = hits.map((h) => h.score);
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
   });
+
+  it("морфология: «договоры» находит «договор»", () => {
+    const entries = [entry("a.md", "договор поставки оборудования")];
+    expect(searchChunks(entries, "договоры", 10)).toHaveLength(1);
+  });
+
+  it("запрос по имени/расширению не матчит содержимое", () => {
+    const entries = [entry("doc.pdf", "совершенно другой текст")];
+    expect(searchChunks(entries, "pdf", 10)).toEqual([]);
+  });
+
+  it("редкий терм ранжируется выше общего (IDF)", () => {
+    const entries = [
+      entry("a1.md", "общий"),
+      entry("a2.md", "общий"),
+      entry("a3.md", "общий"),
+      entry("a4.md", "общий"),
+      entry("b.md", "редкий"),
+    ];
+    const hits = searchChunks(entries, "общий редкий", 10);
+    expect(hits[0]?.rel).toBe("b.md");
+  });
 });
 
 describe("document_index", () => {
@@ -75,8 +98,38 @@ describe("document_index", () => {
     expect(loaded?.map((e) => e.rel).sort()).toEqual(["a.csv", "b.md"]);
   });
 
-  it("неподдерживаемый/пустой (читаемый) каталог — сводка 0, без падения", async () => {
-    const empty = mkdtempSync(join(tmpdir(), "doc-index-empty-"));
+  it("background: запускает задачу и отдаёт прогресс/статус", async () => {
+    const big = mkdtempSync(join(tmpdir(), "doc-index-bg-"));
+    for (let i = 0; i < 60; i++) writeFileSync(join(big, `f${i}.md`), `# F${i}\n\nneedle`);
+    const c = (): ToolContext => ({ baseDir: big, logger } as unknown as ToolContext);
+    try {
+      const started = await documentIndexTool(registry, logger).handler(c(), {
+        dir: ".",
+        background: true,
+      });
+      expect(started.success).toBe(true);
+      expect(String(started.output)).toContain(
+        t("documents.index_started", { total: "60", dir: "." }),
+      );
+
+      const status = await documentIndexTool(registry, logger).handler(c(), {
+        dir: ".",
+        action: "status",
+      });
+      expect(String(status.output)).toContain("60");
+
+      await waitIndexJob(big);
+      const done = await documentIndexTool(registry, logger).handler(c(), {
+        dir: ".",
+        action: "status",
+      });
+      expect(String(done.output)).toContain(t("documents.index_state_done"));
+    } finally {
+      rmSync(big, { recursive: true, force: true });
+    }
+  });
+
+  it("неподдерживаемый/пустой (читаемый) каталог — сводка 0, без падения", async () => {    const empty = mkdtempSync(join(tmpdir(), "doc-index-empty-"));
     const res = await documentIndexTool(registry, logger).handler(
       { baseDir: empty, logger } as unknown as ToolContext,
       { dir: "." },
@@ -120,6 +173,32 @@ describe("document_find", () => {
     expect(res.success).toBe(true);
     expect(String(res.output)).toContain("guide.md");
     expect(String(res.output)).toContain("needle");
+  });
+
+  it("большой каталог без кэша уходит в фон и затем находит", async () => {
+    const big = mkdtempSync(join(tmpdir(), "doc-find-bg-"));
+    for (let i = 0; i < 60; i++) writeFileSync(join(big, `f${i}.md`), `# F${i}\n\nneedle ${i}`);
+    const c = (): ToolContext => ({ baseDir: big, logger } as unknown as ToolContext);
+    try {
+      const first = await documentFindTool(registry, logger).handler(c(), {
+        dir: ".",
+        query: "needle",
+      });
+      expect(first.success).toBe(true);
+      expect(String(first.output)).toContain(
+        t("documents.index_started", { total: "60", dir: "." }),
+      );
+
+      await waitIndexJob(big);
+      const second = await documentFindTool(registry, logger).handler(c(), {
+        dir: ".",
+        query: "needle 42",
+      });
+      expect(second.success).toBe(true);
+      expect(String(second.output)).toContain("f42.md");
+    } finally {
+      rmSync(big, { recursive: true, force: true });
+    }
   });
 
   it("нет совпадений — честное сообщение", async () => {

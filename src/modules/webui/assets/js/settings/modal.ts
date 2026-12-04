@@ -12,21 +12,31 @@ import { renderModelPanel } from "./providers.js";
 import { renderAgentPanel } from "./panels-agent.js";
 import { closeSubDialog, isSubDialogOpen } from "./subdialog.js";
 import { setWriteHooks } from "./write.js";
+import { applyPanelVisibility, isPanelVisible, visiblePanelIds } from "./panel-visibility.js";
+
+// Все панели: обычные рендерятся из PANEL_SECTIONS, кастомные добавляют свои
+// виджеты поверх секций. Выбор — через фильтр edition, а не жёсткий список.
+const PANEL_RENDERERS: Record<string, () => void> = {
+  general: () => renderPanel("general"),
+  context: () => renderPanel("context"),
+  reasoning: () => renderPanel("reasoning"),
+  network: () => renderPanel("network"),
+  service: () => renderPanel("service"),
+  browser: () => renderPanel("browser"),
+  sessions: () => renderPanel("sessions"),
+  advanced: () => renderPanel("advanced"),
+  model: renderModelPanel,
+  agent: renderAgentPanel,
+  ui: renderUiPanel,
+  memory: renderMemoryPanel,
+  skills: renderSkillsPanel,
+  plugins: renderPluginsPanel,
+  security: renderSecurityPanel,
+};
 
 export function renderSettings(): void {
-  // Generic panels render straight from PANEL_SECTIONS; custom panels
-  // (model/ui/memory/skills/plugins/security) append their sections themselves
-  // or render bespoke widgets alongside.
-  for (const panel of ["general", "context", "reasoning", "network", "service", "browser", "sessions", "advanced"]) {
-    renderPanel(panel);
-  }
-  renderModelPanel();
-  renderAgentPanel();
-  renderUiPanel();
-  renderMemoryPanel();
-  renderSkillsPanel();
-  renderPluginsPanel();
-  renderSecurityPanel();
+  applyPanelVisibility();
+  for (const panel of visiblePanelIds()) PANEL_RENDERERS[panel]?.();
 }
 
 const overlay = document.getElementById("overlay") as HTMLElement;
@@ -37,6 +47,8 @@ let settingsReturnFocus: HTMLElement | null = null;
 // Settings sections act as a real tablist: roles, roving tabindex, arrow keys.
 const settingsTabs: HTMLElement[] = Array.from(document.querySelectorAll<HTMLElement>("#setMenu .mi"));
 export function selectSettingsPanel(name: string): void {
+  // Скрытая edition-панель не может стать активной (например, из поиска).
+  if (!isPanelVisible(name)) return;
   settingsTabs.forEach((x) => {
     const on = x.dataset.p === name;
     x.classList.toggle("on", on);
@@ -82,7 +94,9 @@ function openSettings(): void {
   void loadSkills();
   void loadPlugins();
   void loadLsp();
-  const active = document.querySelector<HTMLElement>("#setMenu .mi.on") || settingsTabs[0];
+  const active =
+    settingsTabs.find((x) => x.classList.contains("on") && !x.hidden) ??
+    settingsTabs.find((x) => !x.hidden);
   if (active) setTimeout(() => active.focus(), 0);
 }
 // Open settings straight at a panel (used by the reasoning selector when the

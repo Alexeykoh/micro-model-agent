@@ -31,6 +31,8 @@ export interface LoopRunCtx {
   isShutdownRequested(): boolean;
   /** Гейт паузы на границе итераций (INV-P1, спека webui-pause-resume). */
   waitWhilePaused(): Promise<void>;
+  /** Инъекция steering на границе итерации (INV-ST2). */
+  drainSteered(): Promise<number>;
   loopSetupHost(): LoopSetupHost;
   iterationPrologueHost(): IterationPrologueHost;
   llmPhaseHost(): LlmPhaseHost;
@@ -122,6 +124,7 @@ export async function executeAgentLoop(
       logger.diagnostic("warn", "hitl kill-switch: turn stopped");
       break;
     }
+    if (ctx.deps.steer && ctx.deps.steerEvents) await ctx.drainSteered();
     state.iteration++;
     ctx.setIteration(state.iteration);
     contextManager.noteIteration();
@@ -220,6 +223,7 @@ export async function executeAgentLoop(
       timings,
       isShutdownRequested: () => ctx.isShutdownRequested(),
       draft,
+      drainSteered: () => ctx.drainSteered(),
     });
     // Агрегат простоя хода в гейтах (A15): одна запись на проход — по ней видно,
     // где именно уходят секунды после уже доставленного ответа.

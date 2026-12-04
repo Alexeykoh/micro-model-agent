@@ -7,7 +7,7 @@ import { t } from "../i18n.js";
 import { settings } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 import { setIndicator } from "../dialog.js";
-import { PANEL_SECTIONS } from "./controls.js";
+import { sectionsFor } from "./panel-visibility.js";
 import { groupHeader, placeholderFor, renderSectionsInto } from "./panels-shared.js";
 import { renderLspSection } from "./panels-lsp.js";
 import { renderMcpSection } from "./panels-plugins-mcp.js";
@@ -211,7 +211,7 @@ export function renderPluginsPanel(): void {
   const all = data ? ((data.plugins || []) as Dict[]) : [];
   const mcp = data ? ((data.mcp || []) as Dict[]) : [];
   const lsp = Array.isArray(settings.lsp) ? settings.lsp.length : 0;
-  const sections = PANEL_SECTIONS.plugins || [];
+  const sections = sectionsFor("plugins");
   container.appendChild(statusBar(all.length, mcp.length, lsp));
   const panes: Record<string, HTMLElement> = {
     plugins: pluginsPane(data, sections.filter((s) => s.id === "plugins.loader")),

@@ -14,7 +14,8 @@ import {
 } from "./helpers/single-verification-path";
 
 describe("INV-22: один путь проверки хода", () => {
-  it("финальные гейты идут в одном порядке и вызываются один раз", () => {
+  // Чтение всего src на Windows при параллельном прогоне arch-тестов не укладывается в 5 с.
+  it("финальные гейты идут в одном порядке и вызываются один раз", { timeout: 30000 }, () => {
     const loopGates = "src/core/agent/loop-gates.ts";
     const loopFinal = "src/core/agent/loop-final.ts";
     expect(gateSequence(loopGates), `порядок гейтов в ${loopGates}`).toEqual([
@@ -31,7 +32,8 @@ describe("INV-22: один путь проверки хода", () => {
     expect(callCount(files, "runForcedFinal"), "единственный вызов runForcedFinal в src").toBe(1);
   });
 
-  it("в src нет второго пути проверки", () => {
+  // Тот же repo-wide scan: дефолтные 5 с не хватает под нагрузкой.
+  it("в src нет второго пути проверки", { timeout: 30000 }, () => {
     expect(findSecondPath(scanSrc())).toEqual([]);
   });
 

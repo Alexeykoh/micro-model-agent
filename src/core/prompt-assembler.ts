@@ -9,6 +9,7 @@
 import type { PromptBlock } from "./types";
 import type { ToolRegistry } from "../tools/registry";
 import { buildModelBlock } from "./system-prompt";
+import { filterToolsWithOverrides } from "../tools/filter-tools";
 import {
   buildHiddenToolsBlock,
   buildToolContractBlock,
@@ -64,7 +65,20 @@ export function assembleDynamicPromptBlocks(p: DynamicBlocksParams): PromptBlock
     : buildHiddenToolsBlock(p.registry.getAll(), p.activeTags, p.toolOverrides);
   if (hiddenToolsBlock) {
     const counts = hiddenToolCounts(p.registry.getAll(), p.activeTags, p.toolOverrides);
-    const contract = buildToolContractBlock(counts);
+    // Локнутые плагинные теги — в essential-контракт: каталог ниже может
+    // вылететь по бюджету, а discovery плагина не должен от этого зависеть.
+    const allTools = p.registry.getAll();
+    const visibleNames = new Set(
+      filterToolsWithOverrides(allTools, p.activeTags, p.toolOverrides).map((t) => t.name),
+    );
+    const pluginTags = [
+      ...new Set(
+        allTools
+          .filter((tool) => !visibleNames.has(tool.name))
+          .flatMap((tool) => (tool.tags ?? []).filter((tag) => tag.startsWith("plugin:"))),
+      ),
+    ].sort();
+    const contract = buildToolContractBlock(counts, pluginTags);
     // Контракт essential: даже если каталог вылетит по бюджету, модель знает,
     // что вызывать можно только схемы и как включить недостающий capability.
     blocks.push({

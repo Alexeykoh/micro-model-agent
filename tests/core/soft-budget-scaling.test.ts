@@ -5,6 +5,7 @@ import { createLoopState } from "../../src/core/agent/loop-state";
 import {
   effectiveSoftToolBudget,
   softBudgetDue,
+  softToolBudgetCeiling,
 } from "../../src/core/agent/tool-batch-budget";
 import { makeToolBatchDeps } from "../helpers/tool-batch-deps";
 
@@ -21,6 +22,13 @@ describe("мягкий бюджет масштабируется с лимито
     expect(effectiveSoftToolBudget(20)).toBe(16); // нижняя граница
     expect(effectiveSoftToolBudget(10)).toBe(16); // не превышает hard cap
     expect(effectiveSoftToolBudget(0)).toBe(16); // невалидный конфиг
+  });
+
+  it("runaway maxToolIterations=1000 не раздувает мягкий бюджет", () => {
+    // Конфиг с потолком 1000 давал budget 750 / ceiling 2250 — петля на 90
+    // вызовов не считалась долгой. Выше 200 мягкий бюджет не масштабируется.
+    expect(effectiveSoftToolBudget(1000)).toBe(150);
+    expect(softToolBudgetCeiling(1000)).toBe(200);
   });
 
   it("не форсирует финал на 16-м вызове при лимите 200", async () => {

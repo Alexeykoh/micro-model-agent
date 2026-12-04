@@ -8,11 +8,13 @@
 import type { ModuleDef } from "../../core/module-host";
 import type { IndexerModule } from "./module";
 
+/** Метаданные модуля для статических реестров (build composition, W-BC0). */
+export const INDEXER_MODULE_META = { name: "indexer", critical: false } as const;
+
 /** Определение индексера: не критичен; teardown снимает вотчер, тул `project_map`. */
 export function indexerModuleDef(indexer: IndexerModule): ModuleDef {
   return {
-    name: "indexer",
-    critical: false,
+    ...INDEXER_MODULE_META,
     teardown: () => indexer.unwatch(),
     health: () => indexer.health(),
     tools: () => indexer.getToolDefinitions(),

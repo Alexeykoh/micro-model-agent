@@ -2,6 +2,7 @@
 // element builders stay under the 300-line rule; dom.ts re-uses it via icon().
 // Chat status glyphs (◇ ✓ ✗ ✦ ⟡ …) stay textual per docs/design/ui/STYLE.md.
 export type IconSpec = Array<[string, Record<string, string | number>]>;
+import { WEATHER_ICONS } from "./icons-weather.js";
 export const ICONS: Record<string, IconSpec> = {
   shield: [
     [
@@ -127,11 +128,27 @@ export const ICONS: Record<string, IconSpec> = {
     ["line", { x1: 9, y1: 3, x2: 9, y2: 21 }],
   ],
   square: [["rect", { width: 14, height: 14, x: 5, y: 5, rx: 2 }]],
+  // Фоновые процессы: терминальный шеврон + строка ввода.
+  terminal: [["path", { d: "m4 17 6-6-6-6" }], ["path", { d: "M12 19h8" }]],
   copy: [
     ["rect", { width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 }],
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" }],
   ],
   check: [["path", { d: "M20 6 9 17l-5-5" }]],
+  "circle-check": [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    ["path", { d: "m9 12 2 2 4-4" }],
+  ],
+  "circle-x": [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    ["path", { d: "m15 9-6 6" }],
+    ["path", { d: "m9 9 6 6" }],
+  ],
+  "circle-stop": [
+    ["circle", { cx: 12, cy: 12, r: 10 }],
+    ["rect", { x: 9, y: 9, width: 6, height: 6, rx: 1 }],
+  ],
+  "loader-circle": [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56" }]],
   info: [
     ["circle", { cx: 12, cy: 12, r: 10 }],
     ["path", { d: "M12 16v-4" }],
@@ -265,4 +282,12 @@ export const ICONS: Record<string, IconSpec> = {
     ["path", { d: "M12 12h.01" }],
     ["path", { d: "M16 12h.01" }],
   ],
+  match3: [
+    ["rect", { x: 3, y: 3, width: 5, height: 5, rx: 1 }],
+    ["rect", { x: 9.5, y: 3, width: 5, height: 5, rx: 1 }],
+    ["rect", { x: 16, y: 3, width: 5, height: 5, rx: 1 }],
+    ["path", { d: "M3 12h5M9.5 12h5M16 12h5" }],
+    ["path", { d: "M3 18h5M9.5 18h5M16 18h5" }],
+  ],
+  ...WEATHER_ICONS,
 };

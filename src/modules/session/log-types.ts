@@ -2,6 +2,7 @@
 import type { DiagnosticEvent, Source } from "../../output";
 import type { EgressTurnSummary } from "../security/data-policy/types";
 import type { LlmRequestSnapshot } from "../../llm/request-snapshot";
+import type { UiAnchor, UiNode } from "../types";
 
 /** События онбординга (`meet`/`init`) — явный союз вместо `onboarding_${string}` (W11). */
 export type OnboardingEvent =
@@ -14,6 +15,17 @@ export type OnboardingEvent =
 export interface InstructionChangeEntry {
   label: string;
   action: "added" | "changed" | "removed";
+}
+
+/**
+ * Слой сборки в событии журнала: метка, происхождение и fingerprint.
+ * Значения ключей и содержимое файлов сюда не попадают (INV-BC-6/8).
+ */
+export interface BuildEventLayer {
+  id: string;
+  source: string;
+  order: number;
+  fingerprint: string;
 }
 
 /** Запись session-журнала (инструменты, usage, critic, пробы и т.д.). */
@@ -55,6 +67,9 @@ export interface SessionLogEntry {
     | "lsp"
     | "instructions_updated"
     | "change"
+    | "build_applied"
+    | "build_rolled_back"
+    | "ui_block"
     | OnboardingEvent;
   /** Источник записи (INV-13); `llm_usage` пишет origin отдельно (W11). */
   source: Source;
@@ -62,10 +77,24 @@ export interface SessionLogEntry {
    * Модуль-владелец записи (INV-13), без префикса `module:` — например `mcp`.
    */
   module?: string;
+  /** `user`: сообщение пришло через динамическое перенаправление (steer). */
+  steered?: boolean;
+  /** `user`: id steered-сообщения (спека §5.3, INV-ST3). */
+  steerId?: string;
   /** `instructions_updated`: отпечаток набора источников после обновления. */
   fingerprint?: string;
   /** `instructions_updated`: какие источники изменились (без содержимого). */
   instructionChanges?: InstructionChangeEntry[];
+  /** `build_applied`: edition и revision снимка сборки. */
+  edition?: string;
+  revision?: string;
+  /** `build_applied`: предыдущая revision (`null` — первая сборка). */
+  previous?: string | null;
+  /** `build_applied`: слои сборки без значений (INV-BC-6). */
+  layers?: BuildEventLayer[];
+  /** `build_rolled_back`: от какой и к какой revision откатились. */
+  from?: string | null;
+  to?: string | null;
   subagent?: string;
   tool?: string;
   /** `change` (откат правки): путь файла и операция журнала правок. */
@@ -73,6 +102,18 @@ export interface SessionLogEntry {
   op?: string;
   /** `change`: id аннулированной версии файла. */
   targetId?: string;
+  /** `ui_block`: id блока плагина (update/remove адресуются им). */
+  blockId?: string;
+  /** `ui_block`: имя плагина-владельца (диагностика, в UI не показывается). */
+  plugin?: string;
+  /** `ui_block`: куда крепился блок. */
+  anchor?: UiAnchor;
+  /** `ui_block`: нормализованный узел (в tombstone отсутствует). */
+  node?: UiNode;
+  /** `ui_block`: tombstone — блок убран, запись не попадает в историю. */
+  removed?: boolean;
+  /** `ui_block`: узел был усечён по лимитам. */
+  truncated?: boolean;
   tool_call_id?: string;
   tool_calls?: Array<{
     id: string;
@@ -209,5 +250,8 @@ export interface SessionLogEntry {
   tenantId?: string;
   principalId?: string;
   runId?: string;
+  /** Тариф и проверенные scopes principal (спека 2026-12-01 §7). */
+  tier?: string;
+  scopes?: string[];
   jobId?: string;
 }

@@ -4,8 +4,10 @@ import type { Logger } from "../../logger/app-logger";
 import type { LoopState } from "./loop-state";
 import { issueDirective, type DirectiveSink } from "./directives";
 import {
+  SOFT_BUDGET_CEILING_ABSOLUTE_MAX,
   SOFT_BUDGET_CEILING_RATIO,
   SOFT_TOOL_BUDGET,
+  SOFT_TOOL_BUDGET_MAX_CONFIG,
   SOFT_TOOL_BUDGET_RATIO,
 } from "./constants";
 
@@ -19,15 +21,18 @@ import {
  */
 export function effectiveSoftToolBudget(maxToolIterations: number): number {
   if (!Number.isFinite(maxToolIterations) || maxToolIterations <= 0) return SOFT_TOOL_BUDGET;
-  const scaled = Math.floor(maxToolIterations * SOFT_TOOL_BUDGET_RATIO);
-  return Math.max(SOFT_TOOL_BUDGET, Math.min(scaled, maxToolIterations));
+  const capped = Math.min(maxToolIterations, SOFT_TOOL_BUDGET_MAX_CONFIG);
+  const scaled = Math.floor(capped * SOFT_TOOL_BUDGET_RATIO);
+  return Math.max(SOFT_TOOL_BUDGET, Math.min(scaled, capped));
 }
 
 /** KE5QXH: абсолютный потолок вызовов, который прогресс уже не расширяет. */
 export function softToolBudgetCeiling(maxToolIterations: number): number {
   const budget = effectiveSoftToolBudget(maxToolIterations);
   if (!Number.isFinite(maxToolIterations) || maxToolIterations <= 0) return budget;
-  return Math.max(budget, Math.floor(maxToolIterations * SOFT_BUDGET_CEILING_RATIO));
+  const capped = Math.min(maxToolIterations, SOFT_TOOL_BUDGET_MAX_CONFIG);
+  const scaled = Math.floor(capped * SOFT_BUDGET_CEILING_RATIO);
+  return Math.max(budget, Math.min(scaled, SOFT_BUDGET_CEILING_ABSOLUTE_MAX));
 }
 
 export function softBudgetDue(state: LoopState): boolean {

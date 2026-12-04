@@ -3,6 +3,7 @@
 import { Command } from "commander";
 import { t } from "../i18n/index";
 import { buildSessionCommands } from "./session-commands";
+import { buildHarnessCommands } from "./harness-commands";
 import { buildUndoCommand } from "./undo-command";
 import { createSecurityCommand } from "./security-commands";
 import { createPluginCommand } from "./plugin-commands";
@@ -21,6 +22,7 @@ import { buildConfigCommands, buildContextCommand } from "./config-commands";
 import { buildModelCommands } from "./model-commands";
 import { buildProviderCommands } from "./provider-commands";
 import { buildChangelogCommand, buildMapCommand, buildUsageCommand } from "./info-commands";
+import { buildBuildCommands } from "./build-commands";
 
 export { configForDisplay } from "./config-commands";
 
@@ -54,6 +56,8 @@ export function createProgram(): Command {
   buildMapCommand(program);
   buildProviderCommands(program);
   buildSessionCommands(program);
+  buildHarnessCommands(program);
+  buildBuildCommands(program);
   buildUndoCommand(program);
 
   createSecurityCommand(program);

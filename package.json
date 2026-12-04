@@ -1,6 +1,6 @@
 {
   "name": "micro-models-agent",
-  "version": "0.26.2",
+  "version": "0.26.3",
   "description": "Micro Models Agent (MMA) — LLM agent harness for small models (Qwen3.5-9B, 32K-64K context) (beta)",
   "license": "MIT",
   "repository": {
@@ -30,6 +30,7 @@
     "build:optimize": "bun run scripts/optimize-dist.ts",
     "build:prod": "bun run 'build:clean' && bun run 'build:documents' && bun run 'build:frontend' && bun run 'build:copy-assets' && bun run 'build:optimize'",
     "build:release": "bun run build:prod && bun run scripts/stage-release.ts",
+    "build:edition": "bun run scripts/stage-edition.ts",
     "build:manifest": "bun run scripts/build-manifest.ts",
     "build:sbom": "bun scripts/build-sbom.ts",
     "build:release-manifest": "bun scripts/build-release-manifest.ts",
@@ -52,8 +53,9 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "check:arch": "bun test tests/arch tests/output",
-    "quality": "bun run typecheck && bun run typecheck:frontend && bun run check:arch && bun run lint && bun run fallow",
-    "quality:posix": "bun test tests/arch tests/core tests/tools tests/install-retry.test.ts tests/install-dryrun.test.ts",
+    "quality": "bun run typecheck && bun run typecheck:frontend && bun run check:arch && bun run lint && bun run fallow && bun run quality:harness",
+    "quality:harness": "bun run scripts/harness-gate.ts",
+    "quality:posix": "bun run quality:harness && bun test tests/arch tests/core tests/tools tests/install-retry.test.ts tests/install-dryrun.test.ts",
     "fallow": "npx --yes fallow@2.88.0 dead-code --baseline .fallow-baseline.json --fail-on-issues",
     "fallow:baseline": "fallow dead-code --save-baseline .fallow-baseline.json",
     "fallow:security": "fallow security",

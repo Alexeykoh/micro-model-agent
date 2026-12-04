@@ -8,7 +8,7 @@
 
 | Каталог | Область | Описание |
 |---------|---------|----------|
-| `src/modules/plugins/builtin/` | встроенные | `lint-on-write`, `notify` — всегда загружены; `angular11`, `telegram-notify` — встроены, выключены по умолчанию (`DEFAULTS.plugins.disabled`) |
+| `src/modules/plugins/builtin/` | встроенные | `lint-on-write`, `notify` — всегда загружены; `telegram-notify` — встроен, выключен по умолчанию (`DEFAULTS.plugins.disabled`) |
 | `~/.mma/plugins/` | глобальные | для всех проектов пользователя |
 | `<project>/.mma/plugins/` | проектные | только для этого проекта |
 
@@ -73,11 +73,13 @@ interface AgentPlugin {
   onText?(ctx, chunk: string): string | void
   onMeta?(ctx, chunk: string): string | void
   onTurnEnd?(ctx, summary: TurnSummary): void
+  onWebAction?(ctx, req: WebActionRequest): void | Promise<void>  // клик по кнопке UI-блока
 }
 ```
 
-Типы (`AgentPlugin`, `HostBridge`, `TurnSummary`, `PluginRecord`, `PLUGIN_PERMISSIONS`)
-экспортируются из корня пакета — можно импортировать и не дублировать контракт:
+Типы (`AgentPlugin`, `HostBridge`, `TurnSummary`, `PluginRecord`, `PLUGIN_PERMISSIONS`,
+`UiNode`, `UiBlock`, `WebUiBridge`, `WebActionRequest`) экспортируются из корня пакета —
+можно импортировать и не дублировать контракт:
 
 ```ts
 import type { AgentPlugin } from "micro-models-agent";
@@ -140,13 +142,13 @@ export default {
   регистрация плагина не страдает.
 - **Файл.** Папка-плагин → `<dir>/settings.json`; файл-плагин →
   `<имя>.settings.json` рядом. **Встроенные** (`lint-on-write`, `notify`,
-  `angular11`) хранят настройки в
+  `telegram-notify`) хранят настройки в
   `<MMA_CONFIG_DIR>/plugin-settings/<имя>.settings.json` — в `src/` писать
   нельзя. Системные модули харнесса настроек не имеют. Неизвестные ключи в файле
   сохраняются при записи (forward-compat).
 - Встроенные: `lint-on-write` (`syntaxCheck`, `projectLint`, `typeCheck`,
-  `autoFix`), `notify` (`onSuccess`, `onFailure`, `onInterrupted`), `angular11`
-  (`writeCheck`), `telegram-notify` (`botToken`, `chatId`, `notifyOn`,
+  `autoFix`), `notify` (`onSuccess`, `onFailure`, `onInterrupted`),
+  `telegram-notify` (`botToken`, `chatId`, `notifyOn`,
   `sessionId`, `sessionName`). Читаются в хуках напрямую через `readBuiltinSettings`
   (кэш по mtime) — менеджер не трогаем (потолок 300 строк).
 - **Подстраница.** Строка плагина с валидной схемой получает шестерёнку →
@@ -154,7 +156,7 @@ export default {
   число, список, JSON). Сохранение — сразу, по одному ключу (`PUT
   /api/plugins/:name/settings {values}`). Пустой секрет оставляет хранимое.
   Подстраница доступна и встроенным: шестерёнка в строке `lint-on-write`,
-  `notify`, `telegram-notify`, `angular11`.
+  `notify`, `telegram-notify`.
 
 ## Включение и выключение
 
@@ -233,6 +235,18 @@ in-process плагинов, а не новая граница безопасн�
   ничего не значат и модальное окно врёт.
 - **Никакого `eval`.** Тело хендлера пишется в файл как есть и выполняется обычным загрузчиком
   плагинов; имя тула получает префикс `plugin__<name>__<name>` и тег `plugin:<name>`.
+- **UI в capability.** Необязательный аргумент `ui` принимает `UiNode` из `mma-web-ui`;
+  после успешного вызова такой capability отдаёт блок в чат `mma web`. `uiAnchor: "tool"`
+  (по умолчанию) крепит блок к карточке тула, `uiAnchor: "feed"` — в ленту. `ui` не
+  исполняется как код: сервер нормализует его теми же лимитами, что блоки плагинов.
+
+  ```json
+  {
+    "ui": { "kind": "cards", "columns": 3,
+            "cards": [{ "icon": "sun", "title": "Сейчас", "value": "+18°" }] },
+    "uiAnchor": "tool"
+  }
+  ```
 - **Лимит.** `plugins.maxDrafts` (по умолчанию 10) черновиков на проект, лишние вытесняются по LRU.
 - **Управление из терминала:**
 
@@ -427,6 +441,48 @@ export default {
 };
 ```
 
+## Web UI Bridge — блоки в чате `mma web`
+
+Плагин может украшать ответы и карточки тулов, не трогая фронтенд: веб-модуль
+регистрирует мост, а диспетчер подмешивает его как `ctx.webUi`. Плагин описывает
+**данные** (`UiNode`), разметку и темы рисует веб:
+
+```ts
+interface WebUiBridge {
+  available(): boolean;                 // мост есть только в mma web
+  emit(node: UiNode, opts?: { sessionId?: string; anchor?: { tool: string } }): string | null;
+  update(id: string, node: UiNode): boolean;
+  remove(id: string): boolean;
+}
+```
+
+- Без моста (`REPL`, `mma serve`, one-shot) `available()` — `false`, `emit` возвращает `null`, ошибок нет.
+- `anchor: { tool }` — поле сохраняется для совместимости, но позицию не задаёт: блоки хода идут после финального текста. Виден последний по emit блок, остальные открываются одной строкой «ещё N блоков · показать/скрыть» ([спека](./specs/2026-12-03-webui-plugin-ui-compact-design.md)); блоки вне хода (`onSessionStart`, `onWebAction`) показываются сразу.
+- Узлы: `text`, `markdown`, `code`, `kv`, `list`, `table`, `callout`, `progress`, `cards`, `actions`.
+- `cards` — сетка метрик с иконками из закрытого набора веба и стаггер-анимацией (уважает `prefers-reduced-motion`).
+- Блоки переживают reload: сервер пишет их в `session.jsonl` (`kind: "ui_block"`), `update` перекрывает версию, `remove` оставляет tombstone.
+- Лимиты: 16 КиБ на узел, 200 блоков на сессию, тексты до 8 000 символов; превышение усекает узел с dim-пометкой.
+
+Кнопки `actions` вызывают `onWebAction` только у плагина-владельца блока:
+
+```ts
+export default {
+  name: "weather",
+  onAfterTool(ctx, call, result) {
+    const block = ctx.webUi?.emit(
+      { kind: "kv", rows: [{ key: "tool", value: call.name }] },
+      { anchor: { tool: call.id } },
+    );
+    if (block) this.last = block;
+  },
+  onWebAction(ctx, req) {
+    if (req.actionId === "refresh") ctx.webUi?.update(req.blockId, { kind: "text", text: "…" });
+  },
+};
+```
+
+Одно действие на блок в полёте (`409 action_in_flight`), предел обработчика — 10 секунд (`504 action_timeout`), исключение — `500 action_failed`. Демо: `examples/plugins/web-ui-blocks/` (блок у каждого тула) и `examples/plugins/weather-widget/` (карточки с иконками и анимацией).
+
 ## `onTurnEnd`
 
 Вызывается **один раз** на каждый завершённый `Agent.run()` — финальный ответ, ошибка или прерывание:
@@ -488,7 +544,7 @@ export default {
 
 ## См. также
 
-- Встроенные плагины: `src/modules/plugins/builtin/lint-on-write.ts`, `notify.ts`, `telegram-notify.ts`, `angular11/`
+- Встроенные плагины: `src/modules/plugins/builtin/lint-on-write.ts`, `notify.ts`, `telegram-notify.ts`
 - Загрузчик: `src/modules/plugins/loader.ts`
 - Диспетчер: `src/modules/plugins/manager.ts`
 - Метаданные и валидация: `src/modules/plugins/records.ts`

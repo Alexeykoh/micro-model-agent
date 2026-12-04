@@ -157,21 +157,23 @@ export interface DocumentIR {
   blocks: DocBlock[];          // содержимое в порядке следования
 }
 
-export interface DocNode { id: string; level: number; title: string; kind: "doc"|"sheet"|"section"|"slide" }
+export interface DocNode { id: string; level: number; title: string; kind: "doc"|"sheet"|"section"|"slide"; page?: number }
 export type DocBlock =
-  | { kind: "heading";   level: number; text: string }
-  | { kind: "paragraph"; text: string }
-  | { kind: "list";      ordered: boolean; items: string[] }
-  | { kind: "code";      lang?: string; text: string }
-  | { kind: "table";     table: DocTable }
-  | { kind: "figure";    caption?: string; ref: FigureRef };
+  | { kind: "heading";   level: number; text: string; page?: number }
+  | { kind: "paragraph"; text: string; page?: number }
+  | { kind: "list";      ordered: boolean; items: string[]; page?: number }
+  | { kind: "code";      lang?: string; text: string; page?: number }
+  | { kind: "table";     table: DocTable; page?: number }
+  | { kind: "figure";    caption?: string; ref: FigureRef; page?: number };
 
 export interface DocTable { caption?: string; header: string[]; rows: string[][]; range?: string; truncated?: boolean }
 export interface FigureRef { kind: "raster"|"vector"; mime: string; bytes: number; note?: string }
 ```
 
 `outline` — это и есть **карта** документа; `blocks` — адресуемые для чтения срезами
-(по `id`/уровню/странице/листу/диапазону).
+(по `id`/уровню/странице/листу/диапазону). `page` (1-based) заполняют только форматы, которые
+знают страницу (PDF); он переносится в `DocChunk.page` и `SearchHit.page`, чтобы выдача поиска
+и карта называли место, а не только файл.
 
 ### 4.4 `DocumentHandler` и `DocumentRegistry`
 
@@ -179,7 +181,7 @@ export interface FigureRef { kind: "raster"|"vector"; mime: string; bytes: numbe
 export type HandlerGroup = "text" | "spreadsheet" | "office" | "pdf" | "image" | "geo";
 
 export interface DocSource { path: string; bytes(): Promise<Uint8Array>; ext: string }
-export interface ParseContext { logger: Logger; limits: DocLimits }
+export interface ParseContext { logger: Logger; limits: DocLimits; pageRange?: { from: number; to: number } }
 
 export interface DocumentHandler {
   id: string;                    // "xlsx"
@@ -294,8 +296,8 @@ W0.3): список внешних пакетов выводится из `packa
 | Тул | Назначение | Аргументы | security | Волна |
 |---|---|---|---|---|
 | `document_map` | Карта: оглавление/листы/таблицы/фигуры, размеры | `path` | `fs:read`, `pathArgs:["path"]` | W1 |
-| `document_read` | Срез по селектору (страница/лист/секция/блок/диапазон) | `path`, `selector` | `fs:read`, `pathArgs:["path"]` | W1 |
-| `document_index` | Пересборка индекса каталога документов | `dir` | `fs:read`, `pathArgs:["dir"]` | W5 |
+| `document_read` | Срез по селектору (страница/лист/секция/блок/диапазон): `all`, `section:<title>`, `blocks:<a>-<b>`, `pages:<a>-<b>` | `path`, `selector` | `fs:read`, `pathArgs:["path"]` | W1 |
+| `document_index` | Пересборка индекса каталога документов (синхронно или в фоне) | `dir`, `action` (`start`/`status`/`cancel`), `background` | `fs:read`, `pathArgs:["dir"]` | W5 |
 | `document_find` | Поиск по индексу документов | `dir`, `query` | `fs:read`, `pathArgs:["dir"]` | W5 |
 
 - Тег `document` (в `KNOWN_TOOL_TAGS`) — сужение набора работает автоматически.
@@ -331,17 +333,28 @@ export function documentsModuleDef(deps: DocumentsDeps): ModuleDef {
   `health()` и её тулы деградируют с внятным сообщением, boot не падает.
 - Кэш индекса документов — отдельный файл `documents-cache.json` рядом с `index-cache.json`
   (каталог `<baseDir>/.mma`), с envelope+signature (по образцу `IndexCache`), изолирован
-  от индексатора кода. **Формат (W5):** `{ version:1, root, signature, builtAt, entries }`,
+  от индексатора кода. **Формат (W5):** `{ version:3, root, signature, builtAt, entries }`,
   где `root` — абсолютный корень проиндексированного каталога, `entries` —
-  `{ path, rel, mtimeMs, size, outline, chunks }`. `load()` валидирует версию, `root` и
+  `{ path, rel, mtimeMs, size, outline, chunks, degraded? }`; `chunk` — `{ id, text, section?, page? }`.
+  `load()` валидирует версию, `root` и
   форму каждой записи; чужой/битый/старого формата кэш **игнорируется**, а не доверяется.
 - **Лимиты индексации (W5, INV-D4):** обход каталога пропускает `.git`/`node_modules`/`.mma`,
   глубина ≤ `MAX_INDEX_DEPTH = 6`, файлов ≤ `MAX_DOCUMENTS = 300` (сверх — `truncated`);
   документ чанкуется блоками `IR`, чанк ≤ `DEFAULT_MAX_CHUNK_CHARS = 1200` символов,
   чанков на документ ≤ `DEFAULT_MAX_CHUNKS_PER_DOC = 200` (сверх — заметка в последнем
   чанке, длина строго ≤ капа); `document_find` отдаёт ≤ `FIND_LIMIT = 20` попаданий,
-  сниппет ≤ `SNIPPET_CHARS = 240` символов. Неподдержанный/битый файл — пропуск со
+  сниппет ≤ `SNIPPET_CHARS = 240` символов. Ранжирование — BM25 (IDF + нормализация
+  длины) по стеммированным токенам RU/EN; секция даёт дополнительный вес, имя файла —
+  только tie-break (расширение не делает документ совпадением). PDF читается окном:
+  `ParseContext.pageRange` (селектор `pages:<a>-<b>`) дочитывает хвост кусками ≤ `MAX_PAGES`,
+  `meta.pages` остаётся истинным, деградация сообщает показанный диапазон. Неподдержанный/битый файл — пропуск со
   счётчиком, обход не роняется.
+- **Фоновая индексация (W5):** первый `document_find` на каталоге ≥ `BACKGROUND_MIN_DOCS = 50`
+  документов не блокирует вызов — сборка идёт вне тула, частичный индекс сохраняется каждые
+  10 документов и помечается в выдаче. `document_index` управляет задачей: `background=true`
+  запускает вручную, `action=status` отдаёт `status/processed/total/chunks`, `action=cancel`
+  отменяет. Ошибка одного файла — пропуск, отмена оставляет частичный кэш; полный индекс
+  никогда не выдаётся за частичный.
 - Enforcement — целиком в `ToolExecutor` (INV-D6).
 
 ---

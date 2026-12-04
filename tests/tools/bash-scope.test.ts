@@ -13,6 +13,9 @@ const root = mkdtempSync(join(tmpdir(), "mma-bash-scope-"));
 const project = join(root, "proj");
 mkdirSync(project, { recursive: true });
 mkdirSync(join(project, "src"), { recursive: true });
+// Каталог, которого нет в cwd самого MMA: без резолва от baseDir spawn получает
+// "svc" относительно репозитория и падает ENOENT.
+mkdirSync(join(project, "svc"), { recursive: true });
 
 function makeCtx(baseDir: string, extra: Record<string, unknown> = {}) {
   return {
@@ -24,6 +27,18 @@ function makeCtx(baseDir: string, extra: Record<string, unknown> = {}) {
 }
 
 describe("bash: workdir jail", () => {
+  it("unresolved DLP placeholder in workdir gets an actionable error, not ENOENT", async () => {
+    const ctx = makeCtx(project);
+    const res = await bashTool.handler(ctx, {
+      command: "dir",
+      workdir: "<PATH:deadbeefdeadbeef>",
+    });
+
+    expect(res.success).toBe(false);
+    expect(String(res.output)).toContain("<PATH>");
+    expect(String(res.output)).toMatch(/placeholder|плейсхолдер/i);
+  });
+
   it("blocks a workdir outside the base directory", async () => {
     const ctx = makeCtx(project, {
       config: { security: { paths: { enabled: true, denied: [], allowed: [] } } },
@@ -105,6 +120,13 @@ describe("bash: workdir jail", () => {
   it("resolves a relative workdir against the base directory", async () => {
     const ctx = makeCtx(project);
     const res = await bashTool.handler(ctx, { command: "echo hello", workdir: "src" });
+    expect(res.success).toBe(true);
+    expect(res.output).toContain("hello");
+  });
+
+  it("resolves a relative workdir that does not exist in the process cwd", async () => {
+    const ctx = makeCtx(project);
+    const res = await bashTool.handler(ctx, { command: "echo hello", workdir: "svc" });
     expect(res.success).toBe(true);
     expect(res.output).toContain("hello");
   });

@@ -90,3 +90,14 @@
 - [Стартовый контекст: лог, конфиг, карта и тулы](./2026-11-26-startup-context-prompt-design.md) — разбор 8VJYKE; три волны фиксов
 - [Системный промпт: схема тулов vs знание](./2026-11-27-system-prompt-tool-cognition-design.md) — FRW4AG: ветка 2MVWGL, метрики и план волн
 - [AGENTS.md: промпт и веб-вызов `/init`](./2026-11-30-web-init-agents-md-design.md) — 17M1HE, одна поверхность онбординга
+- [Harness inspect: `show`/`diff`/`validate`](./2026-12-01-harness-inspect-design.md) — H18.1, CLI-контракт до кода
+- [Назначение LLM-вызова (`purpose`)](./2026-12-01-llm-request-purpose-design.md) — `agent`/`title`/`critic` в снимке; harness без эвристики
+- [Модель конфигурации: registry + слои патчей](./2026-12-01-config-profile-model-design.md) — H02, решение до BC0/BC1
+- [Вкладка Changes: git-действия через approval](./2026-12-01-web-git-actions-design.md) — stage/unstage/commit/discard, оплата `git-actions-ui-v2`
+- [Service tier/scopes: проверенный principal](./2026-12-01-service-tier-scopes-design.md) — HMAC-токен control plane, scopes на маршрутах, fail closed
+- [mma web: UI плагинов, очередь+чат и SSE-контракт](./2026-12-02-webui-plugin-ui-sse-design.md) — эпик 895FRP: блоки `mma-web-ui`, `ui_block`/`queue`, разблокирует DTR1CE/8U9MDH/W3
+- [mma web: UI плагинов только в финальном ответе](./2026-12-03-webui-plugin-ui-final-answer-design.md) — I23JT5: блоки хода до `turn_end` не видны, `anchor` не позиция
+- [mma web: один UI-блок плагина в ленте](./2026-12-03-webui-plugin-ui-compact-design.md) — 3BB3F7: последний по emit виден, остальные за одной строкой-тогглом
+- [Steering: подмешивание сообщения в текущий ход](./2026-12-03-agent-steering-design.md) — замена `chat` на `steer`, инбокс в `RunPool`, границы инъекции; задача JDGWXM
+- [Поиск по workspace: честная деградация при ошибках чтения](./2026-12-04-search-fs-degradation-design.md) — 8A6313: `readErrors` в результате, `/api/search` → 500 + `module_degraded`, ENOENT — нормальная гонка
+- [Edition-панели настроек: контракт `GET /api/config`](./2026-12-04-edition-panels-contract-design.md) — PF38UL: аддитивное `editionPanels`, без манифеста поле отсутствует, пустой allowlist fail closed

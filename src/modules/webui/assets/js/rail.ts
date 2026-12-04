@@ -13,6 +13,7 @@ import { resetSpeed } from "./speed.js";
 import { renderLiveSpeed } from "./feed/speed-chip.js";
 import {
   activityLabel,
+  activityLookup,
   activityPhase,
   activitySubscribeAll,
   activityTimeText,
@@ -100,8 +101,16 @@ function render(): void {
     return;
   }
   const key = railKey();
-  root.hidden = layout === "off" || !busy || !key;
-  if (root.hidden) return;
+  // The rail is the ONLY visible phase/time indicator: activity starts on the
+  // first turn event (and `showBusy` after POST) before SSE `state.busy`
+  // arrives, so derive visibility from the shared clock too.
+  const running = busy || Boolean(activityLookup(key)?.busy);
+  root.hidden = layout === "off" || !running || !key;
+  if (root.hidden) {
+    stopTimer();
+    return;
+  }
+  startTimer();
   const st = railSession(key);
   const phase = activityPhase(key);
   root.classList.toggle("phase-tool", phase === "tool");
@@ -156,7 +165,7 @@ export function initRail(cfgLayout?: unknown): void {
   lastEl = root.querySelector<HTMLElement>(".last");
   lastSepEl = root.querySelector<HTMLElement>(".last-sep");
   setLayout(cfgLayout);
-  startTimer();
+  render();
   // Смена фазы перерисовывает рельс сразу, а не через такт таймера.
   if (unsubActivity) unsubActivity();
   unsubActivity = activitySubscribeAll(render);
@@ -196,10 +205,7 @@ export function setBusy(on: unknown): void {
   const next = !!on;
   if (next && !busy) resetSpeed(railKey() || null);
   busy = next;
-  // Таймер живёт только пока идёт ход (и рельс включён) — фоновая висящая
-  // петля шла и после конца хода (аудит §6.14).
-  if (busy) startTimer();
-  else stopTimer();
+  // Timer follows what `render` actually shows (see `render`).
   render();
 }
 

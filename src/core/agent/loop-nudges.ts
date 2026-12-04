@@ -8,9 +8,33 @@ import type { Logger } from "../../logger/app-logger";
 import type { ContextManager } from "../context/manager";
 import { recordArtifactWrite, testChurnFile } from "./artifact-progress";
 import { isWorkMutation } from "../../modules/critic/evidence";
-import { MUTATION_CYCLE_NUDGE_THRESHOLD } from "./constants";
+import { MUTATION_CYCLE_NUDGE_THRESHOLD, SEMANTIC_LOOP_STOP_THRESHOLD } from "./constants";
 import { t } from "../../i18n/index";
 import { issueDirective } from "./directives";
+
+/**
+ * Тулы, успешный вызов которых меняет ФС. После них семантическая петля
+ * сбрасывается: `edit → test → edit → test` — легитимный цикл, а не застревание.
+ */
+const FILE_MUTATION_TOOLS = new Set([
+  "write_file",
+  "append_file",
+  "edit_file",
+  "delete_file",
+  "move_file",
+  "create_dir",
+]);
+
+export function isFileMutationTool(name: string): boolean {
+  return FILE_MUTATION_TOOLS.has(name);
+}
+
+/** Прогресс по файлам: снимает счётчики семантической петли и nudge-ключи. */
+export function resetSemanticLoop(state: LoopState): void {
+  state.toolTargetCounts.clear();
+  state.cycleNudgedKeys.clear();
+  state.semanticLoopStopped = false;
+}
 
 /**
  * Ключ целевого объекта мутации для детекции «перфекционизм-цикла».
@@ -85,6 +109,12 @@ export function accumulateToolTargets(state: LoopState, toolCalls: ToolCall[]): 
     if (!target) continue;
     const count = (state.toolTargetCounts.get(target) ?? 0) + 1;
     state.toolTargetCounts.set(target, count);
+    // Жёсткая семантическая петля: одна и та же bash-цель атакуется снова и
+    // снова под разными обёртками. Nudge на 5 уже был (ниже), но слабая
+    // модель его игнорирует — на 8 завершаем ход, а не ждём maxToolIterations.
+    if (count >= SEMANTIC_LOOP_STOP_THRESHOLD && target.startsWith("bash:")) {
+      state.semanticLoopStopped = true;
+    }
     if (count >= MUTATION_CYCLE_NUDGE_THRESHOLD && !state.cycleNudgedKeys.has(target)) {
       state.cycleNudgedKeys.add(target);
       cycleNudges.push(target);

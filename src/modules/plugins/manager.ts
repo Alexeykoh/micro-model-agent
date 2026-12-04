@@ -7,7 +7,7 @@ import type { PluginToolSyncResult } from "./tools";
 import type { PluginLoadFailure, PluginRecord } from "./records";
 import { PluginCatalog } from "./manager-catalog";
 import { PluginToolSync } from "./manager-tools";
-import { PluginHooks } from "./manager-hooks";
+import { PluginHooks, propagateWebUiBridge } from "./manager-hooks";
 import { PluginRecordsView } from "./manager-records";
 import { ManagerSettings } from "./manager-settings";
 import { reloadPluginDirs } from "./manager-reload";
@@ -71,21 +71,21 @@ export class PluginManager extends PluginHooks {
     this.gate = other.gate;
     this.gate.peers.add(this);
     this.followsGate = true;
+    this.inheritBridgesFrom(other);
   }
 
-  /**
-   * Подключить реестр тулов к вкладу плагинов и сразу синхронизировать: реестр
-   * мог быть собран до последней перезагрузки плагинов.
-   */
+  /** UI-мост появляется после bootstrap: раздаём его всем менеджерам гейта. */
+  override setWebUiBridge(bridge: import("../types").WebUiBridgeBinder | null): void {
+    super.setWebUiBridge(bridge);
+    propagateWebUiBridge(this.gate.peers, this, bridge);
+  }
+
+  /** Подключить реестр тулов к вкладу плагинов и сразу синхронизировать. */
   attachToolRegistry(registry: ToolRegistry): PluginToolSyncResult {
     return this.toolSync.attach(registry);
   }
 
-  /**
-   * Отключить реестр и снять с него вклад плагинов. Вызывается при остановке
-   * раннера: иначе менеджер держал бы реестр выключенной сессии и пытался бы
-   * вносить в него тулы после reload.
-   */
+  /** Отключить реестр и снять вклад плагинов (остановка раннера). */
   detachToolRegistry(registry: ToolRegistry): void {
     this.toolSync.detach(registry);
   }

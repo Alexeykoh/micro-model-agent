@@ -64,6 +64,26 @@ describe("INV-S1: секрет — это значение, а не иденти
     expect(out).not.toContain("hunter2");
   });
 
+  it("ключ с префиксом (MA_CANARY_TOKEN=...) — секрет", () => {
+    const out = local("MA_CANARY_TOKEN=DLPCANARY_envsecret987654321");
+    expect(out).not.toContain("DLPCANARY_envsecret987654321");
+    expect(out).toContain("MA_CANARY_TOKEN=");
+  });
+
+  it.each([
+    "MY_SECRET=DLPCANARY_mysecret1234567890",
+    "APP_PASSWORD=DLPCANARY_appsecret1234567",
+    "SERVICE_API_KEY=DLPCANARY_servicekey123456",
+  ])("префиксный идентификатор редактируется: %s", (src) => {
+    const value = src.slice(src.indexOf("=") + 1);
+    expect(local(src)).not.toContain(value);
+  });
+
+  it("похожие слова без key=value остаются нетронутыми", () => {
+    const src = "tokenizer=my-long-tokenizer-option-1234567890; confirmPassword=plain";
+    expect(local(src)).toBe(src);
+  });
+
   it("Bearer-токен редактируется, префикс остаётся", () => {
     const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln";
     const out = local(`Authorization: Bearer ${token}`);

@@ -147,6 +147,14 @@ export interface ModulesPhaseInput {
   systemInfoPrompt: PromptBlock;
   /** Реестр фоновых шагов старта (GC9TGK); опционален для прямых вызовов фазы. */
   deferredBoot?: DeferredBoot;
+  /**
+   * Фоновая проба окна контекста (contextAuto). Стартовый dry-run переполнения
+   * ждёт её: иначе предупреждение считается по стартовым 32K, хотя провайдер
+   * отдаёт, например, 1M, и «будет обрезано» — ложь.
+   */
+  contextProbePromise?: Promise<import("../../llm/provider-context").ContextProbeResult | null>;
+  /** Набор edition (W-BC2): `null`/нет — все модули и плагины, как раньше. */
+  editionSets?: import("../build/sets").EditionSets | null;
 }
 
 /** Итог фазы модулей: реестр, exec-модуль, промпт-блоки и ленивый health-check. */

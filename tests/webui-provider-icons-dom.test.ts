@@ -26,6 +26,7 @@ const TYPES = [
   "openai-compat",
   "lmstudio",
   "llamacpp",
+  "strata",
   "openrouter",
   "openai",
   "anthropic",
@@ -39,6 +40,7 @@ describe("provider icon mapping", () => {
       "generic",
       "lmstudio",
       "llama",
+      "strata",
       "openrouter",
       "openai",
       "anthropic",
@@ -50,6 +52,8 @@ describe("provider icon mapping", () => {
   it("recognizes well-known backends in custom entry labels", () => {
     expect(providerIconKey("openai-compat", "llama.cpp")).toBe("llama");
     expect(providerIconKey("openai-compat", "Ollama")).toBe("ollama");
+    expect(providerIconKey("openai-compat", "Strata")).toBe("strata");
+    expect(providerIconKey("openai-compat", "PolyStrata (local)")).toBe("strata");
     expect(providerIconKey("custom-type", "my-provider")).toBe("generic");
   });
 
@@ -58,6 +62,16 @@ describe("provider icon mapping", () => {
     expect(svg.getAttribute("fill")).toBe("currentColor");
     expect(svg.classList.contains("provider-icon-opencode-go")).toBe(true);
     expect(svg.querySelector("path")?.getAttribute("d")).toBeTruthy();
+  });
+
+  it("renders the official Strata mark: three bars, green middle", () => {
+    const svg = providerIcon("strata");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 48 48");
+    const rects = svg.querySelectorAll("rect");
+    expect(rects).toHaveLength(3);
+    expect(rects[0].getAttribute("fill")).toBeNull();
+    expect(rects[1].getAttribute("fill")).toBe("#34d399");
+    expect(rects[2].getAttribute("fill")).toBeNull();
   });
 
   it("uses the official llama.cpp mark, not an infinity-like generic glyph", () => {

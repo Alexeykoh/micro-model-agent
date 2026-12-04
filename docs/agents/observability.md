@@ -40,17 +40,36 @@
 | `provider_degraded` | провайдер/транспорт LLM                            | пробы контекста/capabilities/health/preflight, retry, stream fallback     | частично: `provider.context_probe` (`core/agent/provider-phase.ts`); health/preflight — записью в `app.jsonl`            |
 | `reasoning_degraded` | запрошенный уровень reasoning не поддержан провайдером (`mechanism ignored` / нет granular-уровней); параметр не отправляется | `core/agent/reasoning-negotiation.ts` → `loop-llm.ts` | ✅ реализовано |
 | `provider_failover` | переключение на другого провайдера                 | `providers/factory.ts`, `managed.ts`                                      | ✅ реализовано (`providers/factory.ts`, `failoverDiagnostic`)                                                            |
-| `tool_degraded`     | отказ внутри тула (ФС, процесс, скан, изображения) | `tools/*`, `modules/processes`, `security/audit-log`                      | объявлено                                                                                                                |
+| `tool_degraded`     | отказ внутри тула (ФС, процесс, скан, изображения) | `tools/*`, `modules/processes`, `security/audit-log`; BC3 — `tools/executor-policy.ts` (`build.policy_tool`) | частично: BC3 блок managed-политики пишется в `session.jsonl`                                                             |
 | `session_degraded`  | чтение/подъём сессии                               | `webui/session/*`, `session/store.ts`, runner bootstrap                   | объявлено; чтение сессии в вебе различает `missing`/`unreadable` (`SessionRead`) и отдаёт 500, но без structured-сигнала |
-| `module_degraded`   | жизненный цикл модуля                              | `mcp`, `lsp`, `indexer`, `skills`, `memory`, `browser`, `updater`, `plan` | объявлено                                                                                                                |
+| `module_degraded`   | жизненный цикл модуля                              | `mcp`, `lsp`, `indexer`, `skills`, `memory`, `browser`, `updater`, `plan` | ✅ W6: `plan.restore_startup` (старт), `plan.switch_session`/`plan.forget_session` (REPL) |
 | `hook_degraded`     | плагинный хук/загрузка/выгрузка                    | `plugins/dispatch.ts`, `manager-catalog.ts`, `tools.ts`                   | объявлено                                                                                                                |
-| `config_degraded`   | конфиг до создания сессии                          | `cli/main.ts`, `config/domains.ts`                                        | объявлено                                                                                                                |
+| `config_degraded`   | конфиг до создания сессии                          | `cli/main.ts`, `config/domains.ts`                                        | ✅ W6: `config.decrypt_domain`, `config.presence_probe`, `config.manifest_probe` (шина вывода, до сессии)               |
 | `delivery_degraded` | доставка/ввод                                      | `service/webhook`, `service/question`                                     | объявлено                                                                                                                |
 | `ssrf_degraded`     | SSRF-гард деградировал и пропустил                 | `security/dns-guard.ts`                                                   | объявлено                                                                                                                |
 
 Отдельный сигнал исключения хендлера тула — `tool_attempt`
 (`tools/executor.ts`, операция `tool.execute`): он эмитится в `catch`
 исполнителя, чтобы падение не выглядело как содержательный отказ тула.
+
+### W5: сервис, web, updater, аудит (2026-12-01)
+
+| Операция                                   | Сигнал              | Где                                                     | Поверхность                   | Тест                                                        |
+| ------------------------------------------ | ------------------- | ------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------- |
+| `service.webhook.deliver`                  | `delivery_degraded` | `service/api/tasks-runner.ts` (`sendWebhook`)           | `session.jsonl` (+ `app.jsonl`) | `tests/service/webhook-delivery-signal.test.ts`             |
+| `service.question.expire` / `.evict`       | `delivery_degraded` | `service/runtime/prompt-io.ts` (+ видимая строка `t()`) | `session.jsonl` + SSE `error` | `tests/service/question-expiry-signal.test.ts`              |
+| `provider.health_probe` (readiness)        | `provider_degraded` | `service/api/health.ts`                                 | `app.jsonl`                   | `tests/service/readiness-signal.test.ts`                    |
+| `provider.models_refresh` (пустой список)  | `provider_degraded` | `runtime/model-cache.ts`                                | `app.jsonl`                   | `tests/webui/model-cache-signal.test.ts`                    |
+| `webui.reconfigure_runner`                 | `module_degraded`   | `webui/settings/reconfigure.ts`                         | `app.jsonl`                   | `tests/webui/reconfigure-signal.test.ts`                    |
+| `webui.file.read`, `webui.files.read/search` | `module_degraded` | `runtime/file-view.ts`, `webui/file/*-api.ts` (+ `500`) | `app.jsonl`                   | `tests/webui-read-error-status.test.ts`                     |
+| `updater.build`, `updater.prune`           | `module_degraded`   | `updater/factory.ts`, `versions.ts` (`logSilent`)       | `app.jsonl`                   | `tests/updater/signals.test.ts`                             |
+| `pricing.cost`                             | `provider_degraded` | `pricing/index.ts` (`logStructured`, один на модель)    | `app.jsonl`                   | `tests/pricing-unknown-signal.test.ts`                      |
+
+Аудит пропущен — отдельного `DiagnosticEvent` нет: запись `audit` со
+`status:"skipped"` (`core/agent/audit-gate.ts`), а инфра-сбой тест-прогона —
+`audit.testNote="inconclusive: …"` (`execution/audit-test-run.ts`). Тесты:
+`tests/modules/execution/audit-skip-signal.test.ts`,
+`tests/modules/execution/audit-inconclusive-signal.test.ts`.
 
 ### Как подключён `verify_error`
 
@@ -122,6 +141,30 @@ Fail-open считается не по факту `catch`, а по контра�
 | `src/core/context/ledger.ts:60`                             | провал записи durable-леджера                                                                                           | долг `ledger-write-diagnostics` в `debt.md`                                                                                                                                                                    |
 | `src/core/agent/turn-run.ts`                                | чекпоинт незавершённого хода не удалился → счётчики прошлого хода (стрик молчания, лимит итераций) утекут в следующий   | ✅ диагностика `agent.checkpoint.delete` (`kind: "failed"`, с причиной) в сток `onDiagnostic`                                                                                                                  |
 | `src/modules/updater/{install-release,versions,factory}.ts` | уборка после `flip` не удалась: каталог старой версии занят (`runtime/bun.exe`), `tmp` или отброшенный ярлык не снялись | не fail-open: обновление **применено** (факт `installed` + SSE), отказ уборки едет списком `onCleanupDeferred` → `updater.cleanup_deferred` (info/detail), а `pruneStaleVersions` дочищает на следующем старте |
+
+## W6: контекст, план, конфиг, финал хода
+
+Сигналы W6 закрывают места, где отказ подсистемы выглядел как её штатное
+отсутствие. Все они пишутся в `session.jsonl` через существующие стоки, кроме
+конфига: он читается до создания сессии, поэтому `config_degraded` уходит в
+шину вывода (`app.jsonl`/stderr) с машинными полями `signal/source/operation/
+kind/cause`.
+
+| Место                                         | Сигнал                                                                 | Что означал бы молчаливый `catch`                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `core/context/ledger.ts` (`load`)             | `context_degraded`, `context.ledger.read`                              | пустой леджер неотличим от непрочитанного durable-файла               |
+| `core/bootstrap/startup-plan.ts`              | `module_degraded`, `plan.restore_startup`                              | «плана нет» и «план не восстановлен» неразличимы                      |
+| `cli/repl-commands-session.ts`                | `module_degraded`, `plan.switch_session` / `plan.forget_session`       | сессия переключилась, а план остался чужим — без строки пользователю  |
+| `core/bootstrap/config-phase.ts`              | `egress_degraded` + `logSilent`, `egress.audit_notifier`/`egress.cert_manifest` | DLP-guard/webhook и манифест сертификаций отключены «молча»  |
+| `config/domains.ts`, `cli/main.ts`            | `config_degraded`, `config.decrypt_domain`/`config.presence_probe`/`config.manifest_probe` | нерасшифрованный конфиг/непрочитанный каталог выглядит как «конфига нет» |
+| `core/bootstrap/policy-phase.ts`              | `config_degraded`, `build.policy_verify` (source `module:build`)                            | битая/просроченная/подменённая managed-политика молча работала бы как «политики нет» (BC3) |
+| `core/agent/compaction.ts` (legacy)           | запись `compaction`, `reason: "skipped_no_reduction"`                  | «компакция не требовалась» и «не смогла ужать» неразличимы            |
+| `core/agent/turn-output.ts`                   | `error`, `turn.finalize_without_tools`                                 | пустой форс-финал выглядит как «модель промолчала»                     |
+
+Гейты: `tests/core/ledger-read-signal.test.ts`, `tests/core/plan-restore-signal.test.ts`,
+`tests/config/domain-decrypt-signal.test.ts`, `tests/core/config-phase-signal.test.ts`,
+`tests/cli/repl-session-plan-signal.test.ts`, `tests/core/compaction-skip-signal.test.ts`,
+`tests/core/turn-output-signal.test.ts`.
 
 ## Каталог сигнатур (`mma session diagnose`)
 

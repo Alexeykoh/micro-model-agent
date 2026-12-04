@@ -7,6 +7,7 @@ import type { ContentPart } from "../llm/provider";
 import { finalizeWithoutTools as phaseFinalizeWithoutTools } from "./agent/turn-output";
 import { runTurn, type TurnRunHost } from "./agent/turn-run";
 import { executeAgentLoop } from "./agent/loop-run";
+import { drainSteered } from "./agent/steer-inject";
 import { AgentBase } from "./agent/agent-base";
 import { setContext, shutdownAgent } from "./agent/surface";
 import {
@@ -171,6 +172,17 @@ export class Agent extends AgentBase {
     return runTurn(this as unknown as TurnRunHost, input, onChunk, onMeta, onTool, onPhase, onReasoning);
   }
 
+  /** Per-session инбокс steering привязывается веб-раннером перед ходом. */
+  setSteerPort(
+    port: import("./api/steer").SteerPort,
+    sessionId: string,
+    events?: (e: import("./api/steer").SteerEvent) => void,
+  ): void {
+    this.deps.steer = port;
+    this.deps.steerSessionId = sessionId;
+    if (events) this.deps.steerEvents = events;
+  }
+
   // biome-ignore lint/correctness/noUnusedPrivateClassMembers: вызывается через TurnRunHost
   private async executeSingleAgentLoop(
     input: string,
@@ -193,6 +205,7 @@ export class Agent extends AgentBase {
         },
         isShutdownRequested: () => this.shutdownRequested,
         waitWhilePaused: () => this.waitWhilePaused(),
+        drainSteered: () => drainSteered(this.deps, slog),
         loopSetupHost: () => loopSetupHost(view),
         iterationPrologueHost: () => iterationPrologueHost(view),
         llmPhaseHost: () => llmPhaseHost(view),
@@ -209,6 +222,20 @@ export class Agent extends AgentBase {
       onPhase,
       onReasoning,
     );
+  }
+
+  /** Текущее окно контекста, с которым реально живёт ContextManager. */
+  getContextWindow(): number {
+    return this.deps.contextManager.getContextWindow();
+  }
+
+  /**
+   * Пересчитывает бюджеты под новое окно без пересборки провайдера.
+   * Нужен позднему context-пробу, который приземляется после первого хода:
+   * увеличение окна безопасно, уменьшение — нет (см. `applyProbedContext`).
+   */
+  resizeContext(contextWindow: number): void {
+    this.deps.contextManager.resize(contextWindow);
   }
 
   /** Сбрасывает контекст (следующий прогон пересоберёт системный промпт). */
@@ -245,13 +272,14 @@ export class Agent extends AgentBase {
    * все, как раньше).
    */
   shutdown(sessionId?: string): void {
-    const { pluginManager, logger, sessionManager, contextManager, moduleHost } = this.deps;
+    const { pluginManager, logger, sessionManager, contextManager, moduleHost, baseDir } = this.deps;
     shutdownAgent(
       {
         pluginManager,
         logger,
         sessionManager,
         contextManager,
+        baseDir,
         moduleHost,
         requestShutdown: () => {
           this.shutdownRequested = true;

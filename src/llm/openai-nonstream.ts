@@ -41,6 +41,7 @@ export async function fetchCompletion(
     baseUrl: host.baseUrl,
     stream: false,
     sessionId: host.resolveSessionId(options?.sessionId),
+    ...(options?.purpose ? { purpose: options.purpose } : {}),
   });
 
   const { headers, abortSignal, cleanup, isTimeout } = host.requestSetup(

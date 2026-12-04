@@ -11,7 +11,6 @@
 import { join } from "path";
 import { ModuleRegistry } from "../../modules/registry";
 import { PluginLoader } from "../../modules/plugins/loader";
-import { plugin as angular11Plugin } from "../../modules/plugins/builtin/angular11";
 import { plugin as lintOnWritePlugin } from "../../modules/plugins/builtin/lint-on-write";
 import { plugin as notifyPlugin } from "../../modules/plugins/builtin/notify";
 import { plugin as telegramNotifyPlugin } from "../../modules/plugins/builtin/telegram-notify";
@@ -40,7 +39,9 @@ import { readMmaVersion } from "../version";
 import { preloadRemoteInstructions } from "./remote-instructions";
 import { isOneShotMode, registerBuiltinPlugin, shouldAutocreateSession } from "./state";
 import { ModuleHost, registerOwnedTools } from "../module-host";
+import { selectByName } from "../build/sets";
 import { restoreStartupPlanFrom } from "./startup-plan";
+import { admissionDiagnosticSink } from "./tool-context";
 import { defaultOutputBus } from "../../output";
 import { globalPluginsDir as resolveGlobalPluginsDir, projectMmaDir } from "../../config/paths";
 import type { ModulesPhaseInput, ModulesPhase } from "./state";
@@ -49,6 +50,7 @@ import {
   collectDynamicPromptBlocks,
   dryRunStartupOverflow,
   makeLazyPromptBlocks,
+  scheduleStartupOverflow,
 } from "./modules-prompt";
 
 /**
@@ -67,16 +69,31 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   const core = await registerCoreModules(input, moduleRegistry);
   const languages = startLanguageModules(input, moduleRegistry);
   const startupCheckPromise = languages.startupCheck;
-  // Единый хост жизненного цикла и сбора тулов (INV-2/5/7/8); порядок — как в ModuleRegistry.
-  moduleHost.register(executionModuleDef(core.execModule));
-  moduleHost.register(sessionModuleDef(core.sessionModule));
-  moduleHost.register(indexerModuleDef(input.indexerModule));
-  moduleHost.register(mcpModuleDef(core.mcpModule));
-  moduleHost.register(memoryModuleDef(core.memoryModule));
-  if (languages.browserModule) moduleHost.register(browserModuleDef(languages.browserModule));
-  moduleHost.register(lspModuleDef(languages.lspModule));
-  moduleHost.register(skillsModuleDef(input.skillsModule));
-  moduleHost.register(documentsModuleDef());
+  // Единый хост жизненного цикла и сбора тулов (INV-2/5/7/8). Набор модулей
+  // задаёт edition (W-BC2): без манифеста — все кандидаты, как раньше.
+  // Статические импорты остаются: bootstrap по-прежнему собирает инстансы, а
+  // резолвер решает, какие из них попадают в хост (filter, без unregister).
+  const candidates = [
+    executionModuleDef(core.execModule),
+    sessionModuleDef(core.sessionModule),
+    indexerModuleDef(input.indexerModule),
+    mcpModuleDef(core.mcpModule),
+    memoryModuleDef(core.memoryModule),
+    ...(languages.browserModule ? [browserModuleDef(languages.browserModule)] : []),
+    lspModuleDef(languages.lspModule),
+    skillsModuleDef(input.skillsModule),
+    documentsModuleDef(),
+  ];
+  const selected = selectByName(candidates, input.editionSets?.modules);
+  if (input.editionSets) {
+    const available = new Set(candidates.map((def) => def.name));
+    for (const name of input.editionSets.modules) {
+      if (!available.has(name)) {
+        input.logger.warn(`edition module "${name}" is not available in this configuration`);
+      }
+    }
+  }
+  for (const def of selected) moduleHost.register(def);
   await moduleHost.setup();
   registerModuleToolsAndPlugins(input, moduleHost);
 
@@ -100,7 +117,9 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   // shouldAutocreateSession — тот же гейт, что запрещает им создавать сессию
   // (A-01): он false только для подкоманд, которым не нужен диалог.
   if (shouldAutocreateSession()) {
-    dryRunStartupOverflow(input, promptBlocks, core.sessionModule);
+    scheduleStartupOverflow(input, () =>
+      dryRunStartupOverflow(input, promptBlocks, core.sessionModule),
+    );
   }
 
   // План-блок удалён: мутирует каждую итерацию (статусы шагов), инвалидируя
@@ -151,7 +170,7 @@ async function registerCoreModules(
   );
   execModule.setAutoAdvance(config.execution?.autoAdvance ?? true);
   // План следует за сессией: стартовая грузит СВОЙ слот, не чужой active.json.
-  restoreStartupPlanFrom(execModule, input.sessionManager);
+  restoreStartupPlanFrom(execModule, input.sessionManager, admissionDiagnosticSink(input.sessionManager));
   moduleRegistry.register(execModule);
   execModule.setHallucinationDetector(hallucinationDetector);
   const sessionModule = new SessionModule(input.sessionManager);
@@ -243,8 +262,13 @@ function registerModuleToolsAndPlugins(input: ModulesPhaseInput, moduleHost: Mod
     registerBuiltinPlugin(pluginManager, plugin);
   }
 
-  for (const builtin of [angular11Plugin, lintOnWritePlugin, notifyPlugin, telegramNotifyPlugin])
+  // Набор builtin-плагинов тоже приходит из edition (W-BC2); без манифеста —
+  // все. Внешние плагины грузятся из каталогов и edition-allowlist пока не
+  // ограничиваются (граница BC4).
+  const builtinPlugins = [lintOnWritePlugin, notifyPlugin, telegramNotifyPlugin];
+  for (const builtin of selectByName(builtinPlugins, input.editionSets?.plugins)) {
     pluginManager.register(builtin);
+  }
 
   const pluginLoader = new PluginLoader();
   const globalPluginsDir = resolveGlobalPluginsDir();

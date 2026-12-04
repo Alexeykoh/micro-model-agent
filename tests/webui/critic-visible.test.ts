@@ -69,7 +69,10 @@ describe("critic verdict in chat: collapsed by default", () => {
             suggestion: "install the dependency",
           },
         ],
-        checks: [{ ok: false, tool: "bash", args: "bun run build", output: "exit 1" }],
+        checks: [
+          { ok: false, tool: "bash", args: "bun run build", output: "exit 1" },
+          { ok: true, tool: "read_file", args: "pytest_out.txt" },
+        ],
       },
       "S1",
     );
@@ -90,6 +93,14 @@ describe("critic verdict in chat: collapsed by default", () => {
     expect(body!.textContent).toContain("install the dependency");
     expect(body!.textContent).toContain("bun run build");
     expect(body!.querySelector(".critic-check-tool")?.textContent).toBe("bash");
+    // Статусы проверок — Lucide-иконки, не текстовые глифы ✓/✗.
+    const marks = body!.querySelectorAll(".critic-check-mark");
+    expect(marks).toHaveLength(2);
+    expect(marks[0]!.querySelector("svg")).not.toBeNull();
+    expect(marks[0]!.classList.contains("fail")).toBe(true);
+    expect(marks[1]!.querySelector("svg")).not.toBeNull();
+    expect(marks[1]!.classList.contains("ok")).toBe(true);
+    expect(body!.querySelector(".critic-check-mark")?.textContent).not.toContain("✗");
   });
 
   it("opens and closes the whole body from the header toggle", () => {

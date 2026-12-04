@@ -1,0 +1,20 @@
+# Core-only edition (W-BC4): минимальный поставной набор.
+# Ядро (execution/session) неотчуждаемо (INV-BC-1); остальные модули, тулы и
+# плагины отсекаются runtime-фильтрацией BC2 по этому манифесту.
+edition: core-only
+version: 0.26.3
+base: core-v1
+modules:
+  include: [execution, session]
+  exclude: []
+tools:
+  tags: [core, file]
+  deny: []
+plugins:
+  bundles: []
+  allowlist: [notify]
+patches: []
+surfaces: [repl]
+policy:
+  provider: local-file
+  ref: null

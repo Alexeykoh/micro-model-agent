@@ -6,7 +6,8 @@
  */
 import { pc } from "../ui/colors";
 import { t } from "../i18n/index";
-import { printConfigTable } from "./repl-config-table";
+import { configPageCount, printConfigTable } from "./repl-config-table";
+import type { CommandOutput } from "./command-context";
 import type { ConfigKeyDef, ConfigSetResult } from "../config/registry";
 import type { ReplContext } from "./repl-commands";
 
@@ -15,9 +16,8 @@ export function reportSaved(ctx: ReplContext, result: ConfigSetResult & { ok: tr
   ctx.output.writeLine(pc.green(t("config.saved", { key: result.key })));
 }
 
-/** Таблица настроек + строка активной сессии (формат — в `repl-config-table.ts`). */
-export function showConfigTable(ctx: ReplContext, defs?: ConfigKeyDef[], page = 1): void {
-  printConfigTable(ctx.output, (def) => def.get(ctx.config), defs, page);
+/** Хвост таблицы: активная сессия и подсказка по синтаксису (печатается один раз). */
+export function configTableTail(ctx: ReplContext): void {
   const meta = ctx.sessionManager?.getActiveMeta();
   if (meta) {
     ctx.output.writeLine(
@@ -31,6 +31,42 @@ export function showConfigTable(ctx: ReplContext, defs?: ConfigKeyDef[], page = 
     );
   }
   ctx.output.writeLine(pc.dim(t("config.usage_hint")));
+}
+
+/** Одна страница таблицы в произвольный вывод — кадр пейджера или канал. */
+export function renderConfigPage(
+  ctx: ReplContext,
+  out: CommandOutput,
+  defs: ConfigKeyDef[] | undefined,
+  page: number,
+): void {
+  printConfigTable(out, (def) => def.get(ctx.config), defs, page);
+}
+
+/** Таблица настроек + хвост (формат — в `repl-config-table.ts`). */
+export function showConfigTable(ctx: ReplContext, defs?: ConfigKeyDef[], page = 1): void {
+  renderConfigPage(ctx, ctx.output, defs, page);
+  configTableTail(ctx);
+}
+
+/**
+ * `/config` без аргументов: больше одной страницы — открываем пейджер
+ * (`↑`/`↓`/PageUp/PageDown/Home/End, `q`/Esc/Enter — закрыть), одна — печатаем
+ * сразу. Фронтенд без одиночных клавиш печатает первую страницу и возвращает
+ * управление; подсказка `/config page N` уже в подписи страницы.
+ */
+export async function showConfigPager(ctx: ReplContext): Promise<void> {
+  const pages = configPageCount();
+  if (pages <= 1) {
+    showConfigTable(ctx);
+    return;
+  }
+  await ctx.input.pager({
+    pages,
+    initial: 1,
+    render: (page, out) => renderConfigPage(ctx, out, undefined, page),
+  });
+  configTableTail(ctx);
 }
 
 export function printReasoningStatus(ctx: ReplContext): void {

@@ -1,33 +1,8 @@
 // Builtin-пресеты провайдеров: capabilities, кеш-поведение, фабрики, base URL.
 // src/modules/providers/presets.ts
-import { OpenAICompatProvider, type RetryConfig } from "../../llm/openai-compat";
-import type { RateLimitConfig } from "../../config/types";
-import type { ProviderOptions, ProviderSpec } from "./types";
-
-/** Сборка OpenAI-совместимого провайдера (дефолт для большинства бэкендов). */
-function openaiCompat(opts: ProviderOptions) {
-  const retry = (opts.retry ?? {
-    maxRetries: 3,
-    baseDelay: 1000,
-    maxDelay: 30000,
-  }) as RetryConfig;
-  const rateLimits = opts.rateLimits as RateLimitConfig | undefined;
-  return new OpenAICompatProvider({
-    model: opts.model,
-    baseUrl: opts.baseUrl,
-    apiKey: opts.apiKey,
-    contextWindow: opts.contextWindow,
-    retry,
-    rateLimits,
-    maxCompletionTokens: opts.maxCompletionTokens,
-    getSessionId: opts.getSessionId,
-    cache: opts.capabilities?.cache,
-    reasoningStrategy: opts.capabilities?.reasoningStrategy,
-    reasoningOff: opts.capabilities?.reasoningOff,
-    reasoningLevels: opts.capabilities?.reasoningLevels,
-    logger: opts.logger,
-  });
-}
+import type { ProviderSpec } from "./types";
+import { openaiCompat } from "./presets-shared";
+import { LOCAL_PROVIDER_PRESETS } from "./presets-local";
 
 const OPENAI_COMPAT: ProviderSpec = {
   type: "openai-compat",
@@ -43,71 +18,6 @@ const OPENAI_COMPAT: ProviderSpec = {
     auth: "bearer",
     // Локальные серверы (LM Studio, llama.cpp, vLLM) кешируют KV-префикс на
     // сервере и отдают его в usage-полях OpenAI-формы.
-    cache: {
-      mechanism: "local",
-      report: "openai",
-      sessionHeader: false,
-      requestCachePrompt: false,
-      requestPromptCacheKey: false,
-      requestSessionId: false,
-      requestCacheControl: false,
-      requestStreamUsage: true,
-    },
-  },
-  create: openaiCompat,
-};
-
-/** LM Studio как first-class провайдер: тот же OpenAI-транспорт,
- *  но свой type — native discovery (`/api/v1/models`: загруженный контекст,
- *  capabilities) и фиксированный дефолтный URL едут с ним, а не прячутся
- *  внутри generic-записи `openai-compat`. */
-const LMSTUDIO: ProviderSpec = {
-  type: "lmstudio",
-  label: "LM Studio (localhost:1234)",
-  baseUrl: "http://localhost:1234/v1",
-  capabilities: {
-    streaming: true,
-    tools: true,
-    vision: false,
-    reasoningStrategy: "prompt-tag",
-    listModels: true,
-    requiresKey: false,
-    auth: "bearer",
-    // Тот же локальный KV-кеш, что и у generic openai-compat.
-    cache: {
-      mechanism: "local",
-      report: "openai",
-      sessionHeader: false,
-      requestCachePrompt: false,
-      requestPromptCacheKey: false,
-      requestSessionId: false,
-      requestCacheControl: false,
-      requestStreamUsage: true,
-    },
-  },
-  create: openaiCompat,
-};
-
-/** llama.cpp / llama-swap на localhost:8080: тот же OpenAI-транспорт, но свой
- *  type — фиксированный URL и локальное кеш-поведение едут с пресетом, как у
- *  LM Studio. Точка входа может быть как голым llama-server, так и llama-swap
- *  с несколькими моделями (`/v1/models` отдаёт id и ctx каждой). */
-const LLAMACPP: ProviderSpec = {
-  type: "llamacpp",
-  label: "llama.cpp (localhost:8080)",
-  baseUrl: "http://localhost:8080/v1",
-  capabilities: {
-    streaming: true,
-    tools: true,
-    // Без mmproj сервер не примет картинки; конкретную модель решает проба
-    // (`capabilities.vision`) или override в `modelCapabilities`.
-    vision: false,
-    // llama.cpp с `--jinja` принимает `reasoning_effort`; бэкенд без него
-    // игнорирует поле, поэтому дефолт безопасен и для «голого» сервера.
-    reasoningStrategy: "openai-effort",
-    listModels: true,
-    requiresKey: false,
-    auth: "bearer",
     cache: {
       mechanism: "local",
       report: "openai",
@@ -266,8 +176,7 @@ const OPENCODE_GO: ProviderSpec = {
 /** Все builtin-пресеты провайдеров. */
 export const BUILTIN_PROVIDERS: ProviderSpec[] = [
   OPENAI_COMPAT,
-  LMSTUDIO,
-  LLAMACPP,
+  ...LOCAL_PROVIDER_PRESETS,
   OPENROUTER,
   OPENAI,
   ANTHROPIC,

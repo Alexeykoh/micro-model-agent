@@ -28,3 +28,4 @@ export type { ReloadSourcesResult } from "../sources-reload";
 // Vision-порт для модуля документов (INV-D7): ресайз + data URL из ядра.
 export type { ImageResizePort, PreparedVisionImage } from "./image-resize";
 export { coreImageResize } from "../vision-image";
+export type { SendMode, SteerItem, SteerPort, SteerEvent } from "./steer";

@@ -49,6 +49,7 @@ guard-тест `tests/service/openapi.test.ts`, который падает, е�
 | `service.host` | `127.0.0.1` | адрес; не-loopback требует токен и TLS |
 | `service.token` | — | `Authorization: Bearer` (control plane → runtime) |
 | `service.tenant` | — | тенант процесса (silo); `X-Mma-Tenant` сверяется с ним |
+| `service.authz.enforce` | `false` | требовать подписанный principal-токен и scope на маршрутах |
 | `service.resultRetentionDays` | `7` | хранение терминальных результатов |
 | `service.idempotencyTtlHours` | `24` | TTL `Idempotency-Key` |
 | `service.syncWaitMs` | `10000` | верхняя граница `wait:true` |
@@ -60,10 +61,12 @@ guard-тест `tests/service/openapi.test.ts`, который падает, е�
 | `service.tls.terminatedByProxy` | `false` | HTTP на не-loopback, TLS терминирует ingress |
 
 Env: `MMA_SERVICE_PORT`, `MMA_SERVICE_HOST`, `MMA_SERVICE_TOKEN`,
-`MMA_SERVICE_TENANT`, `MMA_SERVICE_TLS_CERT`, `MMA_SERVICE_TLS_KEY`,
-`MMA_SERVICE_TLS_PROXY` (важнее конфига). Токен также читается из
-`~/.mma/daemon.token`; `--rotate-token` перегенерирует его при старте. Доступно в `/config` и web Settings →
-Network → Agent Service API.
+`MMA_SERVICE_TENANT`, `MMA_SERVICE_PRINCIPAL_SECRET`, `MMA_SERVICE_TLS_CERT`,
+`MMA_SERVICE_TLS_KEY`, `MMA_SERVICE_TLS_PROXY` (важнее конфига). Токен также
+читается из `~/.mma/daemon.token`; `--rotate-token` перегенерирует его при
+старте. `MMA_SERVICE_PRINCIPAL_SECRET` — HMAC-секрет principal-токенов (только
+env, ≥32 байт; при `service.authz.enforce=true` без него процесс не стартует).
+Доступно в `/config` и web Settings → Network → Agent Service API.
 
 ## Endpoints
 
@@ -124,6 +127,16 @@ Idempotency-Key: <uuid>                 // опц.
 и `X-Mma-Run` — audit-метки (не повышают прав); `X-Mma-Tier`/`X-Mma-Scopes`
 рантайм не доверяет — они принадлежат control plane.
 
+Авторизация вызова (`service.authz.enforce=true`) — подписанный
+`X-Mma-Principal-Token: v1.<payload>.<HMAC>`: control plane кладёт в payload
+`sub`, `tenant`, `tier` (`free|pro|enterprise`), `scopes`
+(`read|write|admin`), `iat`, `exp`. Рантайм проверяет подпись, срок и тенант;
+эффективные права — scopes токена ∩ потолок tier (`free` — только `read`).
+Нет/битый/просроченный токен → `401 …/unauthorized`, не хватает scope или
+чужой tenant → `403 …/forbidden`/`…/tenant-mismatch`. При выключенном флаге
+(дефолт) работает legacy-silo без principal-токена. Контракт —
+[спека](../specs/2026-12-01-service-tier-scopes-design.md).
+
 В `job`-режиме `toolAllowlist` применяется **строго** к набору тулов раннера
 (теги и `alwaysOn` не обходят). Не передан — у задачи **ноль** тулов и короткий
 service-job промпт (без карты проекта и инструкций харнесса). Попытка вызвать
@@ -182,8 +195,9 @@ backpressure разрывает соединение, поток без собы
 ## Ошибки (RFC 9457)
 
 `type`-URI стабильны (клиент ветвится по ним): `validation`, `tenant-mismatch`,
-`idempotency-conflict`, `queue-full`, `rate-limited`, `no-session`, `no-task`,
-`tool-forbidden`, `output-invalid`, `provider-unavailable`, `timeout`, `internal`.
+`unauthorized`, `forbidden`, `idempotency-conflict`, `queue-full`,
+`rate-limited`, `no-session`, `no-task`, `tool-forbidden`, `output-invalid`,
+`provider-unavailable`, `timeout`, `internal`.
 Плюс `is_retriable`, `retry_after_ms`, `trace_id`, `suggestions`.
 
 ## Structured output

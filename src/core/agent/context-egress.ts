@@ -8,7 +8,7 @@ import { activeProviderEndpoint } from "../../modules/providers/manager";
 import { getEgressGuard, type ProviderEgressGuard } from "../../modules/providers/sanitizing";
 
 /** Guard активного провайдера для редакции snapshot'а; `undefined` — нет политики. */
-export function contextLogGuard(config: AppConfig): ProviderEgressGuard | undefined {
+export function contextLogGuard(config: AppConfig, sessionId?: string): ProviderEgressGuard | undefined {
   const endpoint = activeProviderEndpoint(config.provider);
-  return getEgressGuard({ type: endpoint.type, baseUrl: endpoint.baseUrl ?? "" });
+  return getEgressGuard({ type: endpoint.type, baseUrl: endpoint.baseUrl ?? "", sessionId });
 }

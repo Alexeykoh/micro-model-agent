@@ -18,6 +18,7 @@ import type { LspModule } from "../lsp/module";
 import type { PluginManager } from "../plugins/manager";
 import type { UpdaterModule } from "../updater/module";
 import type { ExecutionModule } from "../execution/module";
+import type { Logger } from "../../logger/app-logger";
 import { RunPool } from "../../runtime/run-pool/run-pool";
 import { makeModelCache, type ModelCache } from "../../runtime/model-cache";
 import { SubagentRunStore } from "../../runtime/subagent-runs";
@@ -63,10 +64,18 @@ export interface ServiceDeps {
   reloadSources?: () => Promise<import("../../core/api").ReloadSourcesResult>;
   /** Оверрайд bearer-токена (иначе env `MMA_SERVICE_TOKEN`, затем `service.token`). */
   token?: string;
+  /**
+   * Оверрайд HMAC-секрета principal-токенов (иначе env
+   * `MMA_SERVICE_PRINCIPAL_SECRET`). Секрет живёт только в env; деп-шов нужен
+   * тестам и встраиванию.
+   */
+  principalSecret?: string;
   /** Тестовый шов: fetch для webhook-доставки (дефолт — глобальный `fetch`). */
   webhookFetch?: typeof fetch;
   /** Тестовый шов: readiness-проба провайдера (дефолт — `preflightFromConfig`). */
   preflight?: () => Promise<{ ok: boolean; reason: string }>;
+  /** Логгер процесса: сигналы вне хода пишутся в `app.jsonl` (INV-15). */
+  logger?: Pick<Logger, "logSilent">;
   /** Интервал SSE keep-alive `: ping` (мс); тестовый оверрайд. */
   keepaliveMs?: number;
   /** Кап конкурентных SSE-клиентов (дефолт 32); тестовый оверрайд. */
@@ -132,6 +141,11 @@ export interface AgentServiceState {
   host: string;
   port: number;
   token?: string;
+  /**
+   * HMAC-секрет principal-токенов control plane (только env/деп-шов).
+   * `undefined` при включённом `service.authz.enforce` — отказ старта.
+   */
+  principalSecret?: string;
   /** Доступный апдейт; заполняет `publishUpdateNotice` апдейтера. */
   updateAvailable?: { current: string; latest: string };
   /**
@@ -176,7 +190,7 @@ export function createServiceState(deps: ServiceDeps): AgentServiceState {
   const sg = deps.config.service;
   const pool = new RunPool(undefined, sg.maxQueueLength);
   if (deps.spawnRunner) pool.setFactory(deps.spawnRunner);
-  const models = makeModelCache(deps.agent, deps.config);
+  const models = makeModelCache(deps.agent, deps.config, deps.logger);
   // Best-effort прогрев: офлайн-провайдер оставит пустой список, не роняя старт.
   void models.refresh();
   const state: AgentServiceState = {
@@ -205,6 +219,8 @@ export function createServiceState(deps: ServiceDeps): AgentServiceState {
     host: deps.host ?? readEnv("SERVICE_HOST") ?? sg.host,
     port: deps.port ?? parseEnvInt(readEnv("SERVICE_PORT")) ?? sg.port,
     token: deps.token ?? readEnv("SERVICE_TOKEN") ?? sg.token,
+    principalSecret:
+      deps.principalSecret ?? (readEnv("SERVICE_PRINCIPAL_SECRET")?.trim() || undefined),
     tenant: processTenant(sg),
     keepaliveMs: deps.keepaliveMs ?? 20_000,
     startedAt: Date.now(),

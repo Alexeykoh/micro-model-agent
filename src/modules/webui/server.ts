@@ -7,6 +7,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createWebUiState, type WebUiState, type WebUiAssets } from "./state";
+import { listenError } from "./listen-error";
 import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
 import { skillsEventPayload } from "./skills-events";
@@ -19,7 +20,9 @@ import {
   SECURITY_HEADERS,
 } from "./util";
 import { handleMessagePost } from "./session/turn-post";
-import { handleQueueCancel, handleQueueStart, handleQueueEdit } from "./session/queue-api";
+import { handleQueueCancel, handleQueueStart, handleQueueEdit, handleQueueGet } from "./session/queue-api";
+import { handleSteerGet } from "./session/steer-events";
+import { handleUiActionRoute } from "./ui-action-api";
 import { handleCommandPost, handleInterruptPost, handleIndexPost, handlePausePost } from "./chat/actions-api";
 import { handleConfigGet, handleConfigPost, handleModelsGet } from "./settings/config-api";
 import { handleI18nGet } from "./i18n/i18n-api";
@@ -31,8 +34,10 @@ import { handleMcpList } from "./settings/mcp-list";
 import { handleProvidersApi } from "./settings/providers-api";
 import { handleFileApi } from "./file/file-api";
 import { handleFilesApi } from "./file/files-api";
+import { handleProcessesApi } from "./process/processes-api";
 import { handleSearchApi } from "./file/search-api";
 import { handleGitApi } from "./git/git-api";
+import { handleGitActionPost, handleGitApprovePost } from "./git/actions-api";
 import { handleSetupApi } from "./settings/setup-api";
 import { handleLspDoctorGet, handleLspCheckPost, handleLspCheckChangedPost, handleLspDoctorPost } from "./lsp/lsp-api";
 import { readJsonBody } from "./http/body";
@@ -44,7 +49,6 @@ import { handleFaviconGet } from "./favicon";
 import { readEnv } from "../../config/env";
 export { tryOpenBrowser } from "./util"; // реэкспорт для CLI
 
-/** Статические роуты, отдаваемые как есть (без шаблонной обработки). */
 /**
  * SSE-хендлер: поток `/events` с капом клиентов и heartbeat.
  *
@@ -97,7 +101,6 @@ function dropClient(res: ServerResponse, s: WebUiState): void {
     /* уже ушёл */
   }
 }
-
 /** Точные роуты `METHOD путь` (правило #17: карта хендлеров, без `if`). */
 const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: WebUiState) => void> = {
   "GET /api/state": async (req, res, s) => {
@@ -119,6 +122,9 @@ const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: 
   "POST /api/queue/cancel": (req, res, s) => handleQueueCancel(req, res, s),
   "POST /api/queue/start": (req, res, s) => handleQueueStart(req, res, s),
   "POST /api/queue/edit": (req, res, s) => handleQueueEdit(req, res, s),
+  "GET /api/queue": (req, res, s) => handleQueueGet(req, res, s),
+  "GET /api/steer": (req, res, s) => handleSteerGet(req, res, s),
+  "POST /api/ui/action": (req, res, s) => handleUiActionRoute(req, res, s),
   "GET /api/config": (_req, res, s) => handleConfigGet(res, s),
   "POST /api/config": (req, res, s) => handleConfigPost(req, res, s),
   "POST /api/answer": (req, res, s) => handleAnswerPost(req, res, s),
@@ -135,26 +141,20 @@ const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: 
   "POST /api/index": (_req, res, s) => handleIndexPost(res, s),
   "POST /api/update": (_req, res, s) => handleUpdatePost(res, s),
   "POST /api/mcp": (req, res, s) => handleMcpCreate(req, res, s),
+  "POST /api/git/approve": (req, res, s) => handleGitApprovePost(req, res, s),
+  "POST /api/git/action": (req, res, s) => handleGitActionPost(req, res, s),
   "GET /api/mcp": (_req, res, s) => handleMcpList(res, s),
   "GET /api/favicon": (_req, res, s) => handleFaviconGet(res, s),
   "GET /api/lsp": (_req, res, s) => handleLspGet(res, s),
   "GET /api/lsp/doctor": (_req, res, s) => handleLspDoctorGet(res, s),
   "POST /api/lsp/doctor": (_req, res, s) => handleLspDoctorPost(res, s),
-  "POST /api/lsp/check": (req, res, s) =>
-    readJsonBody(req, s.maxBodyBytes).then((body) => handleLspCheckPost(body, res, s)),
+  "POST /api/lsp/check": (req, res, s) => void readJsonBody(req, s.maxBodyBytes).then((body) => handleLspCheckPost(body, res, s)),
   "POST /api/lsp/check-changed": (_req, res, s) => handleLspCheckChangedPost(res, s),
 };
 
-/**
- * Префикс-группы диспатча (sessions/settings/providers/file/setup владеют
- * своими под-путями). После точной таблицы; каждая сообщает, обработала ли.
- */
-const API_GROUPS: Array<(
-  req: IncomingMessage,
-  res: ServerResponse,
-  reqUrl: URL,
-  s: WebUiState,
-) => boolean> = [handleSetupApi, handleSessionsApi, handleSettingsApi, handleProvidersApi, handleFileApi, handleFilesApi, handleSearchApi, handleGitApi];
+/** Префикс-группы диспатча; после точной таблицы, каждая сообщает, обработала ли. */
+type ApiGroup = (req: IncomingMessage, res: ServerResponse, reqUrl: URL, s: WebUiState) => boolean;
+const API_GROUPS: ApiGroup[] = [handleSetupApi, handleSessionsApi, handleSettingsApi, handleProvidersApi, handleFileApi, handleFilesApi, handleSearchApi, handleGitApi, handleProcessesApi];
 
 /** REST-хендлер `/api/*`; auth + same-origin уже проверены. */
 function handleApi(req: IncomingMessage, res: ServerResponse, reqUrl: URL, s: WebUiState): void {
@@ -233,7 +233,6 @@ export function handleRequest(
   res.writeHead(404, { "Content-Type": "text/plain" });
   res.end("Not found");
 }
-
 let defaultState: WebUiState | null = null;
 
 /** Ленивое процесс-глобальное состояние для вызовов без явного. */
@@ -260,7 +259,7 @@ export function startServer(
     const srv = createServer((req, res) => handleRequest(req, res, assets, s));
     srv.on("error", (err) => {
       s.starting = null;
-      reject(err);
+      reject(listenError(err, s.host, desired));
     });
     srv.listen(desired, s.host, () => {
       s.server = srv;

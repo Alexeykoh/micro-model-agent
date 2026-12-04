@@ -27,10 +27,18 @@ export interface DocSource {
   bytes(): Promise<Uint8Array>;
 }
 
+/** Диапазон страниц для частичного разбора (1-based, включительно). */
+export interface PageRange {
+  from: number;
+  to: number;
+}
+
 /** Контекст разбора. */
 export interface ParseContext {
   logger: Logger;
   limits: DocLimits;
+  /** Необязательное окно страниц: PDF читает только его, остальные форматы игнорируют. */
+  pageRange?: PageRange;
 }
 
 /** Обработчик формата. Потребители знают только DocumentHandler (INV-D2). */

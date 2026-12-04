@@ -209,6 +209,118 @@ describe("mascot games picker", () => {
   });
 });
 
+describe("match3 presentation scaffolding", () => {
+  it("draws pixel tiles and uses the shared theme palette and mascot", () => {
+    const gems = a.jsModules?.["js/games/match3/gems.js"] ?? "";
+    const scene = a.jsModules?.["js/games/match3/scene.js"] ?? "";
+    expect(gems).toContain("export function drawGem");
+    expect(gems).toContain("export function drawSpecialBadge");
+    expect(scene).toContain("from \"../flight/scene.js\"");
+    expect(scene).toContain("drawMascotAt(");
+    expect(scene).toContain("readPalette()");
+    expect(scene).toContain("export const W = 364");
+    expect(scene).toContain("export const H = 392");
+    expect(scene).toContain("const BOARD_X = 28");
+    expect(scene).toContain("const BOARD_Y = 36");
+    expect(scene).toContain("const CELL = 44");
+    expect(scene).toContain("SIZE");
+    expect(scene).toContain("wave.before");
+    expect(scene).toContain("wave.after");
+    expect(scene).toContain("state.mascot.mood");
+    expect(scene).toContain("state.mascot.hop");
+    expect(scene).toContain("fx.swap");
+    expect(gems).toContain("export function drawGem(ctx, x, y, tile, p, time = 0)");
+    expect(gems).toContain("specialColor(");
+    expect(gems).toContain("ctx.globalAlpha");
+    expect(scene).toContain("tile.special !== \"none\"");
+    // The emerald is a full faceted diamond, not a four-point cross.
+    expect(gems).toContain("box(0, 3, p.green, 9)");
+    expect(gems).toContain("box(5, 3, p.bg, 1, 3)");
+  });
+});
+
+describe("match3 modal scaffolding", () => {
+  it("has copy in both locales", () => {
+    const dicts = getFlatDicts();
+    for (const key of [
+      "web.games.match3",
+      "web.games.match3_hint",
+      "web.match3.title",
+      "web.match3.score",
+      "web.match3.moves",
+      "web.match3.best",
+      "web.match3.ready",
+      "web.match3.swap",
+      "web.match3.combo",
+      "web.match3.combo_shout",
+      "web.match3.shuffle",
+      "web.match3.over",
+      "web.match3.invalid",
+      "web.match3.new_best",
+      "web.match3.restart",
+      "web.match3.close",
+    ]) {
+      expect(typeof dicts.en[key], `${key} (en)`).toBe("string");
+      expect(typeof dicts.ru[key], `${key} (ru)`).toBe("string");
+    }
+    expect(dicts.en["web.match3.combo"]).toContain("{chain}");
+    expect(dicts.ru["web.match3.combo"]).toContain("{chain}");
+    expect(dicts.en["web.match3.combo_shout"]).toContain("{chain}");
+    expect(dicts.ru["web.match3.combo_shout"]).toContain("{chain}");
+  });
+
+  it("has a themed modal shell and an icon", () => {
+    const view = a.jsModules?.["js/games/match3/view.js"] ?? "";
+    expect(view).toContain("game-overlay");
+    expect(view).toContain("match3-stage");
+    expect(view).toContain('setAttribute("role", "dialog")');
+    expect(view).toContain('setAttribute("aria-modal", "true")');
+    expect(view).toContain("aria-live");
+    expect(a.css).toContain(".match3-overlay");
+    expect(a.css).toContain(".match3-stage");
+    expect(a.css).toContain(".match3-stat");
+    expect(a.css).toContain("aspect-ratio:364/392");
+    expect(a.css).toContain("width:min(460px,96vw)");
+    expect(a.jsModules?.["js/icons.js"] ?? "").toContain("match3:");
+  });
+});
+
+describe("match3 registration", () => {
+  it("registers the game through the shared registry", () => {
+    const entries = a.jsModules?.["js/games/index.js"] ?? "";
+    const loop = a.jsModules?.["js/games/match3/index.js"] ?? "";
+    const sound = a.jsModules?.["js/games/match3/sound.js"] ?? "";
+    expect(entries).toContain('from "./match3/index.js"');
+    expect(entries).toContain("openMatch3");
+    expect(entries).toContain('id: "match3"');
+    expect(loop).toContain("export function openMatch3");
+    expect(loop).toContain("playMove(");
+    expect(loop).toContain("react(");
+    expect(loop).toContain('e.key === "Escape"');
+    expect(sound).toContain("export function playMatch3Sound");
+    const menu = a.jsModules?.["js/games/menu.js"] ?? "";
+    expect(menu).not.toContain("openMatch3()");
+  });
+});
+
+describe("match3 combo feedback", () => {
+  it("shows a COMBO banner, hops the mascot and scales the sound with the chain", () => {
+    const banner = a.jsModules?.["js/games/match3/banner.js"] ?? "";
+    const scene = a.jsModules?.["js/games/match3/scene.js"] ?? "";
+    const sound = a.jsModules?.["js/games/match3/sound.js"] ?? "";
+    const loop = a.jsModules?.["js/games/match3/index.js"] ?? "";
+    expect(banner).toContain("export function drawCombo");
+    expect(banner).toContain("COMBO");
+    expect(scene).toContain("drawCombo(");
+    expect(scene).toContain("effect.chain > 1");
+    expect(sound).toContain("level = 1");
+    expect(sound).toContain("1 + (level - 1) * 0.08");
+    expect(loop).toContain('playMatch3Sound("combo", wave.chain)');
+    expect(loop).toContain("web.match3.combo_shout");
+    expect(loop).toContain("5 + wave.chain * 2");
+  });
+});
+
 describe("virtual slot rules", () => {
   it("uses only the agreed MMA-themed symbols", () => {
     const scene = a.jsModules?.["js/games/slot/scene.js"] ?? "";

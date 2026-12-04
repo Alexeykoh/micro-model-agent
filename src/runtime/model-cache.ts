@@ -4,6 +4,12 @@
  */
 import type { Agent } from "../core/api";
 import type { AppConfig } from "../config/types";
+import { errMsg } from "../utils/error";
+
+/** Куда сообщить о деградации провайдера: `app.jsonl` через `logSilent`. */
+export interface ModelCacheLogger {
+  logSilent(level: "debug" | "info" | "warn" | "error", msg: string, meta?: Record<string, unknown>): void;
+}
 
 /** Срез списка моделей одного провайдера для HTTP-ответа. */
 export interface ProviderModels {
@@ -33,6 +39,7 @@ export const PROVIDER_MODELS_RETRY_MS = 5_000;
 export function makeModelCache(
   agent: Pick<Agent, "getProviderFor">,
   config: AppConfig,
+  logger?: ModelCacheLogger,
 ): ModelCache {
   const byProvider = new Map<string, string[]>();
   const loading = new Set<string>();
@@ -40,6 +47,18 @@ export function makeModelCache(
   const failed = new Set<string>();
   /** Когда провайдер упал — чтобы страница экспертов не долбила его каждым рендером. */
   const failedAt = new Map<string, number>();
+  /** Уже сообщили о деградации провайдера: один сигнал на серию, не на рендер. */
+  const reported = new Set<string>();
+  const reportDegraded = (name: string, cause: string): void => {
+    if (reported.has(name)) return;
+    reported.add(name);
+    logger?.logSilent("warn", `provider.models_refresh: provider "${name}" ${cause}`, {
+      source: "module:webui",
+      operation: "provider.models_refresh",
+      kind: "degraded",
+      cause,
+    });
+  };
   const activeName = (): string =>
     config.provider.active || config.provider.entries?.[0]?.label || config.provider.type || "";
 
@@ -51,17 +70,22 @@ export function makeModelCache(
       if (!provider) {
         failed.add(name);
         failedAt.set(name, Date.now());
+        reportDegraded(name, "is not available");
         return;
       }
       const models = await provider.listModels();
       byProvider.set(name, models.slice().sort());
       failed.delete(name);
       failedAt.delete(name);
-    } catch {
+      // Пустой список — не «моделей нет»: провайдер ответил и не назвал ни одной.
+      if (models.length === 0) reportDegraded(name, "returned an empty model list");
+      else reported.delete(name);
+    } catch (err) {
       // Офлайн-провайдер: держим прежний список, если он был; иначе списка нет
       // (пустой массив означал бы «провайдер ответил, моделей ноль»).
       failed.add(name);
       failedAt.set(name, Date.now());
+      reportDegraded(name, `listModels failed: ${errMsg(err)}`);
     } finally {
       loading.delete(name);
     }

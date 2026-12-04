@@ -35,10 +35,28 @@ export function emitPhase(
       iteration,
       logger: host.deps.logger,
       contextManager: host.deps.contextManager,
+      baseDir: host.deps.baseDir,
     },
     phase,
   );
   onPhase?.(phase, info);
+}
+
+/**
+ * Пустой форс-финал (INV-15): ход не получил ответа. Структурный шов, чтобы
+ * сигнал проверялся без полного `AgentDeps`.
+ */
+export function reportEmptyFinalize(
+  slog: Pick<SessionLogger, "logError"> | undefined,
+  reason: string | null | undefined,
+): void {
+  slog?.logError({
+    source: "core",
+    operation: "turn.finalize_without_tools",
+    kind: "failed",
+    cause: `empty answer after forced finalize (${reason ?? "unknown"})`,
+    recoverable: true,
+  });
 }
 
 /**
@@ -90,6 +108,10 @@ export async function finalizeWithoutTools(
     // one is logged/saved by `recordFinalAnswer` only.
     contextManager.addMessage({ role: "assistant", content: text });
     if (record) recordFinalAnswer(host.deps, state, text, slog);
+  } else {
+    // Пустой форс-финал: ход не получил ответа. Без записи это выглядит как
+    // «ассистент промолчал» без причины (INV-15).
+    reportEmptyFinalize(slog, state.finalizeReason);
   }
   return text;
 }
@@ -122,7 +144,9 @@ export async function streamFinalAnswer(
 ): Promise<{ text: string; decodeMs: number }> {
   const { contextManager, logger, llmProvider, pluginManager } = host.deps;
   // Taint (T3): форс-финал идёт по тому же правилу, что и обычная итерация.
-  const trusted = contextLogGuard(host.deps.config)?.target.trusted ?? false;
+  const trusted =
+    contextLogGuard(host.deps.config, host.deps.sessionManager?.getActiveMeta()?.id)?.target
+      .trusted ?? false;
   if (typeof contextManager.setEgressTrusted === "function") {
     contextManager.setEgressTrusted(trusted);
   }
@@ -142,7 +166,7 @@ export async function streamFinalAnswer(
         if (!firstTokenAt) firstTokenAt = Date.now();
         text += chunk.content;
         const out = pluginManager.runOnText(
-          { iteration: state.iteration, logger, contextManager },
+          { iteration: state.iteration, logger, contextManager, baseDir: host.deps.baseDir },
           chunk.content,
         );
         onChunk?.(out);

@@ -84,6 +84,7 @@ export async function consumeLlmStream(
     ...(inp.reasoningLevel ? { reasoningEffort: inp.reasoningLevel } : {}),
     ...(inp.maxTokensOverride !== undefined ? { maxTokens: inp.maxTokensOverride } : {}),
     sessionId: deps.sessionManager?.getActiveMeta()?.id,
+    purpose: "agent",
   })) {
     if (inp.isShutdownRequested()) break;
     if (chunk.type === "text" && chunk.content) {
@@ -93,7 +94,7 @@ export async function consumeLlmStream(
       }
       out.textContent += chunk.content;
       const textOut = pluginManager.runOnText(
-        { iteration: state.iteration, logger, contextManager },
+        { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
         chunk.content,
       );
       onText?.(textOut);
@@ -103,7 +104,7 @@ export async function consumeLlmStream(
       out.reasoningContent += chunk.content;
       if (config.showReasoning) {
         const metaOut = pluginManager.runOnMeta(
-          { iteration: state.iteration, logger, contextManager },
+          { iteration: state.iteration, logger, contextManager, baseDir: deps.baseDir },
           chunk.content,
         );
         if (metaOut) {

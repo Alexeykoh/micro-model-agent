@@ -15,26 +15,26 @@ const core = await import("../src/modules/webui/assets/js/feed/core.js");
 // Busy/run-folding moved to `feed/busy.ts` (core no longer imports it).
 const busy = await import("../src/modules/webui/assets/js/feed/busy.js");
 const turn = await import("../src/modules/webui/assets/js/feed/turn.js");
-const storeCore = await import("../src/modules/webui/assets/js/core/store/index.js");
+const activity = await import("../src/modules/webui/assets/js/core/activity.js");
 
 function mountTab(id: string): HTMLElement {
   const feed = win.document.createElement("div");
   feed.className = "feed";
   win.document.body.appendChild(feed);
-  store.tabs.tabs.push({ id, feed });
+  store.tabs.tabs.push({ id, kind: "session", feed });
   return feed as HTMLElement;
 }
 
 describe("фронтенд: жизненный цикл ленты", () => {
-  it("closing a tab clears its busy timer", () => {
+  it("showBusy starts the shared clock without adding a feed row", () => {
     const feed = mountTab("S1");
     busy.showBusy(feed);
-    const st = storeCore.streamStateFor(feed);
-    expect(st.busyTimer).toBeTruthy();
+    // Статус живёт только у поля ввода: в ленте строки нет.
+    expect(feed.querySelector(".busy")).toBeNull();
+    expect(activity.activityLookup("S1")?.busy).toBe(true);
 
     busy.clearBusy(feed);
 
-    expect(st.busyTimer).toBeFalsy();
     expect(feed.querySelector(".busy")).toBeNull();
   });
 

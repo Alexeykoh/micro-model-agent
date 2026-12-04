@@ -29,6 +29,7 @@ import {
   instructionsEntry,
   onboardingEntry,
   reasoningControlEntry,
+  sanitizeSessionLogContent,
   sanitizeToolArgs,
   systemEntry,
   toolCallEntry,
@@ -96,10 +97,10 @@ export class SessionLogger {
   /** Версия инструкций без содержимого файлов. */
   logInstructions(info: InstructionLogInfo): void { this.log(instructionsEntry(info)); }
   /** Пишет сообщение пользователя (санитизированное) и историю сессии. */
-  logUser(content: string, imageRefs?: ToolImageRef[]): void {
+  logUser(content: string, imageRefs?: ToolImageRef[], steer?: { steerId: string }): void {
     const sanitized = sanitizeLogMessageTargeted(content);
-    this.session?.appendMessage(userMessage(sanitized));
-    this.log(userEntry(sanitized, imageRefs));
+    this.session?.appendMessage(userMessage(sanitized, steer));
+    this.log(userEntry(sanitized, imageRefs, steer));
   }
 
   /**
@@ -147,7 +148,7 @@ export class SessionLogger {
   ): void {
     const caller = this.getCaller?.();
     this.session?.appendMessage(
-      toolMessage(call.name, sanitizeLogMessageTargeted(result.output), caller),
+      toolMessage(call.name, sanitizeSessionLogContent(result.output), caller),
     );
     this.log(toolResultEntry(call, result, duration, iteration, imageRefs, caller));
   }
@@ -223,8 +224,8 @@ export class SessionLogger {
   }
 
   /** Пишет вердикт финального аудита; `tests`/`typecheck` — пометки прогонов (INV-15). */
-  logAudit(summary: string, iteration: number, durationMs?: number, tests?: string, typecheck?: SessionLogEntry["typecheck"]): void {
-    this.log(auditEntry(summary, iteration, durationMs, tests, typecheck));
+  logAudit(summary: string, iteration: number, durationMs?: number, tests?: string, typecheck?: SessionLogEntry["typecheck"], status?: "skipped"): void {
+    this.log(auditEntry(summary, iteration, durationMs, tests, typecheck, status));
   }
 
   /** Агрегат гейтов хода (`gate_timing`): сколько стояли hallucination/critic/audit, мс (A15). */
@@ -239,7 +240,7 @@ export class SessionLogger {
 
   /** Инъекция харнесса в контекст модели (не жизненный цикл плана). */
   logDirective(event: string, detail: string, iteration?: number): void {
-    this.log(toolChannelEvent("directive", event, detail, iteration));
+    this.log(toolChannelEvent("directive", event, sanitizeSessionLogContent(detail), iteration));
   }
 
   /** LSP-событие жизненного цикла: фаза в `op`, длительность в `duration`. */
