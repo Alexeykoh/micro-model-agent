@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.26.4] - 2026-12-04
+
+Main focus of this update: subagents — delegation, parallel runs, visibility in the feed and reliability.
+
 ## [0.26.3] - 2026-12-04
 
 ### Added
