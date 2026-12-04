@@ -4,7 +4,7 @@ import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { settings } from "../store.js";
 import type { Dict } from "../core/store/types.js";
-import { PANEL_SECTIONS } from "./controls.js";
+import { sectionsFor } from "./panel-visibility.js";
 import { renderSectionsInto, row } from "./panels-shared.js";
 
 const TABS: Array<[string, string, string[]]> = [
@@ -56,7 +56,7 @@ export function renderSecurityPanel(): void {
   const container = document.querySelector<HTMLElement>('[data-panel="security"]');
   if (!container) return;
   container.textContent = "";
-  const sections = PANEL_SECTIONS.security || [];
+  const sections = sectionsFor("security");
   const panes: Record<string, HTMLElement> = {};
   const buttons = new Map<string, HTMLButtonElement>();
   const select = (key: string): void => {
