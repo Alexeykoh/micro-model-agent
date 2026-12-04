@@ -22,9 +22,9 @@ export function setSwitching(on: boolean): void {
     if (on) sendBtn.setAttribute("disabled", "disabled");
     else sendBtn.removeAttribute("disabled");
   }
-  // Attach / tools / skills живут рядом с отправкой: во время свитча они
-  // привязали бы вложение или тул к сменяемой паре.
-  for (const id of ["attachBtn", "skillsBtn", "toolsBtn"]) {
+  // Attach / tools / skills / stop живут рядом с отправкой: во время свитча
+  // они привязали бы вложение, тул или стоп к сменяемой паре.
+  for (const id of ["attachBtn", "skillsBtn", "toolsBtn", "stopBtn"]) {
     const btn = document.getElementById(id) as HTMLButtonElement | null;
     if (!btn) continue;
     if (on) btn.setAttribute("disabled", "disabled");

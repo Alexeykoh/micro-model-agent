@@ -98,6 +98,54 @@ describe("createUpdater", () => {
     mod!.stop();
   });
 
+  it("routes a timed-out check to logSilent, not to the terminal or SSE", async () => {
+    // Медленный/офлайн-старт: деградация уходит в app.jsonl, а не в WARN.
+    global.fetch = vi.fn().mockRejectedValue(new Error("The operation timed out")) as unknown as typeof fetch;
+    const warnings: string[] = [];
+    const notices: UpdateNotice[] = [];
+    const logSilent = vi.fn();
+    const mod = createUpdater({
+      config: cfg(),
+      entryPath: PUBLISHED,
+      logger: { info: () => {}, warn: (m) => warnings.push(m), error: () => {} },
+      silent: { logSilent },
+      onNotice: (n) => notices.push(n),
+    });
+    expect(mod).not.toBeUndefined();
+    await mod!.waitForIdle(5000);
+
+    expect(warnings).toHaveLength(0);
+    expect(notices).toHaveLength(0);
+    expect(logSilent).toHaveBeenCalledTimes(1);
+    expect(logSilent.mock.calls[0][2]).toMatchObject({
+      source: "module:updater",
+      operation: "updater.check",
+      kind: "degraded",
+      cause: "The operation timed out",
+    });
+    mod!.stop();
+  });
+
+  it("still warns and emits a notice when an update is available", async () => {
+    mockRegistry("999.0.0");
+    const warnings: string[] = [];
+    const notices: UpdateNotice[] = [];
+    const logSilent = vi.fn();
+    const mod = createUpdater({
+      config: cfg(),
+      entryPath: PUBLISHED,
+      logger: { info: () => {}, warn: (m) => warnings.push(m), error: () => {} },
+      silent: { logSilent },
+      onNotice: (n) => notices.push(n),
+    });
+    await mod!.waitForIdle(5000);
+
+    expect(warnings.join("\n")).toContain("999.0.0");
+    expect(notices.some((n) => n.phase === "available")).toBe(true);
+    expect(logSilent).not.toHaveBeenCalled();
+    mod!.stop();
+  });
+
   it("warns when PATH resolves mma outside the running install", () => {
     const root = mkdtempSync(join(tmpdir(), "mma-shadow-"));
     try {
@@ -142,6 +190,14 @@ describe("web updater wiring (source contract)", () => {
     const web = readFileSync("src/cli/web-command.ts", "utf8");
     expect(web).toContain("startWebUpdater(config, web.state)");
     expect(web).toContain("updater?.stop()");
+  });
+
+  it("passes the web logger as the updater's silent channel", async () => {
+    const { readFileSync } = await import("node:fs");
+    const web = readFileSync("src/cli/web-command.ts", "utf8");
+    // `mma web` печатает доступный апдейт в терминал, но деградации проверки
+    // (таймаут/офлайн) пишет только в app.jsonl — тот же канал, что и prune.
+    expect(web).toContain("silent: state.logger");
   });
 
   it("broadcasts an `update` SSE event and records the snapshot fact", async () => {

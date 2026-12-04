@@ -1,5 +1,5 @@
 // Steering UI helpers, extracted from the 300-line composer.
-import { el } from "../dom.js";
+import { el, icon, sendBtn } from "../dom.js";
 import { t } from "../i18n.js";
 import {
   appendTo,
@@ -42,6 +42,29 @@ export function steerButton(own: boolean): { label: string; stop: boolean } {
     label: steering || !own ? t("web.input.send") : t("web.input.stop"),
     stop: own && !steering,
   };
+}
+
+/**
+ * Reflects the busy state on both controls: the primary Send/Stop button keeps
+ * its old contract, while steering gets a dedicated Stop control — otherwise a
+ * running steer turn had no way to interrupt from the composer.
+ */
+export function applyStopAffordance(own: boolean): void {
+  const stopBtn = document.getElementById("stopBtn");
+  if (stopBtn) {
+    stopBtn.hidden = !(own && shouldSteer());
+    stopBtn.title = t("web.input.stop");
+    stopBtn.setAttribute("aria-label", t("web.input.stop"));
+    stopBtn.textContent = "";
+    stopBtn.appendChild(icon("square"));
+  }
+  if (!sendBtn) return;
+  const { label, stop } = steerButton(own);
+  sendBtn.textContent = "";
+  sendBtn.appendChild(icon(stop ? "square" : "arrow-up"));
+  sendBtn.classList.toggle("busy", stop);
+  sendBtn.title = label;
+  sendBtn.setAttribute("aria-label", label);
 }
 
 /** Right after the server accepted a steered correction. */
