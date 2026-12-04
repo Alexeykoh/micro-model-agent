@@ -1,7 +1,7 @@
 // Composer: per-tab draft/attachments, send/interrupt, busy reflection and the
 // queued-message pin. Tab operations arrive via `initComposer`; the mobile
 // session sub-header lives in `sess-bar.ts` (re-exported for `tabs.ts`).
-import { inp, sendBtn, el, icon } from "../dom.js";
+import { inp, sendBtn, el } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { tabs as tabState, session, settings, activeTurnRunning } from "../store.js";
@@ -30,9 +30,9 @@ import { sendMode, initSendMode } from "./send-mode.js";
 import {
   appendSteeredBlock,
   appendUserBlock,
+  applyStopAffordance,
   newClientId,
   shouldSteer,
-  steerButton,
 } from "./steer-send.js";
 import { initSessBar } from "./sess-bar.js";
 import { logClientCommand } from "./client-command-log.js";
@@ -78,7 +78,12 @@ export function initComposer(d: Partial<ComposerDeps>): void {
   initComposerDraft({ activeTab: deps.activeTab });
   initSessBar(d);
   initAttachments({ activeTab: deps.activeTab, insertPath: insertIntoDraft });
-  initSendMode();
+  initSendMode(() => reflectBusy());
+  const stopBtn = document.getElementById("stopBtn");
+  if (stopBtn && !stopBtn.dataset.bound) {
+    stopBtn.dataset.bound = "1";
+    stopBtn.addEventListener("click", () => void interrupt());
+  }
   initQueueHooks();
 }
 
@@ -280,16 +285,9 @@ export function reflectBusy(): void {
   if (inp) inp.setAttribute("aria-busy", own ? "true" : "false");
   const area = document.querySelector(".input-area");
   if (area) area.classList.toggle("busy", own);
-  // Send button doubles as stop while OWN turn is running; the Esc hint is
-  // only meaningful then.
-  if (sendBtn) {
-    const { label, stop } = steerButton(own);
-    sendBtn.textContent = "";
-    sendBtn.appendChild(icon(stop ? "square" : "arrow-up"));
-    sendBtn.classList.toggle("busy", stop);
-    sendBtn.title = label;
-    sendBtn.setAttribute("aria-label", label);
-  }
+  // Send doubles as Stop in strip mode; in steer mode a dedicated Stop button
+  // carries that affordance. The Esc hint is only meaningful while busy.
+  applyStopAffordance(own);
   const escHint = document.getElementById("hintEsc");
   if (escHint) escHint.hidden = !own;
   // Рельс — оконный хром: только ход активной вкладки (чужой фон — её бейдж).

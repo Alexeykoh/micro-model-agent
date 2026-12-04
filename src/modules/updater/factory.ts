@@ -69,7 +69,7 @@ export function createUpdater(opts: CreateUpdaterOptions): UpdaterModule | undef
         );
       }
     }
-    const module = new UpdaterModule(opts.config, updater, logger, opts.onNotice);
+    const module = new UpdaterModule(opts.config, updater, logger, opts.onNotice, opts.silent);
     if (dev) module.setInstallEnabled(false);
     pruneAfterRestart(updater, opts.entryPath, opts.silent);
     module.start();

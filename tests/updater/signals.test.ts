@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import type { DEFAULTS } from "../../src/config/defaults";
 import { createUpdater } from "../../src/modules/updater/factory";
 import { pruneStaleVersions } from "../../src/modules/updater/versions";
+import { UpdaterModule, type UpdateNotice } from "../../src/modules/updater/module";
+import { Updater } from "../../src/modules/updater/checker";
 
 const roots: string[] = [];
 function tempRoot(): string {
@@ -56,5 +58,58 @@ describe("updater signals", () => {
       operation: "updater.build",
       kind: "failed",
     });
+  });
+
+  it("keeps a failed check out of the terminal and SSE, but in app.jsonl", async () => {
+    // Офлайн/медленный манифест — нормальный старт: ни WARN, ни уведомления.
+    const fetchImpl = vi.fn(async () => {
+      throw new Error("The operation timed out");
+    }) as unknown as typeof fetch;
+    const warnings: string[] = [];
+    const notices: UpdateNotice[] = [];
+    const logSilent = vi.fn();
+    const mod = new UpdaterModule(
+      { enabled: true, autoInstall: false, intervalMs: 0 },
+      new Updater("0.3.0", { fetchImpl }),
+      { info: () => {}, warn: (m) => warnings.push(m), error: () => {} },
+      (n) => notices.push(n),
+      { logSilent },
+    );
+
+    await mod.runOnce();
+
+    expect(warnings).toHaveLength(0);
+    expect(notices).toHaveLength(0);
+    expect(logSilent).toHaveBeenCalledTimes(1);
+    const [level, msg, meta] = logSilent.mock.calls[0];
+    expect(level).toBe("warn");
+    expect(msg).toContain("timed out");
+    expect(meta).toMatchObject({
+      source: "module:updater",
+      operation: "updater.check",
+      kind: "degraded",
+      cause: "The operation timed out",
+    });
+  });
+
+  it("still warns when an update is available", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ version: "9.0.0", releasedAt: "", artifacts: {} }),
+    })) as unknown as typeof fetch;
+    const warnings: string[] = [];
+    const logSilent = vi.fn();
+    const mod = new UpdaterModule(
+      { enabled: true, autoInstall: false, intervalMs: 0 },
+      new Updater("0.3.0", { fetchImpl }),
+      { info: () => {}, warn: (m) => warnings.push(m), error: () => {} },
+      undefined,
+      { logSilent },
+    );
+
+    await mod.runOnce();
+
+    expect(warnings.join("\n")).toContain("9.0.0");
+    expect(logSilent).not.toHaveBeenCalled();
   });
 });
