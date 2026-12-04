@@ -130,7 +130,8 @@ function scanRepo(): ScanFile[] {
 }
 
 describe("no direct terminal writes", () => {
-  it("src and examples route all output through the output layer", () => {
+  // Скан всего src/examples при параллельном прогоне quality не укладывается в 5 с.
+  it("src and examples route all output through the output layer", { timeout: 30000 }, () => {
     const offenders = findDirectWrites(scanRepo());
     expect(
       offenders,

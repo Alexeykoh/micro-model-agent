@@ -23,6 +23,7 @@ import {
 } from "./js/sidebar.js";
 import { setUpdateInfo } from "./js/update-state.js";
 import { ensureQueueFor, loadQueue } from "./js/session/queue.js";
+import { loadSteer } from "./js/session/steer-sse.js";
 
 // Track the workspace file-change counter: a rise (missed SSE fallback) makes
 // the Files tab re-read its expanded directories.
@@ -165,6 +166,7 @@ export function resyncAfterReconnect(): void {
     tab.state = null;
     void ensureTabState(tab.id);
     void loadQueue(tab);
+    void loadSteer(tab);
   }
   void refresh();
   void loadSessions();
