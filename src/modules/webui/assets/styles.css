@@ -908,17 +908,21 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .composer .inp:focus,
 .composer .inp:focus-visible { box-shadow: none; border: none; outline: none; }
 .composer .attach-btn,
-.composer .send-btn {
+.composer .send-btn,
+.composer .stop-btn {
   flex: 0 0 auto; width: 32px; height: 32px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; background: none; border: none; border-radius: 6px;
   color: var(--muted);
 }
 .composer .attach-btn:hover,
-.composer .send-btn:hover { background: var(--hover-bg); color: var(--fg); }
+.composer .send-btn:hover,
+.composer .stop-btn:hover { background: var(--hover-bg); color: var(--fg); }
 .composer .send-btn { color: var(--accent); }
+.composer .stop-btn { color: var(--yellow); }
 .composer .send-btn.busy { color: var(--yellow); }
-.composer .send-btn:disabled { opacity: .5; cursor: default; }
+.composer .send-btn:disabled,
+.composer .stop-btn:disabled { opacity: .5; cursor: default; }
 .composer .svg-icon { width: 17px; height: 17px; }
 
 /* workspace path + agent version under the composer */

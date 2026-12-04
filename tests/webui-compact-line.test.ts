@@ -59,6 +59,16 @@ describe("compact composer markup", () => {
     expect(CSS).toMatch(/\.send-mode-btn\s*\{[^}]*margin-left:\s*auto/);
     expect(CSS).not.toMatch(/\.send-mode-btn\s*\{[^}]*border:\s*1px/);
   });
+
+  it("keeps a dedicated hidden Stop button beside the send arrow", () => {
+    expect(HTML).toContain('<button class="stop-btn" id="stopBtn" type="button" hidden>');
+    expect(HTML.indexOf('id="stopBtn"')).toBeLessThan(HTML.indexOf('id="sendBtn"'));
+    expect(CSS).toMatch(/\.composer \.stop-btn\s*\{[^}]*color:\s*var\(--yellow\)/);
+    expect(CSS).toMatch(/\.composer \.stop-btn:disabled\s*\{[^}]*opacity:\s*\.5/);
+    // Switching tabs must not leave an armed Stop control behind.
+    const SWITCH = read("../src/modules/webui/assets/js/session/switch-state.ts");
+    expect(SWITCH).toContain('"stopBtn"');
+  });
 });
 
 describe("composer send-mode button", () => {
