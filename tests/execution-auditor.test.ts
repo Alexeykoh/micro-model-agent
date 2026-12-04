@@ -419,6 +419,12 @@ describe("Auditor test-run verification (R4)", () => {
 
   beforeEach(() => {
     tmpDir = mkdtempSync(join(tmpdir(), "mma-audit-tests-"));
+    // resolveTestProject считает проект только по маркеру: без манифеста это
+    // workspace-контейнер, и аудит честно пропускает прогон чужих fixture-тестов.
+    writeFileSync(
+      join(tmpDir, "package.json"),
+      JSON.stringify({ scripts: { test: "bun test" } }),
+    );
     auditor = new Auditor(tmpDir);
   });
 
