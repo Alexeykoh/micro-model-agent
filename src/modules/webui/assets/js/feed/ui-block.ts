@@ -218,13 +218,18 @@ export function mountUiBlocks(
   for (const block of earlier) group.rest.appendChild(renderUiBlock(block));
 }
 
-/** Drain отложенных блоков хода: сразу после финального текста, до actions. */
-export function flushPendingUiBlocks(feed?: HTMLElement | null, after?: HTMLElement | null): void {
-  if (!feed) return;
+/**
+ * Drain отложенных блоков хода: сразу после финального текста, до actions.
+ * Возвращает число показанных блоков — 0 означает, что ответ сворачивать не надо.
+ */
+export function flushPendingUiBlocks(feed?: HTMLElement | null, after?: HTMLElement | null): number {
+  if (!feed) return 0;
   const buf = pending.get(feed);
-  if (!buf || !buf.size) return;
+  if (!buf || !buf.size) return 0;
   pending.delete(feed);
-  mountUiBlocks(feed, [...buf.values()], after);
+  const blocks = [...buf.values()];
+  mountUiBlocks(feed, blocks, after);
+  return blocks.length;
 }
 
 /** SSE `ui_block`: add/update заменяет блок на месте, remove убирает. */

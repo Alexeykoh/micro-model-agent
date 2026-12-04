@@ -2482,6 +2482,8 @@
   "web.ui.more_blocks_one": "{count} block",
   "web.ui.more_blocks_few": "{count} blocks",
   "web.ui.more_blocks_many": "{count} blocks",
+  "web.ui.show_answer": "show answer",
+  "web.ui.hide_answer": "hide answer",
   "web.ui.truncated": "truncated to fit the size limit",
   "web.ui.action_failed": "the plugin action failed",
   "web.ui.action_timeout": "the plugin did not finish the action in time",
