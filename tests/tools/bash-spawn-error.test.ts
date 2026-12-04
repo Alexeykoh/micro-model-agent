@@ -15,18 +15,23 @@ import { DEFAULT_SECURITY_CONFIG } from "../../src/config/security";
 import { SHELL_UNAVAILABLE_ERROR_CODE } from "../../src/tools/bash-spawn-error";
 import type { ToolContext } from "../../src/tools/types";
 
-const SHELL_MSG = "ENOENT: no such file or directory, uv_spawn 'C:\\Windows\\system32\\cmd.exe'";
+// Классификатор ищет маркеры шелла текущей платформы: на POSIX строка с
+// cmd.exe классифицируется как unknown и streak не растёт (красный quality:posix).
+const WINDOWS_SHELL_MSG =
+  "ENOENT: no such file or directory, uv_spawn 'C:\\Windows\\system32\\cmd.exe'";
+const SHELL_MSG =
+  process.platform === "win32" ? WINDOWS_SHELL_MSG : "spawn bash ENOENT";
 
 beforeEach(() => setLocale("en"));
 
 describe("classifySpawnError", () => {
   it("classifies a missing shell as shell when the workdir exists", () => {
-    expect(classifySpawnError(SHELL_MSG, "win32", process.cwd())).toBe("shell");
+    expect(classifySpawnError(WINDOWS_SHELL_MSG, "win32", process.cwd())).toBe("shell");
   });
 
   it("classifies a missing workdir as workdir even though the message names cmd.exe", () => {
     // Node/Bun сообщают путь шелла, а не cwd — текст сам причину не различает.
-    expect(classifySpawnError(SHELL_MSG, "win32", "Z:\\no\\such\\dir")).toBe("workdir");
+    expect(classifySpawnError(WINDOWS_SHELL_MSG, "win32", "Z:\\no\\such\\dir")).toBe("workdir");
   });
 
   it("classifies a message naming the workdir as workdir", () => {
@@ -48,7 +53,7 @@ describe("classifySpawnError", () => {
 
 describe("shellUnavailableOutput", () => {
   it("never blames the workdir", () => {
-    const text = shellUnavailableOutput(SHELL_MSG);
+    const text = shellUnavailableOutput(WINDOWS_SHELL_MSG);
     expect(text).toContain("[process error]");
     expect(text).not.toContain('check the "workdir"');
   });
