@@ -99,3 +99,5 @@
 - [mma web: UI плагинов только в финальном ответе](./2026-12-03-webui-plugin-ui-final-answer-design.md) — I23JT5: блоки хода до `turn_end` не видны, `anchor` не позиция
 - [mma web: один UI-блок плагина в ленте](./2026-12-03-webui-plugin-ui-compact-design.md) — 3BB3F7: последний по emit виден, остальные за одной строкой-тогглом
 - [Steering: подмешивание сообщения в текущий ход](./2026-12-03-agent-steering-design.md) — замена `chat` на `steer`, инбокс в `RunPool`, границы инъекции; задача JDGWXM
+- [Поиск по workspace: честная деградация при ошибках чтения](./2026-12-04-search-fs-degradation-design.md) — 8A6313: `readErrors` в результате, `/api/search` → 500 + `module_degraded`, ENOENT — нормальная гонка
+- [Edition-панели настроек: контракт `GET /api/config`](./2026-12-04-edition-panels-contract-design.md) — PF38UL: аддитивное `editionPanels`, без манифеста поле отсутствует, пустой allowlist fail closed

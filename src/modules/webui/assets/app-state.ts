@@ -33,6 +33,10 @@ let lastFilesRevision = -1;
 // on every state tick.
 let lastUpdLatest = "";
 
+// Dev-метка приходит с первым state-снапшотом, а карточка «О программе»
+// рендерится раньше него — ре-рендерим один раз при появлении/id смене.
+let lastDevBuildId = "";
+
 // Renders the active tab's stored snapshot into the sidebar chrome. `session.host`
 // mirrors it for the render helpers (plan/usage/env/…), which read it directly.
 export function renderActiveState(): void {
@@ -76,6 +80,11 @@ export function renderActiveState(): void {
   renderWorkspace(host);
   // Update fact is global (not per-tab): publish it to the chrome readers and
   // badge the settings gear; refresh an empty feed so the update card appears.
+  const devBuildId = typeof host.devBuildId === "string" ? host.devBuildId : "";
+  if (devBuildId !== lastDevBuildId) {
+    lastDevBuildId = devBuildId;
+    renderSettings();
+  }
   const updLatest = host.updateAvailable?.latest ?? "";
   setUpdateInfo(host.updateAvailable || null);
   const gear = document.getElementById("openSettings");

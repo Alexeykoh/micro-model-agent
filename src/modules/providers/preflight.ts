@@ -29,24 +29,41 @@ export interface PreflightOptions {
   probe?: (cfg: PreflightConfig, timeoutMs: number) => Promise<string>;
 }
 
-/** Base URL + ключ активного провайдера (сначала entries, потом legacy). */
-export function resolveProviderTarget(provider: {
+/** Одна запись и форма провайдера, достаточная для выбора активной записи. */
+type TargetEntry = { label?: string; type: string; baseUrl: string; apiKey?: string };
+type ProviderTarget = {
   active?: string;
-  entries?: Array<{ label?: string; type: string; baseUrl: string; apiKey?: string }>;
+  entries?: TargetEntry[];
   type: string;
   baseUrl: string;
   apiKey?: string;
-}): { baseUrl: string; apiKey: string } {
+};
+
+/** Активная запись: сначала по лейблу/типу, затем первая; legacy — без записи. */
+function activeEntry(provider: ProviderTarget): TargetEntry | undefined {
   const entries = provider.entries ?? [];
-  if (entries.length > 0) {
-    const active = provider.active;
-    const entry =
-      entries.find((e) => (e.label ?? e.type) === active) ??
-      entries.find((e) => e.type === active) ??
-      entries[0];
-    return { baseUrl: entry.baseUrl, apiKey: entry.apiKey ?? "" };
-  }
+  if (entries.length === 0) return undefined;
+  const active = provider.active;
+  return (
+    entries.find((e) => (e.label ?? e.type) === active) ??
+    entries.find((e) => e.type === active) ??
+    entries[0]
+  );
+}
+
+/** Base URL + ключ активного провайдера (сначала entries, потом legacy). */
+export function resolveProviderTarget(provider: ProviderTarget): {
+  baseUrl: string;
+  apiKey: string;
+} {
+  const entry = activeEntry(provider);
+  if (entry) return { baseUrl: entry.baseUrl, apiKey: entry.apiKey ?? "" };
   return { baseUrl: provider.baseUrl, apiKey: provider.apiKey ?? "" };
+}
+
+/** Тип активного провайдера: `probeChat` шлёт `x-opencode-session` для Zen/Go. */
+function resolveProviderType(provider: ProviderTarget): string {
+  return activeEntry(provider)?.type ?? provider.type;
 }
 
 /** Минимальная форма для preflight активного провайдера из конфига. */
@@ -63,6 +80,8 @@ export async function preflightFromConfig(ctx: PreflightContext): Promise<Prefli
     baseUrl: target.baseUrl,
     apiKey: target.apiKey,
     model: ctx.config.model,
+    // Тип активной записи нужен probeChat для sticky-заголовка Zen/Go.
+    providerType: resolveProviderType(ctx.config.provider),
   });
   if (!result.ok) {
     ctx.logger?.logSilent(

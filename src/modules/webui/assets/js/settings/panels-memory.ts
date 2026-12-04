@@ -8,7 +8,7 @@ import { settings } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 import { setIndicator } from "../dialog.js";
 import { placeholderFor, renderSectionsInto } from "./panels-shared.js";
-import { PANEL_SECTIONS } from "./controls.js";
+import { sectionsFor } from "./panel-visibility.js";
 import { openSubDialog, closeSubDialog } from "./subdialog.js";
 import { mcpLiteralField } from "./form.js";
 
@@ -65,7 +65,7 @@ export function renderMemoryPanel(): void {
   rulesSum.textContent = t("web.settings.sec.memory.rules");
   rules.appendChild(rulesSum);
   const rulesBody = el("div", "settings-details-body");
-  renderSectionsInto(rulesBody, PANEL_SECTIONS.memory || []);
+  renderSectionsInto(rulesBody, sectionsFor("memory"));
   rulesBody.querySelectorAll(".settings-section .sec-head").forEach((h) => h.remove());
   rules.appendChild(rulesBody);
   container.appendChild(rules);
