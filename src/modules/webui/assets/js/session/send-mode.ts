@@ -46,13 +46,15 @@ export function renderSendModeButton(): void {
 }
 
 /** Binds the composer toggle once; safe when the node is absent (tests). */
-export function initSendMode(): void {
+export function initSendMode(onChange?: () => void): void {
   const btn = document.getElementById("sendModeBtn");
   if (btn && !btn.dataset.bound) {
     btn.dataset.bound = "1";
     btn.addEventListener("click", () => {
       setSendMode(sendMode() === "steer" ? "strip" : "steer");
       renderSendModeButton();
+      // Mid-turn toggle: repaint the Stop affordance in the same tick.
+      onChange?.();
     });
   }
   renderSendModeButton();

@@ -19,6 +19,7 @@ import { finishToolEnd, appendImageCards } from "./tool-render.js";
 import { egressBadge } from "./egress.js";
 import { buildSubagentCard } from "./subagent-card.js";
 import { flushPendingUiBlocks } from "./ui-block.js";
+import { collapseAnswer } from "./answer-collapse.js";
 
 export function onToolStart(data: Dict): void {
   const feed = feedForEvent(data.sessionId);
@@ -125,7 +126,10 @@ export function onTurnEnd(data: Dict): void {
   // Блоки плагина — дополнение итогового текста, не реплики по ходу: вскрываем
   // буфер только здесь, сразу после финального `.md` и до рейки копирования.
   const finalRoot = st.turnRoots[st.turnRoots.length - 1] ?? null;
-  flushPendingUiBlocks(feed, finalRoot);
+  const blocksShown = flushPendingUiBlocks(feed, finalRoot);
+  // Виджет плагина уже показал данные: дублирующий его текст ответа прячем
+  // по умолчанию (текст остаётся в DOM для копирования и истории).
+  if (blocksShown && finalRoot) collapseAnswer(finalRoot);
   const plain = st.turnRoots.map((r) => r.innerText || r.textContent || "").join("\n\n");
   appendActionsRow(feed, plain, st.turnMd);
   // Close the group only after the turn's error/metric/status rows landed, so

@@ -8,6 +8,7 @@ import { installScriptCommand } from "./release";
 import { t } from "../../i18n/index";
 import { pc } from "../../ui/colors";
 import { defaultOutputBus } from "../../output";
+import type { Logger } from "../../logger/app-logger";
 
 /** Логгер модуля (по умолчанию — шина вывода). */
 export interface UpdaterLogger {
@@ -41,6 +42,8 @@ export class UpdaterModule {
   private updater: Updater;
   private config: UpdaterConfig;
   private logger: UpdaterLogger;
+  /** Тихий канал: структурированная запись в app.jsonl без терминала и SSE. */
+  private silent?: Pick<Logger, "logSilent">;
   private started = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Промис текущего витка run-loop (резолвится по устаканиванию). */
@@ -66,10 +69,12 @@ export class UpdaterModule {
     updater: Updater,
     logger?: UpdaterLogger,
     onNotice?: (notice: UpdateNotice) => void,
+    silent?: Pick<Logger, "logSilent">,
   ) {
     this.config = config;
     this.updater = updater;
     this.onNotice = onNotice;
+    this.silent = silent;
     this.logger = logger ?? {
       info: () => {},
       warn: (m) => defaultOutputBus.log("warn", "module:updater", m),
@@ -199,7 +204,15 @@ export class UpdaterModule {
   async runOnce(): Promise<void> {
     const result = await this.updater.check();
     if (result.error) {
-      this.logger.warn(t("updater.check_error", { error: result.error }));
+      // Медленная сеть/офлайн — нормальный старт, а не поломка: WARN в терминале
+      // пугал пользователя. Уведомление в SSE не шлём; причина остаётся в
+      // typed-записи app.jsonl для разбора, но не шумит в чате.
+      this.silent?.logSilent("warn", t("updater.check_error", { error: result.error }), {
+        source: "module:updater",
+        operation: "updater.check",
+        kind: "degraded",
+        cause: result.error,
+      });
       return;
     }
     const { current, latest } = result;
