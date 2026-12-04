@@ -9,6 +9,11 @@ description: Playbook for developing the MMA (micro-models-agent) repo — branc
 playbook** — the order of operations and copy-paste recipes. When they conflict,
 AGENTS.md wins; report the conflict.
 
+**Version baseline: 0.26.3.** Release inventory (what shipped in 0.26.2/0.26.3,
+which tests guard it and what was checked live) lives in
+`docs/agents/release-features-0.26.3.md`; `CHANGELOG.md` keeps the full history.
+Read the inventory before changing a subsystem you have not touched since 0.26.1.
+
 ## Start a task
 
 1. Default branch point is `dev`; name the branch `<type>/<short-name>`
@@ -34,7 +39,7 @@ AGENTS.md wins; report the conflict.
 bun test                                    # full suite, must be green
 bun test tests/core/agent.test.ts           # one file
 bun test tests/core/agent.test.ts -t "name" # one test
-bun run quality                             # typecheck + frontend + check:arch + lint + fallow
+bun run quality                             # typecheck + frontend + check:arch + lint + fallow + harness gate
 ```
 
 - Behavior change → a test that **would fail** without your change.
@@ -44,7 +49,8 @@ bun run quality                             # typecheck + frontend + check:arch 
   (links resolve; single-source descriptions don't drift).
 - Check all three dimensions: user UX · model ergonomics · adjacent modules.
 - CI is stricter: coverage 87% funcs / 90% lines, `bun run evals:check`,
-  `bun test tests/replay`, POSIX `bun run quality:posix`. Local green ≠ CI green.
+  `bun test tests/replay`, POSIX `bun run quality:posix`, `bun audit` and a
+  lockfile pre-commit guard. Local green ≠ CI green.
 - Integration: merge to `dev` only when both commands are green.
 
 ## Recipes
@@ -84,6 +90,93 @@ per run).
 `src/core/bootstrap/`; decide `critical?`/`teardown?` (§3.3 of the v2 spec). Module
 imports core only via `src/core/api/` — `tests/arch/module-boundaries.test.ts`.
 
+**Внешний плагин (0.26.3)** — файл `.ts`/`.js` или папка с entry по порядку
+`plugin.ts → plugin.js → index.ts → index.js` в `~/.mma/plugins/` (global) или
+`<project>/.mma/plugins/` (project); встроенные — в `src/modules/plugins/builtin/`.
+Манифеста нет: метаданные живут в экспорте `AgentPlugin` (`export default` или
+`export const plugin`; загрузчик берёт `mod.default || mod.plugin`). Имя —
+`^[a-z0-9][a-z0-9._-]{0,63}$`: только оно жёстко обязательно, плохие `version`,
+`author`, `description`, `homepage`, `permissions` дают warning, не отказ.
+Одноимённые дедуплируются по `version` (старшая побеждает); `minMmaVersion`
+выше текущей версии MMA пропускается загрузчиком. Типы импортируй из корня
+пакета (`micro-models-agent`), не из `src/`: `AgentPlugin`, `ToolDefinition`,
+`UiNode`, `WebUiBridge`, `WebActionRequest`, `PluginSettingDef`. Нормативный
+гид — `docs/plugins.md`; `docs/agents/plugins.md` не существует.
+
+- **Тулы плагина** — `getToolDefinitions(): ToolDefinition[]`; имя в реестре
+  `plugin__<name>__<tool>`, тег `plugin:<name>`, `alwaysOn` **по умолчанию false**
+  (`src/modules/plugins/tool-defs.ts`, `tests/plugin-tools.test.ts`) — либо
+  `enable_tools plugin:<name>`, либо `alwaysOn: true` в определении. Строка
+  `docs/plugins.md:389` и коммент в `src/modules/types.ts` про `true` устарели.
+  Объявляй `security: { caps, pathArgs?, urlArgs?, manual? }`: регистрация его
+  не валидирует, но enforcement читает именно его; `boundedOutput: true`, если
+  хендлер сам режет вывод; возвращай моделечитаемый `{ output, success? }` —
+  UI-блоки в контекст модели не идут. Мусор в определении или коллизия имени =
+  плагин теряет **все** тулы, хуки остаются живы.
+- **Настройки** — `settingsSchema` (`string|number|boolean|enum|list|json`,
+  `secret: true`; ключ `^[A-Za-z][A-Za-z0-9_]{0,63}$`). Значения: папка-плагин →
+  `<dir>/settings.json`, файл-плагин → `<name>.settings.json` рядом; встроенные →
+  `<MMA_CONFIG_DIR>/plugin-settings/<name>.settings.json`. В хуках —
+  `ctx.settings.get(name)` (дефолты + файл, кэш по mtime, копия на вызов), в вебе —
+  шестерёнка в `Plugins · MCP`. Секрет в GET пустой, пустой PUT сохраняет прежнее.
+  `permissions` — декларация для показа, не sandbox; неизвестные права — warning.
+- **UI-блоки** — `ctx.webUi` подмешивается только при мосте веба и сессии в ctx;
+  сначала `available()`. `emit(node, { sessionId?, anchor?: "feed" | {tool} })`
+  возвращает id, `update(id, node)` и `remove(id)` работают только со своими
+  блоками. `UiNode` — закрытый набор `text/markdown/code/kv/list/table/callout/
+  progress/cards/actions`; никаких plugin HTML/JS/CSS в `mma web`
+  (`examples/plugins/web-ui` — отдельный сервер, не инъекция). Иконки карточек —
+  закрытый набор `sun`, `cloud-sun`, `cloud-rain`, `snowflake`, `wind`,
+  `droplets`, `thermometer`; неизвестное имя рисует пустой SVG. Лимиты: 16 KiB
+  на узел, 200 узлов, 8 карточек, 5 действий, 200 блоков на сессию. `actions`
+  вызывают `onWebAction` только у владельца блока: 10 c, один в полёте (`409`),
+  таймаут `504`. Блоки хода откладываются до `turn_end`; после него виден
+  последний по emit, остальные — за `↳ N блоков · показать` в `.ublock-rest`;
+  `anchor` позицию не задаёт. Примеры: `examples/plugins/weather-widget/`,
+  `examples/plugins/web-ui-blocks/`.
+- **Жизненный цикл / reload** — `onUnload` обязан закрыть серверы и таймеры:
+  `mma plugins reload` / `POST /api/reload/plugins` = unload → сброс require-кэша
+  → чтение; под Node `.ts` код остаётся старым (`staleTs` в отчёте), нужен
+  рестарт. Disable ≠ sandbox: модуль уже `require`-нут. Не загрузившийся плагин
+  виден с причиной в `mma plugins list` и вкладке Plugins.
+- **Capability агента** — `define_capability` (тег `meta`, скрыт) пишет черновик
+  в `<project>/.mma/plugins/drafts/<name>.ts` и инертен без маркера
+  `.mma/plugins/.drafts-approved`; согласие проектное, показывается полный код;
+  `permissions` обязательны, `eval` не используется; лимит `plugins.maxDrafts`
+  (по умолчанию 10, LRU); после одобрения — живой reload. Блок
+  `[PLUGIN CAPABILITIES]` не добавляется при суженном дочернем allowlist'е.
+- **Тесты** — `tests/plugin-*.test.ts` (основной набор),
+  `tests/plugins/web-ui-bridge.test.ts`, `tests/webui-ui-block-*.test.ts`,
+  `tests/plugin-settings-*.test.ts`; e2e — `tests/e2e/web-plugins.e2e-test.ts`
+  (вне `bun test`). Внешние плагины держат тесты рядом со своим кодом;
+  `MMA_CONFIG_DIR` изолирует конфиг.
+
+**Harness inspection (H18)** — `mma harness show [--session <id>] [--json]`,
+`mma harness diff <a> <b>`, `mma harness validate` expose the actual system prompt,
+tool schemas and request parameters; `llm_request` carries `purpose` so the main
+call is selected by contract. `validate` is wired into `bun run quality`.
+
+**Build composition (BC0–BC4)** — declarative `.mma/build.yaml`, ordered config
+patches with provenance/rollback (`mma build describe|validate|apply|rollback`),
+edition manifests selecting module/tool/plugin/command sets; `bun run build:edition
+--edition core-only` stages a core-only artifact. Signed remote policy fails closed.
+Build events `build_applied`/`build_rolled_back` land in `session.jsonl`.
+
+**Service authz** — `mma serve` can validate a signed principal token and enforce
+per-route scopes from the token instead of client headers (opt-in
+`service.authz.enforce`, audited 401/403).
+
+**Prompt 0.26.2** — v3 splits the executable tool contract from the locked catalog;
+startup tool set is narrow, hidden tools are taught via `enable_tools`, full set only
+at `promptProfile: "large"`. One budget ruler + startup token accounting; project map
+is lazy (`project_map` with `action:"map"`, `focus=<path>`), not preloaded. Skills
+auto-load before the first LLM call when the turn matches a description.
+Compact-core ≤910 tokens still applies.
+
+**Documents 0.26.3** — BM25 with RU/EN stemming in `document_find`; PDF page
+citations `(p.N)`, `pages:<from>-<to>` continuation, background indexing for 50+
+folders (`document_index action=status/cancel`), honest `meta.degraded`.
+
 **New architectural rule** — ship the guard with it (`tests/arch/*`, `tests/output/*`);
 a rule without a check dies by the next big change (AGENTS.md rule 5).
 
@@ -107,6 +200,7 @@ and `src/core/session-log-telemetry.ts` plus the emitting site.
 - i18n: every user-visible string through `t()`.
 - No inline `<script>` in web UI HTML; scripts live in `theme.js`/ESM modules —
   `tests/webui-csp-inline-script.test.ts`.
+- Plugin UI is data (`UiNode`) only; no per-plugin HTML/JS/CSS injected into `mma web`.
 - Versions are `0.x.y` only (beta); `1.0.0` fails `tests/version-beta.test.ts`.
 - Protected paths (`.git/`, `.env*`, keys, `.npmrc`, `.netrc`) are always-on.
 
@@ -120,6 +214,10 @@ and `src/core/session-log-telemetry.ts` plus the emitting site.
   readiness-poll with a small cap; kill by exact PID after the check.
 - Playwright (`bun run test:e2e`) only on explicit user request. The `browse`
   tools are fine for a live UI check when the user asks to check in the browser.
+- Plugin tests: `tests/plugin-*.test.ts`, `tests/plugins/web-ui-bridge.test.ts`,
+  UI-block `tests/webui-ui-block-*.test.ts`, settings `tests/plugin-settings-*.test.ts`;
+  e2e — `tests/e2e/web-plugins.e2e-test.ts`. External plugins keep tests next to
+  their code; `MMA_CONFIG_DIR` isolates config writes.
 
 ## Live mma web via `browse` (verified selectors)
 
@@ -141,7 +239,10 @@ Do not take over tabs the user lent you.
 | Critic block | `.critic-block > button.think-h` + `.critic-body.hidden`; `aria-expanded` flips on click via the delegated handler on `#msgs` |
 | Retract notice | `.retract-block` (button `think-h`) |
 | Sessions menu | button «все сессии»; copy id — «скопировать ID сессии» |
-| Sidebar tabs | `role=tablist "sidebar"` → «Сессия», «Файлы», «Изменения», «Субагенты» |
+| Sidebar tabs | `role=tablist "sidebar"` → «Сессия», «Файлы», «Изменения», «Процессы», «Субагенты»; Plugins — `Alt+6` |
+| Plugin UI block | `.ublock`; hidden siblings under `↳ N блоков · показать` in `.ublock-rest`; buttons `.ublock-actions button` → `POST /api/ui/action` |
+| Queue / send mode | `.queue-item` during a turn; composer hint toggles «в очередь» / «в ход» (`aria-pressed`) |
+| Mid-turn steering | injected message marked `[data-steer-id]`; `POST /api/message` → `202 { steered: true }` |
 
 Gotchas learned the hard way:
 
@@ -173,6 +274,13 @@ Gotchas learned the hard way:
 - `CHANGELOG.md`: not one line without an explicit user command — not for a fix,
   test, spec or refactor (AGENTS.md rule 10). Use `bun run changelog:add` only on request.
 - Disabling a plugin ≠ sandbox: module code already ran; `permissions` is display-only.
+- `docs/plugins.md:389` claims plugin tools are `alwaysOn` by default — the code and
+  `tests/plugin-tools.test.ts` say **false**; the comment in `src/modules/types.ts:190-194`
+  is stale too. Truth: `src/modules/plugins/tool-defs.ts:73` and
+  `tests/plugin-tools.test.ts:57-60`. Set it explicitly when it matters.
+- Plugin tool name in the model-facing schema is `plugin__<name>__<tool>`, not the
+  local `name`; hook `call.name` for UI should use that registry name.
+- Built-in plugin `angular11` was removed in 0.26.3; external plugins are unaffected.
 - `gh-pages/` is intentionally excluded from gates.
 - Three i18n keys exist only in `ru.json` (`cli.config_value`, `cli.show_secrets`,
   `cli.context_size_arg`) — never add new ones.
@@ -184,7 +292,9 @@ Gotchas learned the hard way:
 Only on explicit user decision: update `CHANGELOG.md` + `package.json` (PATCH for
 fixes/i18n/docs/tests, MINOR for new commands/tools/modules/keys/skills) → merge
 `dev` → `master` (plain merge) → tag `vX.Y.Z` on master; CI builds 5-platform
-artifacts. No npm publish, no gitea mirror. Versions are `0.x.y` only (beta).
+artifacts (`build:edition` adds a core-only artifact). No npm publish, no gitea
+mirror. Versions are `0.x.y` only (beta). Supply-chain gates include `bun audit`
+and the lockfile pre-commit guard.
 
 Channels are not mixed: stable tag `vX.Y.Z` only from `master`/`vX_Y_Z`;
 pre-tag `vX.Y.Z-pre.N` only from the rolling `pre` branch (recreated from the
