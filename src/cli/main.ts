@@ -260,7 +260,7 @@ async function main(): Promise<void> {
     logger,
     true,
     envReport,
-    undefined,
+    join(configDir, "repl-history"),
     execModule,
     contextProbe,
   );
