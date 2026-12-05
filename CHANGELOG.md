@@ -6,8 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- Skills: per-session state — loaded skills, their token budget and change events are scoped to each session; the catalog, usage counters and skills.budget stay process-global. skills.perSession (default true) keeps the legacy shared path available.
+- Skills: unload_skill tool lets the agent free its skills budget on demand — no args lists loaded skills, name unloads one, all=true unloads all. A full-budget rejection now teaches the model to call it, and load/unload messages report the same effective budget as the rejection.
+
+### Changed
+
+- Web UI: the skills SSE event carries sessionId and the composer indicator shows the active tab loaded set; GET /api/skills and /v1/host/skills accept an optional ?sessionId= query.
+
 ### Fixed
 
+- Web UI: removed a duplicate skills SSE listener that applied every event twice.
 - LSP: post-write diagnostics now reuse the pre-write alias/derived/stale classification and report such errors as unverified instead of hard [LSP errors]; versionless pushes that were not replaced by a full set are flagged unverified through CheckResult, and a silent pre-write check is recorded as pre_write_check_inconclusive instead of being treated as clean.
 
 ## [0.26.6] - 2026-12-05 — "Service way"
