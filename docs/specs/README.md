@@ -106,3 +106,4 @@
 - [Кодовые имена релизов](./2026-12-05-release-codenames-design.md) — реестр версия→имя, подпись в CLI/вебе/CHANGELOG; `0.26.6` = `Service way`
 - [Планировщик заданий для плагинов](./2026-12-05-plugin-scheduler-design.md) — `onLoad`, `ctx.scheduler`, jobs-файл, croner + lock, guard на вызовы модели
 - [Процессы между сессиями и выход MMA](./2026-12-05-process-cross-session-design.md) — GWY5ZI: `/api/processes/all`, внутренние табы, killAll на exit
+- [По-сессионные скиллы](./2026-12-05-per-session-skills-design.md) — BAVA45: форк `SkillsModule` на раннер, `ToolContext.skillsModule`, `sessionId` в SSE/REST; отменяет спеку индикатора 2026-11-11
