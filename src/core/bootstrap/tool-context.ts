@@ -204,6 +204,8 @@ export function createToolContext(input: ToolContextInput): ToolContext {
     // Одноразовые разрешения `approve`: общее состояние для тула (минтит) и
     // enforcement в `ToolExecutor` (потребляет). Живёт столько же, сколько контекст.
     approvals: new ApprovalStore(),
+    // Scope destructive-тулов на текущий ход; сбрасывается в executeAgentLoop.
+    destructiveScope: { named: new Set<string>(), touched: new Set<string>() },
     // Живая пробы для субагентов: их агент при эксперте-модели получает ту
     // же discovery-решение, что и родитель (INV-R2/INV-R8).
     capabilitiesProbeRef: capabilitiesRef,

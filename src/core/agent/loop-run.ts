@@ -23,6 +23,7 @@ import { snapshotLoopState } from "../../modules/session/checkpoint";
 import { getOtelAdapter } from "../../modules/otel/adapter";
 import { costBudgetExceeded } from "./cost-budget";
 import { accumulateToolTargets } from "./loop-nudges";
+import { beginDestructiveScope } from "../../tools/destructive-scope";
 
 /** Хосты фаз и доступ к мутабельному состоянию агента. */
 export interface LoopRunCtx {
@@ -59,6 +60,10 @@ export async function executeAgentLoop(
   onReasoning?: (reasoning: string) => void,
 ): Promise<AgentResult> {
   const { config, contextManager, logger } = ctx.deps;
+
+  // Destructive-скоуп — per-turn: named-path берём из сообщения пользователя,
+  // touched-пути агент накопит сам по ходу.
+  beginDestructiveScope(ctx.deps.toolCtx, input);
 
   // Новый ход: условия директив харнесса обнулены (стрики — per-turn), поэтому
   // стоящие директивы прошлого хода снимаются. Внутри хода они переживают

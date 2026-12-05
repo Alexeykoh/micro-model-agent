@@ -142,6 +142,7 @@
   "tool.managed_denied": "Tool denied by managed policy: {name}",
   "tool.managed_not_allowed": "Tool not in managed allowlist: {name}",
   "tool.path_blocked": "Path not allowed: {path}{reason}",
+  "tool.destructive_scope_blocked": "Refused: {path} was not named in the current request and has no approval. If deletion/move is intended, ask the user to name the path, or call approve(path=\"{path}\") and retry.",
   "tool.path_arg_invalid": "Tool {tool}: required path argument \"{arg}\" is missing or empty",
   "tool.url_blocked": "URL not allowed: {url}{reason} Action: for a local dev server enable security.network.allowLoopback=true, or use web_fetch with a public URL. Do not retry the same address without changing the policy.",
   "tool.blocked": "Blocked by plugin: {plugin}",

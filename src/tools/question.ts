@@ -12,6 +12,7 @@ import {
   splitByMemory,
 } from "./question-format";
 import type { QuestionSpec } from "./question-format";
+import { addDestructivePathsFromText } from "./destructive-scope";
 
 // Публичный API тула: хелперы разбора/памяти живут в question-format, но
 // реэкспорт сохраняет прежние импорты из `tools/question` (тесты, модули).
@@ -155,6 +156,9 @@ export const questionTool: ToolDefinition = {
         ),
       );
     }
+
+    // Явный путь в ответе пользователя расширяет destructive-scope; «убери мусор» — нет.
+    addDestructivePathsFromText(ctx, answers.flat().join("\n"));
 
     // Анти-петля: та же память-известная тема, запрошенная повторно в сессии
     // (наблюдалось: qwen3.5-9b трижды звал question с одним смыслом, получал

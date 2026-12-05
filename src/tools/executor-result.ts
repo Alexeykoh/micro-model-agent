@@ -10,6 +10,7 @@ import {
   tagUndeclaredPluginRead,
 } from "./file-content-tag";
 import { admitFromContext } from "./admission";
+import { markDestructiveTouched } from "./destructive-scope";
 import { fileOpsBudgetNote } from "./file-ops-budget";
 
 /** DLP + taint + admission: то, что видит модель и контекст. */
@@ -19,6 +20,7 @@ export function finalizeToolResult(
   call: ToolCall,
   result: ToolResult,
 ): ToolResult {
+  if (result.success) markDestructiveTouched(ctx, tool.name, call);
   // DLP §4.8: результат по пути из `providerBlockGlobs` тегируется
   // `file-content`; egress-guard решит, отдавать его (локально) или резать.
   let out = tagBlockedFileContent(tool, call, result, ctx);

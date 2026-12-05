@@ -164,10 +164,10 @@ export interface ToolContext {
   toolAllowlist?: string[];
   /**
    * Когда задан, write_file/edit_file пишут только в эти абсолютные пути
-   * (без учёта регистра). Для онбординга `init` (только AGENTS.md).
-   * Undefined — без ограничений.
+   * (без учёта регистра); онбординг `init` — только AGENTS.md.
    */
   writePathAllowlist?: string[];
+  destructiveScope?: import("./destructive-scope").DestructiveScope;
   /**
    * Повторная проверка пути НЕПОСРЕДСТВЕННО перед файловой операцией (TOCTOU):
    * между первой проверкой и `write/rename/unlink` симлинк может быть
