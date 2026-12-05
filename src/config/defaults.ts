@@ -234,12 +234,10 @@ export const DEFAULTS: AppConfig = {
   },
   mcpServers: {},
   security: DEFAULT_SECURITY_CONFIG,
-  sessionIsolation: {
-    enabled: false,
-    isolateTempFiles: true,
-  },
+  sessionIsolation: { enabled: false, isolateTempFiles: true },
   skills: {
     budget: 0.15,
+    perSession: false,
   },
   plugins: {
     // `telegram-notify` — встроенный плагин, выключен по умолчанию:

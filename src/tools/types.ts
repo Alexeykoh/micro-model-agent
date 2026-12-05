@@ -138,6 +138,8 @@ export interface ToolContext {
    * модели не участвует (закрытый долг `approve-marker-not-authoritative`).
    */
   approvals?: import("../core/approvals").ApprovalStore;
+  /** Скиллы текущей сессии (форк шаблона); без него — процессный инстанс. */
+  skillsModule?: import("../modules/skills/module").SkillsModule;
   /**
    * ID выполняемого tool call. Ставит исполнитель, чтобы долгие тулы
    * (напр. bash) можно было убить по таймауту.
@@ -175,11 +177,7 @@ export interface ToolContext {
    * хендлер политику не реализует (INV-9/10).
    */
   pathGuard?: { recheck(path: string): ToolResult | undefined };
-  /**
-   * Общее состояние онбординга. Ставит `meet_done`, читает REPL для выхода
-   * из meet-режима. Несёт активный guide-блок для снятия при выходе.
-   * Undefined вне онбординга.
-   */
+  /** Онбординг: ставит `meet_done`, несёт guide-блок для снятия при выходе. */
   onboarding?: { done: boolean; block?: import("../core/types").PromptBlock };
   /**
    * Опциональный cleanup при таймауте/аборте тула. Для subagent — восстановить
