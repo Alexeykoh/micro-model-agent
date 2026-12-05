@@ -293,6 +293,11 @@ describe("queued-message edit popup CSS (spec §4 guard)", () => {
     expect(block).toContain("resize: vertical");
   });
 
+  it("declares the popup rules once — no duplicated block after merges", () => {
+    const rules = css.match(/\.queue-edit \.qe-text\s*\{/g) ?? [];
+    expect(rules).toHaveLength(1);
+  });
+
   it("gives `.qe-err` the error color (defect 3)", () => {
     const block = css.match(/\.queue-edit \.qe-err\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(block).toContain("var(--red-strong)");
