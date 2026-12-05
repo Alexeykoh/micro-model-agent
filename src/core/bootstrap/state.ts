@@ -52,6 +52,8 @@ export interface BootstrapOptions {
  * гоняют, поэтому чек там пропускается.
  */
 let oneShotMode = false;
+/** Хост планировщика: REPL/web/serve — true; одноразовые команды — false. */
+let schedulerHostMode = true;
 
 /**
  * Создавать ли сессию автоматически на bootstrap. Read-only CLI-команды
@@ -87,6 +89,15 @@ export function setOneShotMode(value: boolean): void {
  */
 export function isOneShotMode(): boolean {
   return oneShotMode;
+}
+
+/** Планировщик тикает только в долгоживущих хостах. */
+export function setSchedulerHostMode(value: boolean): void {
+  schedulerHostMode = value;
+}
+
+export function isSchedulerHostMode(): boolean {
+  return schedulerHostMode;
 }
 
 /** Регистрация встроенного плагина модуля: пометка + регистрация. */
