@@ -7,6 +7,10 @@ import { getDefaultChannel } from "../output";
 import { t } from "../i18n/index";
 import pc from "picocolors";
 import { startAgentService } from "../modules/service/module";
+import { createSchedulerHostBridge } from "../modules/service/scheduler-host";
+import { dispatchInteractive } from "../modules/service/api/tasks-submit";
+import { interruptSession } from "../modules/service/api/tasks-control";
+import { defaultOutputBus } from "../output";
 import { publishUpdateNotice } from "../modules/service/api/host-update";
 import { busLogger, createUpdater } from "../modules/updater/factory";
 import { fileURLToPath } from "node:url";
@@ -110,6 +114,22 @@ export async function runServe(opts: ServeCommandOptions): Promise<void> {
     port: opts.port,
     token,
   });
+
+  // Планировщик плагинов в serve: задания могут вызвать модель через тот же
+  // single-flight/FIFO путь, что и `POST /v1/host/sessions/:id/submit`.
+  pluginManager.setHostBridge(
+    createSchedulerHostBridge({
+      isBusy: () => svc.state.pool.anyBusy(),
+      submitTurn: (text, sessionId) => {
+        const r = dispatchInteractive(svc.state, sessionId, text, {});
+        return r.ok ? { ok: true, jobId: r.task.jobId } : { ok: false };
+      },
+      whenFinished: (jobId) => svc.state.tasks.whenFinished(jobId),
+      interrupt: (sessionId) => interruptSession(svc.state, sessionId),
+      subscribeOutput: (fn) => defaultOutputBus.subscribe(fn),
+    }),
+  );
+  logger.info("scheduler host bridge attached to mma serve");
 
   const url = await svc.url;
   // Самообновление живёт в демоне: панель update в daemon-web, SSE `update`
