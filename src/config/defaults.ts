@@ -237,7 +237,7 @@ export const DEFAULTS: AppConfig = {
   sessionIsolation: { enabled: false, isolateTempFiles: true },
   skills: {
     budget: 0.15,
-    perSession: false,
+    perSession: true,
   },
   plugins: {
     // `telegram-notify` — встроенный плагин, выключен по умолчанию:
