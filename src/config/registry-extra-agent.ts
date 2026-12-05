@@ -6,6 +6,13 @@ import { DEFAULTS } from "./defaults";
 import { THEME_MODES, UI_THEME_IDS, type ThemeMode, type UiThemeId } from "./theme-ids";
 import { bool, enumOf, int, list, share } from "./registry-extra-factories";
 
+/** Общий доступ к секции планировщика: конфиг может быть частичным. */
+function schedulerOf(c: AppConfig): NonNullable<NonNullable<AppConfig["plugins"]>["scheduler"]> {
+  c.plugins ??= structuredClone(DEFAULTS.plugins!);
+  c.plugins.scheduler ??= structuredClone(DEFAULTS.plugins!.scheduler!);
+  return c.plugins.scheduler;
+}
+
 export const AGENT_EXTRA_DEFS: ConfigKeyDef[] = [
   bool("autoPlan", "agent", true,
     (c) => c.autoPlan,
@@ -156,4 +163,24 @@ export const AGENT_EXTRA_DEFS: ConfigKeyDef[] = [
       c.plugins ??= structuredClone(DEFAULTS.plugins);
       (c.plugins as NonNullable<AppConfig["plugins"]>).maxDrafts = Math.max(1, v as number);
     }),
+
+  // Планировщик плагинов: значения живут в DEFAULTS.plugins.scheduler.
+  bool("plugins.scheduler.enabled", "agent", true,
+    (c) => c.plugins?.scheduler?.enabled ?? DEFAULTS.plugins!.scheduler!.enabled!,
+    (c, v) => { schedulerOf(c).enabled = v as boolean; }),
+  int("plugins.scheduler.maxJobs", "agent", 1, 500, 50, false,
+    (c) => c.plugins?.scheduler?.maxJobs ?? DEFAULTS.plugins!.scheduler!.maxJobs!,
+    (c, v) => { schedulerOf(c).maxJobs = Math.max(1, v as number); }),
+  int("plugins.scheduler.minIntervalMs", "agent", 1000, 3_600_000, 1000, false,
+    (c) => c.plugins?.scheduler?.minIntervalMs ?? DEFAULTS.plugins!.scheduler!.minIntervalMs!,
+    (c, v) => { schedulerOf(c).minIntervalMs = Math.max(1000, v as number); }),
+  int("plugins.scheduler.maxModelCallsPerRun", "agent", 0, 100, 3, false,
+    (c) => c.plugins?.scheduler?.maxModelCallsPerRun ?? DEFAULTS.plugins!.scheduler!.maxModelCallsPerRun!,
+    (c, v) => { schedulerOf(c).maxModelCallsPerRun = Math.max(0, v as number); }),
+  int("plugins.scheduler.maxModelCallsPerHour", "agent", 0, 1000, 20, false,
+    (c) => c.plugins?.scheduler?.maxModelCallsPerHour ?? DEFAULTS.plugins!.scheduler!.maxModelCallsPerHour!,
+    (c, v) => { schedulerOf(c).maxModelCallsPerHour = Math.max(0, v as number); }),
+  int("plugins.scheduler.lockStaleMs", "agent", 5000, 120_000, 10_000, false,
+    (c) => c.plugins?.scheduler?.lockStaleMs ?? DEFAULTS.plugins!.scheduler!.lockStaleMs!,
+    (c, v) => { schedulerOf(c).lockStaleMs = Math.max(5000, v as number); }),
 ];

@@ -246,6 +246,7 @@ export const DEFAULTS: AppConfig = {
     // включается штатным контуром (`mma plugins enable`, `/plugins`, тумблер в вебе).
     disabled: ["telegram-notify"],
     maxDrafts: 10,
+    scheduler: { enabled: true, maxJobs: 50, minIntervalMs: 1000, maxModelCallsPerRun: 3, maxModelCallsPerHour: 20, lockStaleMs: 10_000 },
   },
   hallucination: {
     judge: {
