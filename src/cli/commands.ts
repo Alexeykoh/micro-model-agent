@@ -3,6 +3,7 @@
 import { Command } from "commander";
 import { t } from "../i18n/index";
 import { buildSessionCommands } from "./session-commands";
+import { buildScheduleCommands } from "./schedule-commands";
 import { buildHarnessCommands } from "./harness-commands";
 import { buildUndoCommand } from "./undo-command";
 import { createSecurityCommand } from "./security-commands";
@@ -57,6 +58,7 @@ export function createProgram(): Command {
   buildMapCommand(program);
   buildProviderCommands(program);
   buildSessionCommands(program);
+  buildScheduleCommands(program);
   buildHarnessCommands(program);
   buildBuildCommands(program);
   buildUndoCommand(program);
