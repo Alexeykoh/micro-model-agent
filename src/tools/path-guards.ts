@@ -5,6 +5,8 @@ import { resolve } from "path";
 import { t } from "../i18n/index";
 import { validateWorkdir } from "../modules/security/path-validator";
 import { logSecurityBlock } from "../modules/security/audit-log";
+import { detectShellDestructive } from "../modules/security/command-shapes";
+import { sanitizeCommandForLog } from "../modules/security/command-validator";
 import { safeResolvePath } from "./path-utils";
 import type { ToolContext, ToolResult } from "./types";
 
@@ -42,6 +44,21 @@ export function assertWritable(path: string, ctx: ToolContext): ToolResult | und
  */
 export function recheckWrite(path: string, ctx: ToolContext): ToolResult | undefined {
   return ctx.pathGuard?.recheck(path);
+}
+
+/**
+ * Direct `rm`/`mv`/`del`/`Remove-Item` в bash обходят named-path guard файловых
+ * тулов. Блокируется always-on, даже при `security.bash.enabled=false`.
+ * @returns заблокированный результат или `undefined`.
+ */
+export function assertShellNotDestructive(
+  ctx: ToolContext,
+  command: string,
+): ToolResult | undefined {
+  const reason = detectShellDestructive(command);
+  if (!reason) return undefined;
+  logSecurityBlock(ctx.sessionId, "bash_command", reason, sanitizeCommandForLog(command));
+  return { success: false, output: `[SECURITY BLOCKED] ${reason}` };
 }
 
 /**
