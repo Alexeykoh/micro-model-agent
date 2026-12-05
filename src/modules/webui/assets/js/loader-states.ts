@@ -81,6 +81,7 @@ const TOOL_STATE: Record<string, FaceState> = {
   list_dir: "read",
   file_info: "read",
   load_skill: "read",
+  unload_skill: "read",
   session_info: "read",
   grep: "find",
   glob: "find",
