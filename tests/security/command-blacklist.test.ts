@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { isCommandAllowed } from "../../src/modules/security/command-validator";
+import { detectShellDestructive } from "../../src/modules/security/command-shapes";
 import { DEFAULT_SECURITY_CONFIG } from "../../src/config/security";
 import {
   BALANCED_POLICY,
@@ -58,6 +59,15 @@ describe("чёрные списки команд", () => {
       expect(isCommandAllowed("docker rm container", preset.config.bash).allowed).toBe(true);
       expect(isCommandAllowed("echo rm", preset.config.bash).allowed).toBe(true);
     }
+  });
+
+  it("destructive-shape always-on: работает и при security.bash.enabled=false", () => {
+    expect(detectShellDestructive('del "C:\\tmp\\trash.txt"')).toBeDefined();
+    expect(detectShellDestructive("rm file.txt")).toBeDefined();
+    // Сам blacklist при выключенной защите разрешает всё — блокирует отдельный always-on гейт в bash.
+    expect(
+      isCommandAllowed("del file.txt", { ...DEFAULT_SECURITY_CONFIG.bash, enabled: false }).allowed,
+    ).toBe(true);
   });
 
   it("не блокирует обычные команды", () => {
