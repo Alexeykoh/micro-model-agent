@@ -21,6 +21,19 @@ export function gitFooterLabels(): { changes: string; detached: string } {
   return { changes: t("web.git.changes"), detached: t("web.git.detached") };
 }
 
+/**
+ * Подсказка бейджа коднейма: имя, версия и описание релиза из реестра.
+ * Возвращает `undefined`, если у версии нет коднейма.
+ */
+export function codenameTooltip(h: Dict): string | undefined {
+  if (!h.codename) return undefined;
+  return t("web.env.codename_title", {
+    version: h.version,
+    name: h.codename,
+    description: h.releaseDescriptionKey ? t(h.releaseDescriptionKey) : "",
+  });
+}
+
 /** Снимок git из состояния хоста, либо null вне репозитория. */
 export function gitSnapFrom(h: Dict): GitSnap | null {
   return h.git && typeof h.git === "object" ? (h.git as GitSnap) : null;
@@ -53,6 +66,7 @@ export function paintGitChips(h: Dict): void {
       workspaceTitle: t("web.egress.hidden_tip"),
       version: h.version,
       codename: h.codename,
+      codenameTitle: codenameTooltip(h),
       updateAvailable: h.updateAvailable || undefined,
       dev: h.dev === true,
       devLabel:

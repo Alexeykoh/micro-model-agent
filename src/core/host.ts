@@ -93,6 +93,8 @@ export interface HostStateSnapshot {
    * у версии нет подписи. Добавляется к `version` в футере под композером.
    */
   codename?: string | null;
+  /** Ключ i18n с описанием релиза для подсказки бейджа; нет — подсказки нет. */
+  releaseDescriptionKey?: string | null;
   /** Локальная dev-сборка (запуск из src/, не из dist/). */
   dev?: boolean;
   /** Короткий ID dev-сборки (5 символов) для подписи `dev #xxxxx`. */

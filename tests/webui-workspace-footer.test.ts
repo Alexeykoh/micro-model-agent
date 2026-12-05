@@ -38,21 +38,28 @@ describe("workspace footer line", () => {
     expect(line.querySelector(".ws-ver")?.getAttribute("title")).toBe("micro-models-agent 2.29.1");
   });
 
-  it("appends the release codename to the version and explains it in the title", () => {
-    draw({ version: "0.26.6", codename: "Service way" });
-    expect(line.querySelector(".ws-ver")?.textContent).toBe('mma 0.26.6 "Service way"');
+  it("renders the release codename as a separate badge next to the version", () => {
+    draw({
+      version: "0.26.6",
+      codename: "Service way",
+      codenameTitle: "release codename for 0.26.6",
+    });
+    expect(line.querySelector(".ws-ver")?.textContent).toBe("mma 0.26.6");
     expect(line.querySelector(".ws-ver")?.getAttribute("title")).toBe(
-      "micro-models-agent 0.26.6 — Service way",
+      "micro-models-agent 0.26.6",
     );
+    const badge = line.querySelector(".ws-codename");
+    expect(badge?.textContent).toBe("Service way");
+    expect(badge?.getAttribute("title")).toBe("release codename for 0.26.6");
   });
 
-  it("rebuilds when the codename changes", () => {
+  it("rebuilds when the codename changes and drops the badge when it is gone", () => {
     draw({ version: "0.26.6", codename: "Service way" });
-    const first = line.querySelector(".ws-ver");
+    const first = line.querySelector(".ws-codename");
     draw({ version: "0.26.6", codename: "Service way" });
-    expect(line.querySelector(".ws-ver")).toBe(first);
+    expect(line.querySelector(".ws-codename")).toBe(first);
     draw({ version: "0.26.6", codename: null });
-    expect(line.querySelector(".ws-ver")).not.toBe(first);
+    expect(line.querySelector(".ws-codename")).toBeNull();
     expect(line.querySelector(".ws-ver")?.textContent).toBe("mma 0.26.6");
   });
 
