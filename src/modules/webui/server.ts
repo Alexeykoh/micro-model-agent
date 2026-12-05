@@ -10,7 +10,7 @@ import { createWebUiState, type WebUiState, type WebUiAssets } from "./state";
 import { listenError } from "./listen-error";
 import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
-import { skillsEventPayload } from "./skills-events";
+import { writeSkillsGreeting } from "./skills-events";
 import {
   checkAuth,
   isLoopback,
@@ -73,9 +73,7 @@ function handleEvents(req: IncomingMessage, res: ServerResponse, s: WebUiState):
     res.end();
     return;
   }
-  if (s.skills) {
-    res.write(`event: skills\ndata: ${JSON.stringify(skillsEventPayload(s.skills))}\n\n`);
-  }
+  if (s.skills) writeSkillsGreeting(res, s.skills, s.sessionManager?.list() ?? []);
   s.clients.add(res);
   const hb = setInterval(() => {
     try {

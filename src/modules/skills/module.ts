@@ -3,7 +3,7 @@ import type { AgentModule, AgentPlugin } from "../types";
 import type { PromptBlock } from "../../core/types";
 import { SkillsLoader, type SkillMeta } from "./loader";
 import { CATALOG_LIMIT } from "./catalog";
-import { LoadedEvents, type LoadedSkillRef } from "./loaded-events";
+import { LoadedEvents, type LoadedSkillRef, type SessionLoadedRef } from "./loaded-events";
 import type { SkillUsage } from "./usage";
 import { t } from "../../i18n/index";
 import { estimateTokens } from "../../llm/token-counter";
@@ -27,6 +27,7 @@ export class SkillsModule implements AgentModule {
   private loadedSkills: Map<string, SkillMeta> = new Map();
   private readonly loadedEvents = new LoadedEvents();
   private currentTokens = 0;
+  private sessionId?: string;
 
   constructor(
     availableSkills: SkillMeta[],
@@ -41,7 +42,7 @@ export class SkillsModule implements AgentModule {
   }
 
   /** Сессионная копия: общий каталог, свежие загруженные тела и бюджет. */
-  fork(): SkillsModule {
+  fork(sessionId?: string): SkillsModule {
     const copy = new SkillsModule(
       this.catalog.skills,
       this.catalog.budgetOf,
@@ -51,7 +52,38 @@ export class SkillsModule implements AgentModule {
     );
     copy.catalog = this.catalog;
     copy.seenGeneration = this.catalog.generation;
+    copy.sessionId = sessionId;
+    if (sessionId) this.catalog.sessions.set(sessionId, copy);
     return copy;
+  }
+
+  /** Форк сессии (для REST и приветствия SSE); undefined — нет такого раннера. */
+  sessionFor(sessionId: string): SkillsModule | undefined {
+    return this.catalog.sessions.get(sessionId) as SkillsModule | undefined;
+  }
+
+  /** Убрать форк при удалении сессии, чтобы реестр не рос. */
+  dropSession(sessionId: string): void {
+    this.catalog.sessions.delete(sessionId);
+  }
+
+  /** Безопасный вид загруженных скиллов сессии (для REST/SSE). */
+  getSessionLoaded(sessionId: string): LoadedSkillRef[] {
+    const session = this.sessionFor(sessionId);
+    if (!session) return [];
+    return session.getLoaded().map((s) => ({ name: s.name, kind: s.kind }));
+  }
+
+  /** Подписка на изменения во всех сессиях (веб-мост SSE). */
+  onSessionChange(cb: (ref: SessionLoadedRef) => void): () => void {
+    return this.catalog.sessionEvents.subscribe(cb);
+  }
+
+  /** Оповестить локальных подписчиков и общий сессионный хаб. */
+  private notify(): void {
+    const loaded = [...this.loadedSkills.values()];
+    this.loadedEvents.notify(loaded);
+    this.catalog.sessionEvents.notify(this.sessionId ?? "", loaded);
   }
 
   /** Rescan обновил каталог — лениво вычищаем исчезнувшие тела. */
@@ -67,7 +99,7 @@ export class SkillsModule implements AgentModule {
       }
     }
     this.seenGeneration = this.catalog.generation;
-    if (removed) this.loadedEvents.notify([...this.loadedSkills.values()]);
+    if (removed) this.notify();
   }
 
   /** Нет скиллов — тул `load_skill` не регистрируется (аудит §2.7). */
@@ -132,7 +164,7 @@ export class SkillsModule implements AgentModule {
     if (!skill) return false;
     this.loadedSkills.delete(name);
     this.currentTokens -= this.estimateTokens(skill.content);
-    this.loadedEvents.notify([...this.loadedSkills.values()]);
+    this.notify();
     return true;
   }
 
@@ -220,7 +252,7 @@ export class SkillsModule implements AgentModule {
     this.loadedSkills.set(skill.name, skill);
     this.currentTokens += tokens;
     this.catalog.usage?.recordLoad(skill.name);
-    this.loadedEvents.notify([...this.loadedSkills.values()]);
+    this.notify();
     return {
       success: true,
       message: t("skill.loaded", {

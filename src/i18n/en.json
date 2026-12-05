@@ -3308,6 +3308,8 @@
   "config.desc.updater.intervalMs": "Minimum time between update checks, in ms (0-86400000).",
   "config.key.skills.budget": "skills budget share",
   "config.desc.skills.budget": "Share of the system budget reserved for skill definitions (0.05-0.9).",
+  "config.key.skills.perSession": "per-session skills",
+  "config.desc.skills.perSession": "Give each session its own loaded skills and budget; the catalog and usage counters stay global.",
   "config.key.plugins.disabled": "disabled plugins",
   "config.desc.plugins.disabled": "Names of plugins to skip. Their hooks stop firing right away, without a restart — but the plugin code itself was already loaded, so this is a switch, not a sandbox.",
   "config.key.plugins.maxDrafts": "draft capabilities limit",

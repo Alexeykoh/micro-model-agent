@@ -48,7 +48,7 @@ type SettingsHandler = (
 const SETTINGS_EXACT: Record<string, SettingsHandler> = {
   "GET /api/memory": (_req, res, _param, s) => handleMemoryGet(res, s),
   "POST /api/memory": (req, res, _param, s) => handleMemoryPost(req, res, s),
-  "GET /api/skills": (_req, res, _param, s) => handleSkillsGet(res, s),
+  "GET /api/skills": (req, res, _param, s) => handleSkillsGet(res, s, req),
   "GET /api/os-theme": (_req, res) => handleOsThemeGet(res),
   "GET /api/plugins": (_req, res, _param, s) => handlePluginsGet(res, s),
   // Отдельное пространство действий, а не `/api/plugins/reload`: `reload` —

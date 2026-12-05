@@ -2,14 +2,11 @@
 //
 // Само-инициализируется при импорте (как composer-draft.ts): ищет #skillsBtn
 // в DOM и заполняет Lucide-иконкой + счётчиком, навешивает тултип.
-// Состояние живёт здесь (один синглтон-индикатор на окно); источник истины —
-// SSE-событие `skills` (single source of truth; sse.ts вызывает applySkillsEvent).
-//
-// Скиллы — процессный синглтон SkillsModule, поэтому набор одинаков во всех
-// вкладках; индикатор показывает ровно то, что попало в системный промпт.
+// Источник истины — SSE-событие `skills`: с sessionId оно адресует конкретную
+// вкладку, без sessionId — легаси-глобальный набор для всех.
 import { el, icon, attachTooltip } from "../dom.js";
 import { t } from "../i18n.js";
-import { hooks } from "../store.js";
+import { hooks, session } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 
 interface LoadedSkill {
@@ -17,9 +14,16 @@ interface LoadedSkill {
   kind: string;
 }
 
-let loaded: LoadedSkill[] = [];
+const bySession = new Map<string, LoadedSkill[]>();
+let globalLoaded: LoadedSkill[] = [];
 
 const host = document.getElementById("skillsBtn") as HTMLButtonElement | null;
+
+function current(): LoadedSkill[] {
+  const id = session.activeSessionId;
+  const own = id ? bySession.get(id) : undefined;
+  return own ?? globalLoaded;
+}
 
 function kindLabel(kind: string): string {
   const key = `web.composer.skill_kind_${kind}`;
@@ -29,6 +33,7 @@ function kindLabel(kind: string): string {
 
 function render(): void {
   if (!host) return;
+  const loaded = current();
   host.hidden = loaded.length === 0;
   const badge = host.querySelector<HTMLElement>(".skills-badge");
   if (badge) {
@@ -40,6 +45,7 @@ function render(): void {
 function buildTooltip(): Node {
   const frag = el("div", "qtip");
   const head = el("div", "qtip-row");
+  const loaded = current();
   head.appendChild(el("span", "ctip-label", t("web.composer.skills_title")));
   head.appendChild(el("span", "ctip-pct", String(loaded.length)));
   frag.appendChild(head);
@@ -56,8 +62,12 @@ function buildTooltip(): Node {
 }
 
 export function applySkillsEvent(d: Dict): void {
-  const list = Array.isArray(d.skills) ? d.skills : [];
-  loaded = list.map((s) => ({ name: String(s.name), kind: String(s.kind ?? "global") }));
+  const list = Array.isArray(d.skills)
+    ? d.skills.map((s) => ({ name: String(s.name), kind: String(s.kind ?? "global") }))
+    : [];
+  const sid = typeof d.sessionId === "string" ? d.sessionId : undefined;
+  if (sid) bySession.set(sid, list);
+  else globalLoaded = list;
   render();
 }
 

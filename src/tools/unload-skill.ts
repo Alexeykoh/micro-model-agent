@@ -17,7 +17,7 @@ export function createUnloadSkillTool(skillsModule: SkillsModule): ToolDefinitio
     icon: "🧹",
     tags: ["core"],
     description:
-      "Unload a currently loaded skill to free the skills budget. Call with no arguments to list loaded skills with their token costs. Pass name to unload one skill, or all=true to unload all of them. Unloaded bodies are removed from the system prompt; load them again with load_skill if needed. Use this when load_skill fails because the budget is full. The change affects all sessions in this process.",
+      "Unload a currently loaded skill to free the skills budget. Call with no arguments to list loaded skills with their token costs. Pass name to unload one skill, or all=true to unload all of them. Unloaded bodies are removed from the system prompt; load them again with load_skill if needed. Use this when load_skill fails because the budget is full. The change affects only this session.",
     parameters: {
       type: "object",
       properties: {
