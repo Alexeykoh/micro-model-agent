@@ -28,6 +28,12 @@ export { FileOnlyLogger, type LspClientLogger } from "./client-logger";
 export interface CheckResult {
   diagnostics: LspDiagnostic[];
   inconclusive: boolean;
+  /**
+   * Диагностики пришли из versionless-пуша после didChange и не были заменены
+   * следующим пушем. Полнота набора гарантирована быть не может (issue #983),
+   * поэтому результат нельзя выдавать за подтверждённый.
+   */
+  unverified?: boolean;
 }
 
 /**
@@ -158,7 +164,11 @@ export class LspClient {
     connection.refreshDocuments();
     connection.syncUri(uri, languageIdForPath(absolute), readFileOrEmpty(absolute));
     const diagnostics = await connection.diagnosticsFor(uri, timeout);
-    return { diagnostics: diagnostics ?? [], inconclusive: diagnostics === null };
+    return {
+      diagnostics: diagnostics ?? [],
+      inconclusive: diagnostics === null,
+      unverified: connection.lastUnverified?.() ?? false,
+    };
   }
 
   /** Как `checkFile`, но проверяет присланный черновик, не трогая диск. */
@@ -176,7 +186,11 @@ export class LspClient {
     connection.refreshDocuments();
     connection.syncDraftUri(uri, languageIdForPath(absolute), content);
     const diagnostics = await connection.diagnosticsFor(uri, timeout);
-    return { diagnostics: diagnostics ?? [], inconclusive: diagnostics === null };
+    return {
+      diagnostics: diagnostics ?? [],
+      inconclusive: diagnostics === null,
+      unverified: connection.lastUnverified?.() ?? false,
+    };
   }
 
   /**

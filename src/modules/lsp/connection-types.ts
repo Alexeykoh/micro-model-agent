@@ -74,6 +74,12 @@ export interface DiagnosticRecord {
    * на замену. Без замены остаётся в силе — диагностики не выбрасываются.
    */
   provisional?: boolean;
+  /**
+   * Пуш после didChange не был заменён полным набором. В отличие от
+   * `provisional`, не сбрасывается «подтверждением» окна ожидания: клиент
+   * обязан видеть, что вердикт неполный, даже на последующих быстрых проверках.
+   */
+  unverified?: boolean;
   diagnostics: import("./types").LspDiagnostic[];
 }
 
