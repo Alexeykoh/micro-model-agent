@@ -5,12 +5,7 @@ import { blockAlternativeHint } from "../modules/security/block-alternatives";
 import { sensitiveCommandReason } from "../modules/security/sensitive-paths";
 import { logBashCommand, logSecurityBlock } from "../modules/security/audit-log";
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
-import {
-  assertShellNotDestructive,
-  assertWorkdirAllowed,
-  echoWriteHint,
-  posixWorkdirHint,
-} from "./path-guards";
+import { assertShellNotDestructive, assertWorkdirAllowed, echoWriteHint, posixWorkdirHint } from "./path-guards";
 import { DEFAULT_SECURITY_CONFIG } from "../config/security";
 import type { BashSecurityConfig } from "../config/types";
 import { t } from "../i18n/index";
