@@ -30,8 +30,10 @@ export interface FooterInput {
   workspaceTitle?: string;
   /** Версия установленного пакета. */
   version?: string;
-  /** Кодовое имя релиза (`Service way`); нет — подпись не рисуется. */
+  /** Кодовое имя релиза (`Service way`); нет — бейдж не рисуется. */
   codename?: string | null;
+  /** Локализованная подсказка бейджа коднейма. */
+  codenameTitle?: string;
   /** Доступный апдейт (`current` → `latest`); чип с подсказкой-командой. */
   updateAvailable?: { current: string; latest: string };
   /** Локальная dev-сборка (запуск из src/, а не из dist/). */
@@ -96,6 +98,7 @@ export function renderFooter(
     workspaceTitle = "",
     version = "",
     codename = null,
+    codenameTitle = "",
     updateAvailable = undefined,
     dev = false,
     devLabel = "dev",
@@ -107,7 +110,7 @@ export function renderFooter(
   } = input;
   const chips = buildGitChips(git, gitLabels);
   const key = JSON.stringify([
-    workspace, workspaceHidden, workspaceTitle, version, codename, dev, devLabel,
+    workspace, workspaceHidden, workspaceTitle, version, codename, codenameTitle, dev, devLabel,
     updateAvailable?.latest ?? "", dirLabel, chips,
   ]);
   // Перестраиваем только на смену входа: `renderState` дёргает рендер на каждый
@@ -151,12 +154,16 @@ export function renderFooter(
     el.appendChild(chip);
   }
   if (version) {
-    const label = codename ? `${version} "${codename}"` : version;
-    const v = make("span", "ws-ver", `mma ${label}`);
-    v.title = codename
-      ? `micro-models-agent ${version} — ${codename}`
-      : `micro-models-agent ${version}`;
+    const v = make("span", "ws-ver", `mma ${version}`);
+    v.title = `micro-models-agent ${version}`;
     el.appendChild(v);
+  }
+  // Коднейм — отдельная акцентная пилюля: имя не слипается с номером версии
+  // и читается как подпись релиза, а не как часть `mma 0.26.6`.
+  if (codename) {
+    const badge = make("span", "ws-codename", codename);
+    if (codenameTitle) badge.title = codenameTitle;
+    el.appendChild(badge);
   }
   if (dev) {
     const d = make("span", "ws-dev", devLabel);

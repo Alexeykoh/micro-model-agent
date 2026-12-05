@@ -15,36 +15,49 @@ enforcement или парсинг версии.
 
 Новый core-модуль `src/core/release-codenames.ts`:
 
-- `RELEASE_CODENAMES: Readonly<Record<string, string>>` — реестр `версия → имя`.
-  Ключ — точная версия из `package.json` без префикса `v`.
-- `getReleaseCodename(version: string): string | null` — точное совпадение;
-  для неизвестной версии возвращает `null` (подпись не показывается).
+- `RELEASES: Readonly<Record<string, ReleaseInfo>>` — реестр `версия → { codename,
+  descriptionKey}`. Ключ — точная версия из `package.json` без префикса `v`.
+- `getReleaseCodename(version)` / `getReleaseDescriptionKey(version)` — точное
+  совпадение; для неизвестной версии `null` (подпись не показывается).
+- `formatReleaseVersion(version)` — текстовая подпись `0.26.6 "Service way"`.
 
 Модуль не имеет зависимостей от модулей/конфига и читается в рантайме, как
 `readMmaVersion()` (правило №12: не статический импорт версии в бандл).
 
 ### Формат подписи
 
-Единый формат во всех поверхностях: `mma 0.26.6 "Service way"`. В атрибуте
-`title` веб-футера: `micro-models-agent 0.26.6 — Service way`. Кавычки отделяют
-коднейм от номера версии. Если коднейма нет, вывод остаётся прежним (`mma 0.26.6`).
+В текстовых поверхностях (CLI, `Environment:`, CHANGELOG) формат единый:
+`mma 0.26.6 "Service way"` — кавычки отделяют коднейм от номера версии.
+
+В вебе коднейм — отдельная акцентная пилюля `.ws-codename` рядом с `.ws-ver`:
+`mma 0.26.6` + бейдж `Service way`. Пилюля использует язык git-чипов (рамка, фон,
+скругление `999px`, `var(--accent)`), чтобы имя читалось как подпись релиза, а не
+как часть номера. Подсказка бейджа (`web.env.codename_title`) показывает имя,
+версию и **описание релиза** — текст приходит из реестра через ключ i18n
+(`web.release.0_26_6`), поэтому переводится вместе с остальным интерфейсом.
+Для `0.26.6`: «Акцент делается на улучшение mma serve и внедрение новых возможностей».
+Если коднейма нет, вывод остаётся прежним (`mma 0.26.6`, бейджа нет).
 
 ### Поверхности
 
 1. `src/core/environment.ts` — строка `Environment: …` и строка `mma doctor`
    (там уже выводится `mma <version>`).
 2. `src/cli/commands.ts` — аргумент `.version(...)` для `mma --version`.
-3. Web UI: `src/core/host-state.ts` добавляет аддитивное поле `codename` в
-   снапшот хоста (SSE) → `assets/js/feed/git-badges.ts` передаёт его в
-   `renderFooter` → `assets/js/footer.ts` рисует внутри `.ws-ver`.
+3. Web UI: `src/core/host-state.ts` добавляет аддитивные поля `codename` и
+   `releaseDescriptionKey` в снапшот хоста (SSE) → `assets/js/feed/git-badges.ts`
+   собирает локализованную подсказку и передаёт её в `renderFooter` →
+   `assets/js/footer.ts` рисует отдельным бейджем `.ws-codename` рядом с
+   `.ws-ver`; стиль — в `assets/styles.css`.
 4. `CHANGELOG.md` — заголовок секции `## [0.26.6] - 2026-12-05 — "Service way"`
    с короткой строкой-фокусом. Регекс `changelog-reader.ts` (`^## \[x.y.z\]`)
    продолжает совпадать: коднейм идёт после даты.
 
 ### i18n
 
-Коднейм — имя собственное, не переводится. Разделитель `·`/кавычки не требуют
-локальных ключей, поэтому словари `en.json`/`ru.json` не меняются.
+Коднейм — имя собственное, не переводится. Описание релиза и шаблон подсказки —
+пользовательский текст, поэтому живут в `src/i18n/en.json` и `ru.json`
+(`web.release.0_26_6`, `web.env.codename_title`) и резолвятся веб-фронтендом
+через `t()`. Ключи симметричны — гейт `tests/i18n.test.ts`.
 
 ## Границы
 

@@ -943,6 +943,17 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .dlp-lock .svg-icon { width: 13px; height: 13px; display: inline-block; vertical-align: -0.15em; }
 .ws-line .ws-v { color: var(--dim-a); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: anywhere; }
 .ws-line .ws-ver { color: var(--dim-b); margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+/* Коднейм релиза — акцентная пилюля рядом с версией: имя читается как подпись,
+   а не как часть номера. Тот же язык «таблеток», что у git-чипов (`.gchip`). */
+.ws-line .ws-codename {
+  display: inline-flex; align-items: center; flex: none;
+  margin-left: 6px; padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border-2));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent); font-size: 11px; line-height: 1.6;
+  font-weight: 600; letter-spacing: .02em; cursor: help;
+}
 .ws-line .ws-dev { color: var(--accent); margin-left: 6px; flex: none; font-weight: 600; letter-spacing: .04em; }
 /* Available update chip — green, sits right before the installed version so
    `↑ 2.37.0  mma 2.36.0` reads as "newer is available, this is what you run". */
