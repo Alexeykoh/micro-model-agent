@@ -141,6 +141,7 @@
   "tool.managed_denied": "Тул запрещён управляемой политикой: {name}",
   "tool.managed_not_allowed": "Тула нет в управляемом allowlist: {name}",
   "tool.path_blocked": "Путь недоступен: {path}{reason}",
+  "tool.destructive_scope_blocked": "Отказано: путь {path} не назван в текущем запросе и не одобрен. Если удаление/перемещение действительно нужно — попроси пользователя назвать путь или вызови approve(path=\"{path}\") и повтори.",
   "tool.path_arg_invalid": "Тул {tool}: обязательный аргумент пути \"{arg}\" отсутствует или пуст",
   "tool.url_blocked": "URL недоступен: {url}{reason} Действие: для локального dev-сервера включи security.network.allowLoopback=true или используй web_fetch с публичным URL. Не повторяй тот же адрес без изменения политики.",
   "tool.blocked": "Заблокировано плагином: {plugin}",

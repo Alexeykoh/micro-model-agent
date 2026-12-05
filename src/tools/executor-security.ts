@@ -6,6 +6,7 @@
 import type { ToolContext, ToolResult, ToolCall } from "./types";
 import type { RegisteredTool } from "./registry";
 import { checkToolPath } from "./path-enforcement";
+import { checkDestructiveScope } from "./destructive-scope";
 import { isUrlAllowed } from "../modules/security/network-validator";
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
 import { DEFAULT_SECURITY_CONFIG } from "../config/security";
@@ -57,7 +58,7 @@ export function enforcePathArgs(
       if (blocked) return blocked;
     }
   }
-  return null;
+  return checkDestructiveScope(ctx, tool, call);
 }
 
 /**

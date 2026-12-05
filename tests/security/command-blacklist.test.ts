@@ -27,6 +27,9 @@ const DANGEROUS_COMMANDS = [
   "attrib +s C:\\x",
   "wscript //E:javascript:x",
   "shred -u secret",
+  "rm important.txt",
+  "mv a.txt b.txt",
+  "Remove-Item secret.txt",
 ];
 
 describe("чёрные списки команд", () => {
@@ -45,6 +48,15 @@ describe("чёрные списки команд", () => {
     for (const preset of PRESETS) {
       expect(isCommandAllowed("find . -exec rm {} ;", preset.config.bash).allowed).toBe(false);
       expect(isCommandAllowed("ls | xargs rm", preset.config.bash).allowed).toBe(false);
+    }
+  });
+
+  it("блокирует прямые rm/mv в bash, но не составные команды", () => {
+    for (const preset of [BALANCED_POLICY, PERMISSIVE_POLICY]) {
+      expect(isCommandAllowed("rm important.txt", preset.config.bash).allowed).toBe(false);
+      expect(isCommandAllowed("mv a.txt b.txt", preset.config.bash).allowed).toBe(false);
+      expect(isCommandAllowed("docker rm container", preset.config.bash).allowed).toBe(true);
+      expect(isCommandAllowed("echo rm", preset.config.bash).allowed).toBe(true);
     }
   });
 
