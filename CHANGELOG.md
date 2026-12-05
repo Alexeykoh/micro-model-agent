@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.26.6] - 2026-12-05 — "Service way"
+
+Main focus of this update: safer tool execution — destructive shell commands are blocked always-on, and a silent tool batch no longer runs without narration.
+
 ## [0.26.4] - 2026-12-04
 
 Main focus of this update: subagents — delegation, parallel runs, visibility in the feed and reliability.

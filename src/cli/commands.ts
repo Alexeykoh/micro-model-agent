@@ -9,6 +9,7 @@ import { createSecurityCommand } from "./security-commands";
 import { createPluginCommand } from "./plugin-commands";
 import { createDoctorCommand } from "./doctor-command";
 import { readMmaVersion } from "../core/version";
+import { formatReleaseVersion } from "../core/release-codenames";
 import { currentExitCode } from "./exit-code";
 import {
   buildAgentsCommand,
@@ -33,7 +34,7 @@ export function createProgram(): Command {
   const program = new Command()
     .name("mma")
     .description(t("cli.description"))
-    .version(version)
+    .version(formatReleaseVersion(version))
     .option("--no-agents-md", t("cli.no_agents_md"))
     .option("-d, --dir <path>", t("cli.dir"))
     .option("-e, --exit-on-complete", t("cli.exit_on_complete"))
