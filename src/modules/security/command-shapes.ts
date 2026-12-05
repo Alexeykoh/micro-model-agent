@@ -21,6 +21,17 @@ const SHELL_DESTRUCTIVE = new Set([
   "ri",
 ]);
 
+/**
+ * Причина блокировки прямой destructive-команды или `undefined`. Проверяется
+ * независимо от `security.bash.enabled`: удаление файлов — always-on политика,
+ * как protected paths.
+ */
+export function detectShellDestructive(command: string): string | undefined {
+  return hasShellDestructive(command)
+    ? "Destructive file operation is blocked in bash — use delete_file/move_file (named paths / approval)"
+    : undefined;
+}
+
 /** Первый токен каждого сегмента (после env-присваиваний) — destructive? */
 function hasShellDestructive(command: string): boolean {
   for (const segment of command.split(/\s*(?:&&|\|\||;|\||\r?\n)\s*/)) {
@@ -41,9 +52,8 @@ function hasShellDestructive(command: string): boolean {
  * `git` те же формы проходят через `approve` (спека 2026-08-08-git-workflow §4).
  */
 export function detectDangerousShape(command: string): string | undefined {
-  if (hasShellDestructive(command)) {
-    return "Destructive file operation is blocked in bash — use delete_file/move_file (named paths / approval)";
-  }
+  const destructive = detectShellDestructive(command);
+  if (destructive) return destructive;
   if (/\b(rmdir|rd|del|erase)\b[^|;&]*\/(s|S)\b/.test(command)) {
     return "Recursive delete is blocked";
   }
