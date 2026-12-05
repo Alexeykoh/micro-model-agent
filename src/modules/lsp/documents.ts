@@ -2,7 +2,7 @@
 //
 // Вынесено из `connection.ts` (правило 6): здесь только состояние документов и
 // диагностик, транспорт и жизненный цикл процесса остаются в соединении.
-import { readFileSync, statSync } from "fs";
+import { readFileSync } from "fs";
 import type {
   DiagnosticRecord,
   DocumentDiagnosticReport,
@@ -20,16 +20,7 @@ import {
 import { VersionlessTracker, type VersionlessCounters } from "./versionless-tracker";
 import type { LspDiagnostic } from "./types";
 import { canonicalUri, uriToPath } from "./uri";
-
-/** Отпечаток файла на диске: `mtimeMs:size`; undefined — файла нет/не file-URI. */
-function diskStampOf(uri: string): string | undefined {
-  try {
-    const info = statSync(uriToPath(uri));
-    return `${info.mtimeMs}:${info.size}`;
-  } catch {
-    return undefined;
-  }
-}
+import { diskStampOf } from "./disk-stamp";
 
 export interface DocumentStoreDeps {
   /** Соединение поднято и прошло `initialize`. */
@@ -54,6 +45,8 @@ export class DocumentStore {
   /** Растёт на каждом фактическом `didOpen`/`didChange`. */
   private revision = 0;
   private readonly versionless: VersionlessTracker;
+  /** Признак неподтверждённости диагностик последней проверки. */
+  private lastUnverifiedFlag = false;
 
   constructor(private readonly deps: DocumentStoreDeps) {
     this.versionless = new VersionlessTracker({ logger: deps.logger, key: deps.key });
@@ -64,7 +57,13 @@ export class DocumentStore {
     this.documents.clear();
     this.diagnostics.clear();
     this.revision = 0;
+    this.lastUnverifiedFlag = false;
     this.versionless.clear();
+  }
+
+  /** Диагностики последней проверки не подтверждены полным пушем сервера. */
+  lastUnverified(): boolean {
+    return this.lastUnverifiedFlag;
   }
 
   /** Счётчики гонки versionless-пушей (для лога и диагностики). */
@@ -190,13 +189,17 @@ export class DocumentStore {
     uri = canonicalUri(uri);
     const doc = this.documents.get(uri);
     const version = doc?.version ?? -1;
+    const finish = (value: LspDiagnostic[] | null): LspDiagnostic[] | null => {
+      this.lastUnverifiedFlag = this.diagnostics.get(uri)?.unverified === true;
+      return value;
+    };
 
     if (this.deps.supportsPull()) {
       const pulled = await this.pullDiagnostics(uri, version, timeoutMs);
-      if (pulled) return pulled;
+      if (pulled) return finish(pulled);
     }
 
-    if (!doc?.open) return null;
+    if (!doc?.open) return finish(null);
     const record = this.diagnostics.get(uri);
     let diagnostics: LspDiagnostic[] | null;
     if (record && record.version === version) {
@@ -215,8 +218,8 @@ export class DocumentStore {
         (await waitForRecord(() => this.diagnostics.get(uri), version, timeoutMs))?.diagnostics ??
         null;
     }
-    if (!diagnostics || diagnostics.length > 0) return diagnostics;
-    return (await settleEmptyDiagnostics(() => this.diagnostics.get(uri), version)) ?? diagnostics;
+    if (!diagnostics || diagnostics.length > 0) return finish(diagnostics);
+    return finish((await settleEmptyDiagnostics(() => this.diagnostics.get(uri), version)) ?? diagnostics);
   }
 
   /** После окна ожидания все принятые записи подтверждены на текущей ревизии. */
@@ -257,6 +260,9 @@ export class DocumentStore {
       revision: this.revision,
       validatedRevision: verdict.validatedRevision,
       provisional: verdict.provisional,
+      // Не сбрасывается validateAll(): даже после окна ожидания клиент должен
+      // видеть, что набор диагностик не подтверждён полным пушем.
+      unverified: verdict.provisional,
       diagnostics: params.diagnostics,
     });
     this.deps.touch();
@@ -277,6 +283,8 @@ export class DocumentStore {
       version,
       revision: this.revision,
       validatedRevision: this.revision,
+      // Pull-ответ — явный и полный, в отличие от versionless push.
+      unverified: false,
       diagnostics: items,
     });
     this.deps.touch();
