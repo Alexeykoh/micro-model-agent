@@ -12,6 +12,7 @@ import type { Host, HostStateSnapshot } from "../src/core/host";
 import { createWebUiState } from "../src/modules/webui/state";
 import { doFetch, withServer } from "./helpers/webui-server";
 import { readMmaVersion } from "../src/core/version";
+import { getReleaseCodename } from "../src/core/release-codenames";
 
 
 
@@ -107,6 +108,11 @@ describe("webui usage metrics", () => {
     const snapshot = buildHostState({ config: structuredClone(DEFAULTS) }, false);
     expect(snapshot.version).toBe(readMmaVersion());
     expect(snapshot.version).not.toBe("");
+  });
+
+  it("buildHostState carries the release codename for the installed version", () => {
+    const snapshot = buildHostState({ config: structuredClone(DEFAULTS) }, false);
+    expect(snapshot.codename).toBe(getReleaseCodename(readMmaVersion()));
   });
 
   it("buildHostState carries no MoE mode flag (single execution path)", () => {

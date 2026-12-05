@@ -30,6 +30,8 @@ export interface FooterInput {
   workspaceTitle?: string;
   /** Версия установленного пакета. */
   version?: string;
+  /** Кодовое имя релиза (`Service way`); нет — подпись не рисуется. */
+  codename?: string | null;
   /** Доступный апдейт (`current` → `latest`); чип с подсказкой-командой. */
   updateAvailable?: { current: string; latest: string };
   /** Локальная dev-сборка (запуск из src/, а не из dist/). */
@@ -93,6 +95,7 @@ export function renderFooter(
     workspaceHidden = false,
     workspaceTitle = "",
     version = "",
+    codename = null,
     updateAvailable = undefined,
     dev = false,
     devLabel = "dev",
@@ -104,7 +107,7 @@ export function renderFooter(
   } = input;
   const chips = buildGitChips(git, gitLabels);
   const key = JSON.stringify([
-    workspace, workspaceHidden, workspaceTitle, version, dev, devLabel,
+    workspace, workspaceHidden, workspaceTitle, version, codename, dev, devLabel,
     updateAvailable?.latest ?? "", dirLabel, chips,
   ]);
   // Перестраиваем только на смену входа: `renderState` дёргает рендер на каждый
@@ -148,8 +151,11 @@ export function renderFooter(
     el.appendChild(chip);
   }
   if (version) {
-    const v = make("span", "ws-ver", `mma ${version}`);
-    v.title = `micro-models-agent ${version}`;
+    const label = codename ? `${version} "${codename}"` : version;
+    const v = make("span", "ws-ver", `mma ${label}`);
+    v.title = codename
+      ? `micro-models-agent ${version} — ${codename}`
+      : `micro-models-agent ${version}`;
     el.appendChild(v);
   }
   if (dev) {
