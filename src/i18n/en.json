@@ -48,6 +48,7 @@
   "error.silent_loop_stopped": "Stopped after {count} tool steps in a row without a word to the user — the agent called tools in silence",
   "exec.stall_directive": "{count} of the last {window} tool batches failed ({total} this turn). You are going in circles: repeating the same call will not help. Change the approach fundamentally (a different tool or a different target) or ask the user ONE short question. Say briefly what you are changing.",
   "exec.narration_directive": "You have not said anything to the user for the last {count} tool batches. They see only tool lines and cannot tell what is happening. Before the next call, write ONE short line: what you are doing and why. After a couple more steps, say what you have found so far.",
+  "exec.narration_required": "Your previous tool batch was NOT executed: it had no line of narration. Re-issue the same calls and start with ONE short line — what you are doing and why. If the calls were wrong, fix them.",
   "exec.truncated_no_content": "The generation budget ({tokens}) was exhausted by your reasoning before the answer started. Answer NOW, without reasoning, as briefly as possible.",
   "error.readonly_loop_stopped": "Stopped after {count} repeated identical tool calls — the agent kept issuing the same action instead of answering",
   "error.grep_failed": "Grep failed: {message}",

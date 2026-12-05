@@ -23,6 +23,7 @@ import { issueDirective, clearDirective } from "./directives";
 import { detectRepeatedToolCall } from "./loop-repeat";
 import { MIN_NARRATION_CHARS } from "./constants";
 import { resetSilenceStreak } from "./silence-streak";
+import { gateSilentToolBatch } from "./narration-gate";
 import { consumeLlmStream, createLlmStreamResult } from "./loop-llm-stream";
 import { predictMaxTokens } from "./harness-budget";
 import { buildLlmResponse, finalizeLlmUsage, recordLlmOutput } from "./loop-llm-usage";
@@ -225,6 +226,10 @@ export async function runLlmPhase(
   });
 
   if (host.isShutdownRequested()) return { kind: "break" };
+
+  // Молчаливый пакет возвращается модели до детекции повторов и исполнения.
+  if (gateSilentToolBatch(stream.sawToolCall, stream.textContent, state, contextManager, logger))
+    return { kind: "continue" };
 
   // Сообщаем модели, что аргументы тула были невалидным JSON: иначе она видит
   // лишь «пустой» вызов и не знает, что нужно повторить корректно.
