@@ -114,7 +114,7 @@ export function createLoadSkillTool(skillsModule: SkillsModule): ToolDefinition 
         };
       }
 
-      const budget = skillsModule.getBudget();
+      const budget = skillsModule.getEffectiveBudget();
       const tokens = result.skill ? estimateTokens(result.skill.content) : 0;
       return {
         success: true,

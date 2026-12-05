@@ -66,7 +66,10 @@ export function buildCatalogBlock(
 /** Блок тел загруженных скиллов (низкий приоритет, хвост промпта). */
 export function buildLoadedBlock(loaded: SkillMeta[]): PromptBlock | null {
   if (loaded.length === 0) return null;
-  const lines = ["[Loaded Skills]"];
+  const lines = [
+    "[Loaded Skills]",
+    'Call "unload_skill" with a name (or all=true) to free the skills budget.',
+  ];
   for (const skill of loaded) {
     lines.push(`--- ${skill.name} ---`);
     lines.push(skill.content);

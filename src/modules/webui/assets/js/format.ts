@@ -40,6 +40,7 @@ export const CATEGORIES: Record<string, string[]> = {
     "enable_tools",
     "set_thinking",
     "load_skill",
+    "unload_skill",
     "remember",
   ],
 };
