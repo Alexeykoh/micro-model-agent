@@ -37,6 +37,7 @@ export interface SchedulerFile {
 export interface SchedulerLimits {
   maxJobs: number;
   minIntervalMs: number;
+  lockStaleMs?: number;
 }
 
 export interface SchedulerReadResult {
@@ -48,3 +49,31 @@ export interface SchedulerReadResult {
 export function emptySchedulerFile(): SchedulerFile {
   return { version: SCHEDULER_FILE_VERSION, jobs: [] };
 }
+
+export type JobState = "active" | "paused" | "orphan" | "in_flight" | "in_flight_turn";
+
+export interface PluginJobInfo {
+  id: string;
+  key: string;
+  plugin: string;
+  schedule: SchedulerSchedule;
+  enabled: boolean;
+  state: JobState;
+  lastRunAt?: string;
+  nextRunAt?: string;
+  runs: number;
+  errors: number;
+}
+
+export interface SchedulerLog {
+  diagnostic(level: "info" | "warn" | "error", message: string, meta?: Record<string, unknown>): void;
+}
+
+export interface SchedulerTimers {
+  setInterval(fn: () => void, ms: number): unknown;
+  clearInterval(id: unknown): void;
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+}
+
+export type JobCallback = (ctx: Record<string, unknown>) => void | Promise<void>;

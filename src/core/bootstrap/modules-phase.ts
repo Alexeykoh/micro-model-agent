@@ -29,6 +29,7 @@ import { indexerModuleDef } from "../../modules/indexer/lifecycle";
 import { memoryModuleDef } from "../../modules/memory/lifecycle";
 import { skillsModuleDef } from "../../modules/skills/lifecycle";
 import { documentsModuleDef } from "../../modules/documents";
+import { createSchedulerFor } from "./scheduler-phase";
 import { MemoryModule } from "../../modules/memory/module";
 import { MemoryStore } from "../../modules/memory/store";
 import { setMemoryEncryptor } from "../../modules/memory/at-rest";
@@ -73,7 +74,9 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   // задаёт edition (W-BC2): без манифеста — все кандидаты, как раньше.
   // Статические импорты остаются: bootstrap по-прежнему собирает инстансы, а
   // резолвер решает, какие из них попадают в хост (filter, без unregister).
+  const scheduler = createSchedulerFor(input);
   const candidates = [
+    scheduler.def,
     executionModuleDef(core.execModule),
     sessionModuleDef(core.sessionModule),
     indexerModuleDef(input.indexerModule),
@@ -132,6 +135,7 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   return {
     moduleRegistry,
     moduleHost,
+    scheduler: scheduler.engine,
     execModule: core.execModule,
     sessionModule: core.sessionModule,
     mcpModule: core.mcpModule,

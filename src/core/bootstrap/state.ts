@@ -25,6 +25,7 @@ import type { SessionModule } from "../../modules/session/index";
 import type { MCPModule } from "../../modules/mcp/index";
 import type { MemoryStore } from "../../modules/memory/store";
 import type { LspModule } from "../../modules/lsp/module";
+import type { SchedulerEngine } from "../../modules/plugins/scheduler/scheduler";
 export { agentsMdPaths, loadAgentsMdBlocks, nestedAgentsMdPaths } from "./instructions";
 
 /** Входные опции bootstrap — 1:1 параметры функции `bootstrap()`. */
@@ -163,6 +164,8 @@ export interface ModulesPhase {
   moduleRegistry: ModuleRegistry;
   /** Владелец жизненного цикла модулей (setup/dispose, INV-5/7/8). */
   moduleHost: import("../module-host").ModuleHost;
+  /** Планировщик заданий плагинов (модуль, не ядро). */
+  scheduler: SchedulerEngine;
   /** Владелец состояния плана (UI читают активный план отсюда). */
   execModule: ExecutionModule;
   /** Модуль сессий (динамический session-блок). */
