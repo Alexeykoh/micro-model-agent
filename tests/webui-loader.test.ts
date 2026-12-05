@@ -52,6 +52,7 @@ describe("loaderStateFor", () => {
     expect(toolState("web_browse")).toBe("web");
     // memory / knowledge / introspection
     expect(toolState("load_skill")).toBe("read");
+    expect(toolState("unload_skill")).toBe("read");
     expect(toolState("session_info")).toBe("read");
     expect(toolState("search_history")).toBe("find");
     expect(toolState("remember")).toBe("create");
