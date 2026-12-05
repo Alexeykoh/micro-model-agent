@@ -7,7 +7,7 @@ import { LoadedEvents, type LoadedSkillRef } from "./loaded-events";
 import type { SkillUsage } from "./usage";
 import { t } from "../../i18n/index";
 import { estimateTokens } from "../../llm/token-counter";
-import { checkLoadBudget, type LoadResult } from "./load-budget";
+import { checkLoadBudget, SKILLS_LOADED_TOKENS_CAP, type LoadResult } from "./load-budget";
 import { autoLoadSkill } from "./auto-load";
 export { SKILLS_LOADED_TOKENS_CAP } from "./load-budget";
 export type { LoadResult } from "./load-budget";
@@ -187,6 +187,20 @@ export class SkillsModule implements AgentModule {
   /** Бюджет токенов: занято, всего, остаток. */
   getBudget(): { used: number; total: number; remaining: number } {
     const total = this.budgetOf();
+    return {
+      used: this.currentTokens,
+      total,
+      remaining: total - this.currentTokens,
+    };
+  }
+
+  /**
+   * Бюджет, реально применимый к загрузке: долевой, но не выше абсолютного cap.
+   * Модель видит именно эти числа — иначе `load_skill`/`unload_skill` показывают
+   * остаток 9600, а отказ загрузки пишет 6000, и агент не понимает, что происходит.
+   */
+  getEffectiveBudget(): { used: number; total: number; remaining: number } {
+    const total = Math.min(this.budgetOf(), SKILLS_LOADED_TOKENS_CAP);
     return {
       used: this.currentTokens,
       total,

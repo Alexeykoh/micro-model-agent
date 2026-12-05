@@ -46,6 +46,7 @@ import { downloadFileTool } from "./download-file";
 import { questionTool } from "./question";
 import { approveTool } from "./approve";
 import { createLoadSkillTool } from "./load-skill";
+import { createUnloadSkillTool } from "./unload-skill";
 import { pipelineRunTool } from "./pipeline-run";
 import { mcpCallTool } from "./mcp-call";
 import { searchHistoryTool } from "./search-history";
@@ -93,6 +94,7 @@ export {
   webBrowseTool,
   downloadFileTool,
   createLoadSkillTool,
+  createUnloadSkillTool,
   pipelineRunTool,
   mcpCallTool,
   searchHistoryTool,
@@ -164,10 +166,11 @@ export function registerAllTools(
     tools.push(enableToolsTool);
   }
 
-  // `load_skill` — только если скиллы вообще есть (аудит §2.7): пустой
-  // каталог не должен оставлять модели инструмент вхолостую.
+  // `load_skill` / `unload_skill` — только если скиллы вообще есть (аудит §2.7):
+  // пустой каталог не должен оставлять модели инструмент вхолостую. Оба тула
+  // делят тег `core`, поэтому становятся видимыми вместе.
   if (skillsModule?.hasAny()) {
-    tools.push(createLoadSkillTool(skillsModule));
+    tools.push(createLoadSkillTool(skillsModule), createUnloadSkillTool(skillsModule));
   }
 
   // Список `expert_tag` известен только bootstrap-у (config.experts): без него
