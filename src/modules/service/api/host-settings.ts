@@ -120,7 +120,11 @@ export function handleHostSkills(
     sendJson(res, 503, { error: "skills_unavailable" });
     return true;
   }
-  const loaded = new Set(skills.getLoaded().map((skill) => skill.name));
+  const sessionId = new URL(req.url ?? "/", "http://localhost").searchParams.get("sessionId");
+  const loadedSet = sessionId && skills.getSessionLoaded
+    ? skills.getSessionLoaded(sessionId)
+    : skills.getLoaded();
+  const loaded = new Set(loadedSet.map((skill) => skill.name));
   sendJson(res, 200, {
     skills: skills.getAvailable().map((skill) => {
       const info: Record<string, unknown> = { name: skill.name, enabled: loaded.has(skill.name) };

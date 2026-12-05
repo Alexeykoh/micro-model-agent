@@ -24,6 +24,7 @@ import { pluginCapabilitiesBlock } from "../../modules/plugins/capabilities-bloc
 import { BUILTIN_PROVIDERS } from "../../modules/providers/presets";
 import { resolveModelCapabilities } from "../../modules/providers/capabilities";
 import { admissionDiagnosticSink, createChangesPort } from "./tool-context";
+import { registerBuiltinPlugin } from "./state";
 
 /** Тулы ExecutionModule — в раннер-реестре заменяются привязанными к своему трекеру. */
 const EXEC_TOOL_NAMES = new Set(["plan", "plan_step", "todo", "verify"]);
@@ -37,7 +38,7 @@ const AGENT_BOUND_TOOL_NAMES = new Set([...EXEC_TOOL_NAMES, "set_thinking"]);
  * соединения/сессию/вотчер посреди чужих ходов. Остальные инстансы разделяются
  * (хуки ctx-чисты или no-op).
  */
-const RUNNER_EXCLUDED_PLUGINS = new Set(["execution", "mcp_module", "browser", "indexer"]);
+const RUNNER_EXCLUDED_PLUGINS = new Set(["execution", "mcp_module", "browser", "indexer", "skills"]);
 
 /**
  * Реестр раннера: все общие определения как есть, exec-тулы — привязанные
@@ -71,6 +72,7 @@ export function buildRunnerPlugins(
   mainPlugins: PluginManager,
   runnerExec: ExecutionModule,
   logger?: import("../../logger/app-logger").Logger,
+  runnerSkills?: import("../../modules/skills/module").SkillsModule,
 ): PluginManager {
   const runnerPlugins = new PluginManager(logger);
   runnerPlugins.shareGateWith(mainPlugins);
@@ -79,6 +81,8 @@ export function buildRunnerPlugins(
     runnerPlugins.register(plugin);
   }
   runnerPlugins.register(runnerExec.getPlugin());
+  // Скиллы: автозагрузка должна мутировать сессионный инстанс, а не общий.
+  if (runnerSkills) registerBuiltinPlugin(runnerPlugins, runnerSkills.getPlugin());
   return runnerPlugins;
 }
 
@@ -98,6 +102,8 @@ export interface RunnerToolCtxInput {
    * проектный, и вкладка веба пишет те же файлы, что и терминал.
    */
   draftHost?: DraftHost;
+  /** Сессионный модуль скиллов (форк шаблона); undefined — общий инстанс. */
+  skillsModule?: import("../../modules/skills/module").SkillsModule;
   /** Тестовый/альтернативный порт; по умолчанию создаётся лениво. */
   fileChanges?: FileChangesPort;
 }
@@ -122,6 +128,7 @@ export function buildRunnerToolCtx(input: RunnerToolCtxInput): {
     activeToolTags: runnerTags,
     recursionDepth: 0,
     fileOperationsCount: 0,
+    skillsModule: input.skillsModule,
     // Одноразовые разрешения `approve` — на раннер (как в session-phase).
     // Без этого approve молча не минтил grant, и запись в защищённый путь
     // оставалась заблокированной даже после «Да» (найдено живым прогоном).

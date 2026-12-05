@@ -169,10 +169,13 @@ export function createSessionRunnerFactory(
     // Реестр/плагины/исполнитель — свои (разделяются только stateless
     // определения тулов и ctx-чистые инстансы плагинов).
     const registry = buildRunnerRegistry(toolRegistry, runnerExec);
+    // По-сессионные скиллы: форк шаблона, иначе общий инстанс (легаси-путь).
+    const runnerSkills = config.skills?.perSession ? skillsModule.fork(sessionId) : undefined;
     const runnerPlugins = buildRunnerPlugins(
       pluginManager,
       runnerExec,
       logger.child?.("plugins") ?? logger,
+      runnerSkills,
     );
     // Тулы плагинов в клон реестра: `buildRunnerRegistry` копирует определения
     // на момент спавна, а плагин мог подгрузиться или быть выключен позже.
@@ -187,6 +190,7 @@ export function createSessionRunnerFactory(
       activeToolTags,
       capabilitiesProbeRef,
       draftHost,
+      skillsModule: runnerSkills,
     });
     const toolExecutor = buildRunnerExecutor(registry, toolCtx, runnerPlugins, pinned);
     toolCtx.llmProvider = llmProvider;
@@ -198,7 +202,7 @@ export function createSessionRunnerFactory(
       // B5: живой источник, а не снимок `config` на спавн — раннер переживает
       // смену модели/провайдера через общий configRef.
       getModel: () => configRef.current?.model ?? bootConfig.model,
-      skillsModule,
+      skillsModule: runnerSkills ?? skillsModule,
       sessionModule: runnerSessionModule,
       indexerModule,
       registry,

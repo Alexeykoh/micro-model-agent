@@ -17,7 +17,7 @@ export function createUnloadSkillTool(skillsModule: SkillsModule): ToolDefinitio
     icon: "🧹",
     tags: ["core"],
     description:
-      "Unload a currently loaded skill to free the skills budget. Call with no arguments to list loaded skills with their token costs. Pass name to unload one skill, or all=true to unload all of them. Unloaded bodies are removed from the system prompt; load them again with load_skill if needed. Use this when load_skill fails because the budget is full. The change affects all sessions in this process.",
+      "Unload a currently loaded skill to free the skills budget. Call with no arguments to list loaded skills with their token costs. Pass name to unload one skill, or all=true to unload all of them. Unloaded bodies are removed from the system prompt; load them again with load_skill if needed. Use this when load_skill fails because the budget is full. The change affects only this session.",
     parameters: {
       type: "object",
       properties: {
@@ -32,42 +32,44 @@ export function createUnloadSkillTool(skillsModule: SkillsModule): ToolDefinitio
       },
       required: [],
     },
-    handler: async (_ctx, args) => {
+    handler: async (ctx, args) => {
+      // Сессионный инстанс из ctx; замыкание фабрики — фолбэк для прямых вызовов.
+      const mod = ctx.skillsModule ?? skillsModule;
       const name = args.name ? String(args.name) : undefined;
       const all = args.all === true || args.all === "true";
 
       if (all) {
-        const loaded = skillsModule.getLoaded();
+        const loaded = mod.getLoaded();
         if (loaded.length === 0) {
           return { success: false, output: t("tool.skill_unload_none") };
         }
-        for (const skill of loaded) skillsModule.unload(skill.name);
+        for (const skill of loaded) mod.unload(skill.name);
         return {
           success: true,
           output: t("tool.skill_unloaded_all", {
             count: loaded.length,
-            remaining: skillsModule.getEffectiveBudget().remaining,
+            remaining: mod.getEffectiveBudget().remaining,
           }),
         };
       }
 
       if (!name) {
-        const loaded = skillsModule.getLoaded();
+        const loaded = mod.getLoaded();
         if (loaded.length === 0) {
           return { success: true, output: t("tool.skill_unload_none") };
         }
         const list = loaded
           .map((s) => `- ${s.name} (${estimateTokens(s.content)} tokens)`)
           .join("\n");
-        const budget = skillsModule.getEffectiveBudget();
+        const budget = mod.getEffectiveBudget();
         return {
           success: true,
           output: t("tool.skill_unload_list", { list, used: budget.used, total: budget.total }),
         };
       }
 
-      if (!skillsModule.unload(name)) {
-        const loadedNames = skillsModule.getLoaded().map((s) => s.name);
+      if (!mod.unload(name)) {
+        const loadedNames = mod.getLoaded().map((s) => s.name);
         const nearest = nearestSkillNames(name, loadedNames);
         const suggest =
           nearest.length > 0 ? `\n\n${t("tool.skill_did_you_mean")}: ${nearest.join(", ")}` : "";
@@ -90,7 +92,7 @@ export function createUnloadSkillTool(skillsModule: SkillsModule): ToolDefinitio
         success: true,
         output: t("tool.skill_unloaded", {
           name,
-          remaining: skillsModule.getEffectiveBudget().remaining,
+          remaining: mod.getEffectiveBudget().remaining,
         }),
       };
     },

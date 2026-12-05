@@ -203,6 +203,8 @@ export interface ErrorWebSearchConfig {
 
 export interface SkillsConfig {
   budget: number;
+  /** По-сессионное состояние скиллов (форк на раннер); default false на переходе. */
+  perSession: boolean;
 }
 
 export interface HallucinationConfig {

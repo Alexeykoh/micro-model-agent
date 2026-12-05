@@ -137,6 +137,9 @@ export const AGENT_EXTRA_DEFS: ConfigKeyDef[] = [
   share("skills.budget", "agent", false,
     (c) => c.skills.budget,
     (c, v) => { c.skills.budget = v as number; }),
+  bool("skills.perSession", "agent", false,
+    (c) => c.skills.perSession,
+    (c, v) => { c.skills.perSession = v as boolean; }),
 
   // Deny-list плагинов: эффект `plugins.gate` идёт через `applyConfigEffects`.
   {

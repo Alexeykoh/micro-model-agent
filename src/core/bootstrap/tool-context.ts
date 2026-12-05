@@ -27,6 +27,8 @@ export interface ToolContextInput {
   configRef: { current: AppConfig };
   capabilitiesRef: { probe?: ModelCapabilities };
   draftHost?: DraftHost;
+  /** Модуль скиллов текущей сессии (см. ToolContext.skillsModule). */
+  skillsModule?: import("../../modules/skills/module").SkillsModule;
   /** Тестовый/альтернативный порт; по умолчанию создаётся лениво. */
   fileChanges?: FileChangesPort;
 }
@@ -159,6 +161,7 @@ export function createToolContext(input: ToolContextInput): ToolContext {
     activeToolTags,
     recursionDepth: 0,
     fileOperationsCount: 0,
+    skillsModule: input.skillsModule,
     managedPolicy: getActiveManagedPolicy() ?? undefined,
     sessionHistory: {
       append: async (type: string, content: unknown) => {
