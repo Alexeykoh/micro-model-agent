@@ -20,6 +20,8 @@ export interface ProcessView {
   pid: number;
   command: string;
   cwd: string;
+  /** Сессия-владелец; отсутствует у процессов, запущенных без сессии. */
+  sessionId?: string;
   status: ManagedProcess["status"];
   exitCode: number | null;
   startedAt: string;
@@ -46,6 +48,7 @@ function viewOf(entry: ManagedProcess, tail?: number): ProcessView {
     pid: entry.pid,
     command: entry.command,
     cwd: entry.cwd,
+    sessionId: entry.sessionId,
     status: entry.status,
     exitCode: entry.exitCode,
     startedAt: entry.startedAt,
@@ -90,6 +93,14 @@ function killOr404(
   sendJson(res, 200, { ok: true, process: viewOf(after) });
 }
 
+/** Свежие сверху; сравнение числовое, чтобы порядок не зависел от локали. */
+function listViews(sessionId?: string): ProcessView[] {
+  return processRegistry
+    .list(sessionId)
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+    .map((entry) => viewOf(entry));
+}
+
 /** `GET /api/processes?session=<id>` — процессы сессии (свежие сверху). */
 export function handleProcessList(req: IncomingMessage, res: ServerResponse, reqUrl: URL): void {
   if (req.method !== "GET") return;
@@ -98,12 +109,16 @@ export function handleProcessList(req: IncomingMessage, res: ServerResponse, req
     sendJson(res, 400, { error: "session_required" });
     return;
   }
-  const processes = processRegistry
-    .list(session)
-    // Новые сверху; сравнение числовое, чтобы порядок не зависел от локали.
-    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
-    .map((entry) => viewOf(entry));
-  sendJson(res, 200, { processes });
+  sendJson(res, 200, { processes: listViews(session) });
+}
+
+/**
+ * `GET /api/processes/all` — все процессы инстанса, без фильтра по сессии.
+ * Отдельный рут: старый `/api/processes?session=` остаётся строим (INV-N2).
+ */
+export function handleProcessListAll(req: IncomingMessage, res: ServerResponse): void {
+  if (req.method !== "GET") return;
+  sendJson(res, 200, { processes: listViews() });
 }
 
 /** `GET /api/process?id=<proc>&session=<id>&tail=<n>` — один процесс + вывод. */
@@ -170,6 +185,10 @@ export function handleProcessesApi(
   reqUrl: URL,
   s: ProcessApiState,
 ): boolean {
+  if (reqUrl.pathname === "/api/processes/all" && req.method === "GET") {
+    handleProcessListAll(req, res);
+    return true;
+  }
   if (reqUrl.pathname === "/api/processes" && req.method === "GET") {
     handleProcessList(req, res, reqUrl);
     return true;
