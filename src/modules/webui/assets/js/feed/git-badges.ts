@@ -52,6 +52,7 @@ export function paintGitChips(h: Dict): void {
       workspaceHidden: typeof h.workspace === "string" && isHiddenText(h.workspace),
       workspaceTitle: t("web.egress.hidden_tip"),
       version: h.version,
+      codename: h.codename,
       updateAvailable: h.updateAvailable || undefined,
       dev: h.dev === true,
       devLabel:
