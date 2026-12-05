@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- LSP: post-write diagnostics now reuse the pre-write alias/derived/stale classification and report such errors as unverified instead of hard [LSP errors]; versionless pushes that were not replaced by a full set are flagged unverified through CheckResult, and a silent pre-write check is recorded as pre_write_check_inconclusive instead of being treated as clean.
+
 ## [0.26.6] - 2026-12-05 — "Service way"
 
 Main focus of this update: improving `mma serve` and introducing new capabilities.
