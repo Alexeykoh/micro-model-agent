@@ -2,6 +2,11 @@
 import { createSchedulerModule } from "../../modules/plugins/scheduler/module";
 import { isOneShotMode, type ModulesPhaseInput } from "./state";
 
+function schedulerLog(input: ModulesPhaseInput) {
+  return { diagnostic: (level: "info" | "warn" | "error", msg: string, meta?: Record<string, unknown>) =>
+    input.logger.diagnostic(level, msg, meta) };
+}
+
 export function createSchedulerFor(input: ModulesPhaseInput) {
   return createSchedulerModule({
     configDir: input.dir,
@@ -10,7 +15,21 @@ export function createSchedulerFor(input: ModulesPhaseInput) {
       minIntervalMs: input.config.plugins?.scheduler?.minIntervalMs ?? 1000,
       lockStaleMs: input.config.plugins?.scheduler?.lockStaleMs ?? 10_000,
     },
-    log: { diagnostic: (level, msg, meta) => input.logger.diagnostic(level, msg, meta) },
+    log: schedulerLog(input),
     oneShot: isOneShotMode(),
   });
+}
+
+/** Подключает `ctx.scheduler` к плагинам и вызывает `onLoad` один раз. */
+export function attachSchedulerToPlugins(
+  input: ModulesPhaseInput,
+  engine: import("../../modules/plugins/scheduler/scheduler").SchedulerEngine,
+): void {
+  input.pluginManager.setScheduler(engine, {
+    maxModelCallsPerRun: input.config.plugins?.scheduler?.maxModelCallsPerRun ?? 3,
+    maxModelCallsPerHour: input.config.plugins?.scheduler?.maxModelCallsPerHour ?? 20,
+    log: schedulerLog(input),
+    hostBridgeProvider: () => input.pluginManager.getHostBridge() ?? undefined,
+  });
+  input.pluginManager.runOnLoad({ configDir: input.dir, logger: input.logger });
 }

@@ -29,7 +29,7 @@ export class PluginManager extends PluginHooks {
   /** Логгер этого менеджера: свой на сессию, глобального «текущего» нет. */
   private readonly log: PluginLog;
   private readonly toolSync: PluginToolSync;
-  private readonly catalog: PluginCatalog;
+  protected readonly catalog: PluginCatalog;
 
   constructor(logger?: Logger) {
     const log = createPluginLog(logger);

@@ -29,7 +29,7 @@ import { indexerModuleDef } from "../../modules/indexer/lifecycle";
 import { memoryModuleDef } from "../../modules/memory/lifecycle";
 import { skillsModuleDef } from "../../modules/skills/lifecycle";
 import { documentsModuleDef } from "../../modules/documents";
-import { createSchedulerFor } from "./scheduler-phase";
+import { attachSchedulerToPlugins, createSchedulerFor } from "./scheduler-phase";
 import { MemoryModule } from "../../modules/memory/module";
 import { MemoryStore } from "../../modules/memory/store";
 import { setMemoryEncryptor } from "../../modules/memory/at-rest";
@@ -99,6 +99,7 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   for (const def of selected) moduleHost.register(def);
   await moduleHost.setup();
   registerModuleToolsAndPlugins(input, moduleHost);
+  attachSchedulerToPlugins(input, scheduler.engine);
 
   // HTTPS-источники инструкций: фильтр SSRF + таймаут до сборки промпта.
   await preloadRemoteInstructions(
