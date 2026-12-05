@@ -21,6 +21,8 @@ export interface ProcessViewData {
   pid: number;
   command: string;
   cwd: string;
+  /** Сессия-владелец: вывод и остановка идут через неё, а не через текущую сессию чата. */
+  sessionId?: string;
   status: "running" | "exited" | "killed";
   exitCode: number | null;
   startedAt: string;

@@ -89,6 +89,7 @@ class ProcessRegistry {
     };
     this.trimOldEntries();
     this.procs.set(id, entry);
+    installExitHooks();
 
     let child: ChildProcess | undefined;
     try {
@@ -261,3 +262,23 @@ class ProcessRegistry {
 
 /** Синглтон реестра фоновых процессов. */
 export const processRegistry = new ProcessRegistry();
+
+let exitHooksInstalled = false;
+
+/**
+ * Гарантированная очистка при любом завершении процесса MMA. Вызывается хуками
+ * `exit`/`beforeExit`, поэтому срабатывает и при `process.exit()`, и при crash,
+ * где `shutdownAgent()` не вызывается. Идемпотентна: `kill()` трогает только
+ * ещё бегущие записи.
+ */
+export function cleanupProcessesOnExit(): void {
+  processRegistry.killAll();
+}
+
+/** Ставит хуки один раз, при первом реальном старте процесса. */
+function installExitHooks(): void {
+  if (exitHooksInstalled) return;
+  exitHooksInstalled = true;
+  process.on("exit", cleanupProcessesOnExit);
+  process.on("beforeExit", cleanupProcessesOnExit);
+}
