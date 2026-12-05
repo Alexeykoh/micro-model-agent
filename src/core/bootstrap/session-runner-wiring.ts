@@ -68,7 +68,7 @@ export interface SessionRunnerTemplate {
   draftHost?: DraftHost;
   /** Живой менеджер сессий (forkPinned поверх общего стора). */
   sessionManager: SessionManager;
-  skillsModule: { getSystemPromptBlock(): PromptBlock | null };
+  skillsModule: import("../../modules/skills/module").SkillsModule;
   indexerModule: { getSystemPromptBlock(): PromptBlock | null };
   /** Шаблон активных тегов (раннер берёт копию — enable_tools per-сессия). */
   activeToolTags: string[];

@@ -151,6 +151,7 @@ export function openTab(
   if ((kind || "session") === "session") {
     session.activeSessionId = id;
     sidebarSessionChanged(id);
+    hooks.refreshSkillsIndicator?.();
     resetSpeedChip();
     // Render the tab's cached snapshot instantly (or fetch it once from REST).
     hooks.ensureTabState?.(id);
@@ -254,6 +255,7 @@ function resetToEmpty(): void {
   tabState.attachments = [];
   renderAttachments();
   hooks.renderActive?.();
+  hooks.refreshSkillsIndicator?.();
   showEmptyFeed();
   persistTabs();
   void api("/api/sessions/deactivate", { method: "POST", body: {} });

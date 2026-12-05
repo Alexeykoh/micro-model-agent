@@ -49,4 +49,24 @@ describe("webui: skills SSE forwarding", () => {
     expect(payload.type).toBe("skills");
     expect(payload.skills[0]).toEqual({ name: "x", kind: "global" });
   });
+
+  it("onSessionChange broadcasts a session-tagged payload", () => {
+    const state = createWebUiState();
+    const chunks: string[] = [];
+    state.clients.add({ write: (c: string) => { chunks.push(c); return true; }, end: () => {} } as any);
+    let cb: ((ref: { sessionId: string; loaded: { name: string; kind: string }[] }) => void) | null = null;
+    const skills = {
+      getLoaded: () => [],
+      onSessionChange: (c: typeof cb) => { cb = c; return () => {}; },
+    };
+
+    installSkillsEvents(state, skills as any);
+    cb?.({ sessionId: "ses_a", loaded: [{ name: "git", kind: "builtin" }] });
+
+    const out = chunks.join("");
+    expect(out).toContain("event: skills");
+    expect(out).toContain('"sessionId":"ses_a"');
+    expect(out).toContain('"git"');
+    expect(out).not.toContain("sourcePath");
+  });
 });
