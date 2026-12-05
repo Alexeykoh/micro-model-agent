@@ -3,10 +3,14 @@ import type { ToolDefinition, ToolContext } from "./types";
 import { isCommandAllowed, sanitizeCommandForLog } from "../modules/security/command-validator";
 import { blockAlternativeHint } from "../modules/security/block-alternatives";
 import { sensitiveCommandReason } from "../modules/security/sensitive-paths";
-import { detectShellDestructive } from "../modules/security/command-shapes";
 import { logBashCommand, logSecurityBlock } from "../modules/security/audit-log";
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
-import { assertWorkdirAllowed, echoWriteHint, posixWorkdirHint } from "./path-guards";
+import {
+  assertShellNotDestructive,
+  assertWorkdirAllowed,
+  echoWriteHint,
+  posixWorkdirHint,
+} from "./path-guards";
 import { DEFAULT_SECURITY_CONFIG } from "../config/security";
 import type { BashSecurityConfig } from "../config/types";
 import { t } from "../i18n/index";
@@ -189,21 +193,9 @@ export const bashTool: ToolDefinition = {
     const workdirBlocked = assertWorkdirAllowed(ctx, workdir);
     if (workdirBlocked) return workdirBlocked;
 
-    // Destructive-команды блокируются always-on, даже при security.bash.enabled=false:
-    // иначе named-path guard для delete_file обходится одной `del`/`rm`.
-    const destructive = detectShellDestructive(originalCommand);
-    if (destructive) {
-      logSecurityBlock(
-        ctx.sessionId,
-        "bash_command",
-        destructive,
-        sanitizeCommandForLog(originalCommand),
-      );
-      return {
-        success: false,
-        output: `[SECURITY BLOCKED] ${destructive}`,
-      };
-    }
+    // Destructive-команды блокируются always-on, даже при security.bash.enabled=false.
+    const destructiveBlock = assertShellNotDestructive(ctx, originalCommand);
+    if (destructiveBlock) return destructiveBlock;
 
     // Session-specific security config (мастер-выключатель учтён внутри).
     const securityConfig = resolveBashSecurityConfig(ctx);
