@@ -83,7 +83,11 @@ export interface PostInput {
  */
 export function validatePost(s: PostState, input: PostInput): ParsedPost {
   if (s.setupRequired) return { error: "setup_required", status: 409 };
-  if (!input.text.trim()) return { error: "empty", status: 200 };
+  // Картинка без текста — полноценный ход: `parseMessageBody` её уже принял,
+  // а ранняя проверка только по тексту роняла отправку как no-op (регресс).
+  if (!input.text.trim() && input.images.length === 0) {
+    return { error: "empty", status: 200 };
+  }
   const target = input.sessionId?.trim() || activeSessionOf(s);
   if (!target) return { error: "no_session", status: 503 };
   if (s.sessionManager) {
