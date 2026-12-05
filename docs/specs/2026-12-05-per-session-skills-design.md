@@ -92,14 +92,16 @@ harness-снимка).
 1. **Шаблон и форк без изменения поведения** — `SkillsTemplate`/`createSkillsModule`;
    `BootstrapResult.skillsModule` пока один. Тест: два инстанса из одного шаблона изолированы
    по `loaded`, но делят `SkillUsage`.
-2. **Раннер** — `skills.perSession` (default `false`), форк, ctx-шов, промпт-блоки, плагин.
+2. **Раннер** — `skills.perSession` (на переходе `false`, после волны 4 `true`), форк, ctx-шов, промпт-блоки, плагин.
    Тест: два раннера из одного шаблона — загрузка в A не видна в B; при флаге `false`
    поведение прежнее.
 3. **Поверхности** — `sessionId` в SSE, REST, REPL; на переходе эмитим и легаси-глобальный
    агрегат. Попутно удалить дублирующийся слушатель `skills` в `sse.ts:238-247`.
-4. **Хард-кат** — default `true`, переписать `tests/skills-reload.test.ts` и
-   `tests/webui-skills-forward.test.ts`, убрать мёртвый код, обновить `mma-user-guide.md` и
-   описание `unload_skill` («affects all sessions» → только текущая сессия).
+4. **Хард-кат (принято)** — default `true`; `tests/skills-reload.test.ts` и
+   `tests/webui-skills-forward.test.ts` дополнены по-сессионными случаями; легаси-путь
+   `onChange` без `sessionId` сохранён для старых клиентов, но не является основным.
+   Текст `unload_skill` и `mma-user-guide.md` обновлён. Долг в `debt.md` не создаём:
+   легаси-SSE оставлен намеренно как совместимость, а не отложенная работа.
 5. **Необязательно** — владение тулов `ModuleDef.tools()` с owner `skills`, arch-тест.
 
 Каждая волна: целевые тесты + `bun run quality`, отдельный коммит, откатываема. Полный
