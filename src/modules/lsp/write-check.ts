@@ -1,7 +1,7 @@
 // Пост-проверка записи: диагностики после `write_file`/`edit_file`, прогрев в
 // фоне. Вынесено из `module.ts` (правило 6 AGENTS): это отдельный шов, а модуль
 // держал на себе и тул, и хук, и состояние пула.
-import { existsSync, readFileSync } from "fs";
+import { existsSync } from "fs";
 import { resolve } from "path";
 import type { ToolCall, ToolContext, ToolResult } from "../../tools/types";
 import type { CheckResult, LspClient } from "./client";
@@ -15,7 +15,8 @@ import { isErrorDiagnostic, isWarningDiagnostic } from "./types";
 import { formatOneFileDiagnostics } from "./check-report";
 import { t } from "../../i18n/index";
 import { errMsg } from "../../utils";
-import { importsExistingModule } from "./import-resolution";
+import { classifyErrors } from "./error-classification";
+import { draftContent } from "./draft-content";
 import { warmInBackground, type CheckTarget } from "./warm-target";
 
 /**
@@ -39,25 +40,6 @@ export interface WriteCheckDeps {
    */
   existedBefore?: Map<string, boolean>;
 }
-
-/** Ошибки вида «модуль не найден» по alias-путям (@/, ~/, ./) на холодном индексе. */
-const ALIAS_MODULE_NOT_FOUND_PATTERN =
-  /Cannot find module ['"](?:@\/|~\/|\.\/|\.\.\/)[^'"]+['"] or its corresponding type declarations/;
-
-/** Алиас-ошибки резолва не блокируют запись (INV-H4): индекс ещё холодный. */
-export function isAliasModuleError(message: string): boolean {
-  return ALIAS_MODULE_NOT_FOUND_PATTERN.test(message);
-}
-
-/**
- * Производные от неразрешённого алиаса диагностики (дефект B, спека 0.25.2):
- * потерянные типы импорта → implicit any / cannot find name. На холодном
- * индексе это следствие той же холодной индексации, а не ошибка черновика.
- */
-const DERIVED_ALIAS_PATTERNS = [
-  /implicitly has an 'any' type/i,
-  /Cannot find name '/i,
-];
 
 /**
  * Pre-write gate: check the DRAFT through a warm LSP before the file changes.
@@ -101,38 +83,28 @@ export async function runPreWriteCheck(
     );
     deps.health.reset(key);
     const errors = check.diagnostics.filter(isErrorDiagnostic);
-    // INV-H4: ошибки резолва alias-модулей на холодном индексе не настоящие —
-    // разрешаем запись как unverified, верификация после прогрева индекса.
-    const aliasErrors = errors.filter((d) => isAliasModuleError(d.message));
-    // Дефект B: неразрешённый алиас роняет типы импорта → каскад implicit any /
-    // cannot find name. Та же холодная индексация (INV-H4), не реальная ошибка
-    // черновика — помечаем unverified и не блокируем запись.
-    const derivedErrors =
-      aliasErrors.length > 0
-        ? errors.filter((d) => DERIVED_ALIAS_PATTERNS.some((p) => p.test(d.message)))
-        : [];
-    // «Модуль не найден», хотя файл лежит на диске: новый файл не попал в
-    // индекс сервера (или индекс холодный). Это не дефект черновика.
-    const staleImportErrors = errors.filter((d) =>
-      importsExistingModule(d.message, fullPath, projectRoot),
-    );
-    const hardErrors = errors.filter(
-      (d) =>
-        !isAliasModuleError(d.message) &&
-        !derivedErrors.includes(d) &&
-        !staleImportErrors.includes(d),
-    );
+    const classified = classifyErrors(errors, fullPath, projectRoot);
     deps.log(
       `LSP pre-write check: ${fullPath} in ${Date.now() - started}ms (${errors.length} error(s)` +
-        `${aliasErrors.length > 0 ? `, ${aliasErrors.length} unverified` : ""}` +
-        `${derivedErrors.length > 0 ? `, ${derivedErrors.length} derived-unverified` : ""}` +
-        `${staleImportErrors.length > 0 ? `, ${staleImportErrors.length} stale-import` : ""})`,
+        `${classified.alias.length > 0 ? `, ${classified.alias.length} unverified` : ""}` +
+        `${classified.derived.length > 0 ? `, ${classified.derived.length} derived-unverified` : ""}` +
+        `${classified.staleImport.length > 0 ? `, ${classified.staleImport.length} stale-import` : ""})`,
       { op: "pre_write_check", server: key, file: fullPath, durMs: Date.now() - started, errors: errors.length },
     );
-    if (hardErrors.length === 0) return null;
+    // INV-15: «сервер промолчал» — не «чисто». Fail-open остаётся, но факт
+    // неокончательной проверки обязан попасть в лог, иначе поломка неотличима
+    // от успеха.
+    if (check.inconclusive) {
+      deps.log(`LSP pre-write check inconclusive: ${fullPath} — server did not answer in time`, {
+        op: "pre_write_check_inconclusive",
+        server: key,
+        file: fullPath,
+      });
+    }
+    if (classified.hard.length === 0) return null;
     return t("lsp.draft_blocked", {
       path: filePath,
-      problems: formatOneFileDiagnostics(hardErrors, fullPath),
+      problems: formatOneFileDiagnostics(classified.hard, fullPath),
     });
   } catch (e) {
     deps.health.warn(deps.logger, fullPath, errMsg(e));
@@ -142,25 +114,6 @@ export async function runPreWriteCheck(
       file: fullPath,
       error: errMsg(e),
     });
-    return null;
-  }
-}
-
-/** The content the tool is about to write; null when it cannot be reconstructed. */
-function draftContent(call: ToolCall, fullPath: string): string | null {
-  if (call.name === "write_file") {
-    return typeof call.arguments.content === "string" ? call.arguments.content : null;
-  }
-  const oldStr = typeof call.arguments.old === "string" ? call.arguments.old : "";
-  const newStr = typeof call.arguments.new === "string" ? call.arguments.new : "";
-  if (!oldStr || !existsSync(fullPath)) return null;
-  try {
-    const current = readFileSync(fullPath, "utf-8");
-    const norm = current.replace(/\r\n/g, "\n");
-    const idx = norm.indexOf(oldStr.replace(/\r\n/g, "\n"));
-    if (idx === -1) return null;
-    return norm.slice(0, idx) + newStr + norm.slice(idx + oldStr.replace(/\r\n/g, "\n").length);
-  } catch {
     return null;
   }
 }
@@ -192,11 +145,19 @@ export async function runWriteCheck(
       WRITE_CHECK_TIMEOUT_MS,
     );
     deps.health.reset(target.key);
-    const errors = check.diagnostics.filter(isErrorDiagnostic).length;
+    const classified = classifyErrors(
+      check.diagnostics.filter(isErrorDiagnostic),
+      target.fullPath,
+      target.projectRoot,
+    );
+    const errors = classified.hard.length;
     const warnings = check.diagnostics.filter(isWarningDiagnostic).length;
     deps.log(
       `LSP write check: ${target.fullPath} in ${Date.now() - started}ms ` +
-        `(${errors} error(s), ${warnings} warning(s)${check.inconclusive ? ", inconclusive" : ""})`,
+        `(${errors} error(s), ${warnings} warning(s)` +
+        `${classified.unverified.length > 0 ? `, ${classified.unverified.length} unverified` : ""}` +
+        `${check.unverified ? ", provisional" : ""}` +
+        `${check.inconclusive ? ", inconclusive" : ""})`,
       {
         op: "write_check",
         server: target.key,
@@ -204,10 +165,12 @@ export async function runWriteCheck(
         durMs: Date.now() - started,
         errors,
         warnings,
+        unverified: classified.unverified.length,
+        provisional: check.unverified === true,
         inconclusive: check.inconclusive,
       },
     );
-    appendDiagnostics(result, check, target.fullPath);
+    appendDiagnostics(result, check, target.fullPath, target.projectRoot);
   } catch (e) {
     const msg = errMsg(e);
     deps.health.warn(deps.logger, target.fullPath, msg);
@@ -275,17 +238,42 @@ function resolveCheckTarget(
   return { fullPath, serverConfig, key, projectRoot };
 }
 
-/** Дописать диагностики к выводу тула (errors / warnings / inconclusive). */
-function appendDiagnostics(result: ToolResult, check: CheckResult, fullPath: string): void {
-  const errors = check.diagnostics.filter(isErrorDiagnostic);
+/**
+ * Дописать диагностики к выводу тула. Достоверные ошибки идут как `[LSP errors]`,
+ * ошибки холодного индекса / versionless-пуша — отдельной помеченной секцией:
+ * модель видит сигнал, но не принимает его за подтверждённый вердикт.
+ */
+function appendDiagnostics(
+  result: ToolResult,
+  check: CheckResult,
+  fullPath: string,
+  projectRoot: string,
+): void {
+  const classified = classifyErrors(
+    check.diagnostics.filter(isErrorDiagnostic),
+    fullPath,
+    projectRoot,
+  );
   const warnings = check.diagnostics.filter(isWarningDiagnostic);
-  if (errors.length > 0) {
-    result.output += `\n\n[LSP errors]:\n${formatOneFileDiagnostics(errors, fullPath)}`;
+  // Versionless-пуш не даёт гарантии полноты набора (issue #983): все его
+  // ошибки, включая «жёсткие», показываем как неподтверждённые.
+  const provisional = check.unverified === true;
+  const hard = provisional ? [] : classified.hard;
+  const unverified = provisional
+    ? [...new Set([...classified.unverified, ...classified.hard])]
+    : classified.unverified;
+  if (hard.length > 0) {
+    result.output += `\n\n[LSP errors]:\n${formatOneFileDiagnostics(hard, fullPath)}`;
+  }
+  if (unverified.length > 0) {
+    result.output +=
+      `\n\n[LSP errors: ${unverified.length} unverified — alias/index lag or provisional push]:\n` +
+      formatOneFileDiagnostics(unverified, fullPath);
   }
   if (warnings.length > 0) {
     result.output += `\n\n[LSP warnings]:\n${formatOneFileDiagnostics(warnings, fullPath)}`;
   }
-  if (check.inconclusive && errors.length === 0 && warnings.length === 0) {
+  if (check.inconclusive && hard.length === 0 && unverified.length === 0 && warnings.length === 0) {
     result.output += t("lsp.check_inconclusive");
   }
 }
