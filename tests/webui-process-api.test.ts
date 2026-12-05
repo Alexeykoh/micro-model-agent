@@ -46,6 +46,25 @@ describe("webui process api", () => {
     });
   });
 
+  it("lists processes of every session with their sessionId on /all", async () => {
+    const id = start(longCommand(), SESSION);
+    const otherId = start(longCommand(), OTHER);
+    const s = createWebUiState();
+    await withServer(s, async (base) => {
+      const res = await doFetch(`${base}/api/processes/all`);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        processes: Array<{ id: string; sessionId?: string; running: boolean }>;
+      };
+      const mine = body.processes.find((p) => p.id === id);
+      const theirs = body.processes.find((p) => p.id === otherId);
+      expect(mine?.sessionId).toBe(SESSION);
+      expect(theirs?.sessionId).toBe(OTHER);
+      expect(mine?.running).toBe(true);
+      expect(theirs?.running).toBe(true);
+    });
+  });
+
   it("lists only the caller's session and returns live output", async () => {
     const id = start(longCommand(), SESSION);
     const otherId = start(longCommand(), OTHER);
