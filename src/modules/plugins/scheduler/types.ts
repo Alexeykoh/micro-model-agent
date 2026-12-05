@@ -77,3 +77,31 @@ export interface SchedulerTimers {
 }
 
 export type JobCallback = (ctx: Record<string, unknown>) => void | Promise<void>;
+
+/** Публичный контракт задания, который плагин отдаёт в `ctx.scheduler.register`. */
+export interface PluginJobSpec {
+  /** Локальный id, ^[a-z0-9][a-z0-9._-]{0,63}$; полный ключ — `<plugin>.<id>`. */
+  id: string;
+  /** Ровно одно из every / cron. */
+  every?: string | number;
+  cron?: string;
+  /** IANA-таймзона, по умолчанию UTC. */
+  timezone?: string;
+  /** 'skip' (по умолчанию) — не запускать, пока предыдущий тик in-flight. */
+  overlap?: "skip" | "allow";
+  /** Таймаут callback, по умолчанию 60000, максимум 300000 мс. */
+  timeoutMs?: number;
+  /** Обязателен, если callback вызывает модель через hostBridge.submit(). */
+  sessionId?: string;
+  callback: JobCallback;
+}
+
+/** API планировщика в контексте плагина; методы скоупируются владельцем. */
+export interface PluginScheduler {
+  register(spec: PluginJobSpec): string;
+  cancel(id: string): boolean;
+  pause(id: string): boolean;
+  resume(id: string): boolean;
+  run(id: string): Promise<void>;
+  list(): PluginJobInfo[];
+}

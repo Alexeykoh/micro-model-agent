@@ -89,7 +89,8 @@ export type PluginPermission =
   | "fs:write"
   | "process"
   | "network"
-  | "session:write";
+  | "session:write"
+  | "schedule";
 
 /* Что плагин добавляет в харнесс (для UI и `mma plugins list`). */
 export interface PluginProvides {
@@ -148,6 +149,12 @@ export interface PluginSettingsAccess {
  */
 export type PluginHookContext = Record<string, unknown>;
 
+export type {
+  PluginJobInfo,
+  PluginJobSpec,
+  PluginScheduler,
+} from "./plugins/scheduler/types";
+
 export interface AgentPlugin {
   name: string;
   priority?: number;
@@ -197,6 +204,12 @@ export interface AgentPlugin {
    * тулы — самая безобидная часть.
    */
   getToolDefinitions?(): ToolDefinition[];
+  /**
+   * Вызывается один раз при загрузке плагина, до создания сессий. Здесь плагин
+   * регистрирует задания через `ctx.scheduler`. `ctx.hostBridge` на этом этапе
+   * ещё может отсутствовать — callback получает свежий контекст при тике.
+   */
+  onLoad?(ctx: PluginHookContext): void | Promise<void>;
   /** Добавить блок в системный промпт (выполняется один раз при построении). */
   onBuildPrompt?(): string | null;
   /**

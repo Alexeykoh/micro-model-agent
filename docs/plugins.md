@@ -58,6 +58,7 @@ interface AgentPlugin {
   provides?: { tools?: string[]; hooks?: string[] }
   priority?: number          // больше = раньше (по умолчанию 0)
   isBuiltin?: boolean
+  onLoad?(ctx): void | Promise<void>   // один раз при загрузке; регистрация заданий
   onBuildPrompt?(): string | null
   onBeforeThink?(ctx): void
   onAfterThink?(ctx, response: LLMResponse | null): void
@@ -84,6 +85,41 @@ interface AgentPlugin {
 ```ts
 import type { AgentPlugin } from "micro-models-agent";
 ```
+
+### Расписание задач
+
+Плагин может зарегистрировать callback, который MMA вызывает по расписанию — без активной
+сессии (работает в `mma web`, `mma serve`, REPL). Задания переживают перезапуск: их спецификации
+лежат в `<MMA_CONFIG_DIR>/scheduler.json`, а callback привязывается заново при загрузке плагина.
+
+```ts
+export default {
+  name: "daily-digest",
+  permissions: ["schedule"],
+  onLoad(ctx) {
+    ctx.scheduler.register({
+      id: "digest",
+      cron: "0 9 * * *",        // или every: "5m" / "1h" / миллисекунды
+      timezone: "UTC",
+      overlap: "skip",          // по умолчанию: не запускать, пока прошлый тик в полёте
+      callback: (tickCtx) => {
+        tickCtx.logger.info("тик задания");
+      },
+    });
+  },
+} satisfies AgentPlugin;
+```
+
+`ctx.scheduler` доступен в `onLoad` и в момент тика; методы `cancel/pause/resume/run/list`
+принимают локальный `id` и скоупируются именем плагина — чужое задание изменить нельзя.
+Задания без живого владельца переходят в состояние `orphan` и **не исполняются**.
+
+Если callback вызывает модель через `tickCtx.hostBridge.submit()`, у задания обязан быть явный
+`sessionId` — иначе вызов отклоняется. Действуют лимиты `plugins.scheduler.maxModelCallsPerRun`
+(3) и `maxModelCallsPerHour` (20). Это guardrail для честного плагина, а не песочница: плагин —
+доверенный in-process код и может импортировать LLM-клиент напрямую.
+
+Подробности контракта — `docs/specs/2026-12-05-plugin-scheduler-design.md`.
 
 ### Метаданные
 
