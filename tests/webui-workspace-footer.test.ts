@@ -38,6 +38,24 @@ describe("workspace footer line", () => {
     expect(line.querySelector(".ws-ver")?.getAttribute("title")).toBe("micro-models-agent 2.29.1");
   });
 
+  it("appends the release codename to the version and explains it in the title", () => {
+    draw({ version: "0.26.6", codename: "Service way" });
+    expect(line.querySelector(".ws-ver")?.textContent).toBe('mma 0.26.6 "Service way"');
+    expect(line.querySelector(".ws-ver")?.getAttribute("title")).toBe(
+      "micro-models-agent 0.26.6 — Service way",
+    );
+  });
+
+  it("rebuilds when the codename changes", () => {
+    draw({ version: "0.26.6", codename: "Service way" });
+    const first = line.querySelector(".ws-ver");
+    draw({ version: "0.26.6", codename: "Service way" });
+    expect(line.querySelector(".ws-ver")).toBe(first);
+    draw({ version: "0.26.6", codename: null });
+    expect(line.querySelector(".ws-ver")).not.toBe(first);
+    expect(line.querySelector(".ws-ver")?.textContent).toBe("mma 0.26.6");
+  });
+
   it("shows a lock + tooltip when DLP hides the workspace path", () => {
     draw({
       workspaceHidden: true,

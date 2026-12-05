@@ -103,3 +103,4 @@
 - [Edition-панели настроек: контракт `GET /api/config`](./2026-12-04-edition-panels-contract-design.md) — PF38UL: аддитивное `editionPanels`, без манифеста поле отсутствует, пустой allowlist fail closed
 - [Narration-gate: молчаливый tool-батч не исполняется](./2026-12-05-tool-narration-gate-design.md) — ses_mxa3zq2s: пре-исполнительный гейт, `NARRATION_GATE_RETRIES=2`, fail-safe на 3-м пакете
 - [Destructive scope: delete/move только по именам текущего хода](./2026-12-05-destructive-scope-guard-design.md) — M18W86: named/touched/approve, question не расширяет scope, bash destructive → файловый тул
+- [Кодовые имена релизов](./2026-12-05-release-codenames-design.md) — реестр версия→имя, подпись в CLI/вебе/CHANGELOG; `0.26.6` = `Service way`
