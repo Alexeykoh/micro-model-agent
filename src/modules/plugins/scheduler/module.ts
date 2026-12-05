@@ -27,7 +27,9 @@ export function createSchedulerModule(opts: SchedulerModuleOptions): SchedulerMo
   const def: ModuleDef = {
     ...SCHEDULER_MODULE_META,
     setup: async () => {
+      opts.log.diagnostic("info", "scheduler module setup", { oneShot: opts.oneShot === true });
       if (!opts.oneShot) await engine.start();
+      opts.log.diagnostic("info", "scheduler module ready", { owner: engine.isOwner });
     },
     teardown: async () => {
       await engine.stop();

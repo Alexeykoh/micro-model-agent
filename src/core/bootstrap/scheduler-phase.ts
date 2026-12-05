@@ -1,6 +1,6 @@
 // Фаза планировщика: сборка модуля из живого конфига и one-shot-флага.
 import { createSchedulerModule } from "../../modules/plugins/scheduler/module";
-import { isOneShotMode, type ModulesPhaseInput } from "./state";
+import { isSchedulerHostMode, type ModulesPhaseInput } from "./state";
 
 function schedulerLog(input: ModulesPhaseInput) {
   return { diagnostic: (level: "info" | "warn" | "error", msg: string, meta?: Record<string, unknown>) =>
@@ -16,7 +16,7 @@ export function createSchedulerFor(input: ModulesPhaseInput) {
       lockStaleMs: input.config.plugins?.scheduler?.lockStaleMs ?? 10_000,
     },
     log: schedulerLog(input),
-    oneShot: isOneShotMode(),
+    oneShot: !isSchedulerHostMode(),
   });
 }
 

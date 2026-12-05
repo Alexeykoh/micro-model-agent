@@ -36,6 +36,18 @@ function setup(opts: { timers?: SchedulerTimers; configDir?: string } = {}) {
 }
 
 describe("SchedulerEngine", () => {
+  it("acquires the lock on start without forceOwner", async () => {
+    const configDir = mkdtempSync(join(tmpdir(), "mma-sched-lockpath-"));
+    const engine = new SchedulerEngine({
+      configDir,
+      limits: { maxJobs: 10, minIntervalMs: 1000, lockStaleMs: 10_000 },
+      log: { diagnostic: () => {} },
+    });
+    await engine.start();
+    expect(engine.isOwner).toBe(true);
+    await engine.stop();
+  });
+
   it("registers, ticks and persists run counters", async () => {
     const { engine } = setup();
     await engine.start();
