@@ -3308,6 +3308,8 @@
   "config.desc.updater.intervalMs": "Минимальный интервал между проверками, в мс (0-86400000).",
   "config.key.skills.budget": "доля бюджета скиллов",
   "config.desc.skills.budget": "Доля системного бюджета под определения скиллов (0,05-0,9).",
+  "config.key.skills.perSession": "скиллы по сессиям",
+  "config.desc.skills.perSession": "У каждой сессии свои загруженные скиллы и бюджет; каталог и счётчики использования остаются общими.",
   "config.key.plugins.disabled": "выключенные плагины",
   "config.key.plugins.maxDrafts": "лимит черновиков capabilities",
   "config.desc.plugins.maxDrafts": "Сколько написанных агентом черновиков capabilities хранить на проект (.mma/plugins/drafts/). Более старые вытесняются первыми. Сами черновики инертны, пока пользователь их не разрешит.",

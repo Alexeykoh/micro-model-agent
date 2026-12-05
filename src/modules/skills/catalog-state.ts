@@ -1,5 +1,6 @@
 /** Общее состояние каталога скиллов: разделяется всеми сессионными форками. */
 import { CATALOG_LIMIT } from "./catalog";
+import { SessionLoadedEvents } from "./loaded-events";
 import type { SkillMeta } from "./loader";
 import type { SkillUsage } from "./usage";
 
@@ -19,6 +20,10 @@ export interface SkillsCatalog {
   /** Растёт при rescan — форки лениво вычищают исчезнувшие скиллы. */
   generation: number;
   lastReloadError: string | null;
+  /** Все изменения загруженного набора, помеченные сессией (для SSE). */
+  sessionEvents: SessionLoadedEvents;
+  /** Форки по sessionId — для REST `?sessionId=` и приветствия SSE. */
+  sessions: Map<string, { getLoaded(): SkillMeta[] }>;
 }
 
 export function createSkillsCatalog(
@@ -36,5 +41,7 @@ export function createSkillsCatalog(
     catalogLimit,
     generation: 0,
     lastReloadError: null,
+    sessionEvents: new SessionLoadedEvents(),
+    sessions: new Map(),
   };
 }

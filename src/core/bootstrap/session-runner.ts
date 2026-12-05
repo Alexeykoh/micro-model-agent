@@ -170,7 +170,7 @@ export function createSessionRunnerFactory(
     // определения тулов и ctx-чистые инстансы плагинов).
     const registry = buildRunnerRegistry(toolRegistry, runnerExec);
     // По-сессионные скиллы: форк шаблона, иначе общий инстанс (легаси-путь).
-    const runnerSkills = config.skills?.perSession ? skillsModule.fork() : undefined;
+    const runnerSkills = config.skills?.perSession ? skillsModule.fork(sessionId) : undefined;
     const runnerPlugins = buildRunnerPlugins(
       pluginManager,
       runnerExec,

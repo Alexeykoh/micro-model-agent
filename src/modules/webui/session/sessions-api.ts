@@ -15,6 +15,7 @@ import {
   type HttpTransport,
   type SseTransport,
   type WorkspaceStore,
+  type WebUiWiring,
 } from "../state";
 
 export { emitSessions } from "./session-list";
@@ -24,7 +25,8 @@ type SessionsState = SessionStore &
   RuntimeState &
   HttpTransport &
   SseTransport &
-  Pick<WorkspaceStore, "workspace">;
+  Pick<WorkspaceStore, "workspace"> &
+  Pick<WebUiWiring, "skills">;
 
 /** `GET /api/sessions` — список сессий (id/имя/обновление/модель/счёт/проект). */
 export function handleSessionsGet(res: ServerResponse, s: SessionsState): void {
@@ -230,6 +232,8 @@ export function handleSessionDelete(res: ServerResponse, id: string, s: Sessions
   s.pool.drop(id);
   delete s.sessionUsage[id];
   s.subagentRuns.forgetSession(id);
+  // Форк скиллов сессии больше не нужен — реестр шаблона не должен расти.
+  s.skills?.dropSession?.(id);
   // План следует за сессией: слот удалённой сессии не оставляем мусором.
   try {
     s.execModule?.forgetSession(id);
