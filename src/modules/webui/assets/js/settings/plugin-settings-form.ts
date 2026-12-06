@@ -20,6 +20,30 @@ interface SettingDef {
   max?: number;
   secret?: boolean;
   placeholder?: string;
+  /** Заголовок секции из схемы плагина (не i18n-ключ). */
+  group?: string;
+}
+
+interface Section {
+  title: string | null;
+  defs: SettingDef[];
+}
+
+/** Секции в порядке первого появления; без `group` — неявная, без заголовка. */
+function groupDefs(defs: readonly SettingDef[]): Section[] {
+  const sections: Section[] = [];
+  const byTitle = new Map<string, number>();
+  for (const def of defs) {
+    const title = typeof def.group === "string" ? def.group.trim() : "";
+    let at = byTitle.get(title);
+    if (at === undefined) {
+      at = sections.length;
+      byTitle.set(title, at);
+      sections.push({ title: title || null, defs: [] });
+    }
+    sections[at]?.defs.push(def);
+  }
+  return sections;
 }
 
 /** Манифест → псевдо-деф реестра для `controlFor` (тот же контракт, что секции). */
@@ -94,17 +118,20 @@ export function pluginSettingsForm(name: string, data: Dict): HTMLElement {
     box.appendChild(el("div", "placeholder", t("web.settings.plugin_settings_empty")));
     return box;
   }
-  for (const def of defs) {
-    const control = controlFor(asControlDef(def), values[def.key], {
-      label: def.title || def.key,
-      enumLabel: (v: string) => v,
-      emptyLabel: "—",
-      post: (raw: unknown) => void postOne(name, def, raw),
-    });
-    cloakSecrets(control, def);
-    const label = def.title || def.key;
-    const desc = typeof def.description === "string" ? def.description : "";
-    box.appendChild(row(label, control, desc));
+  for (const section of groupDefs(defs)) {
+    if (section.title !== null) box.appendChild(el("div", "pform-group", section.title));
+    for (const def of section.defs) {
+      const control = controlFor(asControlDef(def), values[def.key], {
+        label: def.title || def.key,
+        enumLabel: (v: string) => v,
+        emptyLabel: "—",
+        post: (raw: unknown) => void postOne(name, def, raw),
+      });
+      cloakSecrets(control, def);
+      const label = def.title || def.key;
+      const desc = typeof def.description === "string" ? def.description : "";
+      box.appendChild(row(label, control, desc));
+    }
   }
   return box;
 }
