@@ -2371,12 +2371,20 @@ body.light .toggle:not(.on) { background: var(--toggle-off); }
   background: var(--surface);
 }
 .pform-title { font-size: 12.5px; color: var(--fg); margin-bottom: 10px; }
-/* Plugin settings: section separator from the plugin's own `group` string. */
-.pform-group {
-  font-size: 11px; color: var(--dim-a); text-transform: uppercase; letter-spacing: .04em;
-  margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-2);
+/* Plugin settings: tabs from the plugin's own `group` strings. */
+.pform-tabs {
+  display: flex; gap: 2px; flex-wrap: wrap;
+  margin: 0 0 14px; border-bottom: 1px solid var(--border-3);
 }
-.pform-group:first-child { margin-top: 0; }
+.pform-tab {
+  font: inherit; font-size: 12.5px; cursor: pointer;
+  padding: 7px 12px; margin-bottom: -1px;
+  background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.pform-tab:hover { color: var(--fg); }
+.pform-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.pform-panel { display: block; }
 .pform-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
