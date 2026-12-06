@@ -228,6 +228,10 @@ export function buildSystemInfo(
         "Loopback dev-server URLs (localhost, 127.0.0.1, ::1) are allowed for web tools.",
       );
     }
+    const pinnedHosts = sec.network?.allowedHosts ?? [];
+    if (sec.network?.enabled && pinnedHosts.length > 0) {
+      secLines.push(`Pinned local hosts allowed for web tools: ${pinnedHosts.slice(0, 10).join(", ")}.`);
+    }
     if (secLines.length > 1) {
       lines.push(...secLines);
     }
