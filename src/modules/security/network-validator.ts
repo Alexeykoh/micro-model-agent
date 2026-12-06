@@ -13,6 +13,29 @@ export interface NetworkValidationResult {
 /** Проверка приватных адресов живёт в `ip-guard.ts` (её же использует DNS-гард). */
 export { isIpPrivate, isLoopbackHost } from "./ip-guard";
 
+/** Нормализация хоста для сравнения: нижний регистр, снятие `[]` и хвостовой точки. */
+function normalizeHost(host: string): string {
+  return host.toLowerCase().trim().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+}
+
+/**
+ * Совпадает ли хост с пин-листом `allowedHosts`: точно или по wildcard
+ * `*.example.com` (только поддомены, apex не покрыт). Пустой список — нет.
+ */
+export function matchesAllowedHost(host: string, allowedHosts?: string[]): boolean {
+  if (!allowedHosts?.length) return false;
+  const h = normalizeHost(host);
+  return allowedHosts.some((raw) => {
+    const entry = normalizeHost(raw);
+    if (!entry) return false;
+    if (entry.startsWith("*.")) {
+      const suffix = entry.slice(1);
+      return h.endsWith(suffix) && h.length > suffix.length;
+    }
+    return h === entry;
+  });
+}
+
 /** Разрешён ли URL по конфигу (схема, SSRF, deny/allow-домены). */
 export function isUrlAllowed(
   url: string,
@@ -34,8 +57,12 @@ export function isUrlAllowed(
     // `allowLoopback` — узкое исключение для своего dev-сервера: снимает
     // private-IP блок только для loopback и только дефолтные loopback-deny.
     const loopback = securityConfig.allowLoopback === true && isLoopbackHost(domain);
-    if (isIpPrivate(domain) && !loopback) {
-      return { allowed: false, reason: `Private address "${domain}" is blocked (SSRF)` };
+    const pinned = matchesAllowedHost(domain, securityConfig.allowedHosts);
+    if (isIpPrivate(domain) && !loopback && !pinned) {
+      return {
+        allowed: false,
+        reason: `Private address "${domain}" is blocked (SSRF). If this is your own local server, ask the user to add it to security.network.allowedHosts (or use 127.0.0.1 with security.network.allowLoopback).`,
+      };
     }
 
     // Сначала denied-домены
@@ -99,10 +126,12 @@ export async function isUrlAllowedAsync(
     return sync;
   }
   if (isIpLiteral(host) || host.toLowerCase() === "localhost") return sync;
+  // Пин-лист: явно названный хост обходит DNS-гард (спека 2026-11-10).
+  if (matchesAllowedHost(host, securityConfig?.allowedHosts)) return sync;
   if (await resolvesToPrivate(host, resolver)) {
     return {
       allowed: false,
-      reason: `Host "${host}" resolves to a private address (SSRF)`,
+      reason: `Host "${host}" resolves to a private address (SSRF). If this is your own local server, ask the user to add "${host}" to security.network.allowedHosts.`,
     };
   }
   return sync;
