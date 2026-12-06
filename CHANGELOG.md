@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- Plugin settings: `settingsSchema` supports an optional `group` field; the settings subdialog renders category headings in first-appearance order, so plugins can separate credentials by provider (e.g. Google vs Apple). Ungrouped keys render as before.
+- Plugin settings: `settingsSchema` supports an optional `group` field; the settings subdialog renders category tabs in first-appearance order, so plugins can separate credentials by provider (e.g. Google vs Apple). Ungrouped keys render as before.
 - Skills: per-session state — loaded skills, their token budget and change events are scoped to each session; the catalog, usage counters and skills.budget stay process-global. skills.perSession (default true) keeps the legacy shared path available.
 - Skills: unload_skill tool lets the agent free its skills budget on demand — no args lists loaded skills, name unloads one, all=true unloads all. A full-budget rejection now teaches the model to call it, and load/unload messages report the same effective budget as the rejection.
 
