@@ -415,7 +415,7 @@ describe("bootstrap", () => {
       paths: { enabled: true, denied: [] },
       network: { enabled: true, deniedDomains: [], allowedDomains: [], allowedHosts: ["b4390", "*.local"] },
     };
-    const text = buildSystemInfo({ model: "m", security: sec } as any, "/tmp", "win32");
+    const text = buildSystemInfo({ model: "m", security: sec } as never, "/tmp", "win32");
     expect(text).toContain("Pinned local hosts allowed for web tools: b4390, *.local.");
   });
 
