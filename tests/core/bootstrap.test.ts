@@ -408,6 +408,17 @@ describe("bootstrap", () => {
     expect(disabled).not.toContain("SECURITY RESTRICTIONS");
   });
 
+  it("mentions pinned local hosts when allowedHosts is set", () => {
+    const sec = {
+      enabled: true,
+      bash: { enabled: true, blacklist: [], whitelist: [], blockDangerousFlags: true },
+      paths: { enabled: true, denied: [] },
+      network: { enabled: true, deniedDomains: [], allowedDomains: [], allowedHosts: ["b4390", "*.local"] },
+    };
+    const text = buildSystemInfo({ model: "m", security: sec } as any, "/tmp", "win32");
+    expect(text).toContain("Pinned local hosts allowed for web tools: b4390, *.local.");
+  });
+
   describe("resolveBaseDir", () => {
     it("returns cwd when no project dir is given", () => {
       expect(resolveBaseDir()).toBe(process.cwd());
