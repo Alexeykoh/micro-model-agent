@@ -2434,6 +2434,7 @@
   "web.settings.plugin_settings_saved": "setting saved",
   "web.settings.plugin_settings_invalid": "invalid JSON",
   "web.settings.plugin_settings_empty": "plugin has no settings",
+  "web.settings.plugin_settings_general": "General",
   "web.settings.disabled": "disabled",
   "web.settings.mcp_servers": "mcp servers",
   "web.settings.no_mcp": "no MCP servers configured",
