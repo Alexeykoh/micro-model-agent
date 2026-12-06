@@ -13,7 +13,8 @@ import { renderLspSection } from "./panels-lsp.js";
 import { renderMcpSection } from "./panels-plugins-mcp.js";
 import { openSubDialog } from "./subdialog.js";
 import { mcpForm } from "./mcp-form.js";
-import { pluginSettingsForm, settingsChip } from "./plugin-settings-form.js";
+import { settingsChip } from "./plugin-settings-form.js";
+import { openPluginSettings } from "../plugin-settings-dialog.js";
 
 const TABS: Array<[string, string]> = [
   ["plugins", "web.settings.tab_plugins"],
@@ -118,6 +119,14 @@ function statusBar(plugins: number, mcp: number, lsp: number): HTMLElement {
   return bar;
 }
 
+/** Gear in the settings panel: same dialog, panel-specific refresh on close. */
+function openPluginSettingsPanel(name: string): void {
+  openPluginSettings(name, () => {
+    renderPluginsPanel();
+    void loadPlugins();
+  });
+}
+
 /** One plugin card; `locked` marks harness modules as read-only. */
 function pluginLine(p: Dict, locked: boolean): HTMLElement {
   const card = el("div", "plugin-card" + (locked ? " system-plugin" : ""));
@@ -150,7 +159,7 @@ function pluginLine(p: Dict, locked: boolean): HTMLElement {
     toggle.title = t(p.enabled === false ? "web.plugins.enable" : "web.plugins.disable");
     toggle.setAttribute("aria-label", toggle.title);
     actions.appendChild(toggle);
-    if (p.hasSettings === true) actions.appendChild(settingsChip(p.name, openPluginSettings));
+    if (p.hasSettings === true) actions.appendChild(settingsChip(p.name, openPluginSettingsPanel));
     head.appendChild(actions);
   }
   card.appendChild(head);
@@ -266,24 +275,6 @@ function openMcpForm(mode: string, entry: Dict | null): void {
       void loadPlugins();
     },
   );
-}
-
-/** Open the plugin settings subpage (manifest + its own file). */
-function openPluginSettings(name: string): void {
-  void api<Dict>("/api/plugins/" + encodeURIComponent(name) + "/settings").then((res) => {
-    if (!res.ok || !res.data || res.data.ok !== true) {
-      setIndicator(t("web.settings.plugin_settings_failed"), true);
-      return;
-    }
-    openSubDialog(
-      t("web.settings.plugin_settings_title", { name }),
-      pluginSettingsForm(name, res.data),
-      () => {
-        renderPluginsPanel();
-        void loadPlugins();
-      },
-    );
-  });
 }
 
 export async function loadPlugins(): Promise<void> {
