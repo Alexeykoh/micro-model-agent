@@ -4,6 +4,7 @@
 import type { PluginSettingDef } from "../types";
 
 const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const GROUP_MAX = 64;
 
 /** Схема после санитизации: только валидные дефы, дубли убраны. */
 export interface SanitizedSchema {
@@ -36,6 +37,22 @@ function checkDef(def: PluginSettingDef, seen: Set<string>): string | null {
 }
 
 /**
+ * Заголовок секции — только подсказка для UI: битое значение не выбрасывает
+ * саму настройку, а отбрасывается с warning. Пустая строка = нет группы.
+ */
+function sanitizeGroup(def: PluginSettingDef): { group?: string; warning?: string } {
+  if (def.group === undefined) return {};
+  if (typeof def.group !== "string") {
+    return { warning: `setting "${def.key}" group must be a string` };
+  }
+  const group = def.group.trim();
+  if (group.length > GROUP_MAX) {
+    return { warning: `setting "${def.key}" group is too long (max ${GROUP_MAX})` };
+  }
+  return group ? { group } : {};
+}
+
+/**
  * Проверяет манифест: не массив → пустая схема; битые дефы отбрасываются
  * с warning (регистрация плагина не страдает).
  */
@@ -55,7 +72,16 @@ export function validateSettingsSchema(schema: unknown): SanitizedSchema {
     }
     const def = raw as PluginSettingDef;
     seen.add(def.key);
-    defs.push(def);
+    if (def.group === undefined) {
+      defs.push(def);
+      continue;
+    }
+    const { group, warning } = sanitizeGroup(def);
+    if (warning) warnings.push(warning);
+    const clean = { ...def };
+    if (group === undefined) delete clean.group;
+    else clean.group = group;
+    defs.push(clean);
   }
   return { defs, warnings };
 }
