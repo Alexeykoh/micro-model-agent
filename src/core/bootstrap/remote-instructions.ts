@@ -51,6 +51,7 @@ export async function preloadRemoteInstructions(
       enabled: true,
       deniedDomains: network?.deniedDomains ?? [],
       allowedDomains: network?.allowedDomains ?? [],
+      allowedHosts: network?.allowedHosts ?? [],
       requestTimeout: network?.requestTimeout ?? FETCH_TIMEOUT_MS,
       maxResponseSize: network?.maxResponseSize ?? 1024 * 1024,
       ...(network?.allowPrivateOutbound !== undefined
