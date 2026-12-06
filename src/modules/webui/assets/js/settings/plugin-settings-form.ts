@@ -109,7 +109,23 @@ function cloakSecrets(control: HTMLElement, def: SettingDef): void {
   if (input instanceof HTMLElement) input.setAttribute("placeholder", "stored — blank keeps");
 }
 
-/** Форма подстраницы: по строке на ключ манифеста. */
+/** Строки одной секции: тот же контрол и PUT, что и в плоской форме. */
+function appendRows(host: HTMLElement, section: Section, name: string, values: Dict): void {
+  for (const def of section.defs) {
+    const control = controlFor(asControlDef(def), values[def.key], {
+      label: def.title || def.key,
+      enumLabel: (v: string) => v,
+      emptyLabel: "—",
+      post: (raw: unknown) => void postOne(name, def, raw),
+    });
+    cloakSecrets(control, def);
+    const label = def.title || def.key;
+    const desc = typeof def.description === "string" ? def.description : "";
+    host.appendChild(row(label, control, desc));
+  }
+}
+
+/** Форма подстраницы: плоская для старых плагинов, с вкладками для групп. */
 export function pluginSettingsForm(name: string, data: Dict): HTMLElement {
   const box = el("div", "pform");
   const defs = (Array.isArray(data.schema) ? data.schema : []) as SettingDef[];
@@ -118,21 +134,44 @@ export function pluginSettingsForm(name: string, data: Dict): HTMLElement {
     box.appendChild(el("div", "placeholder", t("web.settings.plugin_settings_empty")));
     return box;
   }
-  for (const section of groupDefs(defs)) {
-    if (section.title !== null) box.appendChild(el("div", "pform-group", section.title));
-    for (const def of section.defs) {
-      const control = controlFor(asControlDef(def), values[def.key], {
-        label: def.title || def.key,
-        enumLabel: (v: string) => v,
-        emptyLabel: "—",
-        post: (raw: unknown) => void postOne(name, def, raw),
-      });
-      cloakSecrets(control, def);
-      const label = def.title || def.key;
-      const desc = typeof def.description === "string" ? def.description : "";
-      box.appendChild(row(label, control, desc));
-    }
+  const sections = groupDefs(defs);
+  // Ни одной группы — старый плагин: ровно тот же плоский DOM, что и раньше.
+  if (!sections.some((s) => s.title !== null)) {
+    for (const section of sections) appendRows(box, section, name, values);
+    return box;
   }
+  const tabs = el("div", "pform-tabs");
+  tabs.setAttribute("role", "tablist");
+  box.appendChild(tabs);
+  const buttons: HTMLElement[] = [];
+  const panels: HTMLElement[] = [];
+  const select = (active: number): void => {
+    panels.forEach((panel, i) => {
+      panel.hidden = i !== active;
+    });
+    buttons.forEach((btn, i) => {
+      btn.classList.toggle("active", i === active);
+      btn.setAttribute("aria-selected", i === active ? "true" : "false");
+    });
+  };
+  sections.forEach((section, index) => {
+    const group = section.title ?? "";
+    const btn = el("button", "pform-tab", section.title ?? t("web.settings.plugin_settings_general"));
+    btn.type = "button";
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", "false");
+    btn.dataset.group = group;
+    btn.addEventListener("click", () => select(index));
+    tabs.appendChild(btn);
+    buttons.push(btn);
+    const panel = el("div", "pform-panel");
+    panel.setAttribute("role", "tabpanel");
+    panel.dataset.group = group;
+    appendRows(panel, section, name, values);
+    box.appendChild(panel);
+    panels.push(panel);
+  });
+  select(0);
   return box;
 }
 

@@ -2407,6 +2407,7 @@
   "web.settings.plugin_settings_saved": "настройка сохранена",
   "web.settings.plugin_settings_invalid": "невалидный JSON",
   "web.settings.plugin_settings_empty": "у плагина нет настроек",
+  "web.settings.plugin_settings_general": "Общее",
   "web.settings.disabled": "отключён",
   "web.settings.mcp_servers": "MCP-серверы",
   "web.settings.no_mcp": "MCP-серверы не настроены",
