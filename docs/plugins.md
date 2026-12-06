@@ -164,7 +164,7 @@ export default {
   name: "greeter",
   settingsSchema: [
     { key: "greeting", type: "string", title: "Приветствие", default: "hi" },
-    { key: "retries", type: "number", min: 1, max: 9, default: 3 },
+    { key: "retries", type: "number", min: 1, max: 9, default: 3, group: "Лимиты" },
     { key: "mode", type: "enum", enum: ["fast", "slow"], default: "fast" },
     { key: "token", type: "string", secret: true },
   ],
@@ -174,7 +174,9 @@ export default {
 - **Манифест.** Типы: `string` · `number` · `boolean` · `enum` · `list` · `json`;
   границы `min/max` для чисел, `enum: [...]` обязательно непустой, `secret: true`
   прячет значение (как env у MCP). Ключ — `^[A-Za-z][A-Za-z0-9_]{0,63}$`.
-  Битый деф отбрасывается с warning в логе —
+  Необязательный `group` — своя строка-заголовок секции в подстранице (не i18n-ключ):
+  ключи с одинаковым `group` идут вместе в порядке схемы, без `group` — одним списком
+  как раньше. Битый деф отбрасывается с warning в логе —
   регистрация плагина не страдает.
 - **Файл.** Папка-плагин → `<dir>/settings.json`; файл-плагин →
   `<имя>.settings.json` рядом. **Встроенные** (`lint-on-write`, `notify`,
