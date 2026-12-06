@@ -3425,6 +3425,8 @@
   "config.desc.security.network.deniedDomains": "Domains the agent may never contact (list).",
   "config.key.security.network.allowedDomains": "allowed domains",
   "config.desc.security.network.allowedDomains": "Domains the agent may contact (list; empty means any).",
+  "config.key.security.network.allowedHosts": "pinned local hosts",
+  "config.desc.security.network.allowedHosts": "Hosts the web tools may reach even when they resolve to a private address (exact name or *.example.com). Denied/allowed domain lists still apply. Empty by default.",
   "config.key.security.network.requestTimeout": "network timeout (ms)",
   "config.desc.security.network.requestTimeout": "Timeout per outbound tool request, in ms (1000-120000).",
   "config.key.security.network.maxResponseSize": "max response size",
