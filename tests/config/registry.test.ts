@@ -105,6 +105,17 @@ describe("config registry", () => {
     expect(cfg.security?.network.allowLoopback).toBe(true);
   });
 
+  it("round-trips security.network.allowedHosts (empty by default, no reconfigure)", () => {
+    const cfg = freshConfig();
+    const read = getConfigValue(cfg, "security.network.allowedHosts");
+    expect(read.ok).toBe(true);
+    if (read.ok) expect(read.display).toBe("");
+    const res = setConfigValue(cfg, "security.network.allowedHosts", "b4390, *.local");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.effects).toEqual([]);
+    expect(cfg.security?.network.allowedHosts).toEqual(["b4390", "*.local"]);
+  });
+
   it("sets reasoning.mode enum", () => {
     const cfg = freshConfig();
     const res = setConfigValue(cfg, "reasoning.mode", "high");
