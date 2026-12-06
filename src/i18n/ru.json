@@ -3425,6 +3425,8 @@
   "config.desc.security.network.deniedDomains": "Домены, к которым агенту нельзя обращаться (список).",
   "config.key.security.network.allowedDomains": "разрешенные домены",
   "config.desc.security.network.allowedDomains": "Домены, к которым можно обращаться (список; пусто - любые).",
+  "config.key.security.network.allowedHosts": "пин-локальные хосты",
+  "config.desc.security.network.allowedHosts": "Хосты, которые веб-тулы могут открывать, даже если они резолвятся в приватный адрес (точное имя или *.example.com). Списки запрещённых/разрешённых доменов продолжают действовать. По умолчанию пусто.",
   "config.key.security.network.requestTimeout": "сетевой таймаут (мс)",
   "config.desc.security.network.requestTimeout": "Таймаут одного исходящего запроса тула, в мс (1000-120000).",
   "config.key.security.network.maxResponseSize": "макс. размер ответа",

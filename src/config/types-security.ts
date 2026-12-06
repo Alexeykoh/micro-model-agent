@@ -21,6 +21,8 @@ export interface NetworkSecurityConfig {
   enabled: boolean;
   deniedDomains: string[];
   allowedDomains: string[];
+  /** Хосты, которым разрешён приватный адрес (обход SSRF); по умолчанию пусто. */
+  allowedHosts: string[];
   requestTimeout: number;
   maxResponseSize: number;
   /** Loopback/приватные адреса в вызовах каркаса (W13, D5); deny по умолчанию. */
