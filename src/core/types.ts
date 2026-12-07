@@ -89,6 +89,8 @@ export interface ToolEvent {
   duration?: number;
   error?: boolean;
   ctxDelta?: number;
+  /** Абсолютное заполнение окна субагента (отдельно от дельты родителя). */
+  context?: { used: number; limit: number };
   /** Сырое тело результата на `end`; рендереры режут/чистят перед показом. */
   output?: string;
   /**

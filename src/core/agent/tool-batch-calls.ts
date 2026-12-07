@@ -244,7 +244,7 @@ export class ToolCallRunner {
       error: !result.success,
       output: typeof result.output === "string" ? result.output : undefined,
       ...imageEventFields(result),
-      ctxDelta: tokensAfterTool - tokensBeforeTool,
+      ctxDelta: tokensAfterTool - tokensBeforeTool, context: result.context,
       costUsd:
         costBeforeTool !== undefined && costAfterTool !== undefined
           ? costAfterTool - costBeforeTool
