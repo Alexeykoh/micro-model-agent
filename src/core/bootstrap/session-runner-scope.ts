@@ -14,6 +14,8 @@ import { ToolRegistry } from "../../tools/registry";
 import { filterToolsWithOverrides } from "../../tools/filter-tools";
 import { PluginManager } from "../../modules/plugins/manager";
 import type { FileChangesPort, ToolContext, ToolDefinition } from "../../tools/types";
+import type { EvidencePort } from "../api/evidence";
+import { evidencePort } from "../../modules/evidence/api";
 import { ApprovalStore } from "../approvals";
 import { subagentLogEntry } from "../../tools/subagent-session-log";
 import type { DraftHost } from "../../modules/plugins/drafts";
@@ -106,6 +108,8 @@ export interface RunnerToolCtxInput {
   skillsModule?: import("../../modules/skills/module").SkillsModule;
   /** Тестовый/альтернативный порт; по умолчанию создаётся лениво. */
   fileChanges?: FileChangesPort;
+  /** Тестовый/альтернативный evidence-порт; по умолчанию — процессный. */
+  evidence?: EvidencePort;
 }
 
 /**
@@ -128,6 +132,7 @@ export function buildRunnerToolCtx(input: RunnerToolCtxInput): {
     activeToolTags: runnerTags,
     recursionDepth: 0,
     fileOperationsCount: 0,
+    evidence: input.evidence ?? evidencePort,
     skillsModule: input.skillsModule,
     // Одноразовые разрешения `approve` — на раннер (как в session-phase).
     // Без этого approve молча не минтил grant, и запись в защищённый путь

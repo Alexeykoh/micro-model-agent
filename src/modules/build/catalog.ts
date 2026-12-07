@@ -21,6 +21,7 @@ import { BROWSER_MODULE_META } from "../browser/lifecycle";
 import { LSP_MODULE_META } from "../lsp/lifecycle";
 import { SKILLS_MODULE_META } from "../skills/lifecycle";
 import { DOCUMENTS_MODULE_META } from "../documents/module";
+import { EVIDENCE_MODULE_META } from "../evidence/module";
 import type { BuildCatalog, BuildModuleEntry, BuildToolEntry } from "./types";
 
 /** Базовый набор ядра: манифест выбирает надстройки, а не само ядро (INV-BC-1). */
@@ -46,6 +47,7 @@ const MODULE_METAS = [
   LSP_MODULE_META,
   SKILLS_MODULE_META,
   DOCUMENTS_MODULE_META,
+  EVIDENCE_MODULE_META,
 ] as const;
 
 /** Записи модулей из их собственных метаданных (не второй список имён). */

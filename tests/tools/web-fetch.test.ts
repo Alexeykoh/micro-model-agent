@@ -80,7 +80,7 @@ describe("web_fetch tool", () => {
     expect(a.data?.contentHash).toBe(b.data?.contentHash);
   });
 
-  it("saves the full cleaned page and returns an executable read_file hint", async () => {
+  it("saves the full cleaned page for internal gates without exposing the path", async () => {
     stubFetch(() => htmlResponse(`<main>${longPage()}</main>`));
 
     const result = await performWebFetch("https://zed.dev/", {
@@ -95,12 +95,13 @@ describe("web_fetch tool", () => {
     expect(saved).toContain("line 119");
     expect(saved.split("\n").length).toBe(120);
     expect(result.data?.fullLines).toBe(120);
-    // Подсказка исполнимая: точный путь и offset = следующая после превью строка.
-    expect(result.output).toContain(fullPath);
-    expect(result.output).toContain("read_file(");
-    expect(result.output).toContain("offset=16");
-    expect(result.output).toContain("limit=200");
-    expect(result.output).toContain("Do NOT call web_fetch");
+    // Путь живёт только в `data` для hallucination/critic; модель видит конверт.
+    expect(result.output).not.toContain(fullPath);
+    expect(result.output).not.toContain("read_file(");
+    expect(result.output).not.toContain("offset=");
+    expect(result.output).not.toContain("tmp/web-pages");
+    expect(result.output).toContain("coverage: indexed=0");
+    expect(result.output).toContain("degraded=true");
   });
 
   it("returns a workspace-relative page path when baseDir is set", async () => {
@@ -115,8 +116,9 @@ describe("web_fetch tool", () => {
     expect(result.success).toBe(true);
     expect(result.data?.fullPath).toBe(relativePath);
     expect(existsSync(join(pageDir, relativePath))).toBe(true);
-    expect(result.output).toContain(`read_file(${relativePath}, offset=16, limit=200)`);
-    // DLP не трогает относительные пути: в подсказке нет диска и abs-пути.
+    // Относительный путь — тоже внутренний артефакт, в вывод модели не идёт.
+    expect(result.output).not.toContain(relativePath);
+    expect(result.output).not.toContain("read_file(");
     expect(result.output).not.toContain(pageDir);
     // `https://` в source не считаем диском: ищем букву диска на границе.
     expect(result.output).not.toMatch(/(?:^|[\s("'])[A-Za-z]:[\\/]/);
@@ -147,11 +149,11 @@ describe("web_fetch tool", () => {
 
     expect(result.success).toBe(true);
     expect(result.output.length).toBeLessThanOrEqual(15100);
-    expect(result.output).toContain("truncated");
-    // Нет полной страницы — даём явный выход, чтобы не перезапрашивать URL.
-    expect(result.output).toContain("PAGE PARTIALLY SHOWN");
-    expect(result.output).toContain("read_file(");
-    expect(result.output).toContain("Do NOT call web_fetch");
+    expect(result.display).toContain("truncated");
+    // Обрезка видна через coverage/degraded, а не через путь к файлу.
+    expect(result.output).toContain("coverage:");
+    expect(result.output).toContain("degraded=true");
+    expect(result.output).not.toContain("read_file(");
     expect(existsSync(String(result.data?.fullPath))).toBe(true);
   });
 
@@ -171,11 +173,12 @@ describe("web_fetch tool", () => {
     expect(result.data?.fullPath).toBeUndefined();
     // Не обещаем путь к несуществующему файлу: подсказки read_file нет.
     expect(result.output).not.toContain("read_file(");
-    // Но сам факт обрезки по-прежнему виден модели.
-    expect(result.output).toContain("truncated");
+    // Но сам факт обрезки по-прежнему виден модели — через coverage.
+    expect(result.output).toContain("coverage:");
+    expect(result.display).toContain("truncated");
   });
 
-  it("keeps the escape hint when a multi-line page is previewed", async () => {
+  it("keeps compact coverage when a multi-line page is previewed", async () => {
     stubFetch(() => htmlResponse(`<main>${longPage()}</main>`));
 
     const result = await performWebFetch("https://zed.dev/", {
@@ -185,9 +188,8 @@ describe("web_fetch tool", () => {
 
     expect(result.success).toBe(true);
     expect(result.output).toContain("more lines");
-    // Подсказка обязана пережить построчное превью: иначе модель перезапрашивает URL.
-    expect(result.output).toContain("PAGE PARTIALLY SHOWN");
-    expect(result.output).toContain("read_file(");
+    expect(result.output).toContain("coverage: indexed=");
+    expect(result.output).not.toContain("read_file(");
     expect(result.output).toMatch(/<\/untrusted-web-content>$/);
   });
 

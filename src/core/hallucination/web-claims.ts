@@ -15,6 +15,12 @@
 
 import type { ClaimContradiction, ClaimToolEvidence } from "./success-claim";
 import { unwrapUntrusted } from "../../tools/web-content";
+import {
+  CURRENCY_MARKER_RE,
+  findDateSpans,
+  findRateSpans,
+  stripAmountSeparators,
+} from "../api/evidence-normalize";
 
 /** Сетевые тулы, чей успешный вывод считается «прочитанным из веба». */
 const WEB_TOOLS = new Set(["web_fetch", "web_browse", "browser", "web_search"]);
@@ -25,32 +31,12 @@ const WEB_TOOLS = new Set(["web_fetch", "web_browse", "browser", "web_search"]);
  */
 const NUMBER_RE = /(\d{1,3}(?:[ \u00A0\u202F,]\d{3})+|\d{1,3},\d{2}|\d{4,})/g;
 
-/** Дата (6.12.2026 / 2026-12-06 / 12.2026): её части не являются суммами. */
-const DATE_RE = /(?:\d{4}[-./]\d{1,2}(?:[-./]\d{1,2})?|\d{1,2}[-./]\d{1,2}[-./]\d{2,4}|\d{1,2}[-./]\d{4})/g;
-
 /**
- * Дробь, а не сумма: 3+ знака после разделителя при нулевом целом (0,036) или
- * 4+ при ненулевом (1,2345). Ровно 3 знака при ненулевом целом (45,000) —
- * разряды: такая сумма по-прежнему извлекается. Lookahead запрещает только
- * следующую цифру: завершающие `. , ; )` и пробел дробь не отменяют, но дробь
- * не склеивается с более длинным рядом цифр.
+ * Даты и курсы теперь описаны в общем нормализаторе (`core/api/evidence-normalize`):
+ * гейт, критик и индекс evidence обязаны глушить одни и те же фрагменты.
+ * Локальные `normalizeDigits` оставлен реэкспорт-обёрткой для совместимости.
  */
-const FRACTION_RE = /(?<![\d.,])(?:0[.,]\d{3,}|[1-9]\d*[.,]\d{4,})(?!\d)/g;
-
-/**
- * Цепочка через запятую (0,036509,123): подавляем все её части, не только дробь.
- * Первая группа — 4+ знаков, иначе это обычные разряды (1,234,567): такую сумму
- * глушить нельзя, иначе она перестанет верифицироваться (fail-open).
- */
-const CHAIN_RE = /(?<![\d.,])(?:0[.,]\d{4,}|[1-9]\d*[.,]\d{4,})(?:,\d{3,})+/g;
-
-/** Маркер валюты/суммы рядом с числом (для чисел без разрядочных разделителей). */
-const CURRENCY_RE = /(руб|byn|б\.?\s?р|₽|\$|€|usd|eur|тыс|рублей|rub|\bbr\b)/i;
-
-/** Убирает разделители разрядов и десятичную точку между цифрами при нормализации суммы. */
-export function normalizeDigits(s: string): string {
-  return s.replace(/[ \u00A0\u202F,]|(?<=\d)\.(?=\d)/g, "");
-}
+export const normalizeDigits = stripAmountSeparators;
 
 /**
  * Извлекает денежные суммы из текста. Группированное число (45 000) считается
@@ -60,12 +46,8 @@ export function normalizeDigits(s: string): string {
  */
 export function extractAmountClaims(text: string): string[] {
   const out = new Set<string>();
-  const spans = (re: RegExp) => [...text.matchAll(re)].map((m) => ({
-    start: m.index ?? 0,
-    end: (m.index ?? 0) + m[0].length,
-  }));
-  const dates = spans(DATE_RE);
-  const fractions = [...spans(FRACTION_RE), ...spans(CHAIN_RE)];
+  const dates = findDateSpans(text);
+  const fractions = findRateSpans(text);
   for (const m of text.matchAll(NUMBER_RE)) {
     const raw = m[0];
     const idx = m.index ?? 0;
@@ -74,7 +56,7 @@ export function extractAmountClaims(text: string): string[] {
     if (fractions.some((f) => idx >= f.start && end <= f.end)) continue;
     const grouped = /[ \u00A0\u202F,]\d{3}$/.test(raw);
     const around = text.slice(Math.max(0, idx - 14), Math.min(text.length, end + 14));
-    if (!grouped && !CURRENCY_RE.test(around)) continue;
+    if (!grouped && !CURRENCY_MARKER_RE.test(around)) continue;
     out.add(normalizeDigits(raw));
   }
   return [...out];
