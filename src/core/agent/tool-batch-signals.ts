@@ -15,7 +15,6 @@ import {
   MAX_CONSECUTIVE_TOOL_FAILURES,
   MAX_DUPLICATE_BATCHES,
   MAX_FAILED_BATCHES_PER_TURN,
-  MAX_RESEARCH_BATCHES,
   MIN_NARRATION_CHARS,
   NARRATION_DIRECTIVE_AFTER_SILENT_BATCHES,
   RECOVERY_DIRECTIVE_REFRESH,
@@ -29,15 +28,7 @@ import { canonicalArgsKey } from "./canonical-args";
 import { countDistinctFailingTools } from "./failure-memory";
 import { softBudgetGate } from "./tool-batch-budget";
 import { isFileMutationTool, resetSemanticLoop } from "./loop-nudges";
-
-/** Внешние веб-тулы: длинная серия без не-web действий — «веб-разведка». */
-const RESEARCH_TOOLS = new Set([
-  "web_search",
-  "web_fetch",
-  "web_browse",
-  "browser",
-  "download_file",
-]);
+import { applyResearchStreak } from "./research-streak";
 
 /**
  * Тулы опроса фоновых процессов: повтор с теми же аргументами — легитимное
@@ -186,37 +177,8 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
     return { finalize: "duplicate" };
   }
 
-  // Веб-разведка без результата: серия пакетов, целиком из внешних веб-тулов.
-  // Только директива (без жёсткого стопа) — «сведи поиск к результату».
-  const isResearchBatch = toolCalls.length > 0 && toolCalls.every((c) => RESEARCH_TOOLS.has(c.name));
-  if (isResearchBatch) {
-    state.consecutiveResearchBatches++;
-    state.nonResearchBatchesWithResult = 0;
-  } else if (batchHasSuccess) {
-    // Посторонний успешный не-web батч НЕ обнуляет серию сразу: иначе
-    // `web_search → read_file → web_fetch → read_file` не набирает порог и
-    // директива выдаётся заново бесконечно (§1.4 аудита). Снимаем серию
-    // только после двух подряд не-web батчей с результатом — это признак,
-    // что модель действительно ушла от поиска.
-    state.nonResearchBatchesWithResult++;
-    if (state.nonResearchBatchesWithResult >= 2) {
-      state.consecutiveResearchBatches = 0;
-      state.researchNudged = false;
-      clearDirective(contextManager, "research");
-    }
-  }
-  if (state.consecutiveResearchBatches >= MAX_RESEARCH_BATCHES && !state.researchNudged) {
-    state.researchNudged = true;
-    logger.diagnostic(
-      "warn",
-      `Web-research streak: ${state.consecutiveResearchBatches} batches without a result — directive`,
-    );
-    issueDirective(
-      contextManager,
-      "research",
-      t("exec.research_convergence", { count: state.consecutiveResearchBatches }),
-    );
-  }
+  // Веб-разведка без результата: только директива (без жёсткого стопа).
+  applyResearchStreak(state, contextManager, logger, toolCalls, batchHasSuccess);
 
   // Окно неудач: чередование «успех + фейл» не набирает ни
   // consecutiveFailedBatches (сбрасывается успехом), ни consecutiveToolFailures.

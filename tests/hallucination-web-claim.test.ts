@@ -11,6 +11,26 @@ describe("extractAmountClaims", () => {
   it("ignores years and ids without a currency marker", () => {
     expect(extractAmountClaims("в 2026 году отчёт 1234")).toEqual([]);
   });
+
+  it("ignores dates even when a currency marker is nearby", () => {
+    expect(extractAmountClaims("## Список покупок в Минске (BYN, 6.12.2026)")).toEqual([]);
+    expect(extractAmountClaims("06.12.2026 BYN")).toEqual([]);
+    expect(extractAmountClaims("2026-12-06 BYN")).toEqual([]);
+    expect(extractAmountClaims("12/2026 BYN")).toEqual([]);
+    expect(extractAmountClaims("6.12.2026 г. BYN")).toEqual([]);
+    expect(extractAmountClaims("12.2026 BYN")).toEqual([]);
+    expect(extractAmountClaims("12-2026 BYN")).toEqual([]);
+    expect(extractAmountClaims("2026/12 BYN")).toEqual([]);
+  });
+
+  it("keeps decimal and grouped amounts", () => {
+    expect(extractAmountClaims("от 749,99 Br")).toContain("74999");
+    expect(extractAmountClaims("839,00 руб")).toContain("83900");
+    expect(extractAmountClaims("45 000")).toContain("45000");
+    expect(extractAmountClaims("15000 руб")).toContain("15000");
+    expect(extractAmountClaims("749,99")).toEqual([]);
+    expect(extractAmountClaims("839,00")).toEqual([]);
+  });
 });
 
 describe("checkWebClaims", () => {
@@ -32,6 +52,18 @@ describe("checkWebClaims", () => {
 
   it("ignores turns with no web tools", () => {
     expect(checkWebClaims("25 000 руб", [{ name: "bash", ok: true, text: "x" }])).toBeNull();
+  });
+
+  it("does not flag a date next to a currency marker", () => {
+    expect(
+      checkWebClaims("## Список покупок в Минске (BYN, 6.12.2026)", [
+        { name: "web_fetch", ok: true, text: "страница загружена" },
+      ]),
+    ).toBeNull();
+  });
+
+  it("does not flag a comma decimal when the page uses a dot", () => {
+    expect(checkWebClaims("749,99 Br", [{ name: "web_fetch", ok: true, text: "цена 749.99 Br" }])).toBeNull();
   });
 });
 
