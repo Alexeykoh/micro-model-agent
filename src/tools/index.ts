@@ -38,6 +38,7 @@ import { chunkQueryTool } from "./chunk-query";
 import { scanCorpusTool } from "./scan-corpus";
 import { webSearchTool } from "./web-search";
 import { webFetchTool } from "./web-fetch";
+import { evidenceQueryTool } from "./evidence-query";
 import { webBrowseTool } from "./web-browse";
 import { downloadFileTool } from "./download-file";
 // question/approve — основной набор: question покрывает выбор + свободный
@@ -91,6 +92,7 @@ export {
   processWaitTool,
   webSearchTool,
   webFetchTool,
+  evidenceQueryTool,
   webBrowseTool,
   downloadFileTool,
   createLoadSkillTool,
@@ -147,6 +149,7 @@ export function registerAllTools(
     processWaitTool,
     webSearchTool,
     webFetchTool,
+    evidenceQueryTool,
     webBrowseTool,
     downloadFileTool,
     pipelineRunTool,
