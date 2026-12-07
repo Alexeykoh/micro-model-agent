@@ -11,7 +11,14 @@ import { t } from "../i18n.js";
 import { tabs as tabState } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 import { createFace, setFaceState } from "../loader.js";
-import { buf, runFaceState } from "./subagent-buffer.js";
+import {
+  buf,
+  contextLeftText,
+  contextPercent,
+  contextRowText,
+  runContext,
+  runFaceState,
+} from "./subagent-buffer.js";
 
 /** Сколько ячеек максимум показываем (3 колонки × 3 ряда). */
 const GRID_MAX = 9;
@@ -88,9 +95,7 @@ export function renderGrid(): void {
     const cell = el("button", "srun-dot" + (tabState.subagentRunId === runId ? " on" : ""));
     cell.type = "button";
     cell.dataset.runId = runId;
-    const task = String(meta.task || "");
-    cell.title = task || t("web.subagent.title");
-    cell.setAttribute("aria-label", cell.title);
+    applyDotContext(cell, meta);
     cell.appendChild(createFace(runFaceState(buf(runId)), "sm"));
     cell.addEventListener("click", () => {
       const sid = known.get(runId);
@@ -100,11 +105,25 @@ export function renderGrid(): void {
   }
 }
 
-/** Обновляет только лицо одной ячейки (дешевле полной перерисовки). */
-function updateGridFace(runId: string): void {
+/** Тултип и кольцо заполнения контекста ячейки сетки. */
+function applyDotContext(cell: HTMLElement, meta: Dict): void {
+  const task = String(meta.task || "");
+  const ctx = contextRowText(meta);
+  cell.title = [task, ctx].filter(Boolean).join(" · ") || t("web.subagent.title");
+  cell.setAttribute("aria-label", cell.title);
+  const left = contextLeftText(meta);
+  if (left) cell.title += "\n" + left;
+  const c = runContext(meta);
+  if (c) cell.style.setProperty("--ctx", String(contextPercent(c)));
+}
+
+/** Обновляет лицо и контекст одной ячейки (дешевле полной перерисовки). */
+function updateGridCell(runId: string): void {
   if (!grid) return;
-  const cell = grid.querySelector(`[data-run-id="${runId}"]`);
-  const face = cell?.querySelector(".mdl") as HTMLElement | null;
+  const cell = grid.querySelector(`[data-run-id="${runId}"]`) as HTMLElement | null;
+  if (!cell) return;
+  applyDotContext(cell, buf(runId).meta);
+  const face = cell.querySelector(".mdl") as HTMLElement | null;
   if (face) setFaceState(face, runFaceState(buf(runId)));
 }
 
@@ -121,7 +140,7 @@ export function trackRun(ev: Dict): void {
     unregisterRun(runId);
     return;
   }
-  updateGridFace(runId);
+  updateGridCell(runId);
 }
 
 /** Вкладка сменилась/закрыта: пересобрать сетку под новый activeTabId. */

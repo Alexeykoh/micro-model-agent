@@ -3,7 +3,7 @@
 // разрастались в один файл.
 import { t } from "../i18n.js";
 import type { Dict } from "../core/store/types.js";
-import { formatMs } from "../format.js";
+import { formatMs, fmtTokens } from "../format.js";
 import { formatDuration } from "../duration.js";
 import { toolState, type FaceState } from "../loader.js";
 
@@ -59,6 +59,10 @@ export function mergeEvent(d: Dict): boolean {
   b.events.push(d);
   b.seq = Math.max(b.seq, seq);
   b.meta = metaFor(b.events, { ...b.meta, ...d });
+  if (d.kind === "context") {
+    // Последний замер важнее start/end, которые metaFor берёт только из крайних.
+    b.meta.context = { used: Number(d.used) || 0, limit: Number(d.limit) || 0 };
+  }
   if (d.kind === "start" && !b.meta.parentSessionId && d.sessionId) {
     // fallback для усечённых событий: сессия-владелец = адресат SSE
     b.meta.parentSessionId = d.sessionId;
@@ -121,7 +125,8 @@ export function runFaceState(b: RunBuf): FaceState {
   return "think";
 }
 
-/** Текст статуса в шапке (running показывает секунды от старта). */export function statusText(meta: Dict, started: number, now = Date.now()): string {
+/** Текст статуса в шапке (running показывает секунды от старта). */
+export function statusText(meta: Dict, started: number, now = Date.now()): string {
   const status = meta.status || "running";
   if (status === "running") {
     const secs = Math.max(0, Math.round((now - started) / 1000));
@@ -134,4 +139,44 @@ export function runFaceState(b: RunBuf): FaceState {
         ? "web.subagent.interrupted"
         : "web.subagent.failed";
   return t(key) + (typeof meta.durationMs === "number" ? " · " + formatMs(meta.durationMs) : "");
+}
+
+/** Заполнение контекста прогона (used/limit), если сервер его прислал. */
+export interface RunContext {
+  used: number;
+  limit: number;
+}
+
+/** Снимок контекста из меты прогона (null — данных ещё нет). */
+export function runContext(meta: Dict): RunContext | null {
+  const c = meta?.context as Dict | undefined;
+  if (!c || typeof c.used !== "number" || typeof c.limit !== "number" || c.limit <= 0) return null;
+  return { used: c.used, limit: c.limit };
+}
+
+/** Процент заполнения окна (0…100). */
+export function contextPercent(c: RunContext): number {
+  return Math.max(0, Math.min(100, Math.round((c.used / c.limit) * 100)));
+}
+
+/** Шапка вида: `ctx 12.4K / 32.0K · 39%`. */
+export function contextText(meta: Dict): string {
+  const c = runContext(meta);
+  if (!c) return "";
+  const used = fmtTokens(c.used);
+  const limit = fmtTokens(c.limit);
+  return `${t("web.subagent.context", { used, limit })} · ${t("web.subagent.context_pct", { pct: String(contextPercent(c)) })}`;
+}
+
+/** Тултип шапки: сколько осталось. */
+export function contextLeftText(meta: Dict): string {
+  const c = runContext(meta);
+  if (!c) return "";
+  return t("web.subagent.context_left", { n: fmtTokens(Math.max(0, c.limit - c.used)) });
+}
+
+/** Компактная подпись для строки ленты и тултипа сетки. */
+export function contextRowText(meta: Dict): string {
+  const c = runContext(meta);
+  return c ? t("web.subagent.context_row", { pct: String(contextPercent(c)) }) : "";
 }
