@@ -198,6 +198,7 @@ export const DEFAULTS: AppConfig = {
     viewportHeight: 720,
     navigationTimeout: 15000,
   },
+  media: { enabled: true, pollMs: 2000 },
   webSearch: {
     enabled: true,
     provider: "duckduckgo",

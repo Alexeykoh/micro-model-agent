@@ -45,6 +45,7 @@ export const CONFIG_DOMAINS: Record<string, (keyof AppConfig)[]> = {
   critic: ["critic"],
   security: ["security"],
   browser: ["browser"],
+  media: ["media"],
   search: ["webSearch", "errorWebSearch"],
   tools: ["tools", "subagent"],
   session: ["session", "sessionIsolation", "contextLog"],

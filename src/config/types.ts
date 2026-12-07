@@ -157,6 +157,7 @@ export interface AppConfig {
   indexer: IndexerConfig;
   images?: ImagesConfig;
   browser: BrowserToolConfig;
+  media?: { enabled: boolean; pollMs: number };
   webSearch?: WebSearchConfig;
   errorWebSearch?: ErrorWebSearchConfig;
   pricing?: PricingConfig;
