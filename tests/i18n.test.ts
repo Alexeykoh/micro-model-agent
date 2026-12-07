@@ -61,6 +61,18 @@ describe("i18n", () => {
     expect(t("tool.web_fetch_partial", params)).not.toBe("tool.web_fetch_partial");
   });
 
+  it("defines evidence_query display strings in en and ru", () => {
+    expect(t("tool.evidence_query.result", { count: "2", facts: "x" })).not.toBe(
+      "tool.evidence_query.result",
+    );
+    expect(t("tool.evidence_query.unknown", {})).not.toBe("tool.evidence_query.unknown");
+    setLocale("ru");
+    expect(t("tool.evidence_query.result", { count: "2", facts: "x" })).not.toBe(
+      "tool.evidence_query.result",
+    );
+    expect(t("tool.evidence_query.unknown", {})).not.toBe("tool.evidence_query.unknown");
+  });
+
   it("localizes terminal context-budget part words (ses_mup6p61q F2)", () => {
     // Баннер `(sys/res/hist)` был непереведённой латиницей в обеих локалях.
     expect(t("repl.ctx_part_system")).toBe("system");

@@ -9,6 +9,8 @@ import type { DraftHost } from "../../modules/plugins/drafts";
 import type { AppConfig, ModelCapabilities } from "../../config/types";
 import type { Logger } from "../../logger/app-logger";
 import type { FileChangesPort, ToolContext } from "../../tools/types";
+import type { EvidencePort } from "../api/evidence";
+import { evidencePort } from "../../modules/evidence/api";
 import { ApprovalStore } from "../approvals";
 import { subagentLogEntry } from "../../tools/subagent-session-log";
 import type { Diagnostic, DiagnosticEvent } from "../../output/types";
@@ -31,6 +33,8 @@ export interface ToolContextInput {
   skillsModule?: import("../../modules/skills/module").SkillsModule;
   /** Тестовый/альтернативный порт; по умолчанию создаётся лениво. */
   fileChanges?: FileChangesPort;
+  /** Тестовый/альтернативный evidence-порт; по умолчанию — процессный. */
+  evidence?: EvidencePort;
 }
 
 /**
@@ -161,6 +165,7 @@ export function createToolContext(input: ToolContextInput): ToolContext {
     activeToolTags,
     recursionDepth: 0,
     fileOperationsCount: 0,
+    evidence: input.evidence ?? evidencePort,
     skillsModule: input.skillsModule,
     managedPolicy: getActiveManagedPolicy() ?? undefined,
     sessionHistory: {

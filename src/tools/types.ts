@@ -238,6 +238,8 @@ export interface ToolContext {
    */
   subagentRuns?: import("./subagent-runs").SubagentRunSink;
   fileChanges?: FileChangesPort;
+  /** Индекс страниц: хендлы и якоря, без путей к файлам (Evidence Handle). */
+  evidence?: import("../core/api/evidence").EvidencePort;
   managedPolicy?: import("../modules/build/policy").ManagedPolicyState;
 }
 
