@@ -19,6 +19,28 @@ export function validateExpertConfig(config: AppConfig, allToolTags: string[]): 
         );
       }
     }
+    if (expert.effort !== undefined && !["low", "medium", "high"].includes(expert.effort)) {
+      errors.push(`Expert "${name}" has invalid effort "${String(expert.effort)}"`);
+    }
+    if (
+      expert.max_turns !== undefined &&
+      (!Number.isInteger(expert.max_turns) || expert.max_turns < 1 || expert.max_turns > 200)
+    ) {
+      errors.push(`Expert "${name}" has invalid max_turns "${String(expert.max_turns)}" (expected 1..200)`);
+    }
+    if (
+      expert.cache_ttl_ms !== undefined &&
+      (!Number.isInteger(expert.cache_ttl_ms) ||
+        expert.cache_ttl_ms < 0 ||
+        expert.cache_ttl_ms > 3600000)
+    ) {
+      errors.push(
+        `Expert "${name}" has invalid cache_ttl_ms "${String(expert.cache_ttl_ms)}" (expected 0..3600000)`,
+      );
+    }
+    if (expert.isolation !== undefined && expert.isolation !== "worktree") {
+      errors.push(`Expert "${name}" has invalid isolation "${String(expert.isolation)}"`);
+    }
   }
 
   return errors;
