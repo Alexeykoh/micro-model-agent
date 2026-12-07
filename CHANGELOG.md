@@ -8,16 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- CLI: /goal command (show|set|clear) keeps a per-session goal with machine-checkable criteria; evidence comes from real file facts, free-form criteria stay pending, and the audit gate keeps the only verdict (H05 waves 2-3).
+- Persistent Goal (H05): a per-session goal with machine-checkable criteria; the verifier supplies evidence only, never a verdict, and a broken source leaves goal_verifier_degraded in the log (waves 0-1).
+- Subagents: context observability — each delegation records its context state (loaded skills, token budget, scope) in state events and the result field; the web run store keeps it, the terminal footer and chat chip show it, and the grid marks active runs (W5).
 - Plugin settings: `settingsSchema` supports an optional `group` field; the settings subdialog renders category tabs in first-appearance order, so plugins can separate credentials by provider (e.g. Google vs Apple). Ungrouped keys render as before.
 - Skills: per-session state — loaded skills, their token budget and change events are scoped to each session; the catalog, usage counters and skills.budget stay process-global. skills.perSession (default true) keeps the legacy shared path available.
 - Skills: unload_skill tool lets the agent free its skills budget on demand — no args lists loaded skills, name unloads one, all=true unloads all. A full-budget rejection now teaches the model to call it, and load/unload messages report the same effective budget as the rejection.
 
 ### Changed
 
+- Subagents: stopping the top-level run now cascades to every live child; the feed folds subagent steps and turns file rows into links, and elapsed time survives tab switches (7RT8E5).
 - Web UI: the skills SSE event carries sessionId and the composer indicator shows the active tab loaded set; GET /api/skills and /v1/host/skills accept an optional ?sessionId= query.
 
 ### Fixed
 
+- Execution: the plan directory is recreated before writing when a scaffold removed it (S15).
+- Web UI: long unbroken tokens in plan steps no longer overflow the feed or the sidebar (MD9WZB).
 - Web UI: the Plugins tab popup now has a settings button for plugins with `hasSettings`, opening the same subdialog as the gear in Settings → Plugins · MCP.
 - Web UI: removed a duplicate skills SSE listener that applied every event twice.
 - LSP: post-write diagnostics now reuse the pre-write alias/derived/stale classification and report such errors as unverified instead of hard [LSP errors]; versionless pushes that were not replaced by a full set are flagged unverified through CheckResult, and a silent pre-write check is recorded as pre_write_check_inconclusive instead of being treated as clean.
