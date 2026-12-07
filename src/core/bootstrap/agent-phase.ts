@@ -179,6 +179,12 @@ export async function assembleAgent(
     finalAudit: () => execModule.runFinalAudit(),
     prepareFinalAudit: () => execModule.prepareFinalAudit(),
     commitFinalAudit: (effects) => execModule.commitFinalAudit(effects),
+    // H05 волна 1: шов улики о цели. Источник фактов подключается в волне 2
+    // вместе с командой /goal; пока цель не задана, поставщик молчит.
+    goalEvidence: () => {
+      const sid = sessionManager?.getActiveMeta()?.id;
+      return sid ? execModule.goalEvidence(sid, () => false) : undefined;
+    },
     lazyPromptBlocks,
     sessionManager,
     memoryStore,

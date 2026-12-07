@@ -192,6 +192,10 @@ export function assembleRunnerAgent(input: AssembleRunnerAgentInput): Agent {
     finalAudit: () => runnerExec.runFinalAudit(),
     prepareFinalAudit: () => runnerExec.prepareFinalAudit(),
     commitFinalAudit: (effects) => runnerExec.commitFinalAudit(effects),
+    goalEvidence: () => {
+      const sid = input.sessionManager.getActiveMeta()?.id;
+      return sid ? runnerExec.goalEvidence(sid, () => false) : undefined;
+    },
     lazyPromptBlocks,
     sessionManager,
     memoryStore,

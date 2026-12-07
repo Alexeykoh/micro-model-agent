@@ -26,6 +26,8 @@ import {
 } from "./module-hosts";
 import type { Diagnostic } from "../../output/types";
 import { PlanSession, type PendingMessage } from "./plan-session";
+import { GoalStore } from "./goal-store";
+import { goalEvidenceFor, type GoalEvidence } from "./goal-verifier";
 import {
   getTaskText,
   hasStepDeliverables,
@@ -46,11 +48,7 @@ export class ExecutionModule implements AgentModule {
   /** План, его per-session слот и завершённый план (см. `plan-session.ts`). */
   private plan: PlanSession;
   private verifier: StepVerifier;
-  /**
-   * Диагностический sink (INV-15, W0.6): пишет `verify_error`, когда проверка
-   * шага не выполнена, но признана валидной (нет tsc/tsconfig/тестов). Ставит
-   * Agent после создания `SessionLogger`; без агента (юнит-тесты) — no-op.
-   */
+  /** Диагностический sink (INV-15): `verify_error` при пропущенной проверке шага. */
   private diagnosticSink?: (event: "verify_error", diag: Diagnostic) => void;
   private stuckDetector: StuckDetector;
   private auditor: Auditor;
@@ -60,12 +58,7 @@ export class ExecutionModule implements AgentModule {
    * При false харнесс только подталкивает модель закрыть шаг самому.
    */
   private autoAdvance = true;
-  /**
-   * Отложенные <system-summary>. Инжектятся onBeforeTool/onAfterTool, но
-   * флашатся в onBeforeThink — никогда не встают между assistant tool_call и
-   * его tool-результатами (рвёт спаривание и хоронит варнинги, на которые
-   * модель должна реагировать).
-   */
+  /** Отложенные <system-summary>: флашатся в onBeforeThink, не между tool_call и результатом. */
   private pendingMessages: PendingMessage[] = [];
   // Per-командные счётчики фейлов запрещённых Windows-команд (grep/sed/ls/
   // find/… через тул bash). Hard stop после второго фейла evidence-based
@@ -85,6 +78,7 @@ export class ExecutionModule implements AgentModule {
   private hallucinationDetector: { getConsistencyCheck(): { getDeletedFiles(): string[] } } | null =
     null;
   private networkSecurity?: NetworkSecurityConfig;
+  private goalStore: GoalStore;
 
   /**
    * Мутабельное состояние execution-плагина. Владеем ЗДЕСЬ, передаём ПО ССЫЛКЕ
@@ -105,6 +99,7 @@ export class ExecutionModule implements AgentModule {
   ) {
     this.baseDir = baseDir;
     this.plan = new PlanSession(baseDir, logger);
+    this.goalStore = new GoalStore(baseDir, logger);
     this.verifier = new StepVerifier(
       baseDir,
       (operation, reason) => this.reportDegrade(operation, reason),
@@ -225,6 +220,10 @@ export class ExecutionModule implements AgentModule {
   /** Финальный аудит активного/завершённого плана (реализация — `final-audit.ts`). */
   async runFinalAudit(): Promise<FinalAuditResult | null> {
     return runFinalAudit(finalAuditHost(this.hostView()));
+  }
+  /** Улика о цели (H05): только данные для аудита, без вердикта (INV-22). */
+  goalEvidence(sid: string, check: (c: string) => boolean): GoalEvidence | undefined {
+    return goalEvidenceFor(this.goalStore, sid, check, (k, c) => this.reportDegrade(k, c));
   }
 
   /** Блок системного промпта с чеклистом плана (реализация — `plan-session.ts`). */
