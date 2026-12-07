@@ -188,6 +188,8 @@ export interface ShutdownDeps {
 /** Хост остановки прогона: сначала abort, затем очистка ресурсов. */
 export interface ShutdownHost extends ShutdownDeps {
   requestShutdown(): void;
+  /** Каскад остановки субагентов сессии; задаётся только корневым агентом. */
+  stopSubagents?: () => number;
 }
 
 /**
@@ -200,6 +202,7 @@ export interface ShutdownHost extends ShutdownDeps {
  */
 export function shutdownAgent(host: ShutdownHost, sessionId?: string): void {
   host.requestShutdown();
+  host.stopSubagents?.();
   const { pluginManager, logger, contextManager } = host;
   contextManager.onCompact = null;
   const killed = processRegistry.killAll(sessionId);
