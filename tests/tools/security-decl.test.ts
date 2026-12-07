@@ -52,6 +52,15 @@ describe("tool security declarations (W2.1)", () => {
     });
   });
 
+  it("evidence_query reads the internal store without path or URL policies", () => {
+    const registry = new ToolRegistry();
+    registerAllTools(registry);
+    const tool = registry.get("evidence_query");
+    expect(tool?.security).toMatchObject({ caps: [{ mem: true }] });
+    expect(tool?.security.pathArgs).toBeUndefined();
+    expect(tool?.security.urlArgs).toBeUndefined();
+  });
+
   it("caps agree with the declared argument policies (W2.4)", () => {
     // Инвариант: политика применяется к аргументам, значит cap обязан совпасть.
     // pathArgs ⇒ fs-cap; urlArgs ⇒ net-cap. Иначе декларация врёт о возможностях.
