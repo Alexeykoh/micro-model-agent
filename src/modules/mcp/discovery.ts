@@ -19,6 +19,17 @@ export interface DiscoveryState {
   isDisposed(): boolean;
 }
 
+/**
+ * Таймаут протокола — мягкий отказ: сервер мог просто не уложиться в холодный
+ * старт. Классификация только по источнику ошибки (таймер discovery) неполная —
+ * handshake тоже может истечь раньше бюджета discovery, если в конфиге задан
+ * короткий `timeout`. Такой сервер остаётся доступным через `<server>_connect`,
+ * а не вычёркивается на всю сессию.
+ */
+export function isTimeoutError(e: unknown): boolean {
+  return e instanceof Error && /timeout/i.test(e.message);
+}
+
 /** Закрыть клиента, не роняя вызывающий путь; причину — в лог. */
 export async function dropClient(
   serverName: string,
@@ -81,11 +92,15 @@ export async function discoverAllTools(
         // Сервер остаётся в конфигах, чтобы `connect`-плейсхолдер подключил его
         // позже по требованию. Жёсткие ошибки (spawn/exit/протокол) снимают
         // сервер с обслуживания.
-        if (timedOut) {
+        if (timedOut || isTimeoutError(e)) {
           state.timedOutServers.add(serverName);
+          const reason = timedOut
+            ? `discovery timed out after ${state.timeoutMs} ms`
+            : e instanceof Error
+              ? e.message
+              : String(e);
           state.logger?.warn(
-            `MCP server "${serverName}" discovery timed out after ${state.timeoutMs} ms; ` +
-              `left available for on-demand connect`,
+            `MCP server "${serverName}" ${reason}; left available for on-demand connect`,
           );
         } else {
           state.failedServers.add(serverName);
