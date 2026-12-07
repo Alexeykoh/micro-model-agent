@@ -14,12 +14,18 @@ export interface WebPageStoreOptions {
   contentHash: string;
   /** ID сессии из контекста тула; санитизуется до безопасных символов. */
   sessionId?: string;
-  /** Каталог-переопределение для тестов; в проде — globalMmaDir(). */
+  /** Каталог-переопределение для тестов; без baseDir/abs-пути — globalMmaDir(). */
   dir?: string;
+  /**
+   * Рабочая папка сессии. Задана — файл пишется в `<baseDir>/tmp/web-pages/…`
+   * и возвращается ОТНОСИТЕЛЬНЫЙ путь: DLP заменяет абсолютные пути на
+   * `‹PATH›`, и модель не смогла бы дочитать такой артефакт.
+   */
+  baseDir?: string;
 }
 
 /**
- * Пишет `<dir>/web-pages/<session>/<hash>.txt` и возвращает абсолютный путь.
+ * Пишет артефакт и возвращает путь, пригодный для `read_file`.
  * `null` при ошибке записи: загрузка страницы fail-open, модель всё равно
  * получает превью, просто без исполнимой подсказки для дочтения.
  */
@@ -28,14 +34,21 @@ export function saveWebPage(text: string, opts: WebPageStoreOptions): string | n
   if (!hash) return null;
   const session =
     (opts.sessionId ?? "session").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "session";
-  // configDir, а не os.tmpdir(): артефакт переживает рестарт и не попадает под
-  // tmp-чистильщики; MMA_CONFIG_DIR уже изолирует тесты и стенды.
-  const dir = join(opts.dir ?? globalMmaDir(), "web-pages", session);
+  // configDir — фолбэк только когда нет ни baseDir, ни тестового dir: артефакт
+  // переживает рестарт и не попадает под tmp-чистильщики; MMA_CONFIG_DIR уже
+  // изолирует тесты и стенды.
+  const root = opts.baseDir ?? opts.dir ?? globalMmaDir();
+  const segments = opts.baseDir
+    ? ["tmp", "web-pages", session]
+    : ["web-pages", session];
+  const dir = join(root, ...segments);
   const fullPath = join(dir, `${hash}.txt`);
   try {
     mkdirSync(dir, { recursive: true });
     writeFileSync(fullPath, text, "utf-8");
-    return fullPath;
+    // Прямые слеши кроссплатформенно: safeResolvePath(ctx.baseDir, …) в
+    // read_file резолвит такой путь, а DLP его не маскирует.
+    return opts.baseDir ? `${segments.join("/")}/${hash}.txt` : fullPath;
   } catch {
     return null;
   }

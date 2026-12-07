@@ -102,6 +102,26 @@ describe("web_fetch tool", () => {
     expect(result.output).toContain("Do NOT call web_fetch");
   });
 
+  it("returns a workspace-relative page path when baseDir is set", async () => {
+    stubFetch(() => htmlResponse(`<main>${longPage()}</main>`));
+
+    const result = await performWebFetch("https://zed.dev/", {
+      baseDir: pageDir,
+      sessionId: "s1",
+    });
+    const relativePath = `tmp/web-pages/s1/${String(result.data?.contentHash)}.txt`;
+
+    expect(result.success).toBe(true);
+    expect(result.data?.fullPath).toBe(relativePath);
+    expect(existsSync(join(pageDir, relativePath))).toBe(true);
+    expect(result.output).toContain(`read_file(${relativePath}, offset=16, limit=200)`);
+    // DLP не трогает относительные пути: в подсказке нет диска и abs-пути.
+    expect(result.output).not.toContain(pageDir);
+    // `https://` в source не считаем диском: ищем букву диска на границе.
+    expect(result.output).not.toMatch(/(?:^|[\s("'])[A-Za-z]:[\\/]/);
+    expect(String(result.data?.fullPath)).not.toContain("\\");
+  });
+
   it("does not save a file or add a hint for a short page", async () => {
     stubFetch(() => htmlResponse(`<main><p>${MAIN_TEXT}</p></main>`));
 
