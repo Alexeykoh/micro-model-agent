@@ -29,3 +29,22 @@ export type { ReloadSourcesResult } from "../sources-reload";
 export type { ImageResizePort, PreparedVisionImage } from "./image-resize";
 export { coreImageResize } from "../vision-image";
 export type { SendMode, SteerItem, SteerPort, SteerEvent } from "./steer";
+// Evidence Handle (2026-12-07): факты по непрозрачному хендлу и общий нормализатор.
+export type {
+  EvidenceFact,
+  EvidenceIndex,
+  EvidencePort,
+  EvidenceSection,
+} from "./evidence";
+export {
+  amountWindow,
+  currencyOf,
+  findDateSpans,
+  findRateSpans,
+  isDateLike,
+  isRateLike,
+  normalizeFactText,
+  parseAmount,
+  stripAmountSeparators,
+} from "./evidence-normalize";
+export type { ParsedAmount, Span } from "./evidence-normalize";
