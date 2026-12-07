@@ -6,6 +6,7 @@ import type { EvidencePack } from "./types";
 import { summarizeToolArgs, redactContextSecrets } from "../../core/api";
 import { extractAmountClaims, normalizeDigits } from "../../core/hallucination/web-claims";
 import { unwrapUntrusted } from "../../tools/web-content";
+import { enrichWebEvents, excerptWithClaims } from "./web-evidence";
 
 const MUTATING_TOOLS = new Set(["write_file", "edit_file", "delete_file", "move_file", "create_dir"]);
 
@@ -21,6 +22,8 @@ export interface EvidenceToolEvent {
   ok?: boolean;
   /** Вывод тула (уже обрезан бюджетом выше по потоку; для веб-страниц — начало). */
   output?: string;
+  /** Относительный путь полной страницы web_fetch — дочитывается в пакете. */
+  fullPath?: string;
 }
 
 /** Вход сборки пакета: задача, план, события тулов, корень проекта. */
@@ -60,10 +63,15 @@ const GROUNDING_TOOLS = new Set(["web_fetch", "web_search", "web_browse"]);
 /** Сколько выдержек страниц показываем и какой длины (остальные — «+N more»). */
 const MAX_WEB_EXCERPTS = 8;
 const MAX_WEB_EXCERPT_CHARS = 1200;
+/** Кап выдержки с окнами вокруг сумм из ответа (бюджет критика всё ещё ограничен). */
+const MAX_WEB_EXCERPT_DISPLAY_CHARS = 1600;
 
 /** Одна выдержка успешно прочитанной страницы: URL + начало её текста. */
 interface WebExcerpt {
   url: string;
+  /** Полный текст страницы (уже сжатые пробелы) — для grounding и поиска сумм. */
+  full: string;
+  /** Ограниченная выдержка для показа критику. */
   text: string;
   /** Тело без рамки <untrusted-web-content> — для проверки содержательности. */
   body: string;
@@ -85,20 +93,26 @@ function collectWebExcerpts(events: EvidenceToolEvent[]): WebExcerpt[] {
     )
     .map((ev) => {
       const output = ev.output ?? "";
+      const full = output.replace(/\s+/g, " ").trim();
       return {
         url: typeof ev.args?.url === "string" ? ev.args.url : "(url unknown)",
-        text: output.replace(/\s+/g, " ").trim().slice(0, MAX_WEB_EXCERPT_CHARS),
+        full,
+        text: full.slice(0, MAX_WEB_EXCERPT_CHARS),
         body: unwrapUntrusted(output),
       };
     });
 }
 
 /** Выдержки успешно прочитанных страниц: ранние фетчи видны, хвост — «+N more». */
-function computeWebExcerpts(events: EvidenceToolEvent[]): string[] | undefined {
+function computeWebExcerpts(events: EvidenceToolEvent[], answerText?: string): string[] | undefined {
   const all = collectWebExcerpts(events);
   if (all.length === 0) return undefined;
+  const claims = answerText ? extractAmountClaims(answerText) : [];
   const shown = all.slice(0, MAX_WEB_EXCERPTS);
-  const lines = shown.map((e) => `${e.url}: ${e.text}`);
+  // Цена может лежать глубоко в странице — окна вокруг сумм из ответа.
+  const lines = shown.map(
+    (e) => `${e.url}: ${excerptWithClaims(e.full, e.text, claims, MAX_WEB_EXCERPT_DISPLAY_CHARS)}`,
+  );
   if (all.length > shown.length) lines.push(`(+${all.length - shown.length} more web fetch excerpts)`);
   return lines;
 }
@@ -117,7 +131,7 @@ function computeWebGrounding(
   const fetchedText = normalizeDigits(
     collectWebExcerpts(events)
       .filter((e) => e.body.trim().length >= MIN_GROUNDING_BODY_CHARS)
-      .map((e) => e.text)
+      .map((e) => e.full)
       .join("\n"),
   );
   const hadContent = fetchedText.length > 0;
@@ -137,7 +151,10 @@ export function buildEvidencePack(input: EvidenceInput): EvidencePack {
   const changedFiles = new Set<string>();
   const commands: EvidencePack["commands"] = [];
   const digest: string[] = [];
-  for (const ev of input.toolEvents) {
+  // Полный текст сохранённой страницы живёт только внутри пакета: наружу
+  // уходят ограниченные выдержки и вердикт grounding (бюджет критика).
+  const events = enrichWebEvents(input.toolEvents, input.baseDir);
+  for (const ev of events) {
     digest.push(digestLine(ev));
     const file = changedFileOf(ev);
     if (file) changedFiles.add(file);
@@ -161,8 +178,8 @@ export function buildEvidencePack(input: EvidenceInput): EvidencePack {
     answerExcerpt: input.answerText
       ? redactContextSecrets(input.answerText).slice(0, MAX_ANSWER_CHARS)
       : undefined,
-    webGrounding: computeWebGrounding(input.toolEvents, input.answerText),
-    webExcerpts: computeWebExcerpts(input.toolEvents),
+    webGrounding: computeWebGrounding(events, input.answerText),
+    webExcerpts: computeWebExcerpts(events, input.answerText),
   };
 }
 
