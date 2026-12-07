@@ -48,15 +48,15 @@ export class StdioTransport {
         this.process = child;
         // MCP-handshake: настоящие серверы требуют `initialize` перед
         // tools/list и tools/call.
-        this.request(
-          "initialize",
-          {
-            protocolVersion: "2024-11-05",
-            capabilities: {},
-            clientInfo: { name: "mma", version: "1.0.0" },
-          },
-          10000,
-        )
+        // Таймаут handshake берём из конфига сервера (по умолчанию 30 с в
+        // request). Хардкоженные 10 с не покрывали холодный старт npx: сервер
+        // поднимался за ~13 с и навсегда помечался failed. Бюджет discovery
+        // (20 с) короче дефолта, поэтому его мягкий таймаут срабатывает первым.
+        this.request("initialize", {
+          protocolVersion: "2024-11-05",
+          capabilities: {},
+          clientInfo: { name: "mma", version: "1.0.0" },
+        })
           .then(() => {
             child.stdin?.write(
               `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
