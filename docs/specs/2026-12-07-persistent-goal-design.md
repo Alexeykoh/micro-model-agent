@@ -39,8 +39,9 @@
 - тест, где сигнал встречается (`tests/arch/observability-coverage.test.ts`);
 - строка в `docs/agents/observability.md`.
 
-Команда `/goal` и её i18n — **волна 2**, в этой ветке не реализуется. Контракт команды
-здесь только описывается: `group:"agent"`, `surfaces:["terminal","tui"]`, без веба.
+Команда `/goal` и её i18n — **волна 2**: `group:"agent"`, `surfaces:["terminal","tui"]`,
+без веба. Подкоманды `show|set|clear`; текст до `--` — цель, после — критерии
+`file-exists:` / `substring-in-file:`. Свободный критерий остаётся pending.
 
 ### Шов в ядро
 
@@ -54,10 +55,10 @@
 
 | Волна | Содержание | Статус |
 |---|---|---|
-| 0 | Эта спека + ссылки в `docs/specs/README.md`, `docs/agents/observability.md`, снятие пометки в `gate-responsibility-map.md` | эта ветка |
-| 1 | `goal_verifier_degraded`, `goal-store.ts`, `goal-verifier.ts`, подмешивание улики в `final-audit.ts`, шов в `deps.ts`, вайринг, тесты | эта ветка |
-| 2 | Команда `/goal` в `commands/spec.ts` + хендлер в `repl-commands-agent.ts` + i18n en/ru | отдельная ветка |
-| 3 | Гейты и живой прогон: `tests/execution/goal-verifier.test.ts`, реальный `collectGoalEvidence` в сканере INV-22, `bun run quality` | отдельная ветка |
+| 0 | Эта спека + ссылки в `docs/specs/README.md`, `docs/agents/observability.md`, снятие пометки в `gate-responsibility-map.md` | реализовано |
+| 1 | `goal_verifier_degraded`, `goal-store.ts`, `goal-verifier.ts`, подмешивание улики в `final-audit.ts`, шов в `deps.ts`, вайринг, тесты | реализовано |
+| 2 | Команда `/goal` в `commands/spec.ts` + хендлер в `repl-commands-agent.ts` + i18n en/ru | реализовано |
+| 3 | Гейты и живой прогон: `tests/execution/goal-check.test.ts`, реальный `collectGoalEvidence` в сканере INV-22, `bun run quality` | реализовано |
 
 ## Критерии приёмки
 
