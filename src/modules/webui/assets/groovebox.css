@@ -33,6 +33,11 @@ body.groovebox {
 
   --accent: #ff7ac6;
   --accent-bg: #2a1933;
+  /* MMART-наушники: амбушюры / дужки / над головой */
+  --hp-cup: #ff7ac6;
+  --hp-stem: #9c86ab;
+  --hp-band: #ffd166;
+  --hp-note: #7ee787;
 
   --green: #7ee787;
   --green-fill: #7ee787;

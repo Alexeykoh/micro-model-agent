@@ -13,7 +13,10 @@ export class MediaModule implements AgentModule {
   private timer: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<(s: MediaSnapshot) => void>();
 
-  constructor(private readonly pollMs: number) {}
+  constructor(
+    private readonly pollMs: number,
+    private readonly isEnabled: () => boolean = () => true,
+  ) {}
 
   async setup(): Promise<void> {
     await this.poll();
@@ -39,8 +42,15 @@ export class MediaModule implements AgentModule {
   }
 
   private async poll(): Promise<void> {
+    if (!this.isEnabled()) {
+      setMusicPlaying(false);
+      return;
+    }
     const now = Date.now();
     const next = await readOsMedia();
+    // Временная недоступность источника — не «музыка выключилась». Состояние
+    // сохраняем, иначе оверлей мигает при каждом сбое опроса.
+    if (next.source === "unavailable") return;
     const settled = debounce(next, this.pending, now, this.lastMs);
     this.pending = settled;
     if (!settled || !shouldEmit(settled, this.last)) return;

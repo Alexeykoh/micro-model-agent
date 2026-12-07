@@ -66,6 +66,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
   ui: [
     { id: "ui.chat", titleKey: "web.settings.sec.ui.chat", descKey: "web.settings.sec.ui.chat.desc", keys: ["ui.fontSize", "ui.activityRail", "ui.spinner", "ui.showContextStats", "ui.showCompaction", "ui.collapseSteps", "ui.draftMode"] },
     { id: "ui.sounds", titleKey: "web.settings.sec.ui.sounds", descKey: "web.settings.sec.ui.sounds.desc", keys: ["ui.sounds.enabled", "ui.sounds.done", "ui.sounds.question", "ui.sounds.failed", "ui.sounds.volume"] },
+    { id: "ui.media", titleKey: "web.settings.sec.ui.media", descKey: "web.settings.sec.ui.media.desc", master: true, keys: ["media.enabled", "media.pollMs"] },
     { id: "ui.images", titleKey: "web.settings.sec.ui.images", descKey: "web.settings.sec.ui.images.desc", keys: ["images.maxCount", "images.maxBytes"] },
   ],
   security: [

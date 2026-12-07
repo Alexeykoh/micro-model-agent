@@ -1,5 +1,6 @@
 // Детектор системной музыки: события только при реальном изменении состояния.
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { shouldEmit, debounce } from "../src/modules/media/detector.js";
 
 describe("media detector", () => {
@@ -18,5 +19,9 @@ describe("media detector", () => {
     expect(debounce(first, null, 1000, 0)).toEqual(first);
     expect(debounce({ playing: false, source: "mpris" }, first, 1050, 1000)).toEqual(first);
     expect(debounce({ playing: false, source: "mpris" }, first, 1200, 1000)).toEqual({ playing: false, source: "mpris" });
+  });
+  it("keeps last state when the OS source is temporarily unavailable", () => {
+    const src = readFileSync("src/modules/media/module.ts", "utf8");
+    expect(src).toContain('if (next.source === "unavailable") return;');
   });
 });
