@@ -101,6 +101,8 @@ export interface AgentDeps {
    */
   prepareFinalAudit?: () => Promise<PreparedAudit>;
   commitFinalAudit?: (effects: AuditEffects) => void;
+  /** Улика о цели (H05): поставщик данных, не вердикт (INV-22). */
+  goalEvidence?: () => import("../../modules/execution/goal-verifier").GoalEvidence | undefined;
   sessionManager?: SessionManager;
   /** Общий ToolContext (состояние скоупа: allowlist, онбординг). */
   toolCtx?: import("../../tools/types").ToolContext;

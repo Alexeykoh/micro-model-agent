@@ -148,6 +148,7 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     deps.prepareFinalAudit && deps.commitFinalAudit
       ? { prepare: deps.prepareFinalAudit, commit: deps.commitFinalAudit }
       : undefined,
+    deps.goalEvidence,
   );
   // Частичные/легаси конфиги могут не иметь домена `critic` — считаем выключенным.
   const criticConfig = {
