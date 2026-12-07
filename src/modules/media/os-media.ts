@@ -31,10 +31,15 @@ async function readMpris(): Promise<MediaSnapshot | null> {
 
 /** Windows: SystemMediaTransportControls через PowerShell/WinRT. */
 async function readWinrt(): Promise<MediaSnapshot | null> {
+  // PowerShell 5.1 не умеет напрямую AsTask() на WinRT-операциях — мост через
+  // reflection на System.WindowsRuntimeSystemExtensions.AsTask<T>.
   const ps = [
-    "$m=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]::RequestAsync().AsTask().GetAwaiter().GetResult()",
-    "$s=$m.GetCurrentSession()",
-    "if($s){$i=$s.TryGetMediaPropertiesAsync().AsTask().GetAwaiter().GetResult();$p=$s.GetPlaybackInfo();[Console]::WriteLine(($p.PlaybackStatus -eq 'Playing').ToString()+'|'+$i.Title+'|'+$i.Artist)}",
+    "Add-Type -AssemblyName System.Runtime.WindowsRuntime",
+    "function Await($op,$t){$m=[System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Count -eq 1}|Select-Object -First 1;$g=$m.MakeGenericMethod($t);$task=$g.Invoke($null,@($op));$task.Wait();return $task.Result}",
+    "$t=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]",
+    "$mgr=Await ($t::RequestAsync()) $t",
+    "$s=$mgr.GetCurrentSession()",
+    "if($s){$pt=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime];$i=Await ($s.TryGetMediaPropertiesAsync()) $pt;$p=$s.GetPlaybackInfo();[Console]::WriteLine(($p.PlaybackStatus -eq 'Playing').ToString()+'|'+$i.Title+'|'+$i.Artist)}else{[Console]::WriteLine('NO_SESSION')}",
   ].join(";");
   const out = await probe("powershell", ["-NoProfile", "-Command", ps]);
   if (!out) return null;
