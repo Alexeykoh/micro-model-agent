@@ -44,6 +44,10 @@ export class MediaModule implements AgentModule {
   private async poll(): Promise<void> {
     if (!this.isEnabled()) {
       setMusicPlaying(false);
+      // Сбрасываем снимок, иначе после повторного включения первый опрос
+      // покажется «неизменным» и оверлей не вернётся.
+      this.last = null;
+      this.pending = null;
       return;
     }
     const now = Date.now();
