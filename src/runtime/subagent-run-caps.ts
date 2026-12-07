@@ -45,5 +45,7 @@ export interface SubagentRunSnapshot {
   error?: string;
   iterations?: number;
   usage?: SubagentRunUsage;
+  /** Последнее известное заполнение контекста субагента. */
+  context?: import("../tools/subagent-runs").SubagentContextState;
   events: SubagentWireEvent[];
 }
