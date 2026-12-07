@@ -111,3 +111,4 @@
 - [Наблюдаемость контекста субагента](./2026-12-07-subagent-context-observability-design.md) — `kind:"context"`, `end.context`, чип/кольцо/суффикс, `subctx` в терминале
 - [Persistent Goal](./2026-12-07-persistent-goal-design.md) — `PZVO4Z` (H05): цель как поставщик улики в `finalAudit`, `goal_verifier_degraded`, INV-22
 - [Evidence Handle](./2026-12-07-evidence-handle-design.md) — `ev:web:<hash>`, якоря `#s:n`/`#e:n`, единый нормализатор, `next: evidence_query`; волна 1 — инфраструктура
+- [MMART: оверлей «играет музыка»](./2026-12-07-mascot-music-overlay-design.md) — один маскот, наушники+нотки поверх всех 25 состояний, SSE `now_playing`
