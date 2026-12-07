@@ -13,6 +13,7 @@ import type { LoopState } from "./loop-state";
 import type { ToolBatchDeps } from "./tool-batch";
 import type { ToolCall } from "../types";
 import { isExecutableScriptPath } from "./tool-output";
+import { rememberToolResultData } from "../context/tool-result-data";
 
 /**
  * Досылает `role:"tool"`-заглушки для вызовов, не получивших результат
@@ -48,6 +49,9 @@ export function trackToolResultSideEffects(
   call: ToolCall,
   result: ToolResult,
 ): void {
+  // In-memory шов для гейтов: `data.fullPath` ведёт к полной странице, которую
+  // модель видит только урезанной. В сообщение/лог поле не пишем.
+  rememberToolResultData(call.id, result.data, deps.sessionManager?.getActiveMeta()?.id);
   if (!result.success) return;
   if (call.name === "plan") {
     const action = String(call.arguments.action ?? "");

@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performWebFetch, webFetchTool } from "../../src/tools/web-fetch";
+import { readWebPage } from "../../src/tools/web-page-store";
 import { setLocale, t } from "../../src/i18n/index";
 
 // Hermetic: `web_fetch` calls the process-global `fetch`. `bun test` runs test
@@ -209,6 +210,38 @@ describe("web_fetch tool", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+});
+
+describe("readWebPage", () => {
+  it("reads a saved page by relative path inside baseDir", () => {
+    const rel = "tmp/web-pages/s1/abc123.txt";
+    mkdirSync(join(pageDir, "tmp", "web-pages", "s1"), { recursive: true });
+    writeFileSync(join(pageDir, rel), "цена 10499 руб", "utf-8");
+
+    expect(readWebPage(rel, pageDir)).toBe("цена 10499 руб");
+  });
+
+  it("rejects absolute paths, traversal and missing files (fail-open)", () => {
+    expect(readWebPage(join(pageDir, "tmp/web-pages/s1/abc123.txt"), pageDir)).toBeNull();
+    expect(readWebPage("../outside.txt", pageDir)).toBeNull();
+    expect(readWebPage("tmp/web-pages/s1/missing.txt", pageDir)).toBeNull();
+  });
+
+  it("rejects symlink files and directories escaping baseDir", () => {
+    // Симлинк внутри workspace указывает наружу: realpath-проверка обязана
+    // отклонить и файл, и каталог, иначе гейт поверит чужому артефакту.
+    const outside = mkdtempSync(join(tmpdir(), "mma-web-outside-"));
+    try {
+      writeFileSync(join(outside, "secret.txt"), "10499", "utf-8");
+      symlinkSync(join(outside, "secret.txt"), join(pageDir, "link.txt"), "file");
+      symlinkSync(outside, join(pageDir, "linkdir"), "junction");
+
+      expect(readWebPage("link.txt", pageDir)).toBeNull();
+      expect(readWebPage("linkdir/secret.txt", pageDir)).toBeNull();
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
 
