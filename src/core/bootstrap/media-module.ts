@@ -8,7 +8,10 @@ export { mediaModuleDef };
 
 export function createMediaModule(input: ModulesPhaseInput, registry: ModuleRegistry): MediaModule | undefined {
   if (!input.config.media?.enabled) return undefined;
-  const media = new MediaModule(input.config.media.pollMs);
+  const media = new MediaModule(
+    input.config.media.pollMs,
+    () => input.config.media?.enabled ?? true,
+  );
   registry.register(media);
   return media;
 }

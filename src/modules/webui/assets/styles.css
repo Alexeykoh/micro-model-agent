@@ -20,6 +20,12 @@
   --dim-c: #737373;
   --accent: #c4a8ec;
   --accent-bg: #241e30;
+  /* MMART-наушники: амбушюры / дужки / над головой. Каждая тема задаёт свой
+     характер через эти три токена; дефолт наследует её акценты. */
+  --hp-cup: var(--accent);
+  --hp-stem: var(--dim-a);
+  --hp-band: var(--yellow);
+  --hp-note: var(--cyan);
   --green: #c9c5bd;
   --green-fill: #8a8781;
   --red: #e08080;
