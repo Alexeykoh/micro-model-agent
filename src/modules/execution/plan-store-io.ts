@@ -1,7 +1,7 @@
 // Низкоуровневый IO планов: чтение/атомарная запись/листинг файлов (вынесено
 // из `plan-store.ts`, правило ≤300). Без знания о доменах active/draft/archive.
-import { readFileSync, writeFileSync, renameSync, rmSync, existsSync, readdirSync } from "fs";
-import { join } from "path";
+import { readFileSync, writeFileSync, renameSync, rmSync, existsSync, readdirSync, mkdirSync } from "fs";
+import { join, dirname } from "path";
 import type { Logger } from "../../logger/app-logger";
 import type { Plan } from "./planner";
 import { errMsg } from "../../utils";
@@ -46,6 +46,9 @@ export function writePlanFile(path: string, plan: Plan, logger?: Logger): void {
   // не уводят друг у друга `.tmp` (ENOENT).
   const tmpPath = `${path}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   try {
+    // Каталог мог быть вынесен агентом в backup посреди хода (scaffold) —
+    // создаём родителя заново, иначе запись плана падает с ENOENT (S15).
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(tmpPath, JSON.stringify(plan, null, 2), "utf-8");
     renameSync(tmpPath, path);
   } catch (e) {
