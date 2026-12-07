@@ -97,7 +97,7 @@ export class ToolExecutor {
           name,
           arguments: args,
         },
-        signal,
+        signal ?? this.ctx.abortSignal,
       );
     } finally {
       this.ctx = prevCtx;

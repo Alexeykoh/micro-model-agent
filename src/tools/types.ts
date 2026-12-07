@@ -202,7 +202,7 @@ export interface ToolContext {
       onReasoning?: (reasoning: string) => void,
     ): Promise<import("../core/types").AgentResult>;
     /** Остановка прогона (реальный Agent); в тестовых моках опционален. */
-    shutdown?(): void;
+    shutdown?(sessionId?: string, stopSubagents?: boolean): void;
   };
   /**
    * Менеджер сессий — метаданные активной сессии для тулов.
