@@ -27,6 +27,8 @@ export interface FinalAuditResult {
   testNote?: string | null;
   /** Статус проектного typecheck с причиной и длительностью (INV-15). */
   typecheck?: TypecheckResult | null;
+  /** Улика о цели (H05) — только данные, не вердикт (INV-22). */
+  goalEvidence?: import("./goal-audit").GoalEvidence;
 }
 
 /**
