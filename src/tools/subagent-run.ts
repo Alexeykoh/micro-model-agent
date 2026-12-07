@@ -197,7 +197,7 @@ export async function runSubagent(
     reportUsage = (usage) => observer.callbacks.onUsage(usage);
     // Стоп родительского хода и кнопка «остановить» в вебе ведут в один
     // `subAgent.shutdown()`: у дочернего агента свой abort-контроллер.
-    const stopSubAgent = (): void => subAgent.shutdown?.();
+    const stopSubAgent = (): void => subAgent.shutdown?.(ctx.sessionId, false);
     setSubagentRunStop(observer.runId, stopSubAgent);
     const parentSignal = ctx.abortSignal;
     const onParentAbort = (): void => stopSubAgent();
