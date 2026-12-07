@@ -14,7 +14,6 @@ import { resolveExpertProvider } from "../modules/execution/expert-provider";
 import { withTokenCap } from "../llm/token-cap";
 import { MAX_TOKENS_MAX, MAX_TOKENS_MIN, parseMaxTokens } from "./subagent-limits";
 import { resolveSubagentExpert } from "./subagent-expert";
-import { startSubagentWorktree } from "./subagent-worktree";
 import { formatSubagentFailure } from "./subagent-model-error";
 import { createSubagentObserver, resultStatus, resultUsage } from "./subagent-observer";
 import { setSubagentRunStop } from "./subagent-registry";
@@ -127,20 +126,13 @@ export async function runSubagent(
     if (childExecutor && childExecutor.getScope?.() === appliedScope) childExecutor.setScope(parentScope);
   };
 
-  // Изоляция: worktree до спавна, отказ без фолбэка на общий workspace (INV-12).
-  const worktree = await startSubagentWorktree({
-    isolation, baseDir: ctx.baseDir, logger: ctx.logger, git: ctx.worktreeGit,
-  });
-  if (!worktree.ok) return { success: false, output: worktree.error };
-  const effectiveBaseDir = worktree.run.baseDir;
-
   try {
     // Изолированный контекст сабагента; project-леджер (notesPath) не подключается.
     const subContextManager = new ContextManager(
       ctx.config.contextWindow,
       ctx.config.contextBudget,
     );
-    const hallucinationDetector = new HallucinationDetector(effectiveBaseDir, provider);
+    const hallucinationDetector = new HallucinationDetector(ctx.baseDir, provider);
 
     childExecutor?.setScope?.(appliedScope);
     if (ctx.contextManager?.hasTaint?.()) subContextManager.taintAll?.();
@@ -177,7 +169,7 @@ export async function runSubagent(
       contextManager: subContextManager,
       hallucinationDetector,
       logger: ctx.logger,
-      baseDir: effectiveBaseDir,
+      baseDir: ctx.baseDir,
       scope,
       toolTags,
       isolation,
@@ -290,7 +282,6 @@ export async function runSubagent(
       if (ctx.cleanup === cleanupRun) ctx.cleanup = undefined;
       ctx.recursionDepth = currentDepth;
       executor?.setRecursionDepth?.(currentDepth);
-      await worktree.run.cleanup();
     }
   } catch (e: unknown) {
     return { success: false, output: t("tool.subagent_error", { error: e instanceof Error ? e.message : String(e) }) };

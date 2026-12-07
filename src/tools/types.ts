@@ -25,15 +25,17 @@ export interface ToolDefinition {
   description: string;
   parameters: Record<string, unknown>;
   /**
-   * Декларация возможностей и аргументов-политик (INV-9/10): без неё enforcement
-   * не применит общие правила в одной точке (`ToolExecutor.execute`).
+   * Декларация возможностей и аргументов-политик (INV-9/10). Обязательна:
+   * без неё неизвестно, что тул умеет, и enforcement не может применить
+   * общие правила в одной точке (`ToolExecutor.execute`).
    */
   security: ToolSecurityDecl;
   /** Иконка в заголовке тула. Без неё — маркер из `toolMarker()`. */
   icon?: string;
   tags?: string[];
   /**
-   * Тулы вне tag-фильтрации: структурные (plan/todo/verify/project_map/…)
+   * Тулы вне tag-фильтрации (getAllForLLM/getByTags/filterToolsByTags).
+   * Структурные тулы (plan/todo/verify/project_map/lsp_check/enable_tools) —
    * alwaysOn, чтобы сужение набора не ломало план и LSP-проверки.
    */
   alwaysOn?: boolean;
@@ -125,8 +127,6 @@ export interface ToolContext {
   recursionDepth?: number;
   /** ID сессии для аудит-лога. */
   sessionId?: string;
-  /** Шов git-раннера для worktree-изоляции сабагентов (тесты без реального git). */
-  worktreeGit?: import("./subagent-worktree").WorktreeGit;
   /** Счётчик файловых операций для rate limiting. */
   fileOperationsCount?: number;
   /** Контекст сессии для изоляции. */
