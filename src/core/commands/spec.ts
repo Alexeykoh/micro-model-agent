@@ -179,6 +179,14 @@ const SPEC_DEFS: readonly CommandSpecDef[] = [
     surfaces: ["terminal", "tui", "daemon"],
   },
   {
+    name: "goal",
+    descriptionKey: "repl.goal",
+    usageKey: "repl.goal_usage",
+    examples: ["/goal", "/goal set ship it -- file-exists:src/app.ts", "/goal clear"],
+    group: "agent",
+    surfaces: ["terminal", "tui"],
+  },
+  {
     name: "lsp",
     descriptionKey: "repl.lsp",
     usageKey: "repl.lsp_usage",
