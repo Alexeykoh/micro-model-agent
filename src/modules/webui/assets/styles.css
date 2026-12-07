@@ -564,7 +564,8 @@ body.light .codeblock { border: 1px solid var(--border); }
   max-width: 480px;
 }
 .planblock .ph2 { color: var(--dim-a); margin-bottom: 5px; }
-.planblock .st { padding: 2px 0 2px 14px; position: relative; color: var(--muted); }
+/* Длинный DSN/URL в шаге не должен вылезать за карточку: .msgs режет overflow-x. */
+.planblock .st { padding: 2px 0 2px 14px; position: relative; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; line-height: 1.45; }
 .planblock .st.done { color: var(--green); }
 .planblock .st.cur { color: var(--accent); }
 .planblock .st.fail { color: var(--err); }
@@ -1878,7 +1879,8 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 .plan-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--plan-bar-fg); font-size: 12px; }
 .pbar { flex: 1; height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
 .pbar i { display: block; height: 100%; background: var(--green-fill); transition: width .2s; }
-.plan-step { padding: 4px 0 4px 16px; position: relative; color: var(--muted); }
+/* Тот же класс используют сайдбар и sidebar/trace-detail.ts: перенос везде. */
+.plan-step { padding: 4px 0 4px 16px; position: relative; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; line-height: 1.45; }
 .plan-step.done { color: var(--green); }
 .plan-step.cur { color: var(--accent); }
 .plan-step.fail { color: var(--red); }
