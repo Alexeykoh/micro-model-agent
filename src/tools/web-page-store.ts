@@ -5,8 +5,8 @@
  * системного sessionId с жёсткой санитизацией. URL, заголовки и прочий текст
  * страницы в путь не попадают: страница — недоверенные данные (аудит §2.14).
  */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { globalMmaDir } from "../config/paths";
 
 export interface WebPageStoreOptions {
@@ -49,6 +49,28 @@ export function saveWebPage(text: string, opts: WebPageStoreOptions): string | n
     // Прямые слеши кроссплатформенно: safeResolvePath(ctx.baseDir, …) в
     // read_file резолвит такой путь, а DLP его не маскирует.
     return opts.baseDir ? `${segments.join("/")}/${hash}.txt` : fullPath;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Дочитывает сохранённую страницу по ОТНОСИТЕЛЬному пути внутри `baseDir`.
+ * Только для внутренних гейтов: путь и текст не идут в промпт/лог как путь.
+ * Fail-open: отсутствующий/нечитаемый/выходящий за baseDir файл → null,
+ * гейт продолжает с уже урезанным выводом тула (без ложного «проверено»).
+ */
+export function readWebPage(relativePath: string, baseDir: string): string | null {
+  if (!relativePath || isAbsolute(relativePath)) return null;
+  const root = resolve(baseDir);
+  const abs = resolve(root, relativePath);
+  if (abs !== root && !abs.startsWith(`${root}${sep}`)) return null;
+  try {
+    // realpath закрывает выход через симлинк внутри workspace.
+    const realRoot = realpathSync(root);
+    const realAbs = realpathSync(abs);
+    if (realAbs !== realRoot && !realAbs.startsWith(`${realRoot}${sep}`)) return null;
+    return readFileSync(realAbs, "utf-8");
   } catch {
     return null;
   }

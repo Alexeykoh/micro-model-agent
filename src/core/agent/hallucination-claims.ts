@@ -14,6 +14,9 @@ import {
 } from "../../core/hallucination/artifact-claim";
 import { checkWebClaims } from "../../core/hallucination/web-claims";
 import { checkClaimedFileCreation } from "../../core/hallucination/file-creation-claim";
+import { readWebPage } from "../../tools/web-page-store";
+import { wrapUntrusted } from "../../tools/web-content";
+import { recallToolResultData } from "../context/tool-result-data";
 import { MAX_CLAIM_CHECK_RETRIES } from "./constants";
 import { announceRetract, claimRetractInfo } from "./draft-retract";
 import type { HallucinationGateDeps, HallucinationVerdict } from "./hallucination-gate";
@@ -32,7 +35,14 @@ export function lastToolEvidence(
   const fromSeq = deps.state?.criticHistoryMark ?? 0;
   const seqOf = (m: object): number =>
     (deps.contextManager as { seqOf?: (msg: object) => number }).seqOf?.(m) ?? 0;
-  let history: Array<{ role: string; name?: string; content?: unknown; success?: boolean }>;
+  let history: Array<{
+    role: string;
+    name?: string;
+    content?: unknown;
+    success?: boolean;
+    tool_call_id?: string;
+    arguments?: Record<string, unknown>;
+  }>;
   try {
     history = deps.contextManager.getActiveHistory() ?? [];
   } catch (e) {
@@ -53,11 +63,33 @@ export function lastToolEvidence(
       // Только ход, начавшийся после `criticHistoryMark` (маркер из beginTurn).
       .filter((m) => (fromSeq > 0 ? seqOf(m) >= fromSeq : true))
       .slice(-10)
-      .map((m) => ({
-        name: m.name,
-        ok: m.success,
-        text: typeof m.content === "string" ? visibleFileContent(m.content) : (JSON.stringify(m.content) ?? ""),
-      }))
+      .map((m) => {
+        const text =
+          typeof m.content === "string"
+            ? visibleFileContent(m.content)
+            : (JSON.stringify(m.content) ?? "");
+        // web_fetch отдаёт модели превью; полный текст лежит в артефакте.
+        // Дочитываем его ТОЛЬКО во внутреннюю улику (fail-open при ошибке).
+        const fullPath = recallToolResultData(m.tool_call_id, deps.sessionId)?.fullPath;
+        const full = deps.baseDir && fullPath ? readWebPage(fullPath, deps.baseDir) : null;
+        // INV-15: недочитанный артефакт — деградация, а не «проверено». Без
+        // следа отказ неотличим от страницы без нужной суммы (ложный retract).
+        if (fullPath && !full) {
+          deps.onDiagnostic?.({
+            source: "core",
+            operation: "hallucination.web_page",
+            kind: "degraded",
+            cause: `saved web page unavailable: ${fullPath}`,
+            recoverable: true,
+          });
+        }
+        const url = typeof m.arguments?.url === "string" ? m.arguments.url : "saved-page";
+        return {
+          name: m.name,
+          ok: m.success,
+          text: full ? `${text}\n${wrapUntrusted(url, full)}` : text,
+        };
+      })
       .filter((m) => m.text.trim().length > 0)
   );
 }
