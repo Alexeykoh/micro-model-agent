@@ -4,7 +4,7 @@
 import { visibleFileContent } from "../../modules/security/data-policy/file-content";
 import { clipUntrusted } from "../../tools/web-content";
 
-/** Хвост вывода тула в evidence-событии (ограничен — у критика свой бюджет). */
+/** Начало вывода тула в evidence-событии (ограничен — у критика свой бюджет). */
 const MAX_EVENT_OUTPUT_CHARS = 600;
 
 /** Событие тула, видимое критику. */
@@ -47,9 +47,13 @@ export function gatherTurnToolEvents(
     // вывод — пробрасываем оба, чтобы критик видел ЧТО тронуто и ЧТО вернулось.
     // Без аргументов пакет слеп (changedFiles/commands пусты) и критик
     // вынужден вернуть "ok" за отсутствием улик.
+    // Берём НАЧАЛО вывода: цены/JSON-LD лежат вверху страницы, а подвал и
+    // `partialHint` — внизу. Хвост давал критику ложный «grounding gap» по
+    // данным, которые реально были получены (ses_mxc96pcl). Рамка
+    // <untrusted-web-content> при обрезке остаётся валидной.
     const output =
       typeof m.content === "string"
-        ? visibleFileContent(clipUntrusted(m.content, MAX_EVENT_OUTPUT_CHARS, "end"))
+        ? visibleFileContent(clipUntrusted(m.content, MAX_EVENT_OUTPUT_CHARS, "start"))
         : undefined;
     events.push({ tool: m.name, args: m.arguments, ok: m.success, output });
   }
