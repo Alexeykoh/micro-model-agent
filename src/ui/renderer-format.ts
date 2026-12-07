@@ -24,11 +24,15 @@ export function footerTail(
   duration: number,
   ctxDelta?: number,
   costUsd?: number,
+  context?: { used: number; limit: number },
 ): string {
   let tail = `${mark} ${pc.dim(formatDuration(duration))}`;
   if (ctxDelta !== undefined && ctxDelta !== 0) {
     const deltaStr = ctxDelta > 0 ? pc.green(`+${ctxDelta}`) : pc.yellow(`${ctxDelta} ↓`);
     tail += `  ${pc.dim("ctx")} ${deltaStr}`;
+  }
+  if (context) {
+    tail += `  ${pc.dim("subctx")} ${pc.dim(`${context.used}/${context.limit}`)}`;
   }
   if (costUsd !== undefined && costUsd > 0) {
     tail += `  ${pc.dim("cost")} ${pc.yellow(formatUsd(costUsd))}`;
