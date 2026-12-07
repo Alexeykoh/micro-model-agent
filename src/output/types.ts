@@ -25,6 +25,7 @@ export const DIAGNOSTIC_EVENTS = [
   "admission_degraded",
   "context_degraded",
   "hallucination_judge_degraded",
+  "goal_verifier_degraded",
   "egress_blocked",
   "egress_degraded",
   "taint_degraded",
