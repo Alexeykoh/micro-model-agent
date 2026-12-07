@@ -47,6 +47,13 @@ export interface HallucinationGateDeps {
    */
   artifacts?: ArtifactState[];
   /**
+   * Рабочая папка сессии: по ней дочитываются сохранённые страницы web_fetch
+   * для проверки числовых заявлений (только во внутреннюю улику).
+   */
+  baseDir?: string;
+  /** ID сессии — изолирует in-memory улики web_fetch между сессиями serve. */
+  sessionId?: string;
+  /**
    * Логгер сессии для `claim_retry` (опционален — без него в session.jsonl
    * дырка: llm_usage отклонённого черновика без записи assistant).
    */

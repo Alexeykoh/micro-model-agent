@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "os";
@@ -6,6 +7,7 @@ import { join } from "path";
 import { buildEvidencePack, isWorkMutation } from "../src/modules/critic/evidence";
 import { renderPack } from "../src/modules/critic/client-render";
 import { wrapUntrusted } from "../src/tools/web-content";
+import { claimWindow } from "../src/modules/critic/web-evidence";
 
 /**
  * Env без переменных репозитория. Git экспортирует `GIT_DIR`/`GIT_WORK_TREE`
@@ -331,5 +333,78 @@ describe("critic evidence web grounding", () => {
       toolEvents: [{ tool: "read_file", args: { path: "a" }, ok: true }],
     });
     expect(pack.webGrounding).toBeUndefined();
+  });
+});
+
+describe("claimWindow", () => {
+  it("does not match a claim inside a longer number", () => {
+    expect(claimWindow("серия 1104990 и цена 10 499 BYN", "10499")).toContain("10 499 BYN");
+    expect(claimWindow("серия 1104990", "10499")).toBe("");
+  });
+});
+
+describe("critic evidence from saved web pages", () => {
+  let dir = "";
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = "";
+  });
+
+  function savePage(body: string): { fullPath: string; preview: string } {
+    const hash = createHash("sha256").update(body).digest("hex").slice(0, 8);
+    const fullPath = `tmp/web-pages/s1/${hash}.txt`;
+    mkdirSync(join(dir, "tmp", "web-pages", "s1"), { recursive: true });
+    writeFileSync(join(dir, fullPath), body, "utf-8");
+    return { fullPath, preview: wrapUntrusted("https://shop.example", body.slice(0, 120)) };
+  }
+
+  it("sees a price that exists only in the saved page (WEB FETCH EXCERPTS + grounding)", () => {
+    dir = mkdtempSync(join(tmpdir(), "mma-critic-page-"));
+    const body = `Каталог\n${"x".repeat(600)}\nSTRUCTURED PAGE DATA: 10 499 BYN\n${"y".repeat(200)}`;
+    const { fullPath, preview } = savePage(body);
+    expect(preview).not.toContain("10 499");
+
+    const pack = buildEvidencePack({
+      task: "цена велосипеда",
+      baseDir: dir,
+      answerText: "Велосипед стоит 10 499 BYN.",
+      toolEvents: [
+        {
+          tool: "web_fetch",
+          args: { url: "https://shop.example" },
+          ok: true,
+          output: preview,
+          fullPath,
+        },
+      ],
+    });
+
+    expect(pack.webGrounding?.verified).toBe(true);
+    expect(pack.webGrounding?.unverifiedClaims).toBeUndefined();
+    const rendered = renderPack(pack);
+    expect(rendered).toContain("WEB FETCH EXCERPTS:");
+    expect(rendered).toContain("10 499 BYN");
+  });
+
+  it("fails open when the saved page is missing — no false grounding", () => {
+    dir = mkdtempSync(join(tmpdir(), "mma-critic-page-"));
+    const { preview } = savePage(`Каталог\n${"x".repeat(600)}\nSTRUCTURED PAGE DATA: 10 499 BYN`);
+    const pack = buildEvidencePack({
+      task: "цена велосипеда",
+      baseDir: dir,
+      answerText: "Велосипед стоит 10 499 BYN.",
+      toolEvents: [
+        {
+          tool: "web_fetch",
+          args: { url: "https://shop.example" },
+          ok: true,
+          output: preview,
+          fullPath: "tmp/web-pages/s1/missing.txt",
+        },
+      ],
+    });
+
+    expect(pack.webGrounding?.verified).toBe(false);
+    expect(pack.webGrounding?.unverifiedClaims).toContain("10499");
   });
 });

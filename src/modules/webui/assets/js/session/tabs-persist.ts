@@ -1,7 +1,8 @@
 // Open-tab persistence: the set of session tabs survives a page reload (F5
 // no longer dropped the others). Extracted from `session/tabs.ts` (file-size
 // rule 6). Storage is best-effort — private mode may disable it — so nothing
-// here gates boot.
+// here gates boot. `sessionStorage` (not `localStorage`) is deliberate: it is
+// per browser tab, so a new tab cannot restore another tab's session set.
 import { tabs as tabState } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 
@@ -23,7 +24,7 @@ export function persistTabs(): void {
       ids,
       active: active && active.kind === "session" && !active.dead ? String(active.id) : null,
     };
-    localStorage.setItem(OPEN_TABS_KEY, JSON.stringify(payload));
+    sessionStorage.setItem(OPEN_TABS_KEY, JSON.stringify(payload));
   } catch {
     /* storage disabled (private mode) — persistence is best-effort */
   }
@@ -32,7 +33,7 @@ export function persistTabs(): void {
 /** Читает сохранённый набор вкладок (пустой при отсутствии/поломке). */
 export function readSavedTabs(): SavedTabs {
   try {
-    const raw = localStorage.getItem(OPEN_TABS_KEY);
+    const raw = sessionStorage.getItem(OPEN_TABS_KEY);
     if (!raw) return { ids: [], active: null };
     const parsed = JSON.parse(raw) as Partial<SavedTabs>;
     const ids = Array.isArray(parsed.ids)
