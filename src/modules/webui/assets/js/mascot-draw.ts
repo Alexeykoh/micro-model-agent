@@ -6,6 +6,7 @@ import type { FaceColors, Pose } from "./mascot-types.js";
 import type { StateCfg } from "./mascot-pose.js";
 import { bodyDynamics, blinkFactor } from "./mascot-pose.js";
 import { drawFx } from "./mascot-fx.js";
+import { drawMusicOverlay } from "./mascot-music-draw.js";
 import { drawProp } from "./mascot-props.js";
 import { clamp, eyeGeometry, lerp, mixHex, rgba, seedAt, smooth } from "./mascot-util.js";
 
@@ -83,6 +84,10 @@ function blend(a: FaceColors, b: FaceColors, t: number): FaceColors {
     eye: mixHex(a.eye, b.eye, t),
     edge: mixHex(a.edge, b.edge, t),
     accent: mixHex(a.accent, b.accent, t),
+    hpCup: mixHex(a.hpCup, b.hpCup, t),
+    hpStem: mixHex(a.hpStem, b.hpStem, t),
+    hpBand: mixHex(a.hpBand, b.hpBand, t),
+    hpNote: mixHex(a.hpNote, b.hpNote, t),
     isLight: b.isLight,
   };
 }
@@ -184,6 +189,8 @@ export function renderFace(s: DrawInput): void {
   ctx.strokeStyle = rgba(col.edge, 0.75);
   ctx.lineWidth = Math.max(1, u * 0.006);
   ctx.stroke();
+  // MUSIC OVERLAY: рисуется в телесной системе координат, не отдельным слоем.
+  drawMusicOverlay(ctx, bw, bh, u, col, s.time);
 
   ctx.save();
   rounded(ctx, -bw / 2, -bh / 2, bw, bh, rad);
