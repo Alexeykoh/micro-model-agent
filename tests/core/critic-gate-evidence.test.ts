@@ -4,9 +4,13 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { CriticGate } from "../../src/core/agent/critic-gate";
+import { gatherTurnToolEvents } from "../../src/core/agent/critic-events";
 import { createLoopState } from "../../src/core/agent/loop-state";
 import type { CriticGateDeps } from "../../src/core/agent/critic-contract";
 import type { CriticVerdict, EvidencePack } from "../../src/modules/critic/types";
+import { buildEvidencePack } from "../../src/modules/critic/evidence";
+import { renderPack } from "../../src/modules/critic/client-render";
+import { wrapUntrusted } from "../../src/tools/web-content";
 
 interface Harness {
   gate: CriticGate;
@@ -85,5 +89,37 @@ describe("critic gate: провенанс (A6)", () => {
     const h = makeHarness({ status: "ok", summary: "fine", issues: [] });
     await h.gate.evaluate(h.makeDeps());
     expect(h.checks.at(-1)?.evidence).toContain("read_file(src/a.ts)");
+  });
+});
+
+describe("critic gate: улика из начала страницы (ses_mxc96pcl)", () => {
+  it("критик видит цену из начала web_fetch, а не подвал страницы", () => {
+    // Событие тула проходит через gatherTurnToolEvents (кап 600), затем —
+    // через buildEvidencePack. Старый код резал хвост ("end"): цена в начале
+    // страницы терялась, и критик возвращал ложный grounding gap.
+    const page = wrapUntrusted(
+      "https://onliner.by/bikes/1",
+      `STRUCTURED PAGE DATA: Велосипед | 1 250 BYN | в наличии\n${"filler ".repeat(300)}`,
+    );
+    const events = gatherTurnToolEvents({
+      getActiveHistory: () => [
+        {
+          role: "tool",
+          name: "web_fetch",
+          content: page,
+          success: true,
+          arguments: { url: "https://onliner.by/bikes/1" },
+        },
+      ],
+    });
+    const pack = buildEvidencePack({
+      task: "collect bike prices from Onliner",
+      toolEvents: events,
+      answerText: "Цена 1 250 BYN подтверждена страницей Onliner.",
+    });
+    const rendered = renderPack(pack);
+    expect(rendered).toContain("WEB FETCH EXCERPTS:");
+    expect(pack.webExcerpts?.some((e) => e.includes("1 250 BYN"))).toBe(true);
+    expect(pack.webGrounding?.verified).toBe(true);
   });
 });
