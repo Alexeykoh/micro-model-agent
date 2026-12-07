@@ -13,7 +13,7 @@ import { ScopeDenialCollector, formatScopeRequest } from "./scope-request";
 import { resolveExpertProvider } from "../modules/execution/expert-provider";
 import { withTokenCap } from "../llm/token-cap";
 import { MAX_TOKENS_MAX, MAX_TOKENS_MIN, parseMaxTokens } from "./subagent-limits";
-import { lookupExpertTag } from "./subagent-expert";
+import { resolveSubagentExpert } from "./subagent-expert";
 import { formatSubagentFailure } from "./subagent-model-error";
 import { createSubagentObserver, resultStatus, resultUsage } from "./subagent-observer";
 import { setSubagentRunStop } from "./subagent-registry";
@@ -64,20 +64,11 @@ export async function runSubagent(
   if (prepared.error) return { success: false, output: prepared.error };
   const scope = prepared.scope;
 
-  const explicitTags = args.tool_tags ? (args.tool_tags as string[]) : undefined;
   const expertTag = args.expert_tag ? String(args.expert_tag) : undefined;
-  // expert_tag — сахар над tool_tags: если явные теги не даны, берём tags
-  // сконфигурированного эксперта.
-  let toolTags = explicitTags;
-  let expertModel: string | undefined;
-  let expertProvider: string | undefined;
-  if (expertTag) {
-    const lookup = lookupExpertTag(ctx, expertTag);
-    if (lookup.refusal) return { success: false, output: lookup.refusal };
-    expertModel = lookup.expert?.model;
-    expertProvider = lookup.expert?.provider;
-    if (!toolTags || toolTags.length === 0) toolTags = lookup.expert?.tool_tags;
-  }
+  // expert_tag — сахар над tool_tags; изоляция — явный аргумент или конфиг эксперта.
+  const setup = resolveSubagentExpert(ctx, args);
+  if (setup.refusal) return { success: false, output: setup.refusal };
+  const { toolTags, model: expertModel, provider: expertProvider, isolation } = setup;
 
   if (!ctx.llmProvider || !ctx.toolExecutor) {
     return { success: false, output: t("tool.subagent_cannot_run") };
@@ -181,6 +172,7 @@ export async function runSubagent(
       baseDir: ctx.baseDir,
       scope,
       toolTags,
+      isolation,
       promptBlocks: [systemPrompt],
       onUsage: (usage: SubagentUsageRecord) => reportUsage?.(usage),
     };

@@ -105,6 +105,46 @@ describe("validateExpertConfig", () => {
     const errors = validateExpertConfig(badConfig, KNOWN_TAGS);
     expect(errors.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("accepts per-expert effort, max_turns, cache_ttl and worktree isolation", () => {
+    const c: AppConfig = {
+      ...DEFAULTS,
+      experts: {
+        isolated: {
+          tool_tags: ["file"],
+          effort: "high",
+          max_turns: 40,
+          cache_ttl_ms: 60000,
+          isolation: "worktree",
+        },
+      },
+    };
+    expect(validateExpertConfig(c, KNOWN_TAGS)).toHaveLength(0);
+  });
+
+  it("rejects an unknown effort", () => {
+    const c: AppConfig = {
+      ...DEFAULTS,
+      experts: { bad: { tool_tags: ["file"], effort: "extreme" } },
+    };
+    expect(validateExpertConfig(c, KNOWN_TAGS)[0]).toContain("effort");
+  });
+
+  it("rejects max_turns outside 1..200", () => {
+    const c: AppConfig = {
+      ...DEFAULTS,
+      experts: { bad: { tool_tags: ["file"], max_turns: 201 } },
+    };
+    expect(validateExpertConfig(c, KNOWN_TAGS)[0]).toContain("max_turns");
+  });
+
+  it("rejects an unknown isolation mode", () => {
+    const c: AppConfig = {
+      ...DEFAULTS,
+      experts: { bad: { tool_tags: ["file"], isolation: "sandbox" } },
+    };
+    expect(validateExpertConfig(c, KNOWN_TAGS)[0]).toContain("isolation");
+  });
 });
 
 describe("validateConfig", () => {
