@@ -15,7 +15,8 @@ import { withTokenCap } from "../llm/token-cap";
 import { MAX_TOKENS_MAX, MAX_TOKENS_MIN, parseMaxTokens } from "./subagent-limits";
 import { lookupExpertTag } from "./subagent-expert";
 import { formatSubagentFailure } from "./subagent-model-error";
-import { createSubagentObserver, resultStatus, resultUsage } from "./subagent-observer";
+import { startSubagentRun, resultStatus, resultUsage } from "./subagent-observer";
+import { withContext } from "./subagent-context";
 import { setSubagentRunStop } from "./subagent-registry";
 import type { SubagentUsageRecord } from "./subagent-runs";
 import { createSubagentWatchdog } from "./subagent-watchdog";
@@ -187,13 +188,12 @@ export async function runSubagent(
 
     const subAgent = (ctx.agentFactory ?? ((d: unknown) => new Agent(d as never)))(subDeps);
     const fullTask = context ? `${task}\n\nContext: ${context}` : task;
-    const observer = createSubagentObserver(ctx, {
+    const observer = startSubagentRun(ctx, subContextManager, {
       task,
       depth: currentDepth + 1,
       agent: expertTag,
       model: expertModel ?? ctx.config.model,
     });
-    observer.start();
     reportUsage = (usage) => observer.callbacks.onUsage(usage);
     // Стоп родительского хода и кнопка «остановить» в вебе ведут в один
     // `subAgent.shutdown()`: у дочернего агента свой abort-контроллер.
@@ -220,7 +220,7 @@ export async function runSubagent(
     try {
       if (parentSignal?.aborted) {
         observer.finish("interrupted", 0, undefined, "aborted");
-        return { success: false, output: t("tool.aborted", { name: "subagent" }) };
+        return withContext({ success: false, output: t("tool.aborted", { name: "subagent" }) }, subContextManager);
       }
       const result = await subAgent.run(
         fullTask,
@@ -254,7 +254,7 @@ export async function runSubagent(
           timeoutReason,
           resultUsage(result),
         );
-        return { success: false, output: timeoutReason };
+        return withContext({ success: false, output: timeoutReason }, subContextManager);
       }
       if (!result.success) {
         let output = formatSubagentFailure(
@@ -272,7 +272,7 @@ export async function runSubagent(
           result.error === undefined ? undefined : String(result.error),
           resultUsage(result),
         );
-        return { success: false, output };
+        return withContext({ success: false, output }, subContextManager);
       }
 
       const finished = finalizeSubagentSuccess(result, args, ctx, observer, task);
