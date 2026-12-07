@@ -4,7 +4,7 @@ import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { createFace, setFaceState } from "../loader.js";
 import type { Dict } from "../core/store/types.js";
-import { buf, runFaceState, statusText } from "./subagent-buffer.js";
+import { buf, contextLeftText, contextText, runFaceState, statusText } from "./subagent-buffer.js";
 
 /** Элементы шапки/тела прогона; владелец — `View` в `subagent.ts`. */
 export interface RunShell {
@@ -12,6 +12,8 @@ export interface RunShell {
   body: HTMLElement;
   title: HTMLElement;
   state: HTMLElement;
+  /** Заполнение контекста прогона (скрыт, пока данных нет). */
+  ctx: HTMLElement;
   chips: HTMLElement;
   face: HTMLElement;
   stop: HTMLButtonElement;
@@ -36,6 +38,9 @@ export function buildRunShell(onBack: () => void, onStop: () => void): RunShell 
   top.appendChild(title);
   const state = el("span", "srun-state", t("web.subagent.running"));
   top.appendChild(state);
+  const ctx = el("span", "srun-ctx");
+  ctx.hidden = true;
+  top.appendChild(ctx);
   const stop = el("button", "srun-stop") as HTMLButtonElement;
   stop.type = "button";
   stop.textContent = "■";
@@ -52,7 +57,7 @@ export function buildRunShell(onBack: () => void, onStop: () => void): RunShell 
   root.appendChild(note);
   const body = el("div", "srun-body");
   root.appendChild(body);
-  return { root, body, title, state, chips, face, stop };
+  return { root, body, title, state, ctx, chips, face, stop };
 }
 
 /** Обновляет шапку по мете прогона (статус, лицо, доступность стопа). */
@@ -67,6 +72,10 @@ export function applyRunHeader(
   shell.title.title = String(meta.task || "");
   shell.state.textContent = statusText(meta, started);
   shell.state.className = "srun-state st-" + String(meta.status || "running");
+  const ctxText = contextText(meta);
+  shell.ctx.hidden = ctxText === "";
+  shell.ctx.textContent = ctxText;
+  shell.ctx.title = ctxText ? contextLeftText(meta) : "";
   setFaceState(shell.face, runFaceState(buf(runId)));
   shell.stop.hidden = String(meta.status || "running") !== "running";
   shell.stop.disabled = shell.stop.hidden || stopping;

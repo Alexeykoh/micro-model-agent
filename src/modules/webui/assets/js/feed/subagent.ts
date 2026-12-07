@@ -14,6 +14,7 @@ import { setFaceState, remeasureFaces } from "../loader.js";
 import { applyCardMeta } from "./subagent-card.js";
 import { makeRunRender, renderRunEvent, type RunRender } from "./subagent-render.js";
 import { foldRun } from "./activity-group.js";
+import { updateRowContext } from "./subagent-row-context.js";
 import { applyRunHeader, buildRunShell, type RunShell } from "./subagent-view.js";
 import {
   buf,
@@ -170,6 +171,7 @@ export function onSubagentEvent(d: Dict): void {
     markRow(String(d.sessionId || ""), String(d.parentToolCallId || ""), d.runId);
   }
   updateRowFace(d.runId);
+  if (d.kind === "context" || d.kind === "end") updateRowContext(d.runId);
   if (!view || view.runId !== d.runId) return;
   renderRunEvent(view.render, d);
   setFaceState(view.face, runFaceState(b));
@@ -207,6 +209,7 @@ function markRow(sessionId: string, toolCallId: string, runId: string): void {
   const face = row.querySelector(".srun-face .mdl") as HTMLElement | null;
   if (face) setFaceState(face, runFaceState(buf(runId)));
   applyCardMeta(row, buf(runId).meta);
+  updateRowContext(runId);
 }
 
 /** Догружает снимки прогонов сессии (после reload/реконнекта или клика). */
