@@ -41,6 +41,8 @@ export interface WebFetchOptions {
   sessionId?: string;
   /** Каталог сохранения полной страницы (тесты); по умолчанию configDir. */
   pageStoreDir?: string;
+  /** Рабочая папка: артефакт внутри неё, подсказка с относительным путём. */
+  baseDir?: string;
 }
 
 /**
@@ -50,7 +52,7 @@ export async function performWebFetch(
   url: string,
   opts: WebFetchOptions = {},
 ): Promise<ToolResult> {
-  const { securityConfig, fetchImpl = fetch, sessionId, pageStoreDir } = opts;
+  const { securityConfig, fetchImpl = fetch, sessionId, pageStoreDir, baseDir } = opts;
   // SSRF проверяет ToolExecutor (INV-10) до хендлера; каждый хоп редиректа
   // перевадидируется внутри fetchValidated.
   try {
@@ -99,7 +101,7 @@ export async function performWebFetch(
     // Полный текст сохраняется ДО капа: модель дочитывает файл, а не повторяет
     // тот же HTTP-запрос, который подсказка запрещает (сессия GYM24).
     const fullPath = isTruncated
-      ? saveWebPage(cleaned, { contentHash, sessionId, dir: pageStoreDir })
+      ? saveWebPage(cleaned, { contentHash, sessionId, dir: pageStoreDir, baseDir })
       : null;
 
     let content: string;
@@ -177,6 +179,10 @@ export const webFetchTool: ToolDefinition = {
     const securityConfig = ctx.sessionContext
       ? getSessionSecurityConfig(config, ctx.sessionContext).network
       : config.security?.network || DEFAULT_SECURITY_CONFIG.network;
-    return performWebFetch(url, { securityConfig, sessionId: ctx.sessionId });
+    return performWebFetch(url, {
+      securityConfig,
+      sessionId: ctx.sessionId,
+      baseDir: ctx.baseDir,
+    });
   },
 };
