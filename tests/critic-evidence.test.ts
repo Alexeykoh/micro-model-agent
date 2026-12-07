@@ -5,6 +5,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { buildEvidencePack, isWorkMutation } from "../src/modules/critic/evidence";
 import { renderPack } from "../src/modules/critic/client-render";
+import { wrapUntrusted } from "../src/tools/web-content";
 
 /**
  * Env без переменных репозитория. Git экспортирует `GIT_DIR`/`GIT_WORK_TREE`
@@ -233,6 +234,95 @@ describe("critic evidence web grounding", () => {
     expect(pack.webExcerpts?.length).toBe(1);
     expect(pack.webExcerpts?.[0]).toContain("gym24.by/stoimost");
     expect(pack.webExcerpts?.[0]).toContain("99 BYN");
+  });
+
+  it("keeps prices from early fetches when more fetches follow (ses_mxc96pcl)", () => {
+    // Реальный кейс: цена лежит в начале первой страницы Onliner, после неё —
+    // ещё несколько успешных фетчей. Старый код брал slice(-3) и терял цену,
+    // из-за чего критик видел «grounding gap» по данным, которые реально есть.
+    const pricedPage = `STRUCTURED PAGE DATA: Onliner | Велосипед | 1 250 BYN | в наличии\n${"x".repeat(400)}`;
+    const pack = buildEvidencePack({
+      task: "collect bike prices from Onliner",
+      toolEvents: [
+        { tool: "web_fetch", args: { url: "https://onliner.by/bikes/1" }, ok: true, output: pricedPage },
+        ...[2, 3, 4, 5].map((n) => ({
+          tool: "web_fetch",
+          args: { url: `https://onliner.by/bikes/${n}` },
+          ok: true,
+          output: `page ${n}: ${"y".repeat(300)}`,
+        })),
+      ],
+      answerText: "Цена 1 250 BYN подтверждена страницей Onliner.",
+    });
+    const rendered = renderPack(pack);
+    expect(rendered).toContain("WEB FETCH EXCERPTS:");
+    // Проверяем именно выдержки, а не весь рендер: цена есть и в ответе модели,
+    // но критик должен увидеть её в WEB FETCH EXCERPTS из первой страницы.
+    expect(pack.webExcerpts?.some((e) => e.includes("1 250 BYN"))).toBe(true);
+    expect(pack.webGrounding?.verified).toBe(true);
+  });
+
+  it("does not treat an empty or nav-only wrapped page as grounding", () => {
+    // Каркас wrapUntrusted(url, "") имеет длину ~68 символов: проверка по длине
+    // вывода пропускала пустые страницы/JS-шеллы и давала ложный verified=true.
+    for (const body of ["", "nav"]) {
+      const pack = buildEvidencePack({
+        task: "collect bike prices",
+        toolEvents: [
+          {
+            tool: "web_fetch",
+            args: { url: "https://x" },
+            ok: true,
+            output: wrapUntrusted("https://x", body),
+          },
+        ],
+      });
+      expect(pack.webGrounding?.verified).toBe(false);
+    }
+  });
+
+  it("treats a wrapped page with 200+ body chars as grounding", () => {
+    const pack = buildEvidencePack({
+      task: "collect bike prices",
+      toolEvents: [
+        {
+          tool: "web_fetch",
+          args: { url: "https://x" },
+          ok: true,
+          output: wrapUntrusted("https://x", `STRUCTURED PAGE DATA: 1 250 BYN\n${"x".repeat(250)}`),
+        },
+      ],
+      answerText: "Цена 1 250 BYN.",
+    });
+    expect(pack.webGrounding?.verified).toBe(true);
+  });
+
+  it("caps web excerpts but keeps the first fetch and marks the rest", () => {
+    const fetches = Array.from({ length: 13 }, (_, i) => ({
+      tool: "web_fetch",
+      args: { url: `https://onliner.by/bikes/${i + 1}` },
+      ok: true,
+      output:
+        i === 0
+          ? `STRUCTURED PAGE DATA: 1 250 BYN | ${"x".repeat(200)}`
+          : `page ${i + 1}: ${"y".repeat(200)}`,
+    }));
+    const pack = buildEvidencePack({ task: "prices", toolEvents: fetches });
+    expect(pack.webExcerpts?.[0]).toContain("1 250 BYN");
+    expect(pack.webExcerpts?.at(-1)).toContain("+5 more web fetch excerpts");
+    expect(pack.webExcerpts?.length).toBe(9); // 8 выдержек + пометка
+  });
+
+  it("does not put long web_search output into excerpts", () => {
+    const pack = buildEvidencePack({
+      task: "prices",
+      toolEvents: [
+        { tool: "web_search", args: { query: "bikes" }, ok: true, output: "search result ".repeat(100) },
+      ],
+    });
+    expect(pack.webExcerpts).toBeUndefined();
+    // web_search всё ещё считается в attempted, но страниц не даёт.
+    expect(pack.webGrounding?.attempted).toBe(1);
   });
 
   it("omits web grounding when no web tools were used", () => {
