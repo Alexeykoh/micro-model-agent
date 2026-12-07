@@ -66,12 +66,6 @@ export const subagentTool: ToolDefinition = {
         type: "string",
         description: "Artifact file name (sanitized). Default: subagent-<timestamp>.",
       },
-      isolation: {
-        type: "string",
-        enum: ["worktree"],
-        description:
-          'Run the sub-agent in a separate git worktree of the project (detached at HEAD). Its file tools and bash are confined to that worktree; it is removed when the run ends. Omit to share the workspace.',
-      },
     },
     required: ["task"],
   },
