@@ -39,7 +39,14 @@ export function buf(runId: string): RunBuf {
 export function metaFor(events: Dict[], fallback: Dict): Dict {
   const start = events.find((e) => e.kind === "start");
   const end = [...events].reverse().find((e) => e.kind === "end");
-  return { ...(start || {}), ...(fallback || {}), ...(end || {}) };
+  const meta = { ...(start || {}), ...(fallback || {}), ...(end || {}) };
+  // SSE `start` несёт `at`, REST-снапшот — `startedAt`. Нормализуем только
+  // если снимка нет: fallback имеет приоритет (иначе расхождение часов
+  // перезаписало бы достоверное время из REST).
+  if (typeof meta.startedAt !== "number" && typeof start?.at === "number") {
+    meta.startedAt = start.at;
+  }
+  return meta;
 }
 
 /** Принимает живое SSE-событие; false — дубль/мусор (не рендерим). */
