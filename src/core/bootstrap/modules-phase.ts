@@ -45,6 +45,7 @@ import { selectByName } from "../build/sets";
 import { restoreStartupPlanFrom } from "./startup-plan";
 import { admissionDiagnosticSink } from "./tool-context";
 import { defaultOutputBus } from "../../output";
+import { createMediaModule, mediaModuleDef } from "./media-module.js";
 import { globalPluginsDir as resolveGlobalPluginsDir, projectMmaDir } from "../../config/paths";
 import type { ModulesPhaseInput, ModulesPhase } from "./state";
 import {
@@ -70,6 +71,7 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
 
   const core = await registerCoreModules(input, moduleRegistry);
   const languages = startLanguageModules(input, moduleRegistry);
+  const mediaModule = createMediaModule(input, moduleRegistry);
   const startupCheckPromise = languages.startupCheck;
   // Единый хост жизненного цикла и сбора тулов (INV-2/5/7/8). Набор модулей
   // задаёт edition (W-BC2): без манифеста — все кандидаты, как раньше.
@@ -84,6 +86,7 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
     mcpModuleDef(core.mcpModule),
     memoryModuleDef(core.memoryModule),
     ...(languages.browserModule ? [browserModuleDef(languages.browserModule)] : []),
+    ...(mediaModule ? [mediaModuleDef(mediaModule)] : []),
     lspModuleDef(languages.lspModule),
     skillsModuleDef(input.skillsModule),
     documentsModuleDef(),
@@ -104,10 +107,7 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   attachSchedulerToPlugins(input, scheduler.engine);
 
   // HTTPS-источники инструкций: фильтр SSRF + таймаут до сборки промпта.
-  await preloadRemoteInstructions(
-    input.config.instructions?.sources ?? [],
-    input.config.security?.network,
-  );
+  await preloadRemoteInstructions(input.config.instructions?.sources ?? [], input.config.security?.network);
   const promptBlocks = buildStaticPromptBlocks(input, moduleHost, core.execModule);
   // MCP-блок собран до discovery: обновляем его и тулы по резолву,
   // не задерживая первый ответ (GC9TGK).

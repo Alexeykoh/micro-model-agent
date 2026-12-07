@@ -14,6 +14,7 @@ import { AGENT_EXTRA_DEFS } from "./registry-extra-agent";
 import { FEATURE_DEFS } from "./registry-extra-features";
 import { SECURITY_EXTRA_DEFS } from "./registry-extra-security";
 import { CAPABILITY_DEFS } from "./registry-extra-capabilities";
+import { MEDIA_DEFS } from "./registry-media";
 
 export { AUDIT_EVENT_TYPES } from "./registry-extra-security";
 
@@ -31,4 +32,5 @@ export const EXTRA_DEFS: ConfigKeyDef[] = [
   ...SECURITY_EXTRA_DEFS,
   ...CAPABILITY_DEFS,
   ...SERVICE_DEFS,
+  ...MEDIA_DEFS,
 ];

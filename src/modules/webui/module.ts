@@ -18,6 +18,7 @@ import { makeWebCommands } from "./chat/commands";
 import { installModelSurface } from "./settings/model-surface";
 import { installWebForwarding } from "./event-forward";
 import { installSkillsEvents } from "./skills-events";
+import { onMusicChange } from "../../core/api/music-state.js";
 import { createWebUiBridge } from "./ui-bridge";
 import { installWebPromptIO } from "./session/prompt-io";
 import { startServer, stopServer } from "./server";
@@ -107,6 +108,8 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
   state.memory = deps.memory;
   state.skills = deps.skills;
   const detachSkillsEvents = installSkillsEvents(state, deps.skills);
+  const detachMusicEvents = onMusicChange((playing) =>
+    broadcast({ type: "now_playing", ts: Date.now(), playing }, state));
   state.plugins = deps.plugins;
   // Плагины рисуют блоки в ленте через `ctx.webUi`; мост живёт на этом
   // состоянии, чтобы блоки и действия адресовались серверным id и сессии.
@@ -284,6 +287,7 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
       detachIndexWatcher();
       detachRenameListener?.();
       detachSkillsEvents();
+      detachMusicEvents();
       cancelPendingQuestions(state);
       stopForwarding();
       state.pool.clear();

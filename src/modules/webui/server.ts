@@ -12,7 +12,7 @@ import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
 import { writeSkillsGreeting } from "./skills-events";
 import { writeNowPlayingGreeting } from "./music-greeting";
-import { getMusicPlaying } from "./music-state";
+import { getMusicPlaying } from "../../core/api/music-state.js";
 import {
   checkAuth,
   isLoopback,
