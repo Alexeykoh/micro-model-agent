@@ -108,4 +108,5 @@
 - [Процессы между сессиями и выход MMA](./2026-12-05-process-cross-session-design.md) — GWY5ZI: `/api/processes/all`, внутренние табы, killAll на exit
 - [По-сессионные скиллы](./2026-12-05-per-session-skills-design.md) — BAVA45: форк `SkillsModule` на раннер, `ToolContext.skillsModule`, `sessionId` в SSE/REST; отменяет спеку индикатора 2026-11-11
 - [Группы ключей в настройках плагинов](./2026-12-06-plugin-settings-groups-design.md) — опциональный `group` в `settingsSchema`, секции в подстранице, без новых i18n-ключей
+- [Наблюдаемость контекста субагента](./2026-12-07-subagent-context-observability-design.md) — `kind:"context"`, `end.context`, чип/кольцо/суффикс, `subctx` в терминале
 - [Evidence Handle](./2026-12-07-evidence-handle-design.md) — `ev:web:<hash>`, якоря `#s:n`/`#e:n`, единый нормализатор, `next: evidence_query`; волна 1 — инфраструктура
