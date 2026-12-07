@@ -13,6 +13,7 @@ import type { Dict } from "../core/store/types.js";
 import { setFaceState, remeasureFaces } from "../loader.js";
 import { applyCardMeta } from "./subagent-card.js";
 import { makeRunRender, renderRunEvent, type RunRender } from "./subagent-render.js";
+import { foldRun } from "./activity-group.js";
 import { applyRunHeader, buildRunShell, type RunShell } from "./subagent-view.js";
 import {
   buf,
@@ -79,6 +80,7 @@ function renderAll(v: View): void {
   for (const ev of [...b.events].sort((a, c) => Number(a.seq || 0) - Number(c.seq || 0))) {
     renderRunEvent(v.render, ev);
   }
+  foldRun(v.body);
   setHeader(v, b.meta);
   renderChips(v);
   msgsEl().scrollTop = msgsEl().scrollHeight;
