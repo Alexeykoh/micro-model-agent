@@ -10,6 +10,8 @@ const FALLBACK: Record<string, string> = {
   "--accent": "#c4a8ec", "--accent-bg": "#241e30", "--recon": "#38bdf8",
   "--mutate": "#e879c8", "--exec": "#6ea8fe", "--green": "#c9c5bd",
   "--yellow": "#d9a45b", "--red": "#e08080",
+  "--hp-cup": "#d0cecc", "--hp-stem": "#8a8686",
+  "--hp-band": "#e8c46a", "--hp-note": "#6fd0e6",
 };
 
 const EYE: Record<string, [string, string]> = {
@@ -61,6 +63,10 @@ export function palette(el: HTMLElement, cat: string): FaceColors {
     eye,
     edge: cat === "c-dim" ? get("--border-2") : mixHex(faceAdj, isLight ? "#000000" : "#ffffff", 0.22),
     accent: cat === "c-dim" ? get("--dim-a") : get(BG[cat] || "--accent"),
+    hpCup: get("--hp-cup"),
+    hpStem: get("--hp-stem"),
+    hpBand: get("--hp-band"),
+    hpNote: get("--hp-note"),
     isLight,
   };
 }
