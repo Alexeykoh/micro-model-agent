@@ -54,6 +54,13 @@ describe("i18n", () => {
     expect(t("exec.task_reminder", { task: "x" })).not.toBe("exec.task_reminder");
   });
 
+  it("defines the web_fetch partial-page hint in en and ru", () => {
+    const params = { path: "/tmp/page.txt", offset: 16, limit: 200, lines: 120 };
+    expect(t("tool.web_fetch_partial", params)).not.toBe("tool.web_fetch_partial");
+    setLocale("ru");
+    expect(t("tool.web_fetch_partial", params)).not.toBe("tool.web_fetch_partial");
+  });
+
   it("localizes terminal context-budget part words (ses_mup6p61q F2)", () => {
     // Баннер `(sys/res/hist)` был непереведённой латиницей в обеих локалях.
     expect(t("repl.ctx_part_system")).toBe("system");

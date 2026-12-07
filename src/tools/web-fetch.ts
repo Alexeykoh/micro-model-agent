@@ -14,19 +14,24 @@ import { MAX_PREVIEW_LINES } from "./preview";
 import { extractReadableContent } from "./html-content";
 import { httpError, networkError } from "./web-errors";
 import { wrapUntrusted } from "./web-content";
+import { saveWebPage } from "./web-page-store";
 import type { NetworkSecurityConfig } from "../config/types";
 
 /** Максимум символов до обрезки вывода тула. */
 const MAX_CHARS = 5000;
-/**
- * Сессия GYM24: модель видела «… (91 more lines)», решала, что страница
- * неполная, и уходила перезапрашивать её и искать цены на агрегаторах.
- * Подсказка даёт детерминированный выход и остаётся внутри капа вывода.
- */
-const PARTIAL_HINT =
-  "\n[PAGE PARTIALLY SHOWN — structured page data, if any, is listed first. " +
-  "Need the rest? Use download_file + read_file(offset/limit) on the saved page; " +
-  "do NOT re-fetch the same URL or hunt aggregators.]";
+/** Сколько строк за раз предлагать дочитать из сохранённой страницы. */
+const FULL_PAGE_READ_LIMIT = 200;
+
+/** Подсказка с исполимым вызовом; без сохранённого файла её нет. */
+function partialHint(fullPath: string | null, fullLines: number, shownLines: number): string {
+  if (!fullPath) return "";
+  return t("tool.web_fetch_partial", {
+    path: fullPath,
+    offset: shownLines + 1,
+    limit: FULL_PAGE_READ_LIMIT,
+    lines: fullLines,
+  });
+}
 
 /** Параметры загрузки URL: конфиг сети, подмена fetch (тесты), сессия для аудита. */
 export interface WebFetchOptions {
@@ -34,6 +39,8 @@ export interface WebFetchOptions {
   /** Точка подмены для тестов; по умолчанию глобальный `fetch`. */
   fetchImpl?: typeof fetch;
   sessionId?: string;
+  /** Каталог сохранения полной страницы (тесты); по умолчанию configDir. */
+  pageStoreDir?: string;
 }
 
 /**
@@ -43,7 +50,7 @@ export async function performWebFetch(
   url: string,
   opts: WebFetchOptions = {},
 ): Promise<ToolResult> {
-  const { securityConfig, fetchImpl = fetch, sessionId } = opts;
+  const { securityConfig, fetchImpl = fetch, sessionId, pageStoreDir } = opts;
   // SSRF проверяет ToolExecutor (INV-10) до хендлера; каждый хоп редиректа
   // перевадидируется внутри fetchValidated.
   try {
@@ -88,13 +95,25 @@ export async function performWebFetch(
     // Кап — ИНСТРУМЕНТНЫЙ (5000 символов), а не глобальный сетевой: тот
     // обслуживает download_file, где лимит задаёт max_bytes.
     const maxChars = MAX_CHARS;
+    const isTruncated = cleaned.length > maxChars || fullLines > MAX_PREVIEW_LINES;
+    // Полный текст сохраняется ДО капа: модель дочитывает файл, а не повторяет
+    // тот же HTTP-запрос, который подсказка запрещает (сессия GYM24).
+    const fullPath = isTruncated
+      ? saveWebPage(cleaned, { contentHash, sessionId, dir: pageStoreDir })
+      : null;
 
     let content: string;
+    let shownLines = 0;
     if (cleaned.length > maxChars) {
-      const budget = Math.max(1, maxChars - t("file.truncated").length - PARTIAL_HINT.length);
+      const truncatedMarker = t("file.truncated");
+      // Запас по длине: максимальный offset (16) длиннее любого реального.
+      const hint = partialHint(fullPath, fullLines, MAX_PREVIEW_LINES);
+      const budget = Math.max(1, maxChars - truncatedMarker.length - hint.length);
       content = cleaned.slice(0, budget);
+      shownLines = Math.min(content.split("\n").length, MAX_PREVIEW_LINES);
     } else {
       content = cleaned;
+      shownLines = Math.min(content.split("\n").length, MAX_PREVIEW_LINES);
     }
     const contentLines = content.split("\n");
     if (contentLines.length > MAX_PREVIEW_LINES) {
@@ -102,12 +121,16 @@ export async function performWebFetch(
         contentLines.slice(0, MAX_PREVIEW_LINES).join("\n") +
         `\n... (${contentLines.length - MAX_PREVIEW_LINES} more lines)`;
     }
-    const isTruncated = cleaned.length > maxChars || fullLines > MAX_PREVIEW_LINES;
     // Маркер и подсказка добавляются ПОСЛЕ построчного превью: раньше они
     // попадали в усекаемый хвост и исчезали на многострочных страницах.
     const truncated = isTruncated ? t("file.truncated").trim() : "";
-    if (isTruncated) content += t("file.truncated") + PARTIAL_HINT;
+    if (isTruncated) content += t("file.truncated") + partialHint(fullPath, fullLines, shownLines);
 
+    const data: Record<string, unknown> = { contentHash };
+    if (fullPath) {
+      data.fullPath = fullPath;
+      data.fullLines = fullLines;
+    }
     return {
       success: true,
       // Содержимое страницы — недоверенные данные: рамка отделяет их от
@@ -120,7 +143,7 @@ export async function performWebFetch(
         truncated,
         hash: contentHash,
       }),
-      data: { contentHash },
+      data,
     };
   } catch (e: unknown) {
     if (e instanceof BlockedRedirectError) {
