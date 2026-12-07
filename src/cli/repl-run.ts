@@ -100,7 +100,7 @@ export async function runAgent(host: ReplRunHost, input: string): Promise<void> 
             ev.icon,
           );
         } else {
-          renderer.toolEnd(ev.tool, ev.duration ?? 0, ev.error, ev.ctxDelta, ev.costUsd);
+          renderer.toolEnd(ev.tool, ev.duration ?? 0, ev.error, ev.ctxDelta, ev.costUsd, ev.context);
           if (ev.tool === "plan" || ev.tool === "todo" || ev.tool === "plan_step") {
             renderPlan(host, renderer);
           }

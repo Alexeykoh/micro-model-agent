@@ -156,7 +156,7 @@ export async function runOneShot(params: OneShotParams): Promise<never> {
         if (ev.type === "start") {
           renderer.toolStart(ev.tool, ev.args, undefined, ev.icon);
         } else {
-          renderer.toolEnd(ev.tool, ev.duration ?? 0, ev.error, ev.ctxDelta, ev.costUsd);
+          renderer.toolEnd(ev.tool, ev.duration ?? 0, ev.error, ev.ctxDelta, ev.costUsd, ev.context);
         }
       },
       (phase, info) => {
