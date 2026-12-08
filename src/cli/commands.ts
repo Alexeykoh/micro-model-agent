@@ -22,6 +22,7 @@ import {
 } from "./setup-commands";
 import { buildConfigCommands, buildContextCommand } from "./config-commands";
 import { buildModelCommands } from "./model-commands";
+import { buildReasoningCommands } from "./reasoning-commands";
 import { buildProviderCommands } from "./provider-commands";
 import { buildChangelogCommand, buildMapCommand, buildUsageCommand } from "./info-commands";
 import { buildBuildCommands } from "./build-commands";
@@ -53,6 +54,7 @@ export function createProgram(): Command {
   buildServeCommand(program);
   buildConfigCommands(program);
   buildModelCommands(program);
+  buildReasoningCommands(program);
   buildContextCommand(program);
   buildUsageCommand(program);
   buildMapCommand(program);
