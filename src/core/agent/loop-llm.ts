@@ -104,13 +104,14 @@ export async function runLlmPhase(
       deps.capabilitiesProbeRef?.probe,
       config.modelCapabilities?.[config.model],
     );
+  const reasoningDefault = deps.reasoningDefault ?? deps.capabilitiesProbeRef?.probe?.reasoningDefault;
   const reasoning = reasoningResolver.resolve({
     state,
     policyState: host.policyState,
     reasoningConfig: config.reasoning,
-    probePassed: host.probePassed,
     reasoningStrategy: deps.reasoningStrategy,
     reasoningLevels,
+    reasoningDefault,
     reasoningState: host.reasoningState,
   });
 
@@ -136,7 +137,7 @@ export async function runLlmPhase(
       iteration: state.iteration,
       level: reasoning.level,
       strategy: reasoning.strategy,
-      probePassed: host.probePassed,
+      probePassed: reasoning.strategy !== "none",
       source: reasoning.source,
     });
     contextManager.thinkingLevel = reasoning.level;
@@ -151,7 +152,7 @@ export async function runLlmPhase(
       source: "core",
       operation: "reasoning.negotiate",
       kind: "degraded",
-      cause: !host.probePassed ? "mechanism ignored" : "no granular levels",
+      cause: "no granular levels",
     });
   }
 

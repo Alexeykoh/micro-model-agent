@@ -21,7 +21,6 @@ import {
   writeCachedCapabilities,
 } from "../../modules/providers/capabilities-cache";
 import { markReasoningReprobe } from "./reasoning-reprobe";
-import { t } from "../../i18n/index";
 import { errMsg } from "../../utils";
 
 /** Идентичность модели/бэкенда, против которой гонялись пробы. */
@@ -203,68 +202,25 @@ export async function refreshCapabilitiesProbe(
 }
 
 /**
- * Запускает ленивую reasoning-пробу для новой идентичности (фоном, B2):
- * до резолва `probePassed = false` — консервативно, «не подтверждено на этом
- * бэкенде», а не вердикт прошлого. `deps.reasoningProbe` заменяется геттером
- * нового промиса: сессии, стартующие после свитча, ждут его в `session-start`.
- * Устаревший вердикт (идентичность сменилась снова) не применяется.
+ * Публикует reasoning-резолв для новой идентичности (B2). Декларация —
+ * авторитет (INV-R10), сети нет: `probePassed` теперь означает только
+ * «стратегия != none» и не гейтит уровень. `deps.reasoningProbe` заменяется
+ * геттером нового промиса: сессии после свитча ждут его в `session-start`.
  */
 export function restartReasoningProbe(
   host: SwitchProbeHost,
   config: AppConfig,
-  provider: LLMProvider,
+  _provider: LLMProvider,
 ): void {
   const { deps } = host;
-  host.probePassed = false;
   const strategy: ReasoningStrategy | undefined = deps.reasoningStrategy;
-  const needsProbe =
+  const passed =
     !!config.reasoning &&
     config.reasoning.mode !== "none" &&
     strategy !== undefined &&
     strategy !== "none";
-  if (!needsProbe) {
-    publishReasoningProbe(deps, () => Promise.resolve(false));
-    return;
-  }
-  const endpoint = activeProviderEndpoint(config.provider);
-  const probe = deps.capabilitiesProbeRef?.probe;
-  const idAtStart = probeIdentityOf(config);
-  const promise = (async () => {
-    try {
-      const { probeReasoningSupportCached } = await import("../../modules/reasoning/probe");
-      const passed = await probeReasoningSupportCached(
-        provider,
-        strategy,
-        probe?.reasoningOff === true,
-        endpoint.baseUrl ?? "",
-        config.model,
-        probe?.reasoningLevels,
-      );
-      deps.logger.logSilent(
-        "info",
-        t("env.reasoning_probe", {
-          strategy,
-          result: passed === true ? t("env.reasoning_respected") : t("env.reasoning_ignored"),
-        }),
-      );
-      return passed === true;
-    } catch (e) {
-      deps.logger.logSilent(
-        "warn",
-        t("env.reasoning_probe_failed", {
-          strategy,
-          error: e instanceof Error ? e.message : String(e),
-        }),
-      );
-      return false;
-    }
-  })();
-  publishReasoningProbe(deps, () => promise);
-  void promise.then((passed) => {
-    if (sameProbeIdentity(idAtStart, probeIdentityOf(deps.config))) {
-      host.probePassed = passed;
-    }
-  });
+  host.probePassed = passed;
+  publishReasoningProbe(deps, () => Promise.resolve(passed));
 }
 
 /**
@@ -286,8 +242,10 @@ function publishReasoningProbe(
  * пробы применять нельзя — сбрасываем до следующего резолва.
  */
 export function invalidateReasoningProbe(host: SwitchProbeHost): void {
-  host.probePassed = false;
-  publishReasoningProbe(host.deps, () => Promise.resolve(false));
+  // Декларация не зависит от вердикта прошлой пары: supported = стратегия.
+  const strategy = host.deps.reasoningStrategy;
+  host.probePassed = strategy !== undefined && strategy !== "none";
+  publishReasoningProbe(host.deps, () => Promise.resolve(host.probePassed));
 }
 
 /** Публикует живой результат context-probe в общий бокс для web/раннеров. */

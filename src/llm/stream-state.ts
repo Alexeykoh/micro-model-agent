@@ -16,6 +16,8 @@ export class StreamState {
   sawText = false;
   /** Модель отдала рассуждения — для честной формулировки обрыва. */
   sawReasoning = false;
+  /** Нестандартное поле ответа с рассуждением (из `/models`). */
+  reasoningField?: string;
   /** tool_call начал накапливаться — сервер закоммитился на ответ. */
   sawToolCallStart = false;
   parsedChunks = 0;
