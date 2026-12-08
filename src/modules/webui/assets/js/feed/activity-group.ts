@@ -25,10 +25,18 @@ const ACTIVITY =
   ".cmdout, .metaln:not(.status), .errline, .warnline, .detail";
 // Only real content splits a turn into separate groups. Failure/status rows
 // belong to the same step run — otherwise every tool error starts a new
-// summary instead of updating the current one.
+// summary instead of updating the current one. `.msg-actions` (copy buttons)
+// is deliberately NOT a boundary: it is a chrome row of the answer above, and
+// treating it as content split a run after an empty/zero-width answer.
 const BOUNDARY =
-  ".u, .md, .ans, .msg-actions, .startbanner, .metric, " +
+  ".u, .md, .ans, .startbanner, .metric, " +
   ".act[data-tool-call-id], .retract-block, .critic-block, .q, .qcustom";
+// Rows that are chrome/status, not content: a step run stays one summary
+// across them even when a replay pass left two summaries around one.
+const NEUTRAL = ".sysline, .msg-actions";
+// Invisible formatting characters: `.trim()` keeps them, `textContent` looks
+// non-empty while the row renders blank. Such a row must not split a run.
+const HIDDEN_CHARS = /[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]/g;
 
 interface GroupState {
   summary: HTMLElement;
@@ -40,9 +48,24 @@ function isActivity(node: HTMLElement): boolean {
   return node.matches(ACTIVITY) && !node.dataset.toolCallId;
 }
 
-/** An empty Markdown row is invisible: it must not split the step run. */
+/** Текст без скрытых форматирующих символов; пустой — не контент. */
+export function stripHidden(text: string): string {
+  return text.replace(HIDDEN_CHARS, "").trim();
+}
+
+/** Видимый текст узла: скрытые форматирующие символы не считаются контентом. */
+export function visibleText(node: Element): string {
+  return stripHidden(node.textContent || "");
+}
+
+/** An empty (or only zero-width) Markdown row is invisible: no split. */
 function isBlankText(node: Element): boolean {
-  return node.matches(".md") && !(node.textContent || "").trim();
+  return node.matches(".md") && !visibleText(node);
+}
+
+/** Chrome/status rows that never separate two runs into different summaries. */
+function isNeutral(node: Element): boolean {
+  return node.matches(NEUTRAL) || isBlankText(node);
 }
 
 /** Neutral notes stay in the detail but are not counted as steps. */
@@ -193,6 +216,34 @@ export function foldRun(feed?: HTMLElement | null): void {
   foldHistory(feed);
 }
 
+/**
+ * Merge adjacent summaries separated only by neutral chrome rows. A replay or
+ * sync pass can leave two summaries for one run when an invisible row (blank
+ * Markdown, zero-width text, status line) sat between the steps — the user sees
+ * the same run "breaking apart" into several cards. Real content (user/answer)
+ * keeps the groups apart.
+ */
+function mergeRuns(feed: HTMLElement): void {
+  for (const head of Array.from(feed.children) as HTMLElement[]) {
+    if (!head.classList.contains("group-sum")) continue;
+    const detail = head.nextElementSibling as HTMLElement | null;
+    if (!detail || !detail.classList.contains("group-detail")) continue;
+    // Absorb every following group reachable through neutral rows only.
+    for (;;) {
+      let next = detail.nextElementSibling;
+      while (next && isNeutral(next)) next = next.nextElementSibling;
+      if (!next || !next.classList.contains("group-sum")) break;
+      const nextDetail = next.nextElementSibling as HTMLElement | null;
+      if (!nextDetail || !nextDetail.classList.contains("group-detail")) break;
+      while (nextDetail.firstChild) detail.appendChild(nextDetail.firstChild);
+      nextDetail.remove();
+      next.remove();
+      refresh(feed, { summary: head, detail });
+    }
+  }
+  groups.delete(feed);
+}
+
 /** Fold consecutive activity rows (history replay or a sync pass). */
 export function foldHistory(feed: HTMLElement): void {
   groups.delete(feed);
@@ -204,6 +255,7 @@ export function foldHistory(feed: HTMLElement): void {
     if (isActivity(child)) groupNode(feed, child);
     else if (child.matches(BOUNDARY) && !isBlankText(child)) groups.delete(feed);
   }
+  mergeRuns(feed);
 }
 
 /** Expand/collapse one group in place, mirroring the `.think-h` toggle. */
