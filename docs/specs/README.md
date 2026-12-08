@@ -24,6 +24,7 @@
 
 - [provider module](./2026-08-20-provider-module-design.md)
 - [reasoning strategy](./2026-10-15-reasoning-strategy-design.md)
+- [declarative reasoning capabilities](./2026-12-08-declarative-reasoning-capabilities-design.md) — заменяет эмпирический гейт пробы (INV-R3/R6); `8OTJEY`
 - [model certification](./2026-08-05-model-certification-design.md)
 - [system prompt v3](./2026-10-31-system-prompt-v3-design.md)
 
