@@ -2870,6 +2870,7 @@
   "web.match3.combo_shout": "COMBO ×{chain}",
   "web.match3.shuffle": "no moves left — tiles reshuffled",
   "web.match3.over": "no moves left — game over",
+  "web.match3.over_title": "Game over",
   "web.match3.invalid": "a swap needs a line of three",
   "web.match3.new_best": "new best!",
   "web.match3.restart": "Play again",

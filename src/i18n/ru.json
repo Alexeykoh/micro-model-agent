@@ -2843,6 +2843,7 @@
   "web.match3.combo_shout": "COMBO ×{chain}",
   "web.match3.shuffle": "ходов не осталось — фишки перемешаны",
   "web.match3.over": "ходов не осталось — игра окончена",
+  "web.match3.over_title": "Игра окончена",
   "web.match3.invalid": "обмен должен собрать линию из трёх",
   "web.match3.new_best": "новый рекорд!",
   "web.match3.restart": "Сыграть снова",

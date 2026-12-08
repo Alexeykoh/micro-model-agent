@@ -11,6 +11,10 @@ export interface Match3View {
   moves: HTMLElement;
   best: HTMLElement;
   status: HTMLElement;
+  over: HTMLElement;
+  overTitle: HTMLElement;
+  overScore: HTMLElement;
+  overScoreLabel: HTMLElement;
   restart: HTMLButtonElement;
   close: HTMLButtonElement;
 }
@@ -46,6 +50,17 @@ export function buildView(handlers: Match3Handlers): Match3View {
   canvas.setAttribute("aria-label", t("web.match3.title"));
   stage.appendChild(canvas);
 
+  const over = el("div", "match3-over") as HTMLDivElement;
+  over.hidden = true;
+  const overTitle = el("b", "match3-over-title", t("web.match3.over_title"));
+  const overNote = el("span", "match3-over-note", t("web.match3.over"));
+  const overScoreRow = el("span", "match3-over-score-row");
+  const overScoreLabel = el("span", "match3-over-label", t("web.match3.score"));
+  const overScore = el("b", "match3-over-score", "0");
+  overScoreRow.append(overScoreLabel, overScore);
+  over.append(overTitle, overNote, overScoreRow);
+  stage.appendChild(over);
+
   const status = el("div", "match3-status");
   status.setAttribute("aria-live", "polite");
   status.textContent = t("web.match3.ready");
@@ -76,13 +91,28 @@ export function buildView(handlers: Match3Handlers): Match3View {
     if (e.target === root) handlers.onClose();
   });
   document.body.appendChild(root);
-  return { root, stage, canvas, score, moves, best, status, restart, close };
+  return {
+    root,
+    stage,
+    canvas,
+    score,
+    moves,
+    best,
+    status,
+    over,
+    overTitle,
+    overScore,
+    overScoreLabel,
+    restart,
+    close,
+  };
 }
 
 export function paintMatch3(view: Match3View, score: number, moves: number, best: number): void {
   view.score.textContent = String(score);
   view.moves.textContent = String(moves);
   view.best.textContent = String(best);
+  view.overScore.textContent = String(score);
 }
 
 /** Re-apply copy after a locale switch (the modal is built once). */
@@ -93,6 +123,10 @@ export function applyMatch3I18n(view: Match3View): void {
   view.close.setAttribute("aria-label", t("web.match3.close"));
   view.restart.textContent = t("web.match3.restart");
   view.canvas.setAttribute("aria-label", t("web.match3.title"));
+  view.overTitle.textContent = t("web.match3.over_title");
+  view.overScoreLabel.textContent = t("web.match3.score");
+  const overNote = view.over.querySelector<HTMLElement>(".match3-over-note");
+  if (overNote) overNote.textContent = t("web.match3.over");
   const labels = view.root.querySelectorAll<HTMLElement>(".match3-stat-label");
   const keys = ["web.match3.score", "web.match3.moves", "web.match3.best"];
   for (let i = 0; i < labels.length; i++) {

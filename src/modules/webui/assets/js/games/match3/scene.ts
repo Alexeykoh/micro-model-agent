@@ -37,6 +37,7 @@ export interface SceneState {
   effect: Match3Effect | null;
   mascot: MascotState;
   over: boolean;
+  combo: { chain: number; progress: number } | null;
 }
 
 let palette: Palette | null = null;
@@ -217,8 +218,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SceneState): voi
   if (state.cursor) cursor(ctx, p, state.cursor, state.selected ? p.dim : p.accent);
   if (state.selected) cursor(ctx, p, state.selected, p.accent);
   effect(ctx, p, state);
-  if (state.effect && state.effect.chain > 1 && (state.effect.kind === "clear" || state.effect.kind === "fall")) {
-    drawCombo(ctx, p, W / 2, BOARD_Y + 44, state.effect.chain, state.effect.t, state.time);
+  // The shout outlives the clear/fall effects so a cascade can be read.
+  if (state.combo) {
+    drawCombo(ctx, p, W / 2, BOARD_Y + 44, state.combo.chain, state.combo.progress, state.time);
   }
   const hop = Math.abs(Math.sin(state.time * 9)) * state.mascot.hop;
   const phase = state.over ? "over" : state.effect ? "playing" : "ready";
