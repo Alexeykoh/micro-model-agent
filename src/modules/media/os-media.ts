@@ -3,30 +3,36 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { MediaSnapshot } from "./detector.js";
+import { readMprisDbus, type Probe } from "./mpris.js";
 
 const run = promisify(execFile);
 
-async function probe(file: string, args: string[]): Promise<string | null> {
+const probe: Probe = async (file, args) => {
   try {
     const { stdout } = await run(file, args, { timeout: 3000 });
     return stdout.trim();
   } catch {
     return null;
   }
-}
+};
 
-/** Linux: MPRIS через playerctl. */
-async function readMpris(): Promise<MediaSnapshot | null> {
-  const status = await probe("playerctl", ["status"]);
+/** Linux: MPRIS через playerctl, если он установлен. */
+async function readPlayerctl(runProbe: Probe): Promise<MediaSnapshot | null> {
+  const status = await runProbe("playerctl", ["status"]);
   if (!status) return null;
-  const title = await probe("playerctl", ["metadata", "xesam:title"]);
-  const artist = await probe("playerctl", ["metadata", "xesam:artist"]);
+  const title = await runProbe("playerctl", ["metadata", "xesam:title"]);
+  const artist = await runProbe("playerctl", ["metadata", "xesam:artist"]);
   return {
     playing: status.toLowerCase() === "playing",
     source: "mpris",
     ...(title ? { title } : {}),
     ...(artist ? { artist } : {}),
   };
+}
+
+/** Linux: playerctl — удобный путь, но его часто нет; иначе D-Bus напрямую. */
+export async function readMpris(runProbe: Probe = probe): Promise<MediaSnapshot | null> {
+  return (await readPlayerctl(runProbe)) ?? readMprisDbus(runProbe);
 }
 
 /** Windows: SystemMediaTransportControls через PowerShell/WinRT. */
