@@ -20,7 +20,7 @@ import {
   userBlock,
 } from "./core.js";
 import { buildRetractBlock } from "./retract-block.js";
-import { foldHistory } from "./activity-group.js";
+import { foldHistory, stripHidden } from "./activity-group.js";
 import { applyCardMeta, buildSubagentCard } from "./subagent-card.js";
 import { mountUiBlock, mountUiBlocks, type UiBlock } from "./ui-block.js";
 import { collapseAnswer } from "./answer-collapse.js";
@@ -32,8 +32,11 @@ function renderAssistantText(
   blocks: Dict[] = [],
 ): void {
   const raw = String(text == null ? "" : text);
-  if (!raw.trim() && !blocks.length) return;
-  const root = raw.trim() ? renderMarkdown(feed, raw, mdOpts()) : null;
+  // Emptiness is decided on VISIBLE text: a zero-width-only answer used to
+  // render a blank `.md` plus a copy bar (phantom step-group boundary).
+  const hasText = !!stripHidden(raw);
+  if (!hasText && !blocks.length) return;
+  const root = hasText ? renderMarkdown(feed, raw, mdOpts()) : null;
   // Как и в живой ленте: только последний ответ хода получает рейку/фон.
   if (root && interim) root.classList.add("interim");
   // Plugin blocks continue the final text (not a separate step row).
@@ -177,7 +180,9 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         renderAssistantText(feed, entry.text || "", !finalAssistant.has(i), deferred.get(i));
         break;
       case "reasoning":
-        renderThinkBlock(feed, entry.text || "");
+        // Empty/zero-width reasoning creates a "1 thought" summary with an
+        // empty detail on replay — live never renders one (no chunks).
+        if (stripHidden(String(entry.text || ""))) renderThinkBlock(feed, entry.text || "");
         break;
       case "retract":
         feed.appendChild(
@@ -194,7 +199,9 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         renderHistoryResult(feed, entry, statusNodes);
         break;
       case "plan":
-        if (entry.text) feed.appendChild(el("div", "sysline", "▸ " + entry.text));
+        // Plan step updates are internal gating diagnostics ("Step N check not
+        // satisfied…"): live renders the plan card, not a transcript line, so a
+        // replay must not sprinkle dim syslines between the step groups.
         break;
       case "context":
         if (entry.text) feed.appendChild(el("div", "detail", "↳ " + entry.text));
