@@ -25,6 +25,7 @@ export function openaiCompat(opts: ProviderOptions) {
     reasoningStrategy: opts.capabilities?.reasoningStrategy,
     reasoningOff: opts.capabilities?.reasoningOff,
     reasoningLevels: opts.capabilities?.reasoningLevels,
+    reasoningField: opts.capabilities?.reasoningField,
     logger: opts.logger,
   });
 }

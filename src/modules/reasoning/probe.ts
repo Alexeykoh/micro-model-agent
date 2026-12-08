@@ -46,6 +46,8 @@ export interface RememberedReasoningMechanism {
   reasoningOff: boolean;
   /** Объявленные эндпоинтом уровни effort (INV-R7). */
   levels?: string[];
+  /** Каталоговый дефолтный уровень (INV-R12). */
+  defaultLevel?: string;
 }
 
 const mechanismCache = new Map<string, RememberedReasoningMechanism>();
@@ -98,6 +100,34 @@ export async function probeReasoningSupport(
     // Транзиентная ошибка (сеть/авторизация/стрим) — НЕ сообщаем "не поддерживается".
     // Возврат null запрещает вызывающему кэшировать, чтобы разовый сбой
     // не отключал reasoning-механизм на весь 24ч TTL.
+    return null;
+  }
+}
+
+/** Итог диагностической проверки (INV-R13): только для `mma reasoning verify`. */
+export interface ReasoningVerifyResult {
+  /** Символов reasoning при `none`; >0 = выключатель не соблюдается. */
+  offChars: number;
+  /** Символов reasoning при `high`; 0 = механизм не наблюдается. */
+  onChars: number;
+  supported: boolean;
+}
+
+/**
+ * Диагностическая проба: не гейтит агента и не пишет кэш вердикта.
+ * `null` — транзиентная ошибка (сеть/авторизация/стрим).
+ */
+export async function verifyReasoningSupport(
+  provider: LLMProvider,
+  strategy: ReasoningStrategy,
+  signal?: AbortSignal,
+): Promise<ReasoningVerifyResult | null> {
+  if (strategy === "none") return { offChars: 0, onChars: 0, supported: false };
+  try {
+    const offChars = await countReasoningChars(provider, "none", signal);
+    const onChars = await countReasoningChars(provider, "high", signal);
+    return { offChars, onChars, supported: onChars > 0 };
+  } catch {
     return null;
   }
 }

@@ -1,4 +1,5 @@
-// LM-1/2: fixed-режим не отправляет неподдерживаемый уровень рассуждений.
+// LM-1/2 + INV-R12: fixed-режим согласуется только с объявленным списком,
+// живая проба поддержки больше не гейтит уровень.
 import { describe, it, expect } from "vitest";
 import { negotiateReasoningLevel } from "../../src/core/agent/reasoning-negotiation";
 import { ReasoningEffortResolver } from "../../src/core/agent/reasoning-resolver";
@@ -13,35 +14,32 @@ const deps = () => ({
   state: createLoopState(),
   policyState: { level: "low" } as never,
   reasoningConfig: { mode: "minimal" as const },
-  probePassed: false,
   reasoningStrategy: undefined,
   reasoningLevels: undefined,
   reasoningState: { manual: false, level: "low", overrideIteration: -1 } as never,
 });
 
 describe("reasoning negotiation", () => {
-  it("drops fixed level when the mechanism probe failed", () => {
-    const r = negotiateReasoningLevel("minimal", false, undefined);
-    expect(r.level).toBeUndefined();
-    expect(r.cause).toBe("mechanism ignored");
-  });
-
   it("drops fixed level when no granular levels are declared", () => {
-    const r = negotiateReasoningLevel("minimal", true, []);
+    const r = negotiateReasoningLevel("minimal", []);
     expect(r.level).toBeUndefined();
     expect(r.cause).toBe("no granular levels");
   });
 
-  it("keeps level when probe passed and levels exist", () => {
-    expect(negotiateReasoningLevel("low", true, ["low", "high"]).level).toBe("low");
+  it("keeps a fixed level without a probe (declaration is authoritative)", () => {
+    expect(negotiateReasoningLevel("minimal", undefined).level).toBe("minimal");
+    expect(negotiateReasoningLevel("low", ["low", "high"]).level).toBe("low");
   });
 
-  it("resolver applies the same clamp in fixed mode", () => {
+  it("resolver applies the same rule in fixed mode", () => {
+    // Неизвестный список — уровень остаётся (решает провайдер).
     const result = new ReasoningEffortResolver().resolve(deps());
-    expect(result.level).toBeUndefined();
+    expect(result.level).toBe("minimal");
     expect(result.source).toBe("fixed");
 
-    const ok = new ReasoningEffortResolver().resolve({ ...deps(), probePassed: true, reasoningLevels: ["low"] });
-    expect(ok.level).toBe("minimal");
+    // Объявлен пустой список — уровня нет.
+    const empty = new ReasoningEffortResolver().resolve({ ...deps(), reasoningLevels: [] });
+    expect(empty.level).toBeUndefined();
+    expect(empty.source).toBe("fixed");
   });
 });

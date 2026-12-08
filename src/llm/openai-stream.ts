@@ -37,6 +37,8 @@ export interface OpenAIStreamHost {
   model: string;
   baseUrl: string;
   cacheReport: CacheReportFormat;
+  /** Нестандартное поле ответа с рассуждением (из `/models`). */
+  reasoningField?: string;
   retryConfig: RetryConfig;
   idleTimeoutMs: number;
   debug: ((msg: string, meta?: Record<string, unknown>) => void) | null;
@@ -230,6 +232,7 @@ async function* streamOnce(
   const toolCallAccs = new Map<number, ToolCallAcc>();
   // Единый контейнер состояния стрима (вместо 9 разрозненных флагов).
   const st = new StreamState();
+  st.reasoningField = host.reasoningField;
 
   type ReadResult = Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>["read"]>>;
   // Stall после старта tool_call-дельт обычно значит: провайдер буферизует

@@ -194,9 +194,8 @@ export interface WebUiWiring {
   /** Стратегия reasoning и возможности активного эндпоинта (честность UI). */
   providerReasoning?: () => {
     strategy?: string;
-    levels?: string[] | null;
-    reasoningOff?: boolean;
-    reachable?: boolean;
+    levels?: string[] | null; defaultLevel?: string;
+    reasoningOff?: boolean; reachable?: boolean;
     /** Холодная модель не отдала /props — есть смысл повторить пробу. */
     needsReprobe?: boolean;
     vision?: boolean;

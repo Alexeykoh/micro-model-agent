@@ -15,6 +15,7 @@ export type ProviderSnapshotDeps = Pick<AgentDeps, "config" | "capabilitiesProbe
 export interface ProviderReasoningSnapshot {
   strategy?: ReasoningStrategy;
   levels?: string[] | null;
+  defaultLevel?: string;
   reasoningOff?: boolean;
   reachable?: boolean;
   /** Холодная модель не отдала /props — поверхность может повторить пробу. */
@@ -38,6 +39,7 @@ export function providerReasoningSnapshot(deps: ProviderSnapshotDeps): ProviderR
   return {
     strategy: ref?.reasoningStrategy,
     levels: ref?.reasoningLevels ?? null,
+    defaultLevel: ref?.reasoningDefault ?? caps.reasoningDefault,
     needsReprobe: ref?.needsReasoningReprobe === true,
     reasoningOff: ref?.reasoningOff,
     reachable: ref?.reachable,
