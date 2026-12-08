@@ -160,8 +160,28 @@ describe("probeOpenAICompatCapabilities", () => {
     );
     expect(probe).toEqual({
       reachable: true,
-      capabilities: { reasoningStrategy: "openai-effort", reasoningLevels: ["low", "high", "max"] },
+      capabilities: {
+        reasoningStrategy: "openai-effort",
+        reasoningOff: false,
+        reasoningLevels: ["low", "high", "max"],
+      },
     });
+  });
+
+  it("takes a declared none/off effort or toggle as the off-switch", async () => {
+    globalThis.fetch = (async () => ({
+      ok: true,
+      json: async () => ({
+        data: [
+          { id: "a", capabilities: { reasoning: { supported: true, effort: ["none", "high"] } } },
+          { id: "b", capabilities: { reasoning: { supported: true, toggle: true } } },
+        ],
+      }),
+    })) as unknown as typeof globalThis.fetch;
+    const a = await probeOpenAICompatCapabilities("http://x/v1", "a", undefined, 3000);
+    expect(a.capabilities).toMatchObject({ reasoningOff: true });
+    const b = await probeOpenAICompatCapabilities("http://x/v1", "b", undefined, 3000);
+    expect(b.capabilities).toMatchObject({ reasoningOff: true });
   });
 
   it("reports supported-only models without inventing levels", async () => {
@@ -221,7 +241,12 @@ describe("probeOpenAICompatCapabilities", () => {
     })) as unknown as typeof globalThis.fetch;
     expect(await probeOpenAICompatCapabilities("http://x/v1", "m", undefined, 3000)).toEqual({
       reachable: true,
-      capabilities: { vision: true, reasoningStrategy: "openai-effort", reasoningLevels: ["low", "high"] },
+      capabilities: {
+        vision: true,
+        reasoningStrategy: "openai-effort",
+        reasoningOff: false,
+        reasoningLevels: ["low", "high"],
+      },
     });
   });
 
