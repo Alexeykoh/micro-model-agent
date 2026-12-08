@@ -94,6 +94,67 @@ describe("one step summary per run", () => {
     expect(parts()[0]).toBe("2 thoughts · 1 read · 1 tool");
   });
 
+  it("history replay ignores a zero-width-only Markdown row between steps", () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    const blank = el("md");
+    blank.textContent = "\u200b\u200d";
+    for (const node of [el("think"), el("act recon"), blank, el("think"), el("act recon")]) {
+      feed().appendChild(node);
+    }
+
+    foldHistory(feed());
+
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+    expect(parts()[0]).toBe("2 thoughts · 2 reads");
+  });
+
+  it("merges summaries left around neutral chrome rows by a replay pass", () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    feed().appendChild(el("think"));
+    foldHistory(feed());
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+
+    // Re-open/re-fold (tab switch, config sync): an invisible status line and a
+    // copy row still must not split the same run into a second summary.
+    feed().appendChild(el("sysline"));
+    feed().appendChild(el("msg-actions"));
+    feed().appendChild(el("act recon"));
+    foldHistory(feed());
+
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+    expect(parts()[0]).toBe("1 thought · 1 read");
+    expect(feed().querySelectorAll(".group-detail > *").length).toBe(2);
+  });
+
+  it("history replay skips empty reasoning instead of an empty thought card", async () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "question" },
+        { ts: "t2", kind: "reasoning", text: "   \u200b" },
+        { ts: "t3", kind: "tool_call", toolCallId: "c1", name: "read_file", args: {} },
+        { ts: "t4", kind: "plan", text: "Step 1 check not satisfied: file-modified:src/x.ts" },
+        { ts: "t5", kind: "tool_result", toolCallId: "c1", tool: "read_file", success: true, duration: 1 },
+        { ts: "t6", kind: "assistant", text: "done" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const { loadHistory } = await import("../src/modules/webui/assets/js/feed/history.js");
+    await loadHistory({ id: "HR_EMPTY_THINK", feed: feed() } as never);
+
+    expect(feed().querySelector(".think")).toBeNull();
+    expect(feed().querySelector(".sysline")).toBeNull();
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+    expect(parts()[0]).toBe("1 read");
+  });
+
   it("real narration still splits the run into a visible reply and the next steps", () => {
     store.settings.config = {};
     feed().replaceChildren();
