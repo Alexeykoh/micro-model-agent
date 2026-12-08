@@ -227,7 +227,7 @@ describe("Agent reasoning override", () => {
     expect(info?.source).toBe("policy");
   });
 
-  it("reports `default` (undefined level) when the probe did not pass", async () => {
+  it("ignores a stale probe verdict (INV-R10: declaration is authoritative)", async () => {
     const { agent, capturedOptions } = makeAgent({ reasoningProbePassed: false });
     let info: { level?: string; source?: string } | undefined;
 
@@ -235,9 +235,9 @@ describe("Agent reasoning override", () => {
       if (i) info = i;
     });
 
-    // Effort не применяется — решает бэкенд; поверхности покажут `default`.
-    expect(capturedOptions[0]?.reasoningEffort).toBeUndefined();
-    expect(info?.level).toBeUndefined();
+    // Прошлый отрицательный вердикт больше не выключает уровень.
+    expect(capturedOptions[0]?.reasoningEffort).toBe("low");
+    expect(info?.level).toBe("low");
   });
 
   it("surfaces a manual override with its source", async () => {

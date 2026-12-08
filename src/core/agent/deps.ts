@@ -38,6 +38,8 @@ export interface ProviderProbesBox {
   reasoningStrategy?: import("../../config/types").ReasoningStrategy;
   /** Уровни, реально объявленные эндпоинтом. */
   reasoningLevels?: string[];
+  /** Каталоговый дефолтный уровень (INV-R12). */
+  reasoningDefault?: string;
   /** Поддерживает ли выключатель reasoning. */
   reasoningOff?: boolean;
   /**
@@ -140,6 +142,8 @@ export interface AgentDeps {
   reasoningStrategy?: import("../../config/types").ReasoningStrategy;
   /** Объявленные эндпоинтом уровни effort (тот же резолв, что стратегия). */
   reasoningLevels?: string[];
+  /** Каталоговый дефолтный уровень reasoning (INV-R12). */
+  reasoningDefault?: string;
   /**
    * Живая проба возможностей (INV-R2): пересборка провайдера при `reconfigure`
    * и смене модели обязана видеть те же discovery-данные, что и bootstrap,

@@ -248,6 +248,8 @@ export class ProviderManager {
       reasoningStrategy: caps.reasoningStrategy ?? spec.capabilities.reasoningStrategy,
       reasoningOff: caps.reasoningOff ?? spec.capabilities.reasoningOff,
       reasoningLevels: caps.reasoningLevels ?? spec.capabilities.reasoningLevels,
+      reasoningDefault: caps.reasoningDefault ?? spec.capabilities.reasoningDefault,
+      reasoningField: caps.reasoningField ?? spec.capabilities.reasoningField,
       cache: resolveCacheCapability(spec, entry.cache),
     };
   }

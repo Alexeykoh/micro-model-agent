@@ -31,7 +31,8 @@ describe("buildReasoningView", () => {
     config.model = "gpt-5-mini";
     const view = buildReasoningView(config);
     expect(view.strategy).toBe("openai-effort");
-    expect(view.supported).toBeNull();
+    // INV-R10: объявление/пресет — авторитет, проба больше не гейтит.
+    expect(view.supported).toBe(true);
     expect(view.mode).toBe("auto");
   });
 
@@ -64,16 +65,14 @@ describe("buildReasoningView", () => {
     expect(view.strategy).toBe("prompt-tag");
   });
 
-  it("reads the cached probe verdict for the active baseUrl|model|mechanism", () => {
+  it("does not let a negative cached probe verdict disable reasoning (INV-R10)", () => {
     const config = testConfig();
     config.provider.type = "openai";
     config.provider.baseUrl = "https://api.openai.com/v1";
     config.model = "gpt-5-mini";
     const key = cacheKey("https://api.openai.com/v1", "gpt-5-mini", "openai-effort", false);
-    setCachedProbeResult(key, true);
-    expect(buildReasoningView(config).supported).toBe(true);
     setCachedProbeResult(key, false);
-    expect(buildReasoningView(config).supported).toBe(false);
+    expect(buildReasoningView(config).supported).toBe(true);
   });
 
   it("uses the mechanism the agent actually resolved, not just the preset (INV-R8)", () => {
@@ -167,9 +166,10 @@ describe("GET /api/models reasoning shape", () => {
       expect(body.reasoning).toEqual({
         strategy: "openai-effort",
         reasoningOff: false,
-        supported: null,
+        supported: true,
         mode: "auto",
         levels: null,
+        defaultLevel: null,
       });
     });
   });
