@@ -1,9 +1,19 @@
 // Turn loop for match-3. Pure rules live in logic/*, pixels in scene.ts.
 // Waves are animated in order, but the board itself is resolved synchronously.
 import { t } from "../../i18n.js";
-import { arrowStep, cellAt, focusables } from "./input.js";
+import {
+  announce,
+  comboProgress,
+  createFeedback,
+  resetFeedback,
+  settle,
+  startCombo,
+  type Feedback,
+} from "./feedback.js";
+import { cellAt } from "./input.js";
+import { createMatch3KeyHandler } from "./keyboard.js";
 import { createBoard } from "./logic/board.js";
-import { idx, SIZE, type Board, type Coord } from "./logic/types.js";
+import { type Board, type Coord } from "./logic/types.js";
 import { fallColumns, playMove, type Wave } from "./logic/resolve.js";
 import { drawScene, H, refreshPalette, W, type MascotMood, type MascotState, type Match3Effect } from "./scene.js";
 import { loadBest, saveBest } from "./storage.js";
@@ -41,6 +51,8 @@ let time = 0;
 let last = 0;
 let raf = 0;
 let timers: number[] = [];
+let feedback: Feedback = createFeedback();
+let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 let observer: MutationObserver | null = null;
 let returnFocus: HTMLElement | null = null;
 let mascot: MascotState = { mood: "ok", hop: 0 };
@@ -56,10 +68,11 @@ function startWave(wave: Wave): void {
   if (!open || !view) return;
   phase = "clear";
   effect = { kind: "clear", cells: wave.cleared, t: 0, chain: wave.chain, wave, source: wave.before };
-  effectStart = performance.now();
+  const now = performance.now();
+  effectStart = now;
   if (wave.chain > 1) {
     playMatch3Sound("combo", wave.chain);
-    view.status.textContent = t("web.match3.combo_shout", { chain: wave.chain });
+    startCombo(view, feedback, wave.chain, now);
     react("ok", 5 + wave.chain * 2, CLEAR_MS + FALL_MS);
   } else {
     playMatch3Sound("clear");
@@ -88,17 +101,21 @@ function finishMove(): void {
   if (!open || !view) return;
   phase = movesLeft <= 0 ? "over" : "idle";
   effect = null;
-  if (phase === "over") {
+  const message =
+    phase === "over"
+      ? t("web.match3.over")
+      : shuffled
+        ? t("web.match3.shuffle")
+        : newBest
+          ? t("web.match3.new_best")
+          : t("web.match3.ready");
+  const revealOver = (): void => {
+    if (phase !== "over" || !view) return;
     mascot = { mood: "sad", hop: 0 };
     playMatch3Sound("over");
-    view.status.textContent = t("web.match3.over");
-  } else if (shuffled) {
-    view.status.textContent = t("web.match3.shuffle");
-  } else if (newBest) {
-    view.status.textContent = t("web.match3.new_best");
-  } else {
-    view.status.textContent = t("web.match3.ready");
-  }
+    view.over.hidden = false;
+  };
+  settle(view, feedback, timers, message, performance.now(), revealOver);
 }
 
 function tryMove(a: Coord, b: Coord): void {
@@ -106,7 +123,7 @@ function tryMove(a: Coord, b: Coord): void {
   const before = [...board];
   const result = playMove(board, a, b, Math.random);
   if (!result.ok) {
-    view.status.textContent = t("web.match3.invalid");
+    announce(view, feedback, t("web.match3.invalid"));
     react("warning", 4, 700);
     return;
   }
@@ -162,44 +179,6 @@ function onPointer(e: PointerEvent): void {
   if (at) select(at);
 }
 
-function onKey(e: KeyboardEvent): void {
-  if (!open || !view) return;
-  if (e.key === "Escape") {
-    e.preventDefault();
-    e.stopPropagation();
-    closeMatch3();
-    return;
-  }
-  if (e.key === "Tab") {
-    const items = focusables(view.root);
-    const first = items[0] as HTMLElement | undefined;
-    const last = items[items.length - 1] as HTMLElement | undefined;
-    if (!first || !last) return;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-    return;
-  }
-  if (document.activeElement !== view.canvas) return;
-  const step = arrowStep(e.key);
-  if (step) {
-    e.preventDefault();
-    cursor = {
-      r: Math.min(SIZE - 1, Math.max(0, cursor.r + step.r)),
-      c: Math.min(SIZE - 1, Math.max(0, cursor.c + step.c)),
-    };
-    return;
-  }
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    if (!e.repeat) select(cursor);
-  }
-}
-
 function frame(): void {
   if (!open || !view) return;
   // rAF's timestamp can have a different origin than performance.now() in
@@ -214,6 +193,8 @@ function frame(): void {
   }
   if (phase !== "over" && now > moodUntil) mascot = { mood: "ok", hop: 0 };
   const ctx = view.canvas.getContext("2d");
+  const progress = comboProgress(feedback, now);
+  const combo = feedback.combo && progress !== null ? { chain: feedback.combo.chain, progress } : null;
   if (ctx) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (view.canvas.width !== Math.round(W * dpr)) {
@@ -221,7 +202,7 @@ function frame(): void {
       view.canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    drawScene(ctx, { board: displayBoard, selected, cursor, time, effect, mascot, over: phase === "over" });
+    drawScene(ctx, { board: displayBoard, selected, cursor, time, effect, mascot, combo, over: phase === "over" });
   }
   raf = requestAnimationFrame(frame);
 }
@@ -231,7 +212,10 @@ export function openMatch3(): void {
     view = buildView({
       onClose: closeMatch3,
       onRestart: () => {
-        if (!open) return;
+        if (!open || !view) return;
+        clearTimers(timers);
+        resetFeedback(feedback);
+        view.over.hidden = true;
         board = createBoard(Math.random);
         displayBoard = [...board];
         score = 0;
@@ -241,8 +225,18 @@ export function openMatch3(): void {
         queue = [];
         effect = null;
         mascot = { mood: "ok", hop: 0 };
-        paintMatch3(view as Match3View, score, movesLeft, best);
-        if (view) view.status.textContent = t("web.match3.ready");
+        moodUntil = 0;
+        last = 0;
+        paintMatch3(view, score, movesLeft, best);
+        announce(view, feedback, t("web.match3.ready"));
+      },
+    });
+    keyHandler = createMatch3KeyHandler(view, {
+      onEscape: closeMatch3,
+      onPick: (at) => select(at),
+      getCursor: () => cursor,
+      setCursor: (at) => {
+        cursor = at;
       },
     });
     view.canvas.addEventListener("pointerdown", onPointer);
@@ -265,14 +259,17 @@ export function openMatch3(): void {
   newBest = false;
   shuffled = false;
   mascot = { mood: "ok", hop: 0 };
+  clearTimers(timers);
+  resetFeedback(feedback);
+  view.over.hidden = true;
   refreshPalette();
   paintMatch3(view, score, movesLeft, best);
-  view.status.textContent = t("web.match3.ready");
+  announce(view, feedback, t("web.match3.ready"));
   returnFocus = document.activeElement as HTMLElement | null;
   open = true;
   view.root.hidden = false;
   view.root.classList.add("open");
-  document.addEventListener("keydown", onKey, true);
+  if (keyHandler) document.addEventListener("keydown", keyHandler, true);
   if (typeof MutationObserver === "function") {
     observer = new MutationObserver(() => refreshPalette());
     observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
@@ -289,7 +286,7 @@ export function closeMatch3(): void {
   clearTimers(timers);
   cancelAnimationFrame(raf);
   raf = 0;
-  document.removeEventListener("keydown", onKey, true);
+  if (keyHandler) document.removeEventListener("keydown", keyHandler, true);
   observer?.disconnect();
   observer = null;
   view.root.classList.remove("open");
