@@ -44,6 +44,7 @@
 
 Спеки за последнюю неделю (2026-10-30 …) — текущий контекст, а не вечный контракт:
 
+- [serve interactive prompt profile](./2026-12-08-serve-interactive-prompt-profile-design.md) — компактный честный харнесс для интерактивных задач `mma serve`
 - [audit test-run budget](./2026-10-30-audit-test-run-budget-design.md)
 - [critic latency](./2026-10-30-critic-latency-design.md)
 - [DLP tool identifiers](./2026-10-30-dlp-tool-identifiers-design.md)
