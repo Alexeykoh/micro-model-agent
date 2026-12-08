@@ -3,9 +3,11 @@
 **Дата:** 2026-12-08 · **Ветка:** `docs/declarative-reasoning-capabilities` ·
 **Статус:** дизайн · **Задачи:** `8OTJEY` (эпик), `GX67CN` (инцидент)
 
-**Заменяет:** `2026-10-15-reasoning-strategy-design.md` (INV-R3),
-`2026-11-08-reasoning-off-discovery-design.md`,
-`2026-11-10-hosted-reasoning-off-discovery-design.md`.
+**Заменяет поведение:** INV-R3 из `2026-10-15-reasoning-strategy-design.md`
+(проба как гейт) и эмпирику из `2026-11-08-reasoning-off-discovery-design.md` /
+`2026-11-10-hosted-reasoning-off-discovery-design.md`. Сами файлы остаются в
+индексе как источник INV-R1/R2/R4/R5/R7/R8 и история; новый контракт их
+уточняет, а не отменяет.
 **Сохраняет:** INV-R1 (стратегия — свойство экземпляра), INV-R2 (единый резолвер
 capabilities), INV-R7 (только объявленные уровни), INV-R8 (один механизм для UI и
 запросов).
