@@ -116,9 +116,11 @@ export async function probeOpenAICompatModels(
 
 /**
  * Декларативные возможности reasoning из OpenAI-compat `/models`
- * (`capabilities.reasoning: {supported, effort}` — OpenCode Zen/Go и т.п.).
- * Выключатель здесь НЕ декларируется — он выясняется эмпирически
- * (`probeReasoningOffSwitch`), поэтому `reasoningOff` мы не ставим.
+ * (`capabilities.reasoning: {supported, effort, toggle}` — OpenCode Zen/Go).
+ * Выключатель берём из объявления (`none`/`off`/`toggle`); отсутствие его в
+ * объявленном effort — это `false`, а не «неизвестно»: лениентный шлюз
+ * отвечает 200 даже на `none`, который игнорирует (deepseek-v4.1-flash).
+ * Эмпирика (`probeReasoningOffSwitch`) нужна только когда списка нет.
  */
 export interface OpenAICompatCapabilitiesProbe {
   reachable: boolean;
@@ -253,12 +255,20 @@ export async function probeOpenAICompatCapabilities(
       ? (raw as { reasoning?: unknown }).reasoning
       : undefined;
   if (reasoning && typeof reasoning === "object") {
-    const r = reasoning as { supported?: unknown; effort?: unknown };
+    const r = reasoning as { supported?: unknown; effort?: unknown; toggle?: unknown };
     if (r.supported === true) capabilities.reasoningStrategy = "openai-effort";
     if (Array.isArray(r.effort)) {
       const levels = r.effort.filter((v): v is string => typeof v === "string");
       if (levels.length > 0) capabilities.reasoningLevels = levels;
     }
+    // Выключатель объявляется значением effort (`none`/`off`) или флагом
+    // `toggle`. Если список effort есть, а выключателя в нём нет — его нет.
+    const declaresOff =
+      r.toggle === true ||
+      (Array.isArray(r.effort) &&
+        r.effort.some((v) => typeof v === "string" && /^(none|off)$/i.test(v)));
+    if (declaresOff) capabilities.reasoningOff = true;
+    else if (Array.isArray(r.effort) && r.supported === true) capabilities.reasoningOff = false;
   }
   return {
     reachable: true,
