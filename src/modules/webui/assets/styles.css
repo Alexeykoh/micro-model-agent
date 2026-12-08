@@ -4350,7 +4350,7 @@ body.light .act.srun-card[data-variant="soft"] {
 
 .match3-overlay .game-box { width:min(600px,96vw); }
 .match3-stage {
-  position:relative; width:calc(100% - 28px); aspect-ratio:364/392; overflow:hidden;
+  position:relative; width:calc(100% - 28px); aspect-ratio:364/420; overflow:hidden;
   margin:14px 14px 0; background:var(--bg);
   image-rendering:pixelated; touch-action:manipulation;
 }

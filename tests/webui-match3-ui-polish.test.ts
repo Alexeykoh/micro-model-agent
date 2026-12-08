@@ -101,6 +101,16 @@ describe("match-3 combo hold", () => {
 
 describe("match-3 layout guards", () => {
   const css = readFileSync(new URL("../src/modules/webui/assets/styles.css", import.meta.url), "utf8");
+  const scene = readFileSync(
+    new URL("../src/modules/webui/assets/js/games/match3/scene.ts", import.meta.url),
+    "utf8",
+  );
+
+  it("places the combo plate in the top strip, clear of the grid", () => {
+    expect(scene).toContain("drawCombo(");
+    expect(scene).toContain("BOARD_Y - 22");
+    expect(css).toContain("aspect-ratio:364/420");
+  });
 
   it("uses a larger game window", () => {
     const width = Number(css.match(/\.match3-overlay \.game-box \{ width:min\((\d+)px,96vw\)/)?.[1] ?? 0);
