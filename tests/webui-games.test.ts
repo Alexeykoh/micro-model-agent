@@ -219,9 +219,9 @@ describe("match3 presentation scaffolding", () => {
     expect(scene).toContain("drawMascotAt(");
     expect(scene).toContain("readPalette()");
     expect(scene).toContain("export const W = 364");
-    expect(scene).toContain("export const H = 392");
+    expect(scene).toContain("export const H = 420");
     expect(scene).toContain("const BOARD_X = 28");
-    expect(scene).toContain("const BOARD_Y = 36");
+    expect(scene).toContain("const BOARD_Y = 64");
     expect(scene).toContain("const CELL = 44");
     expect(scene).toContain("SIZE");
     expect(scene).toContain("wave.before");
@@ -279,8 +279,8 @@ describe("match3 modal scaffolding", () => {
     expect(a.css).toContain(".match3-overlay");
     expect(a.css).toContain(".match3-stage");
     expect(a.css).toContain(".match3-stat");
-    expect(a.css).toContain("aspect-ratio:364/392");
-    expect(a.css).toContain("width:min(460px,96vw)");
+    expect(a.css).toContain("aspect-ratio:364/420");
+    expect(a.css).toContain("width:min(600px,96vw)");
     expect(a.jsModules?.["js/icons.js"] ?? "").toContain("match3:");
   });
 });
@@ -289,6 +289,7 @@ describe("match3 registration", () => {
   it("registers the game through the shared registry", () => {
     const entries = a.jsModules?.["js/games/index.js"] ?? "";
     const loop = a.jsModules?.["js/games/match3/index.js"] ?? "";
+    const keyboard = a.jsModules?.["js/games/match3/keyboard.js"] ?? "";
     const sound = a.jsModules?.["js/games/match3/sound.js"] ?? "";
     expect(entries).toContain('from "./match3/index.js"');
     expect(entries).toContain("openMatch3");
@@ -296,7 +297,7 @@ describe("match3 registration", () => {
     expect(loop).toContain("export function openMatch3");
     expect(loop).toContain("playMove(");
     expect(loop).toContain("react(");
-    expect(loop).toContain('e.key === "Escape"');
+    expect(keyboard).toContain('e.key === "Escape"');
     expect(sound).toContain("export function playMatch3Sound");
     const menu = a.jsModules?.["js/games/menu.js"] ?? "";
     expect(menu).not.toContain("openMatch3()");
@@ -309,14 +310,17 @@ describe("match3 combo feedback", () => {
     const scene = a.jsModules?.["js/games/match3/scene.js"] ?? "";
     const sound = a.jsModules?.["js/games/match3/sound.js"] ?? "";
     const loop = a.jsModules?.["js/games/match3/index.js"] ?? "";
+    const feedback = a.jsModules?.["js/games/match3/feedback.js"] ?? "";
     expect(banner).toContain("export function drawCombo");
     expect(banner).toContain("COMBO");
     expect(scene).toContain("drawCombo(");
-    expect(scene).toContain("effect.chain > 1");
+    expect(scene).toContain("BOARD_Y - 22");
+    expect(scene).toContain("state.combo");
     expect(sound).toContain("level = 1");
     expect(sound).toContain("1 + (level - 1) * 0.08");
     expect(loop).toContain('playMatch3Sound("combo", wave.chain)');
-    expect(loop).toContain("web.match3.combo_shout");
+    expect(loop).toContain("startCombo(view, feedback, wave.chain, now)");
+    expect(feedback).toContain("web.match3.combo_shout");
     expect(loop).toContain("5 + wave.chain * 2");
   });
 });
