@@ -23,7 +23,7 @@ const REPROBE_COOLDOWN_MS = 30_000;
 /** Узкий вид зависимостей, достаточный для публикации reasoning-снимка. */
 export type CapsDeps = Pick<
   AgentDeps,
-  "config" | "capabilitiesProbeRef" | "reasoningStrategy" | "reasoningLevels"
+  "config" | "capabilitiesProbeRef" | "reasoningStrategy" | "reasoningLevels" | "reasoningDefault"
 >;
 
 /** Шов для тестов: та же сигнатура, что у `discoverCapabilities`. */
@@ -68,15 +68,23 @@ export function publishReasoningCaps(deps: CapsDeps, config: AppConfig): void {
     : {};
   const strategy: ReasoningStrategy = reachable ? caps.reasoningStrategy ?? "none" : "none";
   const levels = reachable ? caps.reasoningLevels : undefined;
+  const defaultLevel = reachable ? caps.reasoningDefault : undefined;
   const reasoningOff = reachable && caps.reasoningOff === true;
 
   deps.reasoningStrategy = strategy;
   deps.reasoningLevels = levels;
+  deps.reasoningDefault = defaultLevel;
   const endpoint = activeProviderEndpoint(config.provider);
-  rememberReasoningMechanism(endpoint.baseUrl, config.model, { strategy, reasoningOff, levels });
+  rememberReasoningMechanism(endpoint.baseUrl, config.model, {
+    strategy,
+    reasoningOff,
+    levels,
+    defaultLevel,
+  });
   if (ref) {
     ref.reasoningStrategy = strategy;
     ref.reasoningLevels = levels;
+    ref.reasoningDefault = defaultLevel;
     ref.reasoningOff = reasoningOff;
   }
 }

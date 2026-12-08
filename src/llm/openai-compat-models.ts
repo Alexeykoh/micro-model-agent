@@ -2,6 +2,7 @@
 // capabilities + общий хелпер «сервер ответил?». Вынесено из `native-context.ts`
 // (правило 6: ≤300 строк на файл).
 import type { ModelCapabilities } from "../config/types";
+import { declaredReasoningCapabilities } from "./openai-compat-reasoning";
 
 /** Числовые context-подобные поля, что может нести запись `/models`. */
 const CONTEXT_KEYS = [
@@ -248,28 +249,10 @@ export async function probeOpenAICompatCapabilities(
   if (list === null) return { reachable: true };
   const found = list.find((m) => matchesModel(m, model));
   if (!found) return { reachable: true };
-  const capabilities: ModelCapabilities = declaredMediaCapabilities(found);
-  const raw = found.capabilities;
-  const reasoning =
-    raw && typeof raw === "object" && !Array.isArray(raw)
-      ? (raw as { reasoning?: unknown }).reasoning
-      : undefined;
-  if (reasoning && typeof reasoning === "object") {
-    const r = reasoning as { supported?: unknown; effort?: unknown; toggle?: unknown };
-    if (r.supported === true) capabilities.reasoningStrategy = "openai-effort";
-    if (Array.isArray(r.effort)) {
-      const levels = r.effort.filter((v): v is string => typeof v === "string");
-      if (levels.length > 0) capabilities.reasoningLevels = levels;
-    }
-    // Выключатель объявляется значением effort (`none`/`off`) или флагом
-    // `toggle`. Если список effort есть, а выключателя в нём нет — его нет.
-    const declaresOff =
-      r.toggle === true ||
-      (Array.isArray(r.effort) &&
-        r.effort.some((v) => typeof v === "string" && /^(none|off)$/i.test(v)));
-    if (declaresOff) capabilities.reasoningOff = true;
-    else if (Array.isArray(r.effort) && r.supported === true) capabilities.reasoningOff = false;
-  }
+  const capabilities: ModelCapabilities = {
+    ...declaredMediaCapabilities(found),
+    ...declaredReasoningCapabilities(found),
+  };
   return {
     reachable: true,
     capabilities: Object.keys(capabilities).length > 0 ? capabilities : undefined,

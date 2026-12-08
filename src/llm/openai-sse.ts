@@ -125,8 +125,14 @@ export function* parseStreamLine(
       const finishReason = choice.finish_reason;
       if (finishReason) st.lastFinishReason = finishReason;
 
-      // `reasoning` — алиас Ollama для openai-`reasoning_content`.
-      const reasoningDelta = delta.reasoning_content ?? delta.reasoning;
+      // `reasoning` — алиас Ollama, `reasoning_text` — OpenCode; последним
+      // пробуем поле, объявленное конкретным шлюзом в `/models`.
+      const deltaRec = delta as Record<string, unknown>;
+      const custom = st.reasoningField ? deltaRec[st.reasoningField] : undefined;
+      const reasoningDelta = (delta.reasoning_content ??
+        delta.reasoning ??
+        deltaRec.reasoning_text ??
+        custom) as string | undefined;
       if (reasoningDelta) {
         st.sawReasoning = true;
         yield { type: "reasoning", content: reasoningDelta };
