@@ -53,6 +53,57 @@ export function keyInfo(str: string, key: unknown): { name: string; seq: string 
 }
 
 /**
+ * Глотает хвост DSR-ответа, разрезанного keypress-парсером Bun.
+ *
+ * Для отчёта `ESC[row;colR` с многоцифровым столбцом парсер отдаёт префикс
+ * `ESC[row;col` отдельным событием, а оставшиеся цифры и `R` — посимвольно
+ * (`ESC[1;15R` → `ESC[1;15` + `R`). Без этого «R» вставлялся в строку ввода
+ * на каждом промпте. Состояние живёт до `R`, невалидного продолжения или
+ * короткого таймаута — чтобы обрезанный отчёт не съел настоящую клавишу.
+ */
+export class DsrFragmentGuard {
+  private tail: string | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly timeoutMs = 200) {}
+
+  /** true — событие принадлежит DSR-ответу и его надо выбросить. */
+  swallow(seq: string): boolean {
+    if (this.tail !== null) {
+      this.tail += seq;
+      if (/R$/.test(this.tail)) {
+        this.reset();
+        return true;
+      }
+      if (!/^\x1b\[\d+;\d*$/.test(this.tail)) {
+        this.reset();
+        return false;
+      }
+      this.arm();
+      return true;
+    }
+    if (/^\x1b\[\d+;\d+$/.test(seq)) {
+      this.tail = seq;
+      this.arm();
+      return true;
+    }
+    return false;
+  }
+
+  private arm(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.reset(), this.timeoutMs);
+    (this.timer as { unref?: () => void }).unref?.();
+  }
+
+  private reset(): void {
+    this.tail = null;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}
+
+/**
  * Ранние escape-ветки: kitty CSI-u (Ctrl+Enter как перевод строки) и DSR-ответ
  * `ESC[row;colR`, который не должен протекать в буфер. `null` — не наш случай.
  */
