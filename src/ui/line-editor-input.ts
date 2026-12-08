@@ -8,6 +8,7 @@ import * as nav from "./line-editor-nav";
 import {
   classifyEscape,
   classifyKey,
+  DsrFragmentGuard,
   keyInfo,
   type CtrlOp,
   type EditOp,
@@ -47,6 +48,8 @@ export class EditorInput {
    *  в один перевод строки (текст из буфера Windows). */
   private pasteLastWasCR = false;
   private lastWasCR = false;
+  /** Хвост разрезанного DSR-ответа (см. `DsrFragmentGuard`). */
+  private readonly dsrGuard = new DsrFragmentGuard();
 
   private readonly editOps: Record<EditOp, () => void> = {
     backspace: () => this.deps.buf.backspace(), delete: () => this.deps.buf.deleteForward(),
@@ -78,6 +81,10 @@ export class EditorInput {
   handleKey(str: string, key: unknown): void {
     const d = this.deps;
     if (d.isDone()) return;
+    const { name, seq } = keyInfo(str, key);
+    // Хвост DSR-ответа, разрезанного парсером, глотаем до буфера и хост-хуков:
+    // это не ввод пользователя, а отчёт терминала о позиции курсора.
+    if (this.dsrGuard.swallow(seq)) return;
     if (!d.inputEnabled()) {
       // На стриме уважаются только прерывающие клавиши: Ctrl+C абортит прогон,
       // Esc форвардится, чтобы хост реализовал двойной-Esc аборт.
@@ -119,7 +126,6 @@ export class EditorInput {
 
     if (d.hostKey(str, key)) return;
 
-    const { name, seq } = keyInfo(str, key);
     const early = classifyEscape(name, seq);
     if (early) {
       if (early === "newline") d.buf.insertNewline();
