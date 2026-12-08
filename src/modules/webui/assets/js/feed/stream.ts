@@ -16,6 +16,7 @@ import {
   buildThinkBlock,
 } from "./core.js";
 import { clearBusy, flushRun, showBusy } from "./busy.js";
+import { stripHidden } from "./activity-group.js";
 import { buildRetractBlock } from "./retract-block.js";
 import type { ThinkState } from "../core/store/types.js";
 
@@ -140,6 +141,9 @@ export function onReasoning(
   finishMd(feed);
   const st = streamStateFor(feed);
   if (!st.curThink) {
+    // A whitespace/zero-width-only reasoning chunk is invisible: opening a
+    // block for it leaves an empty "1 thought" card (same rule as onText).
+    if (!stripHidden(chunk)) return;
     // Thinking belongs INSIDE the step group: it folds together with the tools
     // that follow, so no `flushRun` here (the group closes on text/turn end).
     const { wrap, head, body } = buildThinkBlock(true, undefined, info);
@@ -160,14 +164,11 @@ export function onReasoning(
   if (feed === activeFeed()) scroll();
 }
 
-// Generic agent status (context stats, compaction, warnings):
-// always visible, one dim line per chunk, never collapsed. Tool bodies
-// (`kind: "tool"` — display/output/diff/failure-gist from ToolBatch) are
-// model-facing and hidden in quiet mode, mirroring the terminal renderer
-// (`BodyStream.write`). In non-quiet modes THIS is the only place the body is
-// drawn: `tool_end` closes the action line with its status and never opens a
-// second `.toolout` box (the old onMeta + toolout duplication in normal/verbose).
-// Failures still surface once in quiet via `tool_end` ↳ first output line.
+// Generic agent status (context stats, compaction, warnings): always visible,
+// one dim line per chunk, never collapsed. Tool bodies (kind:"tool") are
+// model-facing and hidden in quiet mode (mirrors BodyStream.write); in other
+// modes this is the only place the body is drawn — tool_end closes the action
+// line. Failures still surface once in quiet via tool_end ↳ first output line.
 export function onMeta(chunk: string, sid?: string, kind?: string): void {
   if (kind === "tool" && verbosity() === "quiet") return;
   const feed = feedForEvent(sid);

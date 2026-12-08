@@ -32,8 +32,11 @@ function renderAssistantText(
   blocks: Dict[] = [],
 ): void {
   const raw = String(text == null ? "" : text);
-  if (!raw.trim() && !blocks.length) return;
-  const root = raw.trim() ? renderMarkdown(feed, raw, mdOpts()) : null;
+  // Emptiness is decided on VISIBLE text: a zero-width-only answer used to
+  // render a blank `.md` plus a copy bar (phantom step-group boundary).
+  const hasText = !!stripHidden(raw);
+  if (!hasText && !blocks.length) return;
+  const root = hasText ? renderMarkdown(feed, raw, mdOpts()) : null;
   // Как и в живой ленте: только последний ответ хода получает рейку/фон.
   if (root && interim) root.classList.add("interim");
   // Plugin blocks continue the final text (not a separate step row).

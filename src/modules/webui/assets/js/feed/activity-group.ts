@@ -5,7 +5,7 @@
 // no re-render, so timers, statuses and file cards survive.
 import { el, setIcon } from "../dom.js";
 import { t } from "../i18n.js";
-import { hooks, streamStateFor } from "../store.js";
+import { hooks, streamStateFor, tabs as tabState } from "../store.js";
 import { collapseSteps } from "../format.js";
 import { activeFeed, scroll } from "./core.js";
 import { buildGroupSummary, buildParts, emptyCounts, metaText } from "./group-summary.js";
@@ -202,7 +202,14 @@ function unfoldIn(feed: HTMLElement): void {
 
 /** Re-apply the option to feeds that already have content. */
 export function syncStepFolding(): void {
-  for (const feed of Array.from(document.querySelectorAll(".feed")) as HTMLElement[]) {
+  // Only the active tab's feed is mounted in `#msgs`; background tabs keep
+  // their feed detached. `querySelectorAll` alone missed them, so switching to
+  // such a tab showed the opposite grouping until the option was toggled again.
+  const feeds = new Set<HTMLElement>();
+  for (const tab of tabState.tabs) if (tab?.feed) feeds.add(tab.feed as HTMLElement);
+  for (const feed of Array.from(document.querySelectorAll(".feed")) as HTMLElement[])
+    feeds.add(feed);
+  for (const feed of feeds) {
     if (collapseSteps()) foldHistory(feed);
     else unfoldIn(feed);
   }
@@ -230,14 +237,22 @@ function mergeRuns(feed: HTMLElement): void {
     if (!detail || !detail.classList.contains("group-detail")) continue;
     // Absorb every following group reachable through neutral rows only.
     for (;;) {
+      const skipped: Element[] = [];
       let next = detail.nextElementSibling;
-      while (next && isNeutral(next)) next = next.nextElementSibling;
+      while (next && isNeutral(next)) {
+        skipped.push(next);
+        next = next.nextElementSibling;
+      }
       if (!next || !next.classList.contains("group-sum")) break;
       const nextDetail = next.nextElementSibling as HTMLElement | null;
       if (!nextDetail || !nextDetail.classList.contains("group-detail")) break;
       while (nextDetail.firstChild) detail.appendChild(nextDetail.firstChild);
       nextDetail.remove();
       next.remove();
+      // The skipped rows were chrome of the phantom answer (blank md + copy
+      // bar). Leaving them would park a stale copy bar in front of the next
+      // real answer, so consume them with the group they separated.
+      for (const row of skipped) row.remove();
       refresh(feed, { summary: head, detail });
     }
   }
