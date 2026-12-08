@@ -9,17 +9,40 @@ export interface UpdateInfo {
   latest: string;
 }
 
+/**
+ * Shared install-button state. The SSE `update` phase is the source of truth;
+ * keeping the label here (rather than only on the DOM node) lets the feed card
+ * and the settings row re-render mid-download — e.g. after an SSE reconnect —
+ * without falling back to the plain "Update" label.
+ */
+export interface InstallUiState {
+  label: string;
+  disabled: boolean;
+}
+
 let info: UpdateInfo | null = null;
 // The feed's update card can be dismissed without hiding the persistent footer
 // chip / settings row; `showEmptyFeed()` recreates the card on state ticks, so
 // the dismissal must live here, not on the DOM node.
 let dismissed = false;
+let installUi: InstallUiState | null = null;
 
 export function setUpdateInfo(v: UpdateInfo | null): void {
   // A (re)discovered update re-arms the card; a dismiss of the same version
   // must survive state ticks.
   if (v && (!info || v.latest !== info.latest)) dismissed = false;
+  // A new update fact (or its disappearance after a successful install, when
+  // the server drops the chip) settles a stale in-flight label.
+  if (!v || !info || v.latest !== info.latest) installUi = null;
   info = v;
+}
+
+export function setInstallUi(v: InstallUiState | null): void {
+  installUi = v;
+}
+
+export function getInstallUi(): InstallUiState | null {
+  return installUi;
 }
 
 export function getUpdateInfo(): UpdateInfo | null {

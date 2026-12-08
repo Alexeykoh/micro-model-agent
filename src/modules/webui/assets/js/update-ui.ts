@@ -2,8 +2,10 @@
 // button sync across surfaces (feed card + settings row) and the SSE `update`
 // dispatch. Extracted from `app.ts` (file-size rule 6).
 import { t } from "./i18n.js";
+import { api } from "./api.js";
 import { fmtBytes } from "./format.js";
 import { setIndicator } from "./dialog.js";
+import { getInstallUi, setInstallUi } from "./update-state.js";
 import type { Dict } from "./core/store/types.js";
 import type { FaceState } from "./loader.js";
 
@@ -36,6 +38,46 @@ export function setUpdateButtons(text: string, disabled: boolean): void {
   });
 }
 
+/** Repaints every install button from the shared phase (after any re-render). */
+export function syncInstallButtons(): void {
+  const ui = getInstallUi();
+  setUpdateButtons(ui?.label ?? t("web.update.install"), ui?.disabled ?? false);
+}
+
+/**
+ * Shared `POST /api/update` for the feed card and the settings row.
+ *
+ * The POST response is NOT the install outcome: `mma web` keeps installing
+ * after the client's connection drops. SSE phases own the button label; a
+ * transport-level failure only settles the button when no phase was observed.
+ */
+export async function runInstall(btn: HTMLButtonElement): Promise<void> {
+  const prior = getInstallUi();
+  if (!prior?.disabled) {
+    btn.disabled = true;
+    btn.textContent = t("web.update.installing");
+  }
+  const r = await api<{ ok?: boolean; installed?: string; error?: string }>("/api/update", {
+    method: "POST",
+    body: {},
+  });
+  if (r.ok && r.data?.ok) {
+    setInstallUi({ label: t("web.update.install"), disabled: false });
+    setIndicator(t("web.update.installed", { latest: r.data.installed || "" }), false);
+    syncInstallButtons();
+    return;
+  }
+  // A live/terminal SSE phase won the race: keep its label. Only a transport
+  // failure with no server feedback is safe to settle locally.
+  if (getInstallUi()) {
+    syncInstallButtons();
+    return;
+  }
+  setIndicator(t("web.update.failed"), true);
+  setInstallUi({ label: t("web.update.install"), disabled: false });
+  syncInstallButtons();
+}
+
 /** App-shell hooks the update chrome needs (kept out of this leaf). */
 export interface UpdateUiHooks {
   /** MMART reaction for the phase. */
@@ -49,19 +91,22 @@ export interface UpdateUiHooks {
 /** Dispatch one SSE `update` payload to the shared install chrome. */
 export function applyUpdateEvent(d: Dict, hooks: UpdateUiHooks): void {
   if (d.phase === "installing") {
+    setInstallUi({ label: updateProgressText(d.progress), disabled: true });
     hooks.face("update");
-    setUpdateButtons(updateProgressText(d.progress), true);
+    syncInstallButtons();
     return;
   }
   if (d.phase === "failed") {
+    setInstallUi({ label: t("web.update.install"), disabled: false });
     hooks.face("error");
-    setUpdateButtons(t("web.update.install"), false);
+    syncInstallButtons();
     setIndicator(t("web.update.failed"), true);
     return;
   }
   if (d.phase === "installed") {
+    setInstallUi({ label: t("web.update.install"), disabled: false });
     hooks.face("done");
-    setUpdateButtons(t("web.update.install"), false);
+    syncInstallButtons();
     setIndicator(t("web.update.installed", { latest: String(d.latest || "") }), false);
     hooks.refreshChrome();
     return;
