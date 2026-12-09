@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- **`mma serve`: compact interactive prompt.** Interactive service tasks now run with an internal `service-interactive` profile: a short system prompt (<300 tokens) instead of the full harness, so AGENTS.md, the project map and REPL/workstation directives are no longer sent to the model. The honest tool contract, `question`/`approve` flow, security line and enforcement are unchanged; `job` mode keeps its strict zero-tool profile. Guards: `tests/service/interactive-prompt-profile.test.ts`, `tests/service/interactive-live-prompt.test.ts`, `tests/arch/service-prompt-profiles.test.ts`.
 - Subagents: stopping the top-level run now cascades to every live child; the feed folds subagent steps and turns file rows into links, and elapsed time survives tab switches (7RT8E5).
 - Web UI: the skills SSE event carries sessionId and the composer indicator shows the active tab loaded set; GET /api/skills and /v1/host/skills accept an optional ?sessionId= query.
 
