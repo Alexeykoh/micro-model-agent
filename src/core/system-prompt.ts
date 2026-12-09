@@ -15,6 +15,7 @@ import { estimateTokens } from "../llm/token-counter";
 
 export { buildSystemInfo, LARGE_WINDOW_THRESHOLD, resolvePromptProfile, isExplicitLargeProfile } from "./system-prompt-render";
 export { buildServiceJobPrompt } from "./system-prompt-service";
+export { buildServiceInteractivePrompt } from "./system-prompt-service-interactive";
 export { applyClientTz, refreshSystemInfoBlock } from "./system-prompt-refresh";
 
 /**
