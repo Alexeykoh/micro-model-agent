@@ -4348,14 +4348,30 @@ body.light .act.srun-card[data-variant="soft"] {
 
 /* --- match-3 mini-game ------------------------------------------------- */
 
-.match3-overlay .game-box { width:min(460px,96vw); }
+.match3-overlay .game-box { width:min(600px,96vw); }
 .match3-stage {
-  position:relative; width:calc(100% - 28px); aspect-ratio:364/392; overflow:hidden;
+  position:relative; width:calc(100% - 28px); aspect-ratio:364/420; overflow:hidden;
   margin:14px 14px 0; background:var(--bg);
   image-rendering:pixelated; touch-action:manipulation;
 }
 .match3-canvas { width:100%; height:100%; display:block; image-rendering:pixelated; }
-.match3-canvas:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
+/* The in-canvas cursor shows keyboard focus; a DOM ring around the board is noise. */
+.match3-canvas:focus-visible { outline:none; }
+.match3-over {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:7px; padding:16px; text-align:center; background:rgba(0,0,0,.88);
+}
+.match3-over[hidden] { display:none; }
+.match3-over-title {
+  font-size:26px; font-weight:700; letter-spacing:.04em; color:var(--accent);
+  text-shadow:0 2px 4px #000;
+}
+.match3-over-note { font-size:12px; color:var(--dim-a); text-shadow:0 1px 2px #000; }
+.match3-over-score-row { display:inline-flex; align-items:baseline; gap:8px; margin-top:4px; }
+.match3-over-label {
+  font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim-a);
+}
+.match3-over-score { font-size:24px; font-variant-numeric:tabular-nums; color:var(--fg); }
 .match3-overlay.spinning .match3-status::after {
   content:""; display:inline-block; width:1ch; animation:slotWait 1s steps(4) infinite;
 }

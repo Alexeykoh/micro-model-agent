@@ -13,7 +13,7 @@ import { PromptBuilder, omittedBlocksNote } from "../prompt-builder";
 import { resolveSystemBudget } from "../prompt-budget";
 import { overflowHint } from "../prompt-overflow";
 import { HINT_BLOCK_TOKENS, resolvePromptOverflow } from "../prompt-overflow-resolve";
-import { buildServiceJobPrompt } from "../system-prompt";
+import { buildServiceInteractivePrompt, buildServiceJobPrompt } from "../system-prompt";
 import { estimateTokens } from "../../llm/token-counter";
 import {
   applyOverrides,
@@ -87,6 +87,28 @@ export function buildSystemPrompt(host: PromptPhaseHost): SystemPromptBuild {
       essentialTokens: 0,
       essentialOverBudget: false,
       fingerprint: "service-job",
+    };
+  }
+  // INV-SI-1/2: интерактивный ход сервиса не собирает статику/динамику/плагины
+  // (AGENTS.md, карта проекта, workstation-директивы) — только честный
+  // короткий контракт. Ветка до fallback на full.
+  if (host.promptProfile === "service-interactive") {
+    const prompt = buildServiceInteractivePrompt(deps.config.model, deps.config.security);
+    return {
+      prompt,
+      excluded: [],
+      excludedBlocks: [],
+      blocks: [
+        {
+          label: "service-interactive",
+          priority: "high",
+          tokens: estimateTokens(prompt),
+          included: true,
+        },
+      ],
+      essentialTokens: 0,
+      essentialOverBudget: false,
+      fingerprint: "service-interactive",
     };
   }
   const systemBudget = resolveSystemBudget(deps.config);

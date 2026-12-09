@@ -4,12 +4,11 @@
 // `panels-*.ts` (rule 6) and are re-exported here so `settings.js` and the
 // settings shell keep one import site.
 import { el } from "../dom.js";
-import { api } from "../api.js";
 import { t } from "../i18n.js";
 import type { Dict } from "../core/store/types.js";
 import { session } from "../store.js";
-import { setIndicator } from "../dialog.js";
-import { getUpdateInfo } from "../update-state.js";
+import { getInstallUi, getUpdateInfo } from "../update-state.js";
+import { runInstall } from "../update-ui.js";
 import { isPanelVisible, sectionsFor } from "./panel-visibility.js";
 import { buildThemeCard } from "./theme-panel.js";
 import { defFor, row, renderSections } from "./panels-shared.js";
@@ -57,31 +56,17 @@ function aboutCard(): HTMLElement {
   if (upd) {
     const right = el("div", "upd-right");
     right.appendChild(el("span", "upd-dot"));
-    const btn = el("button", "upd-btn", t("web.update.install"));
+    const ui = getInstallUi();
+    const btn = el("button", "upd-btn", ui?.label ?? t("web.update.install"));
     btn.type = "button";
-    btn.addEventListener("click", () => void runUpdateFromSettings(btn));
+    btn.disabled = ui?.disabled ?? false;
+    btn.addEventListener("click", () => void runInstall(btn));
     right.appendChild(btn);
     r.appendChild(right);
   }
   body.appendChild(r);
   card.appendChild(body);
   return card;
-}
-
-async function runUpdateFromSettings(btn: HTMLElement): Promise<void> {
-  btn.setAttribute("disabled", "disabled");
-  btn.textContent = t("web.update.installing");
-  const r = await api<{ ok?: boolean; installed?: string; error?: string }>("/api/update", {
-    method: "POST",
-    body: {},
-  });
-  if (r.ok && r.data && r.data.ok) {
-    setIndicator(t("web.update.installed", { latest: r.data.installed || "" }), false);
-  } else {
-    setIndicator(t("web.update.failed"), true);
-    btn.removeAttribute("disabled");
-    btn.textContent = t("web.update.install");
-  }
 }
 
 // --- UI panel (mode + theme) ----------------------------------------------

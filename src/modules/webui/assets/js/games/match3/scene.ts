@@ -8,11 +8,11 @@ import type { Wave } from "./logic/resolve.js";
 import { coord, idx, SIZE, type Board, type Cell, type Coord } from "./logic/types.js";
 
 export const W = 364;
-export const H = 392;
+export const H = 420;
 const CELL = 44;
-/** 28px on the sides and 36px above/below the 7×7 board — room to breathe. */
+/** 28px on the sides; the 64px top strip holds the combo shout above the grid. */
 const BOARD_X = 28;
-const BOARD_Y = 36;
+const BOARD_Y = 64;
 
 export type MascotMood = "ok" | "error" | "warning" | "sad";
 export interface MascotState {
@@ -37,6 +37,7 @@ export interface SceneState {
   effect: Match3Effect | null;
   mascot: MascotState;
   over: boolean;
+  combo: { chain: number; progress: number } | null;
 }
 
 let palette: Palette | null = null;
@@ -217,8 +218,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SceneState): voi
   if (state.cursor) cursor(ctx, p, state.cursor, state.selected ? p.dim : p.accent);
   if (state.selected) cursor(ctx, p, state.selected, p.accent);
   effect(ctx, p, state);
-  if (state.effect && state.effect.chain > 1 && (state.effect.kind === "clear" || state.effect.kind === "fall")) {
-    drawCombo(ctx, p, W / 2, BOARD_Y + 44, state.effect.chain, state.effect.t, state.time);
+  // The shout outlives the clear/fall effects so a cascade can be read.
+  if (state.combo) {
+    drawCombo(ctx, p, W / 2, BOARD_Y - 22, state.combo.chain, state.combo.progress, state.time);
   }
   const hop = Math.abs(Math.sin(state.time * 9)) * state.mascot.hop;
   const phase = state.over ? "over" : state.effect ? "playing" : "ready";
