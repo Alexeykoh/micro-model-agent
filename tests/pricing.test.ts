@@ -46,6 +46,8 @@ describe("pricing module", () => {
         output: 0.6,
         cachedInput: 0.003,
       });
+      // OpenCode Go: цена из выдачи модели (telegram-digest, 2026-12-09).
+      expect(resolvePrice("opencode-go/hy4-flash", config)).toEqual({ input: 0.07, output: 0.281 });
     });
 
     it("overrides win over builtin prices", () => {
