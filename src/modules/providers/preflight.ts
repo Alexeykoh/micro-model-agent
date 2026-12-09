@@ -71,18 +71,23 @@ export interface PreflightContext {
   config: { provider: ProviderConfig; model: string };
   /** Куда записать причину отказа: app.jsonl/session.jsonl, не только в чат. */
   logger?: { logSilent(level: "debug" | "info" | "warn" | "error", msg: string): void };
+  /** Таймаут пробы, мс; по умолчанию — дефолт `preflightProvider` (3 с). */
+  timeoutMs?: number;
 }
 
 /** Резолв активного провайдера из конфига, затем его preflight. */
 export async function preflightFromConfig(ctx: PreflightContext): Promise<PreflightResult> {
   const target = resolveProviderTarget(ctx.config.provider);
-  const result = await preflightProvider({
-    baseUrl: target.baseUrl,
-    apiKey: target.apiKey,
-    model: ctx.config.model,
-    // Тип активной записи нужен probeChat для sticky-заголовка Zen/Go.
-    providerType: resolveProviderType(ctx.config.provider),
-  });
+  const result = await preflightProvider(
+    {
+      baseUrl: target.baseUrl,
+      apiKey: target.apiKey,
+      model: ctx.config.model,
+      // Тип активной записи нужен probeChat для sticky-заголовка Zen/Go.
+      providerType: resolveProviderType(ctx.config.provider),
+    },
+    { timeoutMs: ctx.timeoutMs },
+  );
   if (!result.ok) {
     ctx.logger?.logSilent(
       "warn",
