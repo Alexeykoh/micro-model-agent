@@ -35,19 +35,27 @@ export interface RunTaskResult {
 const INTERACTIVE_TOOLS = new Set(["question", "approve"]);
 
 /**
- * Job-скоуп хода (S-04): `job` без `toolAllowlist` получает **ноль** тулов и
- * короткий профиль промпта. Возвращает восстановление — вызывать в `finally`,
- * иначе следующий interactive-ход на том же раннере остался бы без тулов.
+ * Скоуп хода для сервисных задач. `job` без `toolAllowlist` получает **ноль**
+ * тулов и короткий `service-job`; `interactive` — короткий
+ * `service-interactive` без сужения тулов (вопрос/approve обязаны остаться).
+ * Возвращает восстановление — вызывать в `finally`, иначе следующий ход на том
+ * же раннере унёс бы чужой профиль или allowlist.
  *
  * Пустой массив — не «без ограничений», а «запрещено всё»: так его читает
  * `ToolExecutor.allowedNames()`, и это же значение применяется как enforcement.
+ * Поэтому interactive allowlist не трогает: `dispatchInteractive` кладёт пустой
+ * массив, который отрезал бы `question`/`approve`.
  */
 export function applyTaskScope(runner: SessionRunner, task: TaskRecord): () => void {
-  if (task.mode !== "job") return () => {};
+  if (task.mode !== "job" && task.mode !== "interactive") return () => {};
   const priorAllow = runner.toolCtx.toolAllowlist;
   const priorProfile: PromptProfile = runner.agent.promptProfile ?? "full";
-  runner.toolCtx.toolAllowlist = task.toolAllowlist?.length ? [...task.toolAllowlist] : [];
-  runner.agent.promptProfile = "service-job";
+  if (task.mode === "job") {
+    runner.toolCtx.toolAllowlist = task.toolAllowlist?.length ? [...task.toolAllowlist] : [];
+    runner.agent.promptProfile = "service-job";
+  } else {
+    runner.agent.promptProfile = "service-interactive";
+  }
   return () => {
     runner.toolCtx.toolAllowlist = priorAllow;
     runner.agent.promptProfile = priorProfile;
