@@ -150,6 +150,7 @@
   "tool.ui.protected_path": "Protected path — confirmation needed",
   "tool.blocked_reason": "Blocked by plugin: {plugin}. Reason: {reason}",
   "tool.using": "[{label}]",
+  "tool.plugin_label": "Plugin {name}",
   "tool.friendly.write_file": "Writing file",
   "tool.friendly.read_file": "Reading file",
   "tool.friendly.edit_file": "Editing file",
