@@ -12,14 +12,18 @@ let stop: (() => void) | undefined;
 /** Агент, спрашивающий текст и отвечающий им. */
 function interactiveAgent() {
   let io: PromptIO | undefined;
+  let seenProfile: string | undefined;
   return {
     async run(): Promise<AgentResult> {
+      // INV-SI-1: сервис выставляет профиль на объект агента до run.
+      seenProfile = (this as unknown as { promptProfile?: string }).promptProfile;
       const answer = await io!.askText("What is your name?");
       return { success: true, text: `answer:${answer}`, iterationCount: 1 };
     },
     setPromptIO(value: PromptIO) {
       io = value;
     },
+    seenProfile: () => seenProfile,
     shutdown() {},
   };
 }
@@ -77,7 +81,8 @@ async function waitFor<T>(fn: () => T | null, label: string, ms = 3000): Promise
 
 describe("interactive mode", () => {
   it("asks a question over SSE and resumes on answer", async () => {
-    const svc = startAgentService(makeServiceDeps({ dir, agent: interactiveAgent() }));
+    const agent = interactiveAgent();
+    const svc = startAgentService(makeServiceDeps({ dir, agent }));
     stop = svc.stop;
     const url = await svc.url;
     const sid = await firstSessionId(url);
@@ -114,6 +119,7 @@ describe("interactive mode", () => {
       const result = (done as { result: { text: string } }).result;
       expect(result.text).toBe("answer:hello");
       expect(sse.text()).toContain("task.waiting_input");
+      expect(agent.seenProfile()).toBe("service-interactive");
     } finally {
       sse.close();
     }
