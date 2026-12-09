@@ -149,6 +149,7 @@
   "tool.ui.protected_path": "Защищённый путь — нужно подтверждение",
   "tool.blocked_reason": "Заблокировано плагином: {plugin}. Причина: {reason}",
   "tool.using": "[{label}]",
+  "tool.plugin_label": "Плагин {name}",
   "tool.friendly.write_file": "Запись файла",
   "tool.friendly.read_file": "Чтение файла",
   "tool.friendly.edit_file": "Редактирование файла",
