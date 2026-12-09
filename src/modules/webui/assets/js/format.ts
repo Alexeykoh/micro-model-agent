@@ -67,11 +67,33 @@ export function categoryOf(name: string): string {
   return "meta";
 }
 
+// Registry names of plugin tools are `plugin__<plugin>__<tool>`; the fallback
+// humanizer would repeat the plugin when the tool name already starts with it
+// («Plugin weather weather forecast»). Show the plugin name once.
+const PLUGIN_TOOL = /^plugin__(.+?)__(.+)$/;
+
+function humanizeToken(value: string): string {
+  return value.replace(/[_-]+/g, " ").trim();
+}
+
+function pluginToolLabel(name: string): string | null {
+  const m = PLUGIN_TOOL.exec(name);
+  if (!m) return null;
+  const plugin = humanizeToken(m[1]);
+  const tool = humanizeToken(m[2]);
+  const body = tool.toLowerCase().startsWith(plugin.toLowerCase()) ? tool : `${plugin} · ${tool}`;
+  const key = "tool.plugin_label";
+  const rendered = t(key, { name: body });
+  return rendered === key ? null : rendered;
+}
+
 // Friendly, localized tool label from `tool.friendly.*`; humanize unknown names.
 export function labelOf(name: string): string {
   const key = "tool.friendly." + name;
   const s = t(key);
   if (s !== key) return s;
+  const plugin = pluginToolLabel(name);
+  if (plugin) return plugin;
   const human = String(name).replace(/_/g, " ");
   return human.charAt(0).toUpperCase() + human.slice(1);
 }
