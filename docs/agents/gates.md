@@ -49,6 +49,7 @@ bun test tests/arch         # один набор
 | Стратегия reasoning резолвится провайдером (INV-R) | `tests/core/reasoning-strategy-resolve.test.ts` |
 | Воспроизводимость ходов | `tests/replay/invariants.test.ts` |
 | Тенант и авторизация сервиса | `tests/service/tenant-authz.test.ts` |
+| Сервисные prompt-профили внутренние: короткий профиль до `full`, restore в `finally` (INV-SI-1/2/5) | `tests/arch/service-prompt-profiles.test.ts`, `tests/service/interactive-prompt-profile.test.ts` |
 | XSS/HTML-стоки во фронтенде | `tests/webui-xss-guard.test.ts` |
 | Бета: версия < 1.0.0 | `tests/version-beta.test.ts` |
 | Харнесс проекта структурно валиден (system/тулы/скиллы/AGENTS.md/память, только ошибки) | `bun run quality:harness`, `tests/harness/quality-gate.test.ts` |
