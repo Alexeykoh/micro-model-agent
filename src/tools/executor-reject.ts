@@ -39,6 +39,16 @@ export function earlyToolRejection(
     };
   }
 
+  // Условная видимость (напр. `decision.enabled=false`): тул не только скрыт,
+  // но и не исполняется при прямом вызове.
+  if (tool.when && !tool.when(ctx)) {
+    return {
+      success: false,
+      output: t("tool.disabled_blocked", { name: call.name }),
+      toolCallId: call.id,
+    };
+  }
+
   // Ручные per-session тумблеры (`mma web` → Tools): выключенный тул не
   // исполняется даже при `alwaysOn`; включённый — проходит мимо tag-фильтра.
   const overrides = ctx.toolOverrides;
