@@ -23,6 +23,7 @@ import {
 } from "./manager-history";
 import { compact as compactState, pruneStaleToolResults } from "./manager-compaction";
 import { computeCutoff } from "./manager-compaction-block";
+import { ContextEditing } from "./manager-edit";
 import { buildOldTurnsText } from "./compaction-llm-summary";
 import { compactAdaptive, hardDropOldest } from "./manager-compaction-stages";
 import { snapshot } from "./manager-snapshot";
@@ -37,6 +38,7 @@ export { extractTriedAndFailed };
 export type {
   CompactOptions, CompactResult, ContextBudget, ContextEstimateDiagnostics, ContextSnapshot,
 };
+export type { DropOptions, DropResult, DroppedRange } from "./manager-edit";
 export type { Message } from "./message";
 
 /** Менеджер контекста: история, бюджеты, компакция, трекинг задачи/миссии сессии. */
@@ -226,9 +228,10 @@ export class ContextManager {
 
   /** Снимает маркер начала захода для сбора tool-событий (критик/evidence). */
   beginTurn(): number { return this.s.book.beginTurn(); }
-
   /** Монотонный seq сообщения; `-1` — сообщение не из этого контекста. */
   seqOf(msg: object): number { return this.s.book.seqOf(msg); }
+  /** Эксперимент: мутации истории (drop/pin/expand); состояние — `manager-edit`. */
+  get editing(): ContextEditing { return new ContextEditing(this.s); }
 
   /** Доверие цели egress на ход (T2). */
   setEgressTrusted(trusted: boolean): void { this.s.book.setEgressTrusted(trusted); }

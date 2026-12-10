@@ -33,7 +33,7 @@ export class CompactionService {
        * `compactionSummary === "llm"` (собирается в `loop-setup` из
        * активного провайдера). Null → ledger-only (fail-open).
        */
-      llmSummarizer?: ((text: string) => Promise<string | null>) | null;
+      llmSummarizer?: ((text: string, focus?: string) => Promise<string | null>) | null;
     },
   ) {}
 
@@ -60,7 +60,8 @@ export class CompactionService {
     if (!this.deps.llmSummarizer) return null;
     const text = cm.getOldTurnsText ? cm.getOldTurnsText() : "";
     if (!text) return null;
-    return this.deps.llmSummarizer(text);
+    const focus = cm.standingDirectives?.get("context_focus");
+    return this.deps.llmSummarizer(text, focus);
   }
 
   /**

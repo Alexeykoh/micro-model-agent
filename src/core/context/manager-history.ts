@@ -116,5 +116,8 @@ export function clearState(s: ContextState): void {
   s.lastEstimateMessageCount = 0;
   s.lastJumpWasImplausible = false;
   s.compactionProgress.reset();
+  s.dropped.clear();
+  s.dropCounter = 0;
+  s.pinnedSeqs.clear();
 }
 

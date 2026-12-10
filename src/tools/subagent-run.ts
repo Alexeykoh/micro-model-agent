@@ -132,6 +132,8 @@ export async function runSubagent(
   const childExecutor = executor?.fork?.(subPluginManager);
   // Свои tool_tags: схема и enforcement читают один массив, не родительский.
   if (toolTags && toolTags.length > 0) childExecutor?.setActiveToolTags?.([...toolTags]);
+  // Экспериментальное поведение не должно протекать в дочерний контекст.
+  childExecutor?.setExperimentalToolsEnabled?.(false);
   const restoreScope = () => {
     if (childExecutor && childExecutor.getScope?.() === appliedScope) childExecutor.setScope(parentScope);
   };

@@ -195,32 +195,35 @@ interface PlaybookItem {
 [Compacted range seq 22..51 — <conclusion>]
 ```
 
-Мутирующий API менеджера (`manager-history.ts`):
+Мутирующий API менеджера (`manager-edit.ts`, доступ через `ContextManager.editing`):
 
 ```ts
-dropMessages(fromSeq: number, toSeq: number, opts: {
-  conclusion: string;
-  protectTail?: number;      // KEEP_LAST_N
-  maxFraction?: number;      // 0.4
-}): { handle: string; dropped: number; before: number; after: number };
-restoreMessages(handle: string): number;
-pinRange(fromSeq: number, toSeq: number): number;
-unpinRange(fromSeq: number, toSeq: number): number;
+class ContextEditing {
+  drop(fromSeq, toSeq, opts: { conclusion; protectTail; activeCallId? }): DropResult;
+  restore(handle: string): number;
+  pin(fromSeq, toSeq): number;
+  unpin(fromSeq, toSeq): number;
+  get droppedCount(): number;
+  get pinnedCount(): number;
+  get turnStartSeq(): number;
+}
 ```
+
+Граница «задачи хода» (`turnStartSeq`) хранится в `MessageBookkeeping.beginTurn` — менеджер
+остаётся в пределах потолка файла (правило 6).
 
 Выброшенное хранится в `ContextState.dropped: Map<handle, { messages, tokens, range }>`
 (лимит 8 handle / 50k токенов, FIFO). Сообщения не копируются в `session.jsonl`.
 
 ### 4.7 `pin` / `expand`
 
-`pin` помечает seq-диапазон в `ContextState.pinnedSeqs`; `drop` и стадии компакции их пропускают,
-токены они всё равно занимают. `expand` по handle возвращает сообщения на место заглушки (seq
-сохраняются — реестр `MessageBook` использует WeakMap и не переиспользует номера).
+`pin` помечает seq-диапазон в `ContextState.pinnedSeqs`; `drop` его пропускает, а токены
+закреплённые сообщения всё равно занимают. `expand` по handle возвращает сообщения на место
+заглушки (seq сохраняются — реестр `MessageBook` использует WeakMap и не переиспользует номера).
 
-Точки учёта `pinnedSeqs` (волна 4): `computeCutoff` (`manager-compaction-block.ts`),
-`pruneStaleToolResults` (`manager-compaction.ts`) и `hardDropOldest`
-(`manager-compaction-stages.ts`) принимают предикат `isPinned(seq)`; `dropMessages` проверяет его
-до любой мутации.
+`pin` защищает **только от самого агента** (`drop`). Автоматическая компакция остаётся
+прерогативой харнесса: `computeCutoff`, `pruneStaleToolResults` и `hardDropOldest` её политику не
+меняют — иначе эксперимент мог бы отключить штатное сжатие и уронить ход.
 
 ## 5. Гардрейлы (константы, не настройки)
 

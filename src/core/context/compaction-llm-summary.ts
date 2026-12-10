@@ -69,12 +69,15 @@ export async function summarizeOldTurns(opts: {
   text: string;
   cacheDir: string;
   sessionId?: string;
+  /** Фокус из `context compact`: что сохранить в первую очередь. */
+  focus?: string;
 }): Promise<string | null> {
   const { provider, text, cacheDir, sessionId } = opts;
   const input = text.trim();
   if (!input || !provider) return null;
+  const focus = opts.focus?.trim().slice(0, 400) ?? "";
 
-  const key = cacheKey(input);
+  const key = cacheKey(focus ? `${focus}\n${input}` : input);
   const cached = readCache(cacheDir, key);
   if (cached) return cached;
 
@@ -82,6 +85,7 @@ export async function summarizeOldTurns(opts: {
     "Summarize the following past conversation turns as bullet points.",
     `Target length: at most ${LLM_SUMMARY_TARGET_TOKENS} tokens. Be strict.`,
     "Preserve concrete facts: file paths, decisions, what was already tried.",
+    ...(focus ? [`Prioritize keeping: ${focus}`] : []),
     "Output ONLY the bullet points.",
     "",
     "--- TURNS START ---",
