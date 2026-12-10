@@ -20,7 +20,10 @@ const MASK = "***";
 function walk(value: unknown, parentKey?: string, depth = 0, regexToSource = false): unknown {
   if (depth > 100) return value;
   if (typeof value === "string") {
-    return parentKey && SECRET_KEYS.has(parentKey) ? MASK : value;
+    // Пустой секрет — это «не задан», а не скрытое значение: UI должен
+    // показать пустое поле, иначе "***" сохранится как сам ключ.
+    if (parentKey && SECRET_KEYS.has(parentKey) && value.length > 0) return MASK;
+    return value;
   }
   if (value instanceof RegExp) return regexToSource ? value.source : value;
   if (Array.isArray(value)) {
