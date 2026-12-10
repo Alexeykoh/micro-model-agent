@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- **Service: task outcome in `session.jsonl`.** Every `mma serve` task now leaves exactly one terminal `service_task` entry with `status` (`succeeded|failed|cancelled|timeout`) and `duration`; the start entry is unchanged, and older readers ignore the additive semantics. Covers success, failure, timeout and cancellation.
 - CLI: /goal command (show|set|clear) keeps a per-session goal with machine-checkable criteria; evidence comes from real file facts, free-form criteria stay pending, and the audit gate keeps the only verdict (H05 waves 2-3).
 - Persistent Goal (H05): a per-session goal with machine-checkable criteria; the verifier supplies evidence only, never a verdict, and a broken source leaves goal_verifier_degraded in the log (waves 0-1).
 - Subagents: context observability — each delegation records its context state (loaded skills, token budget, scope) in state events and the result field; the web run store keeps it, the terminal footer and chat chip show it, and the grid marks active runs (W5).
@@ -23,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- **Pricing: `hy4-flash`.** Added OpenCode Go prices (input 0.07 / output 0.281 USD per 1M tokens), so the model no longer reports `pricing_unknown` and its cost is accounted for. Test: `tests/pricing.test.ts`.
+- **`mma serve`: readiness no longer sticks on a transient probe failure.** `/v1/ready` now probes with an 8 s timeout and caches only a successful result; a failed probe is rechecked by the next request instead of returning 503 for 30 s while chat tasks keep working. Guards: `tests/service/ready-retry.test.ts`, `tests/providers/preflight-timeout.test.ts`.
 - Execution: the plan directory is recreated before writing when a scaffold removed it (S15).
 - Web UI: long unbroken tokens in plan steps no longer overflow the feed or the sidebar (MD9WZB).
 - Web UI: the Plugins tab popup now has a settings button for plugins with `hasSettings`, opening the same subdialog as the gear in Settings → Plugins · MCP.
