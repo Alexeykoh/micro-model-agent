@@ -2214,7 +2214,7 @@
   "web.settings.tab_agent_critic": "Критик",
   "web.settings.tab_agent_decisions": "Решения",
   "web.settings.decision.probe.title": "Подключение",
-  "web.settings.decision.probe.desc": "Один дешёвый Choice-запрос проверяет endpoint и модель.",
+  "web.settings.decision.probe.desc": "Один дешёвый Noul-запрос проверяет endpoint и модель.",
   "web.settings.decision.probe.label": "Проверить endpoint",
   "web.settings.decision.probe.button": "Проверить",
   "web.settings.decision.probe.running": "проверяю...",
