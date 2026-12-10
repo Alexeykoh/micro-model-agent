@@ -21,7 +21,7 @@ export { buildGroupSummary } from "./group-summary.js";
 // ленте и закрывает прогон. Сворачиваем только служебные строки шагов, иначе
 // текст модели пропадает в раскрывающемся детале.
 const ACTIVITY =
-  ".think:not(.retract-block):not(.critic-block), .act, .procrow, .filerow, .linkline, " +
+  ".think:not(.retract-block):not(.critic-block), .act:not(.jev), .procrow, .filerow, .linkline, " +
   ".cmdout, .metaln:not(.status), .errline, .warnline, .detail";
 // Only real content splits a turn into separate groups. Failure/status rows
 // belong to the same step run — otherwise every tool error starts a new
@@ -30,7 +30,7 @@ const ACTIVITY =
 // treating it as content split a run after an empty/zero-width answer.
 const BOUNDARY =
   ".u, .md, .ans, .startbanner, .metric, " +
-  ".act[data-tool-call-id], .retract-block, .critic-block, .q, .qcustom";
+  ".act[data-tool-call-id], .act.jev, .retract-block, .critic-block, .q, .qcustom";
 // Rows that are chrome/status, not content: a step run stays one summary
 // across them even when a replay pass left two summaries around one.
 const NEUTRAL = ".sysline, .msg-actions";

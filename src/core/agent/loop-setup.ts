@@ -95,12 +95,13 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     hallucinationDetector,
     llmSummarizer:
       llmProvider && deps.config.contextBudget?.compactionSummary === "llm"
-        ? (text) =>
+        ? (text, focus) =>
             summarizeOldTurns({
               provider: llmProvider,
               text,
               cacheDir: join(deps.baseDir, ".mma/cache/compaction-summaries"),
               sessionId: deps.sessionManager?.getActiveMeta?.()?.id,
+              ...(focus ? { focus } : {}),
             })
         : null,
   });

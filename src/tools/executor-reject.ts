@@ -9,6 +9,7 @@ import type { ToolContext, ToolCall, ToolResult } from "./types";
 import type { ToolRegistry } from "./registry";
 import { filterToolsByTags } from "./filter-tools";
 import { allowedToolNames } from "./executor-security";
+import { enabledExperimentalFor, isExperimentalTool } from "./experimental";
 import { t } from "../i18n/index";
 
 /**
@@ -35,6 +36,27 @@ export function earlyToolRejection(
     return {
       success: false,
       output: t("tool.unknown", { name: call.name }),
+      toolCallId: call.id,
+    };
+  }
+
+  // Экспериментальный тул: выключенный флаг блокирует исполнение даже при
+  // ручном enable/активном теге — иначе модель могла бы позвать тул по имени,
+  // которого нет в схеме (INV-9/10, одна точка enforcement).
+  if (isExperimentalTool(call.name) && !enabledExperimentalFor(ctx).includes(call.name)) {
+    return {
+      success: false,
+      output: t("tool.experimental_disabled", { name: call.name }),
+      toolCallId: call.id,
+    };
+  }
+
+  // Условная видимость (напр. `decision.enabled=false`): тул не только скрыт,
+  // но и не исполняется при прямом вызове.
+  if (tool.when && !tool.when(ctx)) {
+    return {
+      success: false,
+      output: t("tool.disabled_blocked", { name: call.name }),
       toolCallId: call.id,
     };
   }

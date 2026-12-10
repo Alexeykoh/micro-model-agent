@@ -113,6 +113,15 @@ export function humanArgs(tool: string, args: Record<string, unknown>): string {
     if (action && items !== undefined) return t("ui.todo_action", { action, count: String(items) });
     if (action) return action;
   }
+  if (tool === "jev_decide") {
+    const state = typeof args.state === "string" ? args.state : "";
+    const questions = args.questions;
+    const count =
+      questions && typeof questions === "object" && !Array.isArray(questions)
+        ? Object.keys(questions as Record<string, unknown>).length
+        : 0;
+    return t("ui.jev_summary", { state: truncateArg(state, 70), count: String(count) });
+  }
   // Обычные экшен-тулы (browser, project_map, lsp_check, …) несут `action` плюс
   // пару коротких скаляров — рендерим фразу, а не сырой JSON.
   if (typeof args.action === "string" && args.action) {
