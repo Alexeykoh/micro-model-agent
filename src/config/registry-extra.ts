@@ -10,6 +10,7 @@ import { EXECUTION_DEFS } from "./registry-execution";
 import { OTEL_DEFS } from "./registry-otel";
 import { COST_DEFS } from "./registry-cost";
 import { PROVIDER_EXTRA_DEFS } from "./registry-extra-provider";
+import { DECISION_DEFS } from "./registry-extra-decision";
 import { AGENT_EXTRA_DEFS } from "./registry-extra-agent";
 import { FEATURE_DEFS } from "./registry-extra-features";
 import { SECURITY_EXTRA_DEFS } from "./registry-extra-security";
@@ -27,6 +28,7 @@ export const EXTRA_DEFS: ConfigKeyDef[] = [
   ...OTEL_DEFS,
   ...COST_DEFS,
   ...PROVIDER_EXTRA_DEFS,
+  ...DECISION_DEFS,
   ...AGENT_EXTRA_DEFS,
   ...FEATURE_DEFS,
   ...SECURITY_EXTRA_DEFS,
