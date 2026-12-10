@@ -251,4 +251,24 @@ export class ContextEditing {
   get turnStartSeq(): number {
     return this.s.book.getTurnStartSeq();
   }
+
+  /**
+   * Анти-thrashing (спека §5): две операции подряд с сокращением <2% отключают
+   * мутирующие операции до конца хода. `stats`/`note`/`pin` остаются.
+   * @returns true, если лимит только что исчерпан (для `context_degraded`).
+   */
+  recordReduction(before: number, after: number): boolean {
+    const ratio = before > 0 ? (before - after) / before : 0;
+    this.s.contextEditStreak = ratio < 0.02 ? this.s.contextEditStreak + 1 : 0;
+    if (this.s.contextEditStreak >= 2) {
+      this.s.contextEditDisabledAt = this.s.book.getTurnStartSeq();
+      return true;
+    }
+    return false;
+  }
+
+  /** Отключён ли тул на текущем ходу (после серии безрезультатных операций). */
+  get disabled(): boolean {
+    return this.s.contextEditDisabledAt === this.s.book.getTurnStartSeq();
+  }
 }

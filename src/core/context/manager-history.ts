@@ -119,5 +119,7 @@ export function clearState(s: ContextState): void {
   s.dropped.clear();
   s.dropCounter = 0;
   s.pinnedSeqs.clear();
+  s.contextEditStreak = 0;
+  s.contextEditDisabledAt = -1;
 }
 

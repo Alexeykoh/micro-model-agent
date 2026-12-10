@@ -138,10 +138,10 @@ export const contextTool: ToolDefinition = {
         const line = reason ? `${detail} reason=${reason}` : detail;
         ctx.sessionLog?.contextEdit?.(name, line);
       },
-      diagnose: (cause) => {
+      diagnose: (cause, operation = "context.playbook") => {
         ctx.onDiagnostic?.({
           source: "tool:context",
-          operation: "context.playbook",
+          operation,
           kind: "degraded",
           cause,
           recoverable: true,
