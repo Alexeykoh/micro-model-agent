@@ -8,7 +8,8 @@ import { seedAt } from "./mascot-util.js";
 
 export interface MascotHandle {
   setState(state: FaceState): void;
-  poke(): void;
+  /** `withPulse` — клик по самому маскоту: кольцо и частицы. */
+  poke(withPulse?: boolean): void;
   remeasure(): void;
   destroy(): void;
 }
@@ -51,7 +52,7 @@ class Mascot {
   private trackY = 0;
   private targetX = 0;
   private targetY = 0;
-  private blinkOnce = 0;
+  private blinkOnce = 0; private tap = 0;
   private layer: HTMLCanvasElement | null = null;
   private ro: ResizeObserver | null = null;
   private io: IntersectionObserver | null = null;
@@ -71,23 +72,23 @@ class Mascot {
     this.track = FACE_CLASS[state].includes("track");
     this.handle = {
       setState: (s) => this.setState(s),
-      poke: () => { this.blinkOnce = 0.14; if (reduced) this.draw(); },
+      poke: (withPulse = false) => {
+        this.blinkOnce = 0.14;
+        if (withPulse && !reduced) this.tap = 1;
+        if (reduced) this.draw();
+      },
       remeasure: () => this.applySize?.(),
       destroy: () => this.destroy(),
     };
     this.bindSize();
-  }
-
-  private bindSize(): void {
+  }  private bindSize(): void {
     const apply = (): void => {
       const rect = this.canvas.getBoundingClientRect();
       const w = Math.max(8, Math.round(rect.width));
       const h = Math.max(8, Math.round(rect.height));
       const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
       if (w === this.w && h === this.h && dpr === this.dpr) return;
-      this.w = w;
-      this.h = h;
-      this.dpr = dpr;
+      this.w = w; this.h = h; this.dpr = dpr;
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
       this.paletteVersion = -1;
@@ -103,10 +104,7 @@ class Mascot {
     apply();
     // Повторное измерение после вставки в DOM и стабилизации стилей.
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(apply);
-    if (typeof window !== "undefined") {
-      window.setTimeout(apply, 80);
-      window.setTimeout(apply, 400);
-    }
+    if (typeof window !== "undefined") for (const ms of [80, 400]) window.setTimeout(apply, ms);
     if (typeof IntersectionObserver === "function") {
       this.io = new IntersectionObserver((rows) => {
         for (const row of rows) {
@@ -168,13 +166,13 @@ class Mascot {
     this.targetX = (dx / dist) * reach;
     this.targetY = (dy / dist) * reach;
   }
-
   advance(dt: number): void {
     this.time += dt;
     this.entry += dt;
     if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / 0.36);
     if (this.pulse > 0) this.pulse = Math.max(0, this.pulse - dt / 0.42);
     if (this.blinkOnce > 0) this.blinkOnce = Math.max(0, this.blinkOnce - dt);
+    if (this.tap > 0) this.tap = Math.max(0, this.tap - dt / 0.55);
     this.trackX += (this.targetX - this.trackX) * Math.min(1, dt * 10);
     this.trackY += (this.targetY - this.trackY) * Math.min(1, dt * 10);
     const target = this.cfg.pose;
@@ -211,6 +209,7 @@ class Mascot {
       seed: this.seed, prevSeed: this.prevSeed,
       mix: reduced ? 1 : this.mix, pulse: this.pulse,
       trackX: this.trackX, trackY: this.trackY, blinkOnce: this.blinkOnce,
+      tap: this.tap,
       radius: this.radius,
     });
   }
@@ -272,8 +271,8 @@ export function mascotLookAt(x: number, y: number): void {
   for (const m of instances) if (m.track) m.lookAt(x, y);
 }
 
-export function mascotPokeAll(): void {
-  for (const m of instances) if (m.track) m.handle.poke();
+export function mascotPokeAll(withPulse = false): void {
+  for (const m of instances) if (m.track) m.handle.poke(withPulse);
 }
 
 if (typeof window !== "undefined") {

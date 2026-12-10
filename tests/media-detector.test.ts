@@ -14,6 +14,11 @@ describe("media detector", () => {
   it("emits on metadata change while playing", () => {
     expect(shouldEmit({ playing: true, source: "mpris", title: "B" }, { playing: true, source: "mpris", title: "A" })).toBe(true);
   });
+  it("treats bpm as derived: it never triggers an emit on its own", () => {
+    const a = { playing: true, source: "mpris" as const, title: "A" };
+    expect(shouldEmit({ ...a, bpm: 116.1 }, a)).toBe(false);
+    expect(shouldEmit(a, { ...a, bpm: 116.1 })).toBe(false);
+  });
   it("debounces rapid pause/play", () => {
     const first = { playing: true, source: "mpris" as const };
     expect(debounce(first, null, 1000, 0)).toEqual(first);

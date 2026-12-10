@@ -7,6 +7,8 @@ import type { StateCfg } from "./mascot-pose.js";
 import { bodyDynamics, blinkFactor } from "./mascot-pose.js";
 import { drawFx } from "./mascot-fx.js";
 import { drawMusicOverlay } from "./mascot-music-draw.js";
+import { musicRock } from "./mascot-music.js";
+import { drawTap } from "./mascot-tap-draw.js";
 import { drawProp } from "./mascot-props.js";
 import { clamp, eyeGeometry, lerp, mixHex, rgba, seedAt, smooth } from "./mascot-util.js";
 
@@ -34,6 +36,8 @@ export interface DrawInput {
   trackX: number;
   trackY: number;
   blinkOnce: number;
+  /** 1..0: отклик на клик (кольцо и частицы). */
+  tap: number;
   radius: number;
 }
 
@@ -169,13 +173,15 @@ export function renderFace(s: DrawInput): void {
       }
     : dCur;
   const lean = m < 1 ? lerp(prev.lean, cfg.lean, m) : cfg.lean;
+  // Качание в такт: только свободные состояния, гаснет вместе с `mix`.
+  const rock = musicRock(s.state);
   const pulse = s.pulse * s.pulse;
   const shapeScale = s.radius === 0 ? 0.9 : 1;
-  const sx = p.sx * dyn.sx * (1 + 0.055 * pulse);
-  const sy = p.sy * dyn.sy * (1 - 0.07 * pulse);
-  const rot = p.rot + dyn.rot + lean * 0.8;
-  const bx = cx + (dyn.dx + lean) * u;
-  const by = cy + (p.y + dyn.dy) * u;
+  const sx = p.sx * dyn.sx * rock.sx * (1 + 0.055 * pulse);
+  const sy = p.sy * dyn.sy * rock.sy * (1 - 0.07 * pulse);
+  const rot = p.rot + dyn.rot + rock.rot + lean * 0.8;
+  const bx = cx + (dyn.dx + rock.dx + lean) * u;
+  const by = cy + (p.y + dyn.dy + rock.dy) * u;
   const bw = u * BODY * sx * shapeScale;
   const bh = u * BODY * sy * shapeScale;
   const rad = Math.min(bw, bh) * s.radius;
@@ -232,6 +238,8 @@ export function renderFace(s: DrawInput): void {
     eye(ctx, cfg.eye, spread + ex, ey, eyeW, eyeH, blink * wake, -p.tilt, col.eye, s.radius);
   }
   ctx.restore();
+
+  drawTap(ctx, bx, by, u, col, s.tap);
 
   if (!showFx) return;
 

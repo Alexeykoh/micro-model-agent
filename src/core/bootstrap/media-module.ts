@@ -11,6 +11,14 @@ export function createMediaModule(input: ModulesPhaseInput, registry: ModuleRegi
   const media = new MediaModule(
     input.config.media.pollMs,
     () => input.config.media?.enabled ?? true,
+    {
+      capture: input.config.media.captureEnabled !== false,
+      device: input.config.media.captureDevice,
+      log: (message, level = "info") => {
+        if (level === "warn") input.logger.warn(message);
+        else input.logger.info(message);
+      },
+    },
   );
   registry.register(media);
   return media;
