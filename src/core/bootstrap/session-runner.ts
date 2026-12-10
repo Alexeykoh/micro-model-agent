@@ -25,6 +25,7 @@ import type { PluginManager } from "../../modules/plugins/manager";
 import type { ToolContext } from "../../tools/types";
 import { ContextLogger } from "../agent/context-log";
 import { playbookPath } from "../context/notes-path";
+import { enabledExperimentalTools } from "../../tools/experimental";
 import { applyStagedRollout } from "../../modules/evals/rollout";
 import { buildActiveProvider } from "../../modules/providers/factory";
 import {
@@ -212,6 +213,9 @@ export function createSessionRunnerFactory(
       toolOverrides: toolCtx.toolOverrides,
       pluginManager: runnerPlugins,
       playbookFile: playbookPath(baseDir, config.contextBudget?.notesPath),
+      getExperimentalTools: () => enabledExperimentalTools(configRef.current ?? config),
+      getVisibleToolNames: () =>
+        new Set(toolExecutor.getToolDefinitions(runnerTags).map((d) => d.name)),
     });
 
     const contextLogger = createRunnerContextLogger({

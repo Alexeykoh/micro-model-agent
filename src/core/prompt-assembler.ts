@@ -39,6 +39,8 @@ export interface DynamicBlocksParams {
   capabilitiesBlock?: PromptBlock | null;
   /** Playbook экспериментального context editing; null — не включён/пуст. */
   playbook?: { renderBlock(): PromptBlock | null } | null;
+  /** Включённые экспериментальные тулы; пусто — их нет ни в схеме, ни в каталоге. */
+  experimentalTools?: readonly string[];
 }
 
 /**
@@ -61,14 +63,17 @@ export function assembleDynamicPromptBlocks(p: DynamicBlocksParams): PromptBlock
   if (sessionBlock) blocks.push({ source: "session", ...sessionBlock });
   const mapBlock = p.indexerModule.getSystemPromptBlock();
   if (mapBlock) blocks.push({ source: "indexer", ...mapBlock });
-  const playbookBlock = p.playbook?.renderBlock();
+  const experimental = p.experimentalTools ?? [];
+  // Playbook — часть эксперимента: при выключенном флаге блок не появляется,
+  // даже если файл остался с прошлого включения.
+  const playbookBlock = experimental.length > 0 ? p.playbook?.renderBlock() : null;
   if (playbookBlock) blocks.push(playbookBlock);
   if (p.capabilitiesBlock) blocks.push(p.capabilitiesBlock);
   const hiddenToolsBlock = p.toolAllowlist
     ? null
-    : buildHiddenToolsBlock(p.registry.getAll(), p.activeTags, p.toolOverrides);
+    : buildHiddenToolsBlock(p.registry.getAll(), p.activeTags, p.toolOverrides, experimental);
   if (hiddenToolsBlock) {
-    const counts = hiddenToolCounts(p.registry.getAll(), p.activeTags, p.toolOverrides);
+    const counts = hiddenToolCounts(p.registry.getAll(), p.activeTags, p.toolOverrides, experimental);
     // Локнутые плагинные теги — в essential-контракт: каталог ниже может
     // вылететь по бюджету, а discovery плагина не должен от этого зависеть.
     const allTools = p.registry.getAll();

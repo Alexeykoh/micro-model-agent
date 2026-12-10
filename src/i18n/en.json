@@ -137,6 +137,7 @@
   "tool.unknown": "Unknown tool: {name}",
   "tool.not_allowed": "Tool not allowed in this mode: {name}",
   "tool.tags_blocked": "Tool not enabled by current tool tags: {name}",
+  "tool.experimental_disabled": "Tool is experimental and disabled by configuration: {name}",
   "tool.disabled_blocked": "Tool is manually disabled for this session: {name}",
   "tool.managed_read_only": "Managed policy is read-only: mutating tool blocked: {name}",
   "tool.managed_denied": "Tool denied by managed policy: {name}",

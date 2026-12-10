@@ -15,9 +15,10 @@ import { t } from "../../i18n/index";
 import { assembleDynamicPromptBlocks } from "../prompt-assembler";
 import { playbookPath } from "../context/notes-path";
 import { getPlaybook } from "../context/playbook";
+import { enabledExperimentalTools } from "../../tools/experimental";
+import { selectToolsForLLM } from "../../tools/tool-selection";
 import { dryRunOverflow, overflowHint } from "../prompt-overflow";
 import { filterBlocksForTags } from "../prompt-builder";
-import { filterToolsWithOverrides } from "../../tools/filter-tools";
 import { resolveSystemBudget } from "../prompt-budget";
 import { loadAgentsMdBlocks } from "./state";
 import type { ModulesPhaseInput } from "./state";
@@ -194,11 +195,9 @@ export function collectDynamicPromptBlocks(
     // Рекламируем только реально callable-тулы: иначе capability одновременно
     // значится в [PLUGIN CAPABILITIES] и в LOCKED CATALOG.
     callableTools: new Set(
-      filterToolsWithOverrides(
-        input.toolRegistry.getAll(),
-        input.activeToolTags,
-        input.toolCtx.toolOverrides,
-      ).map((tool) => tool.name),
+      selectToolsForLLM(input.toolRegistry, input.toolCtx, input.activeToolTags).map(
+        (tool) => tool.name,
+      ),
     ),
   });
   // B5: идентичность — из ЖИВОГО конфига (`toolCtx.config` — геттер поверх
@@ -219,6 +218,7 @@ export function collectDynamicPromptBlocks(
     playbook: getPlaybook(
       playbookPath(input.baseDir, input.config.contextBudget?.notesPath),
     ),
+    experimentalTools: enabledExperimentalTools(input.toolCtx.config),
   });
 }
 

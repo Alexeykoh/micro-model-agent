@@ -6,13 +6,48 @@
 import type { ToolContext, ToolDefinition } from "./types";
 import type { ToolRegistry } from "./registry";
 import { filterToolsWithOverrides } from "./filter-tools";
-import { enabledExperimentalTools, isExperimentalTool } from "./experimental";
+import { enabledExperimentalFor, isExperimentalTool } from "./experimental";
 import { allowedToolNames } from "./executor-security";
-
 /** Пул с учётом strict allowlist (он остаётся жёсткой границей). */
 function allowedPool(registry: ToolRegistry, ctx: ToolContext): ToolDefinition[] {
   const allow = allowedToolNames(ctx);
   return allow ? registry.getAll().filter((t) => allow.has(t.name)) : registry.getAll();
+}
+
+/**
+ * Пул для каталога промпта: при выключенном флаге экспериментальные тулы
+ * вырезаются целиком, а не показываются как «locked».
+ */
+export function catalogPool(
+  allTools: ToolDefinition[],
+  experimentalNames: readonly string[],
+): ToolDefinition[] {
+  return experimentalNames.length > 0
+    ? allTools
+    : allTools.filter((t) => !isExperimentalTool(t.name));
+}
+
+/**
+ * Базовый селектор над готовым пулом: теги → overrides → экспериментальный гейт.
+ * Один источник и для схемы LLM, и для каталога/счётчиков промпта.
+ */
+export function applyToolSelection(
+  pool: ToolDefinition[],
+  tags: string[],
+  overrides: ToolContext["toolOverrides"],
+  experimentalNames: readonly string[],
+): ToolDefinition[] {
+  const selected = filterToolsWithOverrides(pool, tags, overrides);
+  const experimental = new Set(experimentalNames);
+  const visible = selected.filter((t) => !isExperimentalTool(t.name) || experimental.has(t.name));
+  const disabled = new Set(overrides?.disabled ?? []);
+  const extra = pool.filter(
+    (t) =>
+      experimental.has(t.name) &&
+      !disabled.has(t.name) &&
+      !visible.some((s) => s.name === t.name),
+  );
+  return [...visible, ...extra];
 }
 
 /**
@@ -26,24 +61,12 @@ export function selectToolsForLLM(
 ): ToolDefinition[] {
   const allow = allowedToolNames(ctx);
   const pool = allowedPool(registry, ctx);
-  const selected = filterToolsWithOverrides(
+  return applyToolSelection(
     pool,
     allow ? [] : (tags ?? ctx.activeToolTags ?? []),
     ctx.toolOverrides,
+    enabledExperimentalFor(ctx),
   );
-  const experimental =
-    ctx.experimentalToolsEnabled === false
-      ? new Set<string>()
-      : new Set(enabledExperimentalTools(ctx.config));
-  const visible = selected.filter((t) => !isExperimentalTool(t.name) || experimental.has(t.name));
-  const disabled = new Set(ctx.toolOverrides?.disabled ?? []);
-  const extra = pool.filter(
-    (t) =>
-      experimental.has(t.name) &&
-      !disabled.has(t.name) &&
-      !visible.some((s) => s.name === t.name),
-  );
-  return [...visible, ...extra];
 }
 
 /** Теги тулов, реально попавших в схему (B12-гейт). */

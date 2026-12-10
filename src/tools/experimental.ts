@@ -16,6 +16,14 @@ export function enabledExperimentalTools(config: AppConfig | undefined): string[
   return config?.experimental?.contextEditing === true ? ["context"] : [];
 }
 
+/** Разрешённые имена с учётом хард-выключателя поверхности (субагент). */
+export function enabledExperimentalFor(ctx: {
+  config?: AppConfig;
+  experimentalToolsEnabled?: boolean;
+}): string[] {
+  return ctx.experimentalToolsEnabled === false ? [] : enabledExperimentalTools(ctx.config);
+}
+
 export function isExperimentalTool(name: string): boolean {
   return (EXPERIMENTAL_TOOL_NAMES as readonly string[]).includes(name);
 }
