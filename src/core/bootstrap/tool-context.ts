@@ -13,6 +13,7 @@ import type { EvidencePort } from "../api/evidence";
 import { evidencePort } from "../../modules/evidence/api";
 import { ApprovalStore } from "../approvals";
 import { subagentLogEntry } from "../../tools/subagent-session-log";
+import { appendContextEdit } from "./session-log-seams";
 import type { Diagnostic, DiagnosticEvent } from "../../output/types";
 import { moduleOf } from "../../output";
 import { createFileChangesPort } from "../../modules/changes";
@@ -200,6 +201,9 @@ export function createToolContext(input: ToolContextInput): ToolContext {
           content: detail,
           ...(iteration !== undefined ? { iteration } : {}),
         });
+      },
+      contextEdit: (event: string, detail: string, iteration?: number) => {
+        appendContextEdit(sessionManager, event, detail, iteration);
       },
     },
     // Журнал прогонов субагентов: подпоток пишет только факты (старт/тулы/

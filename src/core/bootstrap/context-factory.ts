@@ -1,26 +1,12 @@
-import { isAbsolute, join, relative, resolve } from "node:path";
 import { ContextManager } from "../context/manager";
 import type { ProgressDiagnostic } from "../context/compaction-progress";
 import { TokenCounter } from "../../llm/token-counter";
 import type { AppConfig } from "../../config/types";
 import type { SessionManager } from "../../modules/session/index";
 import { admissionDiagnosticSink } from "./tool-context";
+import { containedNotesPath, DEFAULT_NOTES } from "../context/notes-path";
 
-/** Дефолт леджера — внутри `.mma/` (gitignored), не в корне репозитория. */
-const DEFAULT_NOTES = ".mma/NOTES.md";
-
-/**
- * Приводит `notesPath` к абсолютному пути, гарантированно лежащему внутри
- * `baseDir` (стиль containment — `modules/artifacts/store.ts`). Выход за корень
- * (`..`, абсолютный путь вне) отвергается с фолбэком на `<baseDir>/.mma/NOTES.md`.
- */
-export function containedNotesPath(baseDir: string, notesPath: string): string {
-  const root = resolve(baseDir);
-  const abs = resolve(root, notesPath);
-  const rel = relative(root, abs);
-  const inside = rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-  return inside ? abs : join(root, DEFAULT_NOTES);
-}
+export { containedNotesPath, DEFAULT_NOTES } from "../context/notes-path";
 
 /**
  * INV-15: sink «компакция без прогресса» — пишет `context_degraded` в сессию тем

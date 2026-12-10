@@ -39,6 +39,8 @@ export class MessageBookkeeping {
   private turnHadTaint = false;
   private trusted = false;
   private pendingToolTaint = false;
+  /** seq, с которого начался текущий ход (граница «задачи хода»). */
+  private turnStart = 0;
   /** Одноразовый seed (спавн субагента из tainted-родителя). */
   private seedTaint = false;
 
@@ -59,9 +61,16 @@ export class MessageBookkeeping {
   }
 
   /** Маркер хода: следующий seq. Новый ход сбрасывает наследование taint. */
+  /** Начинает новый ход: фиксирует seq-границу задачи хода (защита от `drop`). */
   beginTurn(): number {
+    this.turnStart = this.next;
     this.turnHadTaint = this.seedTaint;
     return this.next;
+  }
+
+  /** seq, с которого начался текущий ход. */
+  getTurnStartSeq(): number {
+    return this.turnStart;
   }
 
   /** Пометить контекст tainted целиком до первого хода (seed субагента). */

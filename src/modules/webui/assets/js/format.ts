@@ -121,6 +121,23 @@ export function hiddenText(text: string): string {
   );
 }
 
+/**
+ * Сводка аргументов `jev_decide`: состояние (обрезанное) + число вопросов.
+ * Сырой JSON вопросов в строке шага не читается и шумит.
+ */
+export function jevArgText(args: unknown): string {
+  if (!args || typeof args !== "object") return "";
+  const rec = args as Record<string, unknown>;
+  const state = typeof rec.state === "string" ? rec.state : "";
+  const questions = rec.questions;
+  const count =
+    questions && typeof questions === "object" && !Array.isArray(questions)
+      ? Object.keys(questions as Record<string, unknown>).length
+      : 0;
+  const short = state.length > 70 ? state.slice(0, 67) + "…" : state;
+  return t("ui.jev_summary", { state: hiddenText(short), count: String(count) });
+}
+
 export function argText(args: unknown): string {
   if (!args || typeof args !== "object") return "";
   const rec = args as Record<string, unknown>;

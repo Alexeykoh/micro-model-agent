@@ -213,4 +213,12 @@ export const FEATURE_DEFS: ConfigKeyDef[] = [
       c.changes = { ...structuredClone(DEFAULTS.changes!), ...c.changes };
       c.changes.maxRevisionsPerFile = v as number;
     }),
+
+  // Экспериментальные возможности: один флаг на фичу, по умолчанию выключено.
+  // Эффектов нет — видимость тула проверяется на каждой итерации.
+  bool("experimental.contextEditing", "agent", false,
+    (c) => c.experimental?.contextEditing ?? DEFAULTS.experimental!.contextEditing!,
+    (c, v) => {
+      c.experimental = { ...c.experimental, contextEditing: v as boolean };
+    }),
 ];

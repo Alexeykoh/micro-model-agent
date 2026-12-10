@@ -1,6 +1,6 @@
 /** Блоки системного промпта о доступности тулов: исполняемая схема vs знание. */
 import type { ToolDefinition } from "./types";
-import { filterToolsWithOverrides } from "./filter-tools";
+import { applyToolSelection, catalogPool } from "./tool-selection";
 
 /** Счётчики доступности, согласованные с селектором схемы. */
 export interface ToolCounts {
@@ -12,16 +12,22 @@ export interface ToolCounts {
 /** Per-session переопределения тулов (mma web → Tools). */
 export type ToolOverrides = { enabled?: string[]; disabled?: string[] };
 
-/** Счётчики active/hidden/total для одного и того же набора тулов. */
+/**
+ * Счётчики active/hidden/total для того же набора, что уходит в схему.
+ * Экспериментальные тулы при выключенном флаге в каталог не попадают вообще:
+ * иначе имя видно модели, хотя вызвать его нельзя.
+ */
 export function hiddenToolCounts(
   allTools: ToolDefinition[],
   activeTags: string[],
   overrides?: ToolOverrides,
+  experimentalNames: readonly string[] = [],
 ): ToolCounts {
+  const pool = catalogPool(allTools, experimentalNames);
   const visible = new Set(
-    filterToolsWithOverrides(allTools, activeTags, overrides).map((t) => t.name),
+    applyToolSelection(pool, activeTags, overrides, experimentalNames).map((t) => t.name),
   ).size;
-  return { active: visible, hidden: allTools.length - visible, total: allTools.length };
+  return { active: visible, hidden: pool.length - visible, total: pool.length };
 }
 
 /**
@@ -63,13 +69,15 @@ export function buildHiddenToolsBlock(
   allTools: ToolDefinition[],
   activeTags: string[],
   overrides?: ToolOverrides,
+  experimentalNames: readonly string[] = [],
 ): string {
   if (!allTools.length || activeTags.length === 0) return "";
 
+  const pool = catalogPool(allTools, experimentalNames);
   const visible = new Set(
-    filterToolsWithOverrides(allTools, activeTags, overrides).map((t) => t.name),
+    applyToolSelection(pool, activeTags, overrides, experimentalNames).map((t) => t.name),
   );
-  const hidden = allTools.filter((tool) => !visible.has(tool.name));
+  const hidden = pool.filter((tool) => !visible.has(tool.name));
   if (hidden.length === 0) return "";
 
   const groups = new Map<string, string[]>();

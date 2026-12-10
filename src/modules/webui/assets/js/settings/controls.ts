@@ -31,6 +31,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "context.instructions", titleKey: "web.settings.sec.context.instructions", descKey: "web.settings.sec.context.instructions.desc", keys: ["instructions.summarize", "instructions.sources", "instructions.fallback"] },
     { id: "context.indexer", titleKey: "web.settings.sec.context.indexer", descKey: "web.settings.sec.context.indexer.desc", keys: ["indexer.maxFiles", "indexer.respectGitignore", "indexer.mapTokenBudget"] },
     { id: "context.log", titleKey: "web.settings.sec.context.log", descKey: "web.settings.sec.context.log.desc", keys: ["contextLog.enabled", "contextLog.redact"] },
+    { id: "context.experimental", titleKey: "web.settings.sec.context.experimental", descKey: "web.settings.sec.context.experimental.desc", keys: ["experimental.contextEditing"] },
   ],
   reasoning: [
     { id: "reasoning.display", titleKey: "web.settings.sec.reasoning.display", master: true, keys: ["showReasoning"] },

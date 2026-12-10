@@ -129,11 +129,8 @@ export const DEFAULTS: AppConfig = {
     calibrationWarmup: 3,
     ratioFloor: 0.5,
   },
-  instructions: {
-    summarize: true,
-    sources: [],
-    fallback: "claude",
-  },
+  experimental: { contextEditing: false },
+  instructions: { summarize: true, sources: [], fallback: "claude" },
   modelLoad: {
     autoLoad: false,
     flashAttention: true,

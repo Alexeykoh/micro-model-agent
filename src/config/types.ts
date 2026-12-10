@@ -116,6 +116,14 @@ export interface AppConfig {
    */
   contextAuto?: boolean;
   contextBudget: ContextBudget;
+  /**
+   * Экспериментальные возможности. Каждая — отдельный флаг, по умолчанию
+   * выключена; поведение не гарантировано, контракт может меняться.
+   */
+  experimental?: {
+    /** Тул `context`: агент сам сжимает/чистит/помечает свой контекст. */
+    contextEditing?: boolean;
+  };
   /** Per-run бюджет стоимости в USD (0 = без лимита). Cost/LLM-gateway MVP. */
   cost?: { maxRunUsd?: number };
   /** Глобальный kill-switch (HITL): при true ход стопится на границе итерации. */
