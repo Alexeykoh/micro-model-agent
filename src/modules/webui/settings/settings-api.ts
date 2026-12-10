@@ -26,6 +26,7 @@ import {
 } from "./settings-api-plugin-settings";
 import type { SettingsState } from "./settings-api-write";
 import { handleOsThemeGet } from "./os-theme";
+import { handleDecisionTest } from "./decision-probe";
 
 export type { McpServerView } from "./settings-api-mcp";
 export { createMcpServer, deleteMcpServer, updateMcpServer, type McpWriteResult } from "./settings-api-mcp-write";
@@ -54,6 +55,7 @@ const SETTINGS_EXACT: Record<string, SettingsHandler> = {
   // Отдельное пространство действий, а не `/api/plugins/reload`: `reload` —
   // допустимое имя плагина, и exact-first сделал бы его невыключаемым.
   "POST /api/reload/plugins": (_req, res, _param, s) => handlePluginsReload(res, s),
+  "POST /api/decision/test": (req, res, _param, s) => handleDecisionTest(req, res, s),
 };
 
 /** Префиксные роуты настроек с одним параметром пути (правило #17). */

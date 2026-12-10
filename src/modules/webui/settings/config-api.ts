@@ -14,6 +14,7 @@ import { requestError, sendJson } from "../util";
 import { readJsonBody } from "../http/body";
 import { persistAndReconfigure } from "../http/persist";
 import { applyAutoContext, type AutoContextResult } from "./context-auto";
+import { probeDecision } from "../../decision/probe";
 import { getActiveEditionSets } from "../../../core/build/sets";
 import type { ConfigGetResponse } from "./config-contracts";
 import { rawFromValue } from "../../../cli/config-mutations";
@@ -192,6 +193,13 @@ export function handleConfigPost(
           warning = "config not persisted";
         }
       }
+      // Включение слоя решений: одна проба, чтобы UI показал реальный
+      // результат. Fail-open — запись не откатывается: effects пустые,
+      // reconfigure не запускается, а молчание бэкенда не повод блокировать.
+      const decisionProbe =
+        key === "decision.enabled" && result.value === true
+          ? await probeDecision(config)
+          : undefined;
       const body: Record<string, unknown> = {
         ok: true,
         value: result.value,
@@ -199,6 +207,7 @@ export function handleConfigPost(
         persisted,
       };
       if (warning) body.warning = warning;
+      if (decisionProbe) body.decisionProbe = decisionProbe;
       // Смена модели/провайдера: reconfigure уже перепробовал capabilities.
       // Отдаём их в ответе, чтобы чип не держал набор прошлой модели до
       // прихода SSE `models` (старые иконки при новом бэкенде — ложь).
