@@ -41,6 +41,8 @@ export const OUTBOUND_FETCH_ALLOWLIST: Record<string, string> = {
   "src/llm/reasoning-off-probe.ts":
     "provider chat endpoint from config baseUrl (same target as openai-request); reasoning off-switch probe",
   "src/modules/providers/preflight.ts": "provider endpoint from config (baseUrl)",
+  "src/modules/decision/client.ts":
+    "decision endpoint from config (admin-set); POST /api/decision/test validates it with validateProviderBaseUrl (SSRF) before the call",
   "src/modules/mcp/http-transport.ts":
     "MCP server URL from user config; separate allowlist (mcp.allowedServers)",
   "src/modules/mcp/sse-transport.ts":

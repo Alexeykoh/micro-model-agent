@@ -60,7 +60,7 @@ export function selectToolsForLLM(
   tags?: string[],
 ): ToolDefinition[] {
   const allow = allowedToolNames(ctx);
-  const pool = allowedPool(registry, ctx);
+  const pool = allowedPool(registry, ctx).filter((t) => !t.when || t.when(ctx));
   return applyToolSelection(
     pool,
     allow ? [] : (tags ?? ctx.activeToolTags ?? []),
