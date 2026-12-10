@@ -59,6 +59,7 @@ import { attachImageTool } from "./attach-image";
 import { defineCapabilityTool } from "./define-capability";
 import { enableToolsTool } from "./enable-tools";
 import { sessionInfoTool } from "./session-info";
+import { contextTool } from "./context";
 import type { SkillsModule } from "../modules/skills/module";
 
 export { ToolRegistry, ToolExecutor };
@@ -157,6 +158,9 @@ export function registerAllTools(
     searchHistoryTool,
     attachImageTool,
     sessionInfoTool,
+    // Экспериментальный: виден только при `experimental.contextEditing` (гейт в
+    // `ToolExecutor.selectForLLM`), не `alwaysOn`, в сабагентов не протекает.
+    contextTool,
     meetDoneTool,
     defineCapabilityTool,
     questionTool,

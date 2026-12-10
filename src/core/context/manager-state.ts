@@ -113,6 +113,12 @@ export interface ContextState {
   planSummaryProvider: (() => string | null) | null;
   /** Токенный кэш: сигнатура контента + пересчёт при мутации (вынесено). */
   tokenCache: CachedTokenEstimator;
+  /** Выброшенные `context drop` диапазоны: handle → сообщения (для `expand`). */
+  dropped: Map<string, import("./manager-edit").DroppedRange>;
+  /** Монотонный счётчик handle'ов `drop`. */
+  dropCounter: number;
+  /** seq-диапазоны, защищённые от `context drop`. */
+  pinnedSeqs: Set<number>;
 }
 
 /** Порог компакции на больших окнах (L3): рано резать нечего — room есть. */
@@ -223,5 +229,8 @@ export function createContextState(
     onCompact: null,
     planSummaryProvider: null,
     tokenCache: new CachedTokenEstimator(),
+    dropped: new Map(),
+    dropCounter: 0,
+    pinnedSeqs: new Set(),
   };
 }

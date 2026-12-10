@@ -37,6 +37,8 @@ export interface DynamicBlocksParams {
   toolOverrides?: { enabled?: string[]; disabled?: string[] };
   /** Блок возможностей плагинов — считает вызывающий (свой pluginManager). */
   capabilitiesBlock?: PromptBlock | null;
+  /** Playbook экспериментального context editing; null — не включён/пуст. */
+  playbook?: { renderBlock(): PromptBlock | null } | null;
 }
 
 /**
@@ -59,6 +61,8 @@ export function assembleDynamicPromptBlocks(p: DynamicBlocksParams): PromptBlock
   if (sessionBlock) blocks.push({ source: "session", ...sessionBlock });
   const mapBlock = p.indexerModule.getSystemPromptBlock();
   if (mapBlock) blocks.push({ source: "indexer", ...mapBlock });
+  const playbookBlock = p.playbook?.renderBlock();
+  if (playbookBlock) blocks.push(playbookBlock);
   if (p.capabilitiesBlock) blocks.push(p.capabilitiesBlock);
   const hiddenToolsBlock = p.toolAllowlist
     ? null

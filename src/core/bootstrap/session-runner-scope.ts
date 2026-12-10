@@ -18,9 +18,11 @@ import type { EvidencePort } from "../api/evidence";
 import { evidencePort } from "../../modules/evidence/api";
 import { ApprovalStore } from "../approvals";
 import { subagentLogEntry } from "../../tools/subagent-session-log";
+import { appendContextEdit } from "./session-log-seams";
 import type { DraftHost } from "../../modules/plugins/drafts";
 import type { PromptBlock } from "../types";
 import { assembleDynamicPromptBlocks } from "../prompt-assembler";
+import { getPlaybook } from "../context/playbook";
 import { registerOwnedTools } from "../module-host";
 import { pluginCapabilitiesBlock } from "../../modules/plugins/capabilities-block";
 import { BUILTIN_PROVIDERS } from "../../modules/providers/presets";
@@ -169,6 +171,9 @@ export function buildRunnerToolCtx(input: RunnerToolCtxInput): {
           ...(iteration !== undefined ? { iteration } : {}),
         });
       },
+      contextEdit: (event: string, detail: string, iteration?: number) => {
+        appendContextEdit(sessionManager, event, detail, iteration);
+      },
     },
     subagentLog: (event) => {
       const entry = subagentLogEntry(event);
@@ -251,6 +256,8 @@ export interface RunnerDynamicBlocksInput {
   toolOverrides?: { enabled?: string[]; disabled?: string[] };
   /** Плагин-менеджер раннера — для блока возможностей (INV-16). */
   pluginManager: PluginManager;
+  /** Файл playbook (экспериментальное context editing). */
+  playbookFile: string;
 }
 
 /**
@@ -281,6 +288,7 @@ export function buildRunnerDynamicBlocks(input: RunnerDynamicBlocksInput): () =>
       toolAllowlist: input.toolAllowlist,
       toolOverrides: input.toolOverrides,
       capabilitiesBlock: capabilitiesBlock ? { source: "plugins", ...capabilitiesBlock } : null,
+      playbook: getPlaybook(input.playbookFile),
     });
   };
 }

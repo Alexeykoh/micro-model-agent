@@ -13,6 +13,8 @@ import type { ModuleHost } from "../module-host";
 import type { PromptBlock } from "../types";
 import { t } from "../../i18n/index";
 import { assembleDynamicPromptBlocks } from "../prompt-assembler";
+import { playbookPath } from "../context/notes-path";
+import { getPlaybook } from "../context/playbook";
 import { dryRunOverflow, overflowHint } from "../prompt-overflow";
 import { filterBlocksForTags } from "../prompt-builder";
 import { filterToolsWithOverrides } from "../../tools/filter-tools";
@@ -214,6 +216,9 @@ export function collectDynamicPromptBlocks(
     toolAllowlist: input.toolCtx.toolAllowlist,
     toolOverrides: input.toolCtx.toolOverrides,
     capabilitiesBlock: capabilitiesBlock ? { source: "plugins", ...capabilitiesBlock } : null,
+    playbook: getPlaybook(
+      playbookPath(input.baseDir, input.config.contextBudget?.notesPath),
+    ),
   });
 }
 

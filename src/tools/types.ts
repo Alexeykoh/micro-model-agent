@@ -103,11 +103,8 @@ export interface ToolContext {
   sessionHistory?: {
     append(type: string, content: unknown): Promise<void>;
   };
-  /** События плана/директив в session.jsonl (post-mortem анализ). */
-  sessionLog?: {
-    plan(event: string, detail: string, iteration?: number): void;
-    directive(event: string, detail: string, iteration?: number): void;
-  };
+  /** События плана/директив/context editing в session.jsonl (post-mortem). */
+  sessionLog?: import("./session-log-port").SessionLogPort;
   /** Журнал прогонов субагентов (`type:"subagent"`, см. `subagent-runs.ts`). */
   subagentLog?: (event: import("./subagent-runs").SubagentRunEvent) => void;
   /**
@@ -156,6 +153,8 @@ export interface ToolContext {
   activeToolTags?: string[];
   /** Ручные per-session on/off тулов (`mma web` → Tools); allowlist главнее. */
   toolOverrides?: { enabled?: string[]; disabled?: string[] };
+  /** `false` — экспериментальные тулы жёстко выключены на поверхности (субагент). */
+  experimentalToolsEnabled?: boolean;
   /**
    * Строгий allowlist тулов на ход/сессию. Когда задан, модели видны и
    * исполнимы ТОЛЬКО эти имена — `alwaysOn` и теги его НЕ обходят.

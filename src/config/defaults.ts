@@ -128,6 +128,7 @@ export const DEFAULTS: AppConfig = {
     calibrationWarmup: 3,
     ratioFloor: 0.5,
   },
+  experimental: { contextEditing: false },
   instructions: {
     summarize: true,
     sources: [],
