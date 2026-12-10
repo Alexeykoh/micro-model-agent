@@ -248,7 +248,7 @@ export class ToolExecutor {
       ? this.registry.getAll().filter((t) => allow.has(t.name))
       : this.registry.getAll();
     return filterToolsWithOverrides(
-      pool,
+      pool.filter((t) => !t.when || t.when(this.ctx)), // when: decision.enabled
       allow ? [] : (tags ?? this.ctx.activeToolTags ?? []),
       this.ctx.toolOverrides,
     );

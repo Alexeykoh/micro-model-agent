@@ -358,6 +358,11 @@ body[data-font="large"] { font-size: 17px; }
 .act .sep, .act .args { color: var(--args); }
 .act .ok { color: var(--green); }
 .act .ok.fail { color: var(--red); }
+/* Jev decision (experimental): distinct badge + accent so a decision is not
+   mistaken for an ordinary tool call. */
+.act.jev { border-left: 2px solid var(--accent); padding-left: 8px; }
+.act.jev .g, .act.jev .lab { color: var(--accent); }
+.act .jev-badge { flex: none; font-size: 9.5px; letter-spacing: .08em; padding: 0 4px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); text-transform: uppercase; }
 .detail { color: var(--dim-a); padding-left: 26px; overflow-wrap: anywhere; }
 .metric { color: var(--dim-a); overflow-wrap: anywhere; }
 .dlp-badge {

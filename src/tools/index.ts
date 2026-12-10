@@ -58,6 +58,7 @@ import { createBrowserTool } from "./browser";
 import { attachImageTool } from "./attach-image";
 import { defineCapabilityTool } from "./define-capability";
 import { enableToolsTool } from "./enable-tools";
+import { jevDecideTool } from "./jev-decide";
 import { sessionInfoTool } from "./session-info";
 import type { SkillsModule } from "../modules/skills/module";
 
@@ -161,6 +162,7 @@ export function registerAllTools(
     defineCapabilityTool,
     questionTool,
     approveTool,
+    jevDecideTool,
   ];
 
   // On-demand активация — дефолт. При явном enableOnDemand:false тул не

@@ -4,7 +4,7 @@ import { msgs, el, announce } from "../dom.js";
 import { t, pluralCount } from "../i18n.js";
 import { streamStateFor, tabs as tabState, session } from "../store.js";
 import type { Dict } from "../core/store/types.js";
-import { categoryOf, labelOf, argText, formatMs, verbosity } from "../format.js";
+import { categoryOf, labelOf, argText, jevArgText, formatMs, verbosity } from "../format.js";
 import {
   activeFeed,
   feedForEvent,
@@ -30,7 +30,8 @@ export function onToolStart(data: Dict): void {
   finishThink(feed);
   const st = streamStateFor(feed);
   st.pendingArgs.set(data.toolCallId, data.args || {});
-  const args = argText(data.args);
+  const jev = data.name === "jev_decide";
+  const args = jev ? jevArgText(data.args) : argText(data.args);
   let line: HTMLElement;
   let status: HTMLElement;
   if (data.name === "subagent") {
@@ -41,8 +42,9 @@ export function onToolStart(data: Dict): void {
     line = card.root;
     status = card.status;
   } else {
-    line = el("div", "act " + categoryOf(data.name));
+    line = el("div", "act " + categoryOf(data.name) + (jev ? " jev" : ""));
     line.appendChild(el("span", "g", "◇"));
+    if (jev) line.appendChild(el("span", "jev-badge", t("web.feed.jev_badge")));
     line.appendChild(el("span", "lab", labelOf(data.name)));
     if (args) {
       line.appendChild(el("span", "sep", "·"));
