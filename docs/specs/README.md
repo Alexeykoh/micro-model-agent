@@ -115,4 +115,5 @@
 - [Persistent Goal](./2026-12-07-persistent-goal-design.md) — `PZVO4Z` (H05): цель как поставщик улики в `finalAudit`, `goal_verifier_degraded`, INV-22
 - [Evidence Handle](./2026-12-07-evidence-handle-design.md) — `ev:web:<hash>`, якоря `#s:n`/`#e:n`, единый нормализатор, `next: evidence_query`; волна 1 — инфраструктура
 - [MMART: оверлей «играет музыка»](./2026-12-07-mascot-music-overlay-design.md) — один маскот, наушники+нотки поверх всех 25 состояний, SSE `now_playing`
+- [MMART: ритм трека и качание в такт](./2026-12-10-mascot-rhythm-design.md) — `bpm` из метаданных, фаза на клиенте, `tap-sync`, качание свободных состояний
 - [Слой решений (Jev / System One)](./2026-12-10-decision-layer-design.md) — `63CYXX`: отдельный домен `decision.*` (выключен по умолчанию), клиент `/v1/systemone`, проба `POST /api/decision/test`

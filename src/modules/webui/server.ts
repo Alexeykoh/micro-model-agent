@@ -12,7 +12,7 @@ import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
 import { writeSkillsGreeting } from "./skills-events";
 import { writeNowPlayingGreeting } from "./music-greeting";
-import { getMusicPlaying } from "../../core/api/music-state.js";
+import { getMusicState } from "../../core/api/music-state.js";
 import {
   checkAuth,
   isLoopback,
@@ -76,7 +76,7 @@ function handleEvents(req: IncomingMessage, res: ServerResponse, s: WebUiState):
     return;
   }
   if (s.skills) writeSkillsGreeting(res, s.skills, s.sessionManager?.list() ?? []);
-  writeNowPlayingGreeting(res, getMusicPlaying());
+  writeNowPlayingGreeting(res, getMusicState());
   s.clients.add(res);
   const hb = setInterval(() => {
     try {
