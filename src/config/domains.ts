@@ -39,6 +39,7 @@ export const CONFIG_DOMAINS: Record<string, (keyof AppConfig)[]> = {
     "reasoning",
     "hallucination",
     "cost",
+    "experimental",
   ],
   provider: ["provider", "retry", "pricing", "modelCapabilities"],
   experts: ["experts"],
