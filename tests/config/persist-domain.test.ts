@@ -72,6 +72,17 @@ describe("persistConfigChange — merge by changed key (INV-20)", () => {
     expect(domainForConfigKey("model")).toBe("core");
     expect(domainForConfigKey("provider.active")).toBe("provider");
     expect(domainForConfigKey("lsp.enabled")).toBe("lsp");
+    expect(domainForConfigKey("experimental.contextEditing")).toBe("core");
     expect(domainForConfigKey("nope.not.a.key")).toBeNull();
+  });
+
+  it("persists the experimental context editing flag across reloads", () => {
+    const dir = tmp();
+    const configPath = join(dir, "config.json");
+    const config = structuredClone(DEFAULTS);
+    expect(setConfigValue(config, "experimental.contextEditing", "true").ok).toBe(true);
+    persistConfigChange(config, "experimental.contextEditing", configPath, dir);
+    const reread = loadConfig({ configDir: dir, projectConfigPath: join(dir, ".mmrc") }).config;
+    expect(reread.experimental?.contextEditing).toBe(true);
   });
 });
