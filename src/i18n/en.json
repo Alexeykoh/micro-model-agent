@@ -2248,7 +2248,7 @@
   "web.settings.tab_agent_critic": "Critic",
   "web.settings.tab_agent_decisions": "Decisions",
   "web.settings.decision.probe.title": "Connection",
-  "web.settings.decision.probe.desc": "One cheap Choice request verifies the endpoint and model.",
+  "web.settings.decision.probe.desc": "One cheap Noul request verifies the endpoint and model.",
   "web.settings.decision.probe.label": "Probe endpoint",
   "web.settings.decision.probe.button": "Check",
   "web.settings.decision.probe.running": "checking...",
