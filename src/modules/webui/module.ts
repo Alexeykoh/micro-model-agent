@@ -108,8 +108,10 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
   state.memory = deps.memory;
   state.skills = deps.skills;
   const detachSkillsEvents = installSkillsEvents(state, deps.skills);
-  const detachMusicEvents = onMusicChange((playing) =>
-    broadcast({ type: "now_playing", ts: Date.now(), playing }, state));
+  const detachMusicEvents = onMusicChange((music) =>
+    broadcast({ type: "now_playing", ts: Date.now(), playing: music.playing, bpm: music.bpm,
+      phaseMs: music.phaseMs, beatsPerBar: music.beatsPerBar, downbeatMs: music.downbeatMs,
+      meterConfidence: music.meterConfidence }, state));
   state.plugins = deps.plugins;
   // Плагины рисуют блоки в ленте через `ctx.webUi`; мост живёт на этом
   // состоянии, чтобы блоки и действия адресовались серверным id и сессии.
