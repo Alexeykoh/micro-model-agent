@@ -67,6 +67,22 @@ experimental.contextEditing: boolean   // default false
 Флаг читается на каждой итерации (`getToolDefinitions` вызывается в `runIterationPrologue`),
 поэтому включение через web/CLI действует со следующего хода без перезапуска.
 
+### 3.4 Выключение не оставляет следов
+
+При `contextEditing === false`:
+
+- тула нет в схеме LLM и нет в «LOCKED CATALOG»/счётчиках промпта (`catalogPool` вырезает
+  экспериментальные имена до расчёта);
+- вызов по имени отклоняется в единственной точке enforcement (`earlyToolRejection`) — даже если
+  имя пришло из устаревшей схемы или `toolOverrides.enabled`;
+- блок `## Playbook` не инжектится, даже если файл остался с прошлого включения;
+- директивы `board:*` и `context_focus` вычищаются в `runIterationPrologue` — блокнот и фокус
+  прошлого включения не переживают выключение и не reassert-ятся после компакции;
+- субагент дополнительно получает hard-off (`experimentalToolsEnabled = false`).
+
+Файл `.mma/playbook.json` на диске остаётся: это данные, а не поведение; при повторном включении
+он снова станет виден.
+
 ### 3.3 Тул
 
 `src/tools/context.ts` → `contextTool`, регистрация в `registerAllTools`.

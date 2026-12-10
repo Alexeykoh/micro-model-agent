@@ -11,7 +11,6 @@ import type { ExecutionModule } from "../../modules/execution/module";
 import { ToolExecutor } from "../../tools/executor";
 import { wrapExecutorWithOtel } from "../../modules/otel/decorate";
 import { ToolRegistry } from "../../tools/registry";
-import { filterToolsWithOverrides } from "../../tools/filter-tools";
 import { PluginManager } from "../../modules/plugins/manager";
 import type { FileChangesPort, ToolContext, ToolDefinition } from "../../tools/types";
 import type { EvidencePort } from "../api/evidence";
@@ -258,6 +257,10 @@ export interface RunnerDynamicBlocksInput {
   pluginManager: PluginManager;
   /** Файл playbook (экспериментальное context editing). */
   playbookFile: string;
+  /** Включённые экспериментальные тулы (живой конфиг). */
+  getExperimentalTools: () => string[];
+  /** Имена тулов, реально попавших в схему раннера (для блока возможностей). */
+  getVisibleToolNames: () => Set<string>;
 }
 
 /**
@@ -270,13 +273,7 @@ export function buildRunnerDynamicBlocks(input: RunnerDynamicBlocksInput): () =>
     const capabilitiesBlock = pluginCapabilitiesBlock({
       pluginManager: input.pluginManager,
       pluginsVisible: !input.toolAllowlist,
-      callableTools: new Set(
-        filterToolsWithOverrides(
-          input.registry.getAll(),
-          input.runnerTags,
-          input.toolOverrides,
-        ).map((tool) => tool.name),
-      ),
+      callableTools: input.getVisibleToolNames(),
     });
     return assembleDynamicPromptBlocks({
       model: input.getModel(),
@@ -289,6 +286,7 @@ export function buildRunnerDynamicBlocks(input: RunnerDynamicBlocksInput): () =>
       toolOverrides: input.toolOverrides,
       capabilitiesBlock: capabilitiesBlock ? { source: "plugins", ...capabilitiesBlock } : null,
       playbook: getPlaybook(input.playbookFile),
+      experimentalTools: input.getExperimentalTools(),
     });
   };
 }

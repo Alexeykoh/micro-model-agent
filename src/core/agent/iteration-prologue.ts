@@ -18,7 +18,7 @@ import { repairToolCallPairing } from "./tool-pairing";
 import { buildPromptSnapshot, diffPrompt } from "./prefix-monitor";
 import { estimateTokens } from "../../llm/token-counter";
 import { contextLogGuard } from "./context-egress";
-
+import { clearExperimentalDirectives } from "../context/standing-directives";
 /** Мутабельный вид `Agent`, которым владеет пролог. */
 export interface IterationPrologueHost {
   deps: AgentDeps;
@@ -118,6 +118,13 @@ export async function runIterationPrologue(
     }),
     baseDir: deps.baseDir,
   });
+
+  // Экспериментальное редактирование контекста выключено: блокнот и фокус
+  // прошлого включения не должны переживать выключение (утечка через
+  // standingDirectives, которые reassert-ятся после компакции).
+  if (!config.experimental?.contextEditing) {
+    clearExperimentalDirectives(contextManager.standingDirectives);
+  }
 
   // Единая точка компакции: интервал → качество (с cooldown) → переполнение.
   await compactionService.compactIfNeeded(state);
