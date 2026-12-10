@@ -10,7 +10,7 @@ import type { Dict } from "../core/store/types.js";
 import { buildThinkBlock, mdOpts, appendTo } from "./core.js";
 import { fileRow, markFileRow } from "./file-row.js";
 import { foldRun } from "./activity-group.js";
-import { labelOf, argText, formatMs, verbosity, firstOutputLine } from "../format.js";
+import { labelOf, argText, jevArgText, formatMs, verbosity, firstOutputLine } from "../format.js";
 import { mountMarkdown } from "../../md.js";
 
 /** Состояние рендера одного прогона (сегменты + строки тулов). */
@@ -105,11 +105,13 @@ export function renderRunEvent(r: RunRender, ev: Dict): void {
         r.tools.set(callId, { line: row, status, file: true });
         break;
       }
-      const line = el("div", "act " + (ev.tool ? "run" : "meta"));
+      const jev = name === "jev_decide";
+      const line = el("div", "act " + (ev.tool ? "run" : "meta") + (jev ? " jev" : ""));
       line.dataset.callId = callId;
       line.appendChild(el("span", "g", "◇"));
+      if (jev) line.appendChild(el("span", "jev-badge", t("web.feed.jev_badge")));
       line.appendChild(el("span", "lab", labelOf(name)));
-      const argLine = argText(args);
+      const argLine = name === "jev_decide" ? jevArgText(args) : argText(args);
       if (argLine) line.appendChild(el("span", "args", argLine));
       const status = el("span", "ok", "");
       line.appendChild(status);
