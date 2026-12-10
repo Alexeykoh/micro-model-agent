@@ -42,6 +42,13 @@ describe("redactConfigSecrets", () => {
     expect(out.provider.tokens).toEqual(["***", "***"]);
   });
 
+  it("keeps an empty secret empty so the UI shows a blank field", () => {
+    const input = { provider: { apiKey: "" } };
+    const out = redactConfigSecrets(input) as any;
+    expect(out.provider.apiKey).toBe("");
+    expect((serializeConfigForWire(input) as any).provider.apiKey).toBe("");
+  });
+
   it("passes RegExp values through untouched", () => {
     const re = /dangerous/gi;
     const input = { security: { contentScan: { dangerousPatterns: [re] } } };
