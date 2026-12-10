@@ -6,6 +6,7 @@
 import type { ToolContext, ToolResult } from "./types";
 import {
   CONTEXT_PROTECT_TAIL,
+  THRASH_CAUSE,
   NOTE_BLOCKS,
   NOTE_LIMITS,
   type ContextArgs,
@@ -13,6 +14,7 @@ import {
   type ContextHandler,
   type NoteBlock,
   boardSnapshot,
+  editingDisabled,
   fail,
   formatNote,
   fmtTokens,
@@ -63,6 +65,8 @@ export const statsOp: ContextHandler = async (ctx, _args, deps) => {
 export const compactOp: ContextHandler = async (ctx, args, deps) => {
   const cm = manager(ctx);
   if (!cm) return fail("context manager is unavailable in this surface");
+  const blocked = editingDisabled(cm);
+  if (blocked) return blocked;
   const before = cm.getEstimatedTokens();
   const keep = num(args.keep);
   const focus = str(args.focus).trim().slice(0, 400);
@@ -71,6 +75,7 @@ export const compactOp: ContextHandler = async (ctx, args, deps) => {
   const after = cm.getEstimatedTokens();
   if (!result) {
     deps.log("compact", `before=${before} after=${after} result=none`);
+    if (cm.editing.recordReduction(before, after)) deps.diagnose(THRASH_CAUSE, "context.edit");
     return ok("nothing to compact: history is already within the keep window", {
       before,
       after,
@@ -80,6 +85,7 @@ export const compactOp: ContextHandler = async (ctx, args, deps) => {
   }
   const saved = focus ? "; focus saved for next LLM summary" : "";
   deps.log("compact", `before=${before} after=${after} stage=${result.strategy}`);
+  if (cm.editing.recordReduction(before, after)) deps.diagnose(THRASH_CAUSE, "context.edit");
   return ok(
     `compacted to ${fmtTokens(after)} tokens (${result.strategy}, removed ${result.removedTurns} turns)${saved}`,
     { before, after, stage: result.strategy, focusSaved: Boolean(focus) },
@@ -90,12 +96,15 @@ export const compactOp: ContextHandler = async (ctx, args, deps) => {
 export const forgetToolsOp: ContextHandler = async (ctx, args, deps) => {
   const cm = manager(ctx);
   if (!cm) return fail("context manager is unavailable in this surface");
+  const blocked = editingDisabled(cm);
+  if (blocked) return blocked;
   const requested = num(args.keep);
   const keep = Math.min(20, Math.max(1, requested ?? cm.getToolResultKeep()));
   const before = cm.getEstimatedTokens();
   const dropped = cm.pruneStaleToolResults(keep, CONTEXT_PROTECT_TAIL);
   const after = cm.getEstimatedTokens();
   deps.log("forget_tools", `keep=${keep} dropped=${dropped} before=${before} after=${after}`);
+  if (cm.editing.recordReduction(before, after)) deps.diagnose(THRASH_CAUSE, "context.edit");
   if (dropped === 0) {
     return ok(
       `nothing to forget: ${keep} most recent tool results kept, no older results outside the protected tail`,

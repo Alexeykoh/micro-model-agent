@@ -40,6 +40,10 @@ export function noteKey(block: NoteBlock): string {
 /** Сколько свежих сообщений неудаляемы (как в компакции). */
 export const CONTEXT_PROTECT_TAIL = 6;
 
+/** Причина `context_degraded`, когда анти-thrashing закрыл мутирующие ops. */
+export const THRASH_CAUSE =
+  "two context edits in a row reduced less than 2%; mutating ops disabled for this turn";
+
 export interface ContextArgs {
   op?: unknown;
   reason?: unknown;
@@ -64,7 +68,7 @@ export interface ContextDeps {
   /** Пишет `context_edit` в session.jsonl (INV-13). */
   log: (op: string, detail: string) => void;
   /** Fail-open диагностика (INV-15). */
-  diagnose: (cause: string) => void;
+  diagnose: (cause: string, operation?: string) => void;
 }
 
 export type ContextHandler = (
@@ -93,6 +97,14 @@ export function ok(output: string, data?: Record<string, unknown>): ToolResult {
 /** Менеджер обязателен: без него тул нечего делать (тестовый ctx — fail). */
 export function manager(ctx: ToolContext): ContextManager | null {
   return ctx.contextManager ?? null;
+}
+
+/** Анти-thrashing: после двух безрезультатных правок мутирующие ops закрыты. */
+export function editingDisabled(cm: ContextManager): ToolResult | null {
+  if (!cm.editing.disabled) return null;
+  return fail(
+    "context editing is disabled for the rest of this turn: the last two edits reduced less than 2% each. Use op=stats or a different approach; editing re-enables on the next user turn.",
+  );
 }
 
 /** Снимок блокнота для вывода/`stats`. */

@@ -168,6 +168,18 @@ describe("context tool", () => {
     expect(removed.success).toBe(true);
   });
 
+  it("disables mutating ops after two edits with less than 2% reduction", async () => {
+    const { ctx } = makeCtx();
+    // Крошечная история: compact — no-op, сокращение 0%.
+    expect((await contextTool.handler(ctx, { op: "compact" })).success).toBe(true);
+    expect((await contextTool.handler(ctx, { op: "compact" })).success).toBe(true);
+    const third = await contextTool.handler(ctx, { op: "compact" });
+    expect(third.success).toBe(false);
+    expect(third.output).toContain("disabled for the rest of this turn");
+    // Read-only остаётся доступен.
+    expect((await contextTool.handler(ctx, { op: "stats" })).success).toBe(true);
+  });
+
   it("rejects unknown operations without side effects", async () => {
     const { ctx, logs } = makeCtx();
     const result = await contextTool.handler(ctx, { op: "rewrite_everything" });

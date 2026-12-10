@@ -5,9 +5,11 @@
  */
 import {
   CONTEXT_PROTECT_TAIL,
+  THRASH_CAUSE,
   type ContextArgs,
   type ContextDeps,
   type ContextHandler,
+  editingDisabled,
   fail,
   fmtTokens,
   manager,
@@ -20,6 +22,8 @@ import {
 export const dropOp: ContextHandler = async (ctx, args, deps) => {
   const cm = manager(ctx);
   if (!cm) return fail("context manager is unavailable in this surface");
+  const blocked = editingDisabled(cm);
+  if (blocked) return blocked;
   const fromSeq = num(args.fromSeq);
   const toSeq = num(args.toSeq);
   if (fromSeq === null || toSeq === null) return fail("fromSeq and toSeq are required integers");
@@ -41,6 +45,9 @@ export const dropOp: ContextHandler = async (ctx, args, deps) => {
     "drop",
     `from=${fromSeq} to=${toSeq} dropped=${result.dropped} before=${result.before} after=${result.after}`,
   );
+  if (cm.editing.recordReduction(result.before, result.after)) {
+    deps.diagnose(THRASH_CAUSE, "context.edit");
+  }
   return ok(
     `dropped ${result.dropped} messages (${fmtTokens(result.before)} → ${fmtTokens(
       result.after,

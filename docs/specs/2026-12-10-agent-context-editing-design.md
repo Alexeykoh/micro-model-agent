@@ -231,8 +231,10 @@ class ContextEditing {
   сообщений и весь хвост от assistant-сообщения, содержащего `tool_calls` с текущим
   `ctx.activeCallId`.
 - `drop` ≤ 40% истории за вызов; `conclusion` обязателен и непуст.
-- Две операции подряд с сокращением < 2% → тул отключается до конца хода (`LoopState.disabledTools`)
-  и пишется `context_degraded` (переиспользуется `CompactionProgressTracker`).
+- Две операции подряд с сокращением < 2% → мутирующие операции (`compact`, `forget_tools`, `drop`)
+  отключаются до конца хода (`ContextState.contextEditDisabledAt`); `stats`, `note`, `pin`, `playbook`
+  остаются. Событие `context_degraded` пишется с причиной (INV-15). На новом ходе (`beginTurn`)
+  ограничение снимается само.
 - `repairToolCallPairing` остаётся последней линией перед провайдером.
 - Заглушка `drop` не проходит через `addMessage`, поэтому не перетирает `lastUserTask`/`sessionMission`.
 
