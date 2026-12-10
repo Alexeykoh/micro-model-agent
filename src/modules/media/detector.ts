@@ -1,9 +1,11 @@
 // Чистые функции детектора системной музыки — без обращений к ОС.
 export interface MediaSnapshot {
   playing: boolean;
-  source: "mpris" | "winrt" | "mediaplayer" | "unavailable";
+  source: "mpris" | "winrt" | "mediaplayer" | "capture" | "unavailable";
   title?: string;
   artist?: string;
+  /** Нормализованный темп трека; производное поле, в `shouldEmit` не участвует. */
+  bpm?: number;
 }
 
 /** Событие шлётся только при изменении playing или метаданных. */

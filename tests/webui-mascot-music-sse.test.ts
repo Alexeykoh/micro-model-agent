@@ -9,7 +9,7 @@ const server = readFileSync("src/modules/webui/server.ts", "utf8");
 describe("now_playing SSE wiring", () => {
   it("listens for the global event in sse-face", () => {
     expect(face).toContain('es.addEventListener("now_playing"');
-    expect(face).toContain("setNowPlaying(d.playing)");
+    expect(face).toContain("setNowPlaying(d.playing, bpm, phaseMs)");
   });
   it("imports the overlay state directly in sse-face", () => {
     expect(face).toContain('from "./mascot-music.js"');
@@ -18,5 +18,11 @@ describe("now_playing SSE wiring", () => {
   });
   it("writes the greeting on SSE connect", () => {
     expect(server).toContain("writeNowPlayingGreeting");
+    expect(server).toContain("getMusicState()");
+  });
+  it("sends the tempo in the greeting", () => {
+    const greeting = readFileSync("src/modules/webui/music-greeting.ts", "utf8");
+    expect(greeting).toContain("bpm: music.bpm");
+    expect(greeting).toContain("initial: true");
   });
 });

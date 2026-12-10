@@ -111,8 +111,10 @@ export function attachFaceSse(es: EventSource, deps: FaceSseDeps): void {
   es.addEventListener("now_playing", (e) => {
     const d = parse(e);
     if (d && typeof d.playing === "boolean") {
-      if (d.initial === true) initNowPlaying(d.playing);
-      else setNowPlaying(d.playing);
+      const bpm = typeof d.bpm === "number" ? d.bpm : null;
+      const phaseMs = typeof d.phaseMs === "number" ? d.phaseMs : 0;
+      if (d.initial === true) initNowPlaying(d.playing, bpm, phaseMs);
+      else setNowPlaying(d.playing, bpm, phaseMs);
     }
   });
 }

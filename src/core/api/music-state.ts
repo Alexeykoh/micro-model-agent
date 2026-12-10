@@ -1,19 +1,51 @@
-// Последнее известное состояние системной музыки — общий канал между
+// Последнее известное состояние системного звука — общий канал между
 // детектором (модуль media) и веб-поверхностью (SSE-приветствие).
-let playing = false;
-const listeners = new Set<(next: boolean) => void>();
-
-export function setMusicPlaying(next: boolean): void {
-  if (playing === next) return;
-  playing = next;
-  for (const cb of listeners) cb(next);
+export interface MusicState {
+  playing: boolean;
+  /** Темп по звуку; null — ритма не слышно или детектор не сработал. */
+  bpm: number | null;
+  /** Мс с последнего удара на момент публикации; клиент ставит по ней фазу. */
+  phaseMs: number;
+  /** Долей в баре. */
+  beatsPerBar: number;
+  /** Мс до следующей сильной доли на момент публикации. */
+  downbeatMs: number;
+  /** 0..1: уверенность в найденном баре. */
+  meterConfidence: number;
 }
 
-export function onMusicChange(cb: (next: boolean) => void): () => void {
+let state: MusicState = {
+  playing: false, bpm: null, phaseMs: 0, beatsPerBar: 4, downbeatMs: 0, meterConfidence: 0,
+};
+const listeners = new Set<(next: MusicState) => void>();
+
+/** Патч состояния: `undefined` в поле значит «не менять». */
+export function setMusicState(patch: Partial<MusicState>): void {
+  const next: MusicState = {
+    playing: patch.playing ?? state.playing,
+    bpm: patch.bpm !== undefined ? patch.bpm : state.bpm,
+    phaseMs: patch.phaseMs !== undefined ? patch.phaseMs : state.phaseMs,
+    beatsPerBar: patch.beatsPerBar !== undefined ? patch.beatsPerBar : state.beatsPerBar,
+    downbeatMs: patch.downbeatMs !== undefined ? patch.downbeatMs : state.downbeatMs,
+    meterConfidence: patch.meterConfidence !== undefined ? patch.meterConfidence : state.meterConfidence,
+  };
+  if (
+    next.playing === state.playing &&
+    next.bpm === state.bpm &&
+    next.phaseMs === state.phaseMs &&
+    next.beatsPerBar === state.beatsPerBar &&
+    next.downbeatMs === state.downbeatMs &&
+    next.meterConfidence === state.meterConfidence
+  ) return;
+  state = next;
+  for (const cb of listeners) cb(state);
+}
+
+export function onMusicChange(cb: (next: MusicState) => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
 }
 
-export function getMusicPlaying(): boolean {
-  return playing;
+export function getMusicState(): MusicState {
+  return state;
 }

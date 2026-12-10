@@ -5,6 +5,7 @@
 // See docs/specs/2026-10-08-loader-webui-design.md.
 
 import { attachMascot, mascotLookAt, mascotPokeAll, type MascotHandle } from "./mascot-canvas.js";
+import { tapSync } from "./mascot-music.js";
 import { FACE_CLASS, type FaceSize, type FaceState } from "./loader-states.js";
 
 export { loaderStateFor, lspOutputSignal, toolState } from "./loader-states.js";
@@ -61,9 +62,19 @@ export function initCursor(): void {
   cursorWired = true;
   window.addEventListener("mousemove", (e) => mascotLookAt(e.clientX, e.clientY));
   window.addEventListener("mouseleave", () => mascotLookAt(-10000, -10000));
-  // Click anywhere → idle faces blink. Every click restarts the blink, so fast
-  // clicking keeps up (no lock-out guard).
-  window.addEventListener("click", () => mascotPokeAll());
+  // Click anywhere → idle faces blink. Click on the face itself also fires the
+  // tap pulse (ring + particles); a click elsewhere must not draw it.
+  window.addEventListener("click", (e) => {
+    const target = e.target;
+    const onFace = target instanceof Element && !!target.closest(".mdl");
+    mascotPokeAll(onFace);
+  });
+  // Двойной клик по маскоту — tap-sync: фаза качания совпадает с ударом трека.
+  // Слушаем только `.mdl`, чтобы быстрый двойной клик по тексту не сбивал ритм.
+  window.addEventListener("dblclick", (e) => {
+    const target = e.target;
+    if (target instanceof Element && target.closest(".mdl")) tapSync();
+  });
 }
 
 // Static `.mdl` markup in index.html (boot splash, sidebar loader) is upgraded
