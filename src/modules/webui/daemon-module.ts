@@ -6,7 +6,7 @@
  */
 import { createAssetSource } from "./asset-cache";
 import { startServer, stopServer } from "./server";
-import { broadcast, createWebUiState, type WebUiState } from "./state";
+import { broadcast, createWebUiState, ensureWebToken, type WebUiState } from "./state";
 import { mapHostEvent } from "./daemon-events";
 import type { WebDaemonHost } from "./daemon-contracts";
 
@@ -31,6 +31,7 @@ export async function startWebDaemon(opts: WebDaemonOptions): Promise<WebDaemonH
   state.bridge = opts.daemon;
   if (opts.host) state.host = opts.host;
   if (opts.token) state.token = opts.token;
+  ensureWebToken(state);
 
   await resolveSession(opts.daemon);
   const unsubscribe = opts.daemon.subscribeEvents((ev) => {

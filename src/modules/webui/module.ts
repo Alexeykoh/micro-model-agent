@@ -31,6 +31,7 @@ import {
   activeUsage,
   broadcast,
   createWebUiState,
+  ensureWebToken,
   type WebUiState,
 } from "./state";
 import { pushState } from "./session/session-status";
@@ -87,8 +88,8 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
   const state = createWebUiState();
   if (deps.host) state.host = deps.host;
   if (deps.token) state.token = deps.token;
-  // Гейтинг первого запуска + данные визарда. `buildSetupDisplay` дёшев и
-  // зависит только от пресетов провайдеров, поэтому заполняется всегда.
+  ensureWebToken(state);
+  // Гейтинг первого запуска + данные визарда (buildSetupDisplay дёшев).
   state.setupRequired = deps.setupRequired ?? false;
   state.setup = buildSetupDisplay();
   // Коллабораторы REST конфига/сессий/моделей. `state.config` — алиас живого

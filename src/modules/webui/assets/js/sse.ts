@@ -22,7 +22,6 @@ import { onSteerEvent } from "./session/steer-sse.js";
 import { onUiBlock } from "./feed/ui-block.js";
 export function connectSSE(deps: SseDeps): void {
   const {
-    token,
     setConnStatus,
     resyncAfterReconnect,
     onText,
@@ -71,8 +70,9 @@ export function connectSSE(deps: SseDeps): void {
     mergeUsage,
     renderUsage,
   } = deps;
-  const sseUrl = "/events" + (token ? "?token=" + encodeURIComponent(token) : "");
-  const es = new EventSource(sseUrl);
+  // Cookie-based auth: EventSource cannot set headers, but the HttpOnly cookie
+  // set at login rides same-origin automatically. No token in the URL.
+  const es = new EventSource("/events");
   let dropped = false;
   es.onopen = () => {
     if (!dropped) return;

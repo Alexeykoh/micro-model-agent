@@ -40,6 +40,7 @@
 - [agent service API](./2026-10-08-agent-service-api-design.md)
 - [webui sidebar tabs](./2026-09-30-webui-sidebar-tabs-design.md)
 - [lsp doctor](./2026-10-02-lsp-doctor-design.md)
+- [webui auth: loopback + login form, без токена в URL](./2026-12-11-webui-auth-login-design.md) — `WNS1Z9`: loopback без токена, `POST /api/auth` + HttpOnly cookie, `?token=` отвергнут
 
 ## Активные работы
 
