@@ -137,7 +137,7 @@ export interface AppConfig {
   };
   /** Compliance (P2): audit-лог, high-risk артефакты, retention ≥6 мес. */
   compliance?: { enabled?: boolean; retentionDays?: number };
-  /** Детерминированный гейт качества записей памяти (TODO §1.6, Phase A). */
+  /** Детерминированный гейт качества записей памяти. */
   memory?: { validator?: Partial<MemoryValidatorConfig>; retentionDays?: number };
   instructions: InstructionsConfig;
   modelLoad: ModelLoadConfig;

@@ -36,7 +36,9 @@ bun test tests/arch         # один набор
 | Дефолты не дублируются по коду | `tests/arch/default-single-source.test.ts` |
 | Файл ≤300 строк | `tests/arch/file-size.test.ts` |
 | Долги не осиротели (пометка ↔ реестр) | `tests/arch/debt-register.test.ts` |
+| TODO/FIXME/XXX в `src/` не живут без `DEBT(<id>)` | `tests/arch/todo-tracking.test.ts` |
 | Стиль чата по STYLE.md | `tests/arch/style-rules.test.ts` |
+| Пользовательские строки — через `t()`, не литералом в стоке | `tests/arch/style-rules.test.ts` (`USER_VISIBLE_SINK_RES`) |
 | Таймауты согласованы между слоями | `tests/arch/timeout-relations.test.ts` |
 | Платформенные скипы объявлены | `tests/arch/platform-skips.test.ts` |
 | Провенанс сессии/событий | `tests/arch/session-provenance.test.ts` |
@@ -72,7 +74,7 @@ bun test tests/arch         # один набор
 | `tests/webui-*.test.ts` | веб-поверхность: лимиты, SSE, XSS, i18n, DOM |
 | `tests/service/` | HTTP API v1: тенант, идемпотентность, SSE-лимиты |
 | `tests/replay/` | повтор хода по логу |
-| `tests/integration/`, `tests/e2e/` | **вне** `bun test` — отдельные конфиги (`test:integration`, `test:e2e`) |
+| `tests/integration/`, `tests/e2e/` | **вне** `bun test` (исключены в `bunfig.toml`) — отдельные конфиги (`test:integration`, `test:e2e`) |
 
 ## Ворота CI
 

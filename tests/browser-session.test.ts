@@ -2,9 +2,23 @@ import { describe, it, expect, afterEach } from "vitest";
 import { BrowserSession, BrowserActionTracker } from "../src/modules/browser/session";
 import { ConsoleBuffer } from "../src/modules/browser/console-buffer";
 import { DEFAULT_BROWSER_CONFIG } from "../src/modules/browser/types";
-import { mkdtempSync, } from "fs";
+import { mkdtempSync } from "fs";
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "os";
 import { join } from "path";
+
+// Open-сценарий реально запускает Chromium. Без установленного браузера он
+// проверял бы только текст ошибки playwright — тогда это объявленный skip, а не
+// вечный `it.skip` (гейт platform-skips видит `skipIf` и требует причину).
+const hasChromium = (() => {
+  try {
+    const { chromium } = createRequire(import.meta.url)("playwright");
+    return existsSync(chromium.executablePath());
+  } catch {
+    return false;
+  }
+})();
 
 describe("ConsoleBuffer", () => {
   it("stores entries with type and text", () => {
@@ -100,7 +114,7 @@ describe("BrowserSession", () => {
     expect(state.url).toBeNull();
   });
 
-  it.skip("opens a page and returns snapshot (requires browser)", async () => {
+  it.skipIf(!hasChromium)("opens a page and returns snapshot (requires browser)", async () => {
     session = new BrowserSession({ ...DEFAULT_BROWSER_CONFIG, cookieDir });
     const result = await session.execute("open", { url: "https://example.com" });
     expect(result.success).toBe(true);
