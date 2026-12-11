@@ -137,9 +137,9 @@ export async function runOneShot(params: OneShotParams): Promise<never> {
     process.exit(result.success ? 0 : 1);
   }
 
-  // TODO(output): one-shot прогоны не показывают варнинг контекст-пробника
-  // (рендерит только Repl.start()). Показать здесь, когда bootstrap отдаст
-  // результат пробника в эту ветку.
+  // DEBT(oneshot-context-probe-warning): one-shot прогоны не показывают варнинг
+  // контекст-пробника (рендерит только Repl.start()). Показать здесь, когда
+  // bootstrap отдаст результат пробника в эту ветку.
   const renderer = new Renderer({
     spinner: config.ui?.spinner ?? true,
     baseDir,

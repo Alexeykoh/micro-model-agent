@@ -118,3 +118,4 @@
 - [MMART: ритм трека и качание в такт](./2026-12-10-mascot-rhythm-design.md) — `bpm` из метаданных, фаза на клиенте, `tap-sync`, качание свободных состояний
 - [Слой решений (Jev / System One)](./2026-12-10-decision-layer-design.md) — `63CYXX`: отдельный домен `decision.*` (выключен по умолчанию), клиент `/v1/systemone`, проба `POST /api/decision/test`
 - [`jev_decide` — нативный тул решений](./2026-12-10-jev-decide-tool-design.md) — `HP2H89`: компактный typed-ответ, `when`-видимость при `decision.enabled`, бейдж JEV, экспериментально
+- [Аудит-гигиена гейтов: i18n, DEBT, TODO, e2e](./2026-12-11-audit-gates-design.md) — `JG4DQ3`: i18n-скан стоков, DEBT по tests, TODO-гейт, `skipIf(!hasChromium)`, явное исключение e2e
