@@ -34,7 +34,10 @@ export function handleAuthRoute(
     sendJson(res, 405, { error: "method not allowed" });
     return true;
   }
-  if (!sameOrigin(req, reqUrl)) {
+  // Браузер может прислать `Origin: null` (приватный режим, расширение,
+  // opaque-контекст). Для логина это безопасно: единственный эффект — cookie
+  // с уже предъявленным токеном; реальный кросс-сайт по-прежнему 403.
+  if (!sameOrigin(req, reqUrl) && req.headers.origin !== "null") {
     sendJson(res, 403, { error: "cross-origin requests are not allowed" });
     return true;
   }

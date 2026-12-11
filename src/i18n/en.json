@@ -887,6 +887,7 @@
   "cli.web_login_label": "Auth token",
   "cli.web_login_submit": "Sign in",
   "cli.web_login_error": "Invalid token. Try again.",
+  "cli.web_login_foot": "the token stays in the terminal and the cookie; it is never in the URL.",
   "cli.web_invalid_port": "invalid --port \"{port}\": expected an integer between 1 and 65535",
   "cli.web_port_in_use": "port {port} on {host} is already in use — close the process listening on it or pass another --port",
   "cli.serve.description": "Run the agent as an HTTP service (Agent Service API v1)",

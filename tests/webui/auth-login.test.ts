@@ -108,6 +108,34 @@ describe("webui auth login", () => {
     });
   });
 
+  it("POST /api/auth accepts Origin: null but rejects real cross-origin", async () => {
+    const s = freshState();
+    s.token = "s3cret";
+    await withServer(s, async (base) => {
+      const nullOrigin = await doFetch(`${base}/api/auth`, {
+        method: "POST",
+        redirect: "manual",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Origin: "null",
+        },
+        body: new URLSearchParams({ token: "s3cret" }).toString(),
+      });
+      expect(nullOrigin.status).toBe(303);
+
+      const evil = await doFetch(`${base}/api/auth`, {
+        method: "POST",
+        redirect: "manual",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Origin: "http://evil.example",
+        },
+        body: new URLSearchParams({ token: "s3cret" }).toString(),
+      });
+      expect(evil.status).toBe(403);
+    });
+  });
+
   it("POST /api/auth is not active on a tokenless loopback bind", async () => {
     const s = freshState();
     await withServer(s, async (base) => {
