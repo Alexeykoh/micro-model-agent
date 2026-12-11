@@ -149,17 +149,32 @@ export async function setupSessionPhase(input: SessionPhaseInput): Promise<Sessi
           direction: drift < 0 ? "small" : "big",
         });
       }
-      try {
-        sessionManager.appendLog({
-          ts: new Date().toISOString(),
-          type: "context_probe",
-          source: "core",
-          // Живая модель из конфига, а не модель пробника: проба могла ходить
-          // на другой endpoint/модель и закрепляла устаревшее имя в логе.
-          content: `model=${config.model} actual=${probe.actual} configured=${config.contextWindow}`,
-        });
-      } catch {
-        // best-effort
+      const entry = {
+        ts: new Date().toISOString(),
+        type: "context_probe" as const,
+        source: "core" as const,
+        // Живая модель из конфига, а не модель пробника: проба могла ходить
+        // на другой endpoint/модель и закрепляла устаревшее имя в логе.
+        content: `model=${config.model} actual=${probe.actual} configured=${config.contextWindow}`,
+      };
+      // Сессия может появиться уже после резолва пробы — тогда пишем по факту,
+      // а не теряем запись в пустой activeId.
+      const write = (): boolean => {
+        if (!sessionManager.getActive()) return false;
+        try {
+          sessionManager.appendLog(entry);
+        } catch {
+          // best-effort
+        }
+        return true;
+      };
+      if (!write()) {
+        let tries = 0;
+        const timer = setInterval(() => {
+          tries += 1;
+          if (write() || tries >= 40) clearInterval(timer);
+        }, 50) as ReturnType<typeof setInterval> & { unref?: () => void };
+        timer.unref?.();
       }
     })
     .catch(() => {});

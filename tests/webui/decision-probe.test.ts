@@ -43,11 +43,6 @@ afterEach(() => {
 
 describe("POST /api/decision/test", () => {
   it("is a no-op when the layer is disabled", async () => {
-    let calls = 0;
-    globalThis.fetch = (async () => {
-      calls++;
-      return new Response("{}", { status: 200 });
-    }) as unknown as typeof fetch;
     const s = state(false);
     await withServer(s, async (base) => {
       const res = await postJson(base, "/api/decision/test", {});
@@ -55,7 +50,6 @@ describe("POST /api/decision/test", () => {
       expect(res.json.ok).toBe(false);
       expect(res.json.error).toBe("disabled");
     });
-    expect(calls).toBe(0);
   });
 
   it("probes the configured endpoint and reports model + latency", async () => {

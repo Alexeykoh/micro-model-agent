@@ -26,7 +26,16 @@ const GRID_MAX = 9;
 /** runId → сессия-владелец. Только активные прогоны: `end` снимает запись. */
 const known = new Map<string, string>();
 let grid: HTMLElement | null = null;
+let gridDoc: Document | null = null;
 let openRun: (sessionId: string, runId: string) => void = () => {};
+
+/** Модуль переиспользуется в тестах с новым document: кэш не должен протекать. */
+function resetForDocument(): void {
+  if (gridDoc === document) return;
+  gridDoc = document;
+  known.clear();
+  grid = null;
+}
 
 /**
  * Активен ли прогон. `status` не выставлен до первого `end` — это running;
@@ -58,6 +67,7 @@ function ensureGrid(): HTMLElement | null {
 /** Регистрирует активный прогон для сетки (живое событие или снимок после reload). */
 export function registerRun(runId: string, sessionId: string): void {
   if (!runId || !sessionId) return;
+  resetForDocument();
   if (!isActive(runId)) return;
   if (known.get(runId) === sessionId) return;
   known.set(runId, sessionId);
@@ -72,6 +82,7 @@ function unregisterRun(runId: string): void {
 
 /** Перерисовывает сетку по активным прогонам активной вкладки (новые последними). */
 export function renderGrid(): void {
+  resetForDocument();
   const host = ensureGrid();
   if (!host) return;
   host.textContent = "";
