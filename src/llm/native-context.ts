@@ -2,6 +2,7 @@
 // /models / models.dev) — вынесено из `provider-context.ts` (правило ≤300).
 import { lookupModelsDevContext } from "./models-dev";
 import { asPositiveInt, declaredMediaCapabilities, matchesModel, pickContextField } from "./openai-compat-models";
+import { probeDiagnostic, probeErrorText } from "./probe-diagnostics";
 import type { ModelCapabilities, ReasoningStrategy } from "../config/types";
 
 // `/models`-часть (context-поля, декларативные capabilities, достижимость)
@@ -21,7 +22,9 @@ async function fetchJson(
     const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) return null;
     return (await response.json()) as unknown;
-  } catch {
+  } catch (err: unknown) {
+    // Проба fail-open, но причина (сеть/таймаут/битый JSON) — в диагностику.
+    probeDiagnostic("LLM native probe failed", { url, error: probeErrorText(err) });
     return null;
   }
 }

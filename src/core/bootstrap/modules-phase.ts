@@ -45,6 +45,7 @@ import { selectByName } from "../build/sets";
 import { restoreStartupPlanFrom } from "./startup-plan";
 import { admissionDiagnosticSink } from "./tool-context";
 import { defaultOutputBus } from "../../output";
+import { setProbeDiagnostic } from "../../llm/probe-diagnostics";
 import { createMediaModule, mediaModuleDef } from "./media-module.js";
 import { globalPluginsDir as resolveGlobalPluginsDir, projectMmaDir } from "../../config/paths";
 import type { ModulesPhaseInput, ModulesPhase } from "./state";
@@ -64,11 +65,11 @@ import {
  * @returns реестр модулей, exec-модуль и блоки системного промпта.
  */
 export async function setupModulesPhase(input: ModulesPhaseInput): Promise<ModulesPhase> {
+  setProbeDiagnostic((msg, meta) => input.logger.debug(msg, meta)); // пробы LLM не молчат
   const moduleRegistry = new ModuleRegistry();
   // Единый владелец жизненного цикла модулей (INV-2/5/7/8): `setup()` — до сбора
   // тулов/блоков, `dispose()` — на завершении процесса (см. `BootstrapResult`).
   const moduleHost = new ModuleHost(input.config, input.logger, defaultOutputBus);
-
   const core = await registerCoreModules(input, moduleRegistry);
   const languages = startLanguageModules(input, moduleRegistry);
   const mediaModule = createMediaModule(input, moduleRegistry);

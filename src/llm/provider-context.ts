@@ -22,6 +22,8 @@ import {
   probeOpenAICompatModels,
   probeModelsDev,
 } from "./native-context";
+import { modelNameMatches } from "./openai-compat-models";
+import { probeDiagnostic, probeErrorText } from "./probe-diagnostics";
 
 /** Канонические effort-уровни харнесса, которые эндпоинт может объявить. */
 const EFFORT_OPTION: Record<string, true> = {
@@ -94,8 +96,11 @@ export async function probeModel(
     if (!response.ok) return null;
     const data = (await response.json()) as LmStudioModelsResponse;
     const models = data.models ?? [];
+    // Только точное/граничное совпадение: `gpt-4` не должен выбрать `gpt-4o`,
+    // а пустой id не должен матчить первую модель списка.
     const found = models.find(
-      (m) => m.key === model || m.name === model || (m.key ? model.includes(m.key) : false),
+      (m) =>
+        modelNameMatches(m.key ?? "", model) || modelNameMatches(m.name ?? "", model),
     );
     if (!found) return null;
     const loadedInstance = (found.loaded_instances ?? [])[0];
@@ -127,7 +132,8 @@ export async function probeModel(
     }
 
     return { model: found.key ?? found.name ?? model, contextLength, capabilities };
-  } catch {
+  } catch (err: unknown) {
+    probeDiagnostic("LLM native model probe failed", { error: probeErrorText(err) });
     return null;
   }
 }
@@ -225,7 +231,8 @@ async function probeModelsDevSafe(
 ): Promise<number | null> {
   try {
     return await probeModelsDev(baseUrl, model, providerType);
-  } catch {
+  } catch (err: unknown) {
+    probeDiagnostic("LLM models.dev probe failed", { model, error: probeErrorText(err) });
     return null;
   }
 }
@@ -259,8 +266,10 @@ export async function probeProviderContext(
     if (llama !== null) return { model, actual: llama };
     if (compat !== null) return { model, actual: compat };
     if (catalog !== null) return { model, actual: catalog };
-  } catch {
-    // Fail-open: любая ошибка пробы оставляет настроенный contextWindow.
+  } catch (err: unknown) {
+    // Fail-open: любая ошибка пробы оставляет настроенный contextWindow,
+    // но причина не теряется.
+    probeDiagnostic("LLM context probe failed", { model, error: probeErrorText(err) });
   }
   return null;
 }

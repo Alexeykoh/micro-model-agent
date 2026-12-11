@@ -6,7 +6,7 @@ import type { Chunk } from "./provider";
 import { t } from "../i18n/index";
 import { truncationError } from "./truncation-error";
 import type { StreamState } from "./stream-state";
-import type { ToolCallAcc } from "./openai-sse";
+import { assembledToolCalls, type ToolCallAcc } from "./openai-sse";
 
 /**
  * Отдаёт финальный `done` и warning/ошибку обрезки. Брошенный truncationError
@@ -17,6 +17,13 @@ export function* finalizeStream(
   toolCallAccs: Map<number, ToolCallAcc>,
   maxTokens: number,
 ): Generator<Chunk> {
+  // Поток закрылся без `finish_reason`, но tool_call уже собран: отдаём вызов
+  // до `done`, иначе агент видит пустой ответ. При "length" вызов намеренно не
+  // отдаётся — ниже `truncationError` объяснит обрезку.
+  if (st.lastFinishReason !== "length" && toolCallAccs.size > 0) {
+    for (const chunk of assembledToolCalls(toolCallAccs)) yield chunk;
+    toolCallAccs.clear();
+  }
   // `done` без usage, но с finish_reason — штатный финал стрима: цикл
   // агента берёт отсюда `finishReason` (раньше поле терялось, и в
   // `session.jsonl` не было ни `finish`, ни признака обрезки).
