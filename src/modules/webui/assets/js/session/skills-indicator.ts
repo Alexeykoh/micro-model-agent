@@ -95,7 +95,12 @@ export function applySkillsEvent(d: Dict): void {
       if (first.done) break;
       bySession.delete(first.value);
     }
-  } else globalLoaded = list;
+  } else {
+    // Легаси-событие без sessionId — набор для всех вкладок; старые per-session
+    // записи снимаем, иначе активная сессия покажет устаревший список.
+    globalLoaded = list;
+    bySession.clear();
+  }
   render();
 }
 
