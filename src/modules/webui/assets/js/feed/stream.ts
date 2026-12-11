@@ -9,6 +9,7 @@ import { mountMarkdown } from "../../md.js";
 import {
   activeFeed,
   feedForEvent,
+  feedForEventStrict,
   clearEmpty,
   appendTo,
   scroll,
@@ -19,7 +20,6 @@ import { clearBusy, flushRun, showBusy } from "./busy.js";
 import { stripHidden } from "./activity-group.js";
 import { buildRetractBlock } from "./retract-block.js";
 import type { ThinkState } from "../core/store/types.js";
-
 // Text chunks arrive in bursts (several SSE `text` events per frame); writing
 // and scrolling on every one thrashes layout and stacks overlapping `tkIn`
 // fades ("рвано"). Buffer per feed and flush once per animation frame instead.
@@ -66,7 +66,7 @@ export function finishMd(feed?: HTMLElement | null, final = false): void {
 }
 
 export function onText(chunk: string, sid?: string): void {
-  const feed = feedForEvent(sid);
+  const feed = feedForEventStrict(sid);
   clearBusy(feed);
   if (!feed) return;
   clearEmpty(feed);
@@ -134,7 +134,7 @@ export function onReasoning(
   sid?: string,
   info?: { level?: string; source?: string },
 ): void {
-  const feed = feedForEvent(sid);
+  const feed = feedForEventStrict(sid);
   clearBusy(feed);
   if (!feed) return;
   clearEmpty(feed);

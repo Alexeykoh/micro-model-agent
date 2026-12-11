@@ -2245,6 +2245,7 @@
   "web.settings.search": "поиск",
   "web.settings.saved": "сохранено",
   "web.settings.save_failed": "не удалось сохранить",
+  "web.settings.list_placeholder": "значения через запятую",
   "web.config.unavailable": "конфиг недоступен",
   "web.config.unknown_key": "неизвестный ключ: {key}",
   "web.config.read_only": "{key} только для чтения",

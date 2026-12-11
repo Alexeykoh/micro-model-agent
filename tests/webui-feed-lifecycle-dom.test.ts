@@ -48,6 +48,14 @@ describe("фронтенд: жизненный цикл ленты", () => {
     expect(store.session.busy).toBe(false);
   });
 
+  it("turn_end cancels a pending showBusy timer (fast turn)", async () => {
+    const feed = mountTab("S3");
+    busy.scheduleShowBusy(feed, 25);
+    turn.onTurnEnd({ sessionId: "S3" });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(activity.activityLookup("S3")?.busy).not.toBe(true);
+  });
+
   it("the feed is trimmed to FEED_MAX_NODES", () => {
     const feed = mountTab("S2");
     for (let i = 0; i < core.FEED_MAX_NODES + 40; i++) {

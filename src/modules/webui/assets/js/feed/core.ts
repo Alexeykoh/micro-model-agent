@@ -120,6 +120,18 @@ export function feedForEvent(sessionId?: string | null): HTMLElement | null {
 }
 
 /**
+ * Строгая маршрутизация: событие с `sessionId` принадлежит только своей
+ * вкладке. Вкладки нет (закрыта/ещё не открыта) — событие отбрасывается,
+ * а не подмешивается в live/active ленту чужой сессии. События без `sid`
+ * остаются глобальными (легаси).
+ */
+export function feedForEventStrict(sessionId?: string | null): HTMLElement | null {
+  if (!sessionId) return liveFeed();
+  const tab = tabState.tabs.find((x) => x.id === sessionId);
+  return tab ? tab.feed : null;
+}
+
+/**
  * Id сессии, которой принадлежит лента (`""` — вкладка не сессионная).
  * Ключ состояния хода: по нему лента и рельс читают одну и ту же фазу.
  */
