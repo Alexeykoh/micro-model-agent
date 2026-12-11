@@ -11,6 +11,7 @@ import { readJsonBodyOrProblem, sendJson, sendProblem } from "../http/respond";
 import { problem } from "../runtime/problem";
 import type { SessionStatus, SessionSummary } from "../types";
 import type { AgentServiceState } from "../state";
+import { cleanupSession } from "../session-cleanup";
 
 /** Кап тела JSON-запроса сервиса (тела маленькие, картинок тут нет). */
 const MAX_JSON_BYTES = 1024 * 1024;
@@ -128,9 +129,7 @@ function deleteSession(res: ServerResponse, s: AgentServiceState, id: string): b
     );
     return true;
   }
-  s.pool.drop(id);
-  s.envelopes.clear(id);
-  s.deps.execModule?.forgetSession?.(id);
+  cleanupSession(s, id);
   manager.delete(id);
   res.writeHead(204);
   res.end();

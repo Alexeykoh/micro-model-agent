@@ -3,13 +3,15 @@
 import type { ChildProcess } from "child_process";
 import type { MCPServerConfig } from "./registry";
 import { spawnMcpServer, stopMcpServer } from "./stdio-spawn";
+import { CappedBuffer, MCP_MAX_BUFFER_BYTES } from "./capped-buffer";
+import { defaultOutputBus } from "../../output";
 
 /** stdio-транспорт одного MCP-сервера: процесс, handshake, запросы, остановка. */
 export class StdioTransport {
   private process: ChildProcess | null = null;
   private connected = false;
-  /** Неразобранный хвост stdio-ответов (частичная строка). */
-  private buffer = "";
+  /** Неразобранный хвост stdio-ответов (частичная строка) с потолком памяти. */
+  private buffer = new CappedBuffer();
   /** Монотонный id stdio-запросов (Date.now() коллизил на вызовах в одну мс). */
   private requestSeq = 0;
 
@@ -109,11 +111,23 @@ export class StdioTransport {
         fn();
       };
       const onData = (data: Buffer) => {
-        this.buffer += data.toString();
-        let idx: number;
-        while ((idx = this.buffer.indexOf("\n")) !== -1 && !settled) {
-          const line = this.buffer.slice(0, idx).trim();
-          this.buffer = this.buffer.slice(idx + 1);
+        const lines = this.buffer.append(data.toString());
+        if (this.buffer.overflow) {
+          // Сервер залил поток без разделителя — буфер не должен расти дальше.
+          this.buffer.reset();
+          defaultOutputBus.log(
+            "error",
+            "module:mcp",
+            `[MCPClient] stdio buffer exceeded ${MCP_MAX_BUFFER_BYTES} bytes; aborting ${method}`,
+            { persist: true },
+          );
+          finish(() =>
+            reject(new Error(`MCP ${method} response exceeded ${MCP_MAX_BUFFER_BYTES} bytes`)),
+          );
+          return;
+        }
+        for (const raw of lines) {
+          const line = raw.trim();
           if (!line) continue;
           let msg: {
             id?: number;
@@ -158,5 +172,6 @@ export class StdioTransport {
       this.process = null;
     }
     this.connected = false;
+    this.buffer.reset();
   }
 }

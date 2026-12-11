@@ -91,6 +91,14 @@ describe("Indexer.walk", () => {
     expect(paths).not.toContain("src/modules/webui/assets/smd.js");
     expect(paths).not.toContain("libs/vendor.min.js");
   });
+
+  it("per-file byte cap: большой файл не читается, но считается в skipped", async () => {
+    const dir = makeProject();
+    const result = await new Indexer(dir, { maxFileBytes: 10 }).walk();
+    const paths = result.files.map((f) => f.path.replace(/\\/g, "/"));
+    expect(paths).not.toContain("src/app.ts");
+    expect(result.skipped).toBeGreaterThan(0);
+  });
 });
 
 describe("isIgnoredDirName", () => {

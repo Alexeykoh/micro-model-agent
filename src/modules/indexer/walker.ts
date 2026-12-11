@@ -19,6 +19,9 @@ import { t } from "../../i18n/index";
 /** Дефолтный кап файлов, если вызывающий не задал (см. `config.indexer.maxFiles`). */
 export const DEFAULT_MAX_FILES = 1000;
 
+/** Потолок размера одного файла (2 MiB): бандлы/генераты не читаем. */
+export const DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024;
+
 /**
  * Каталоги, где исходников проекта не бывает, но индекс бы утонул:
  * VCS/артефакты сборки, кэши пакетов и виртуалки всех экосистем
@@ -43,6 +46,7 @@ function readIgnoreFile(path: string): string | null {
 export class Indexer {
   private baseDir: string;
   private maxFiles: number;
+  private maxFileBytes: number;
   private ignores: IgnoreMatcher;
   private watcher: FSWatcher | FSWatcher[] | null = null;
   private logger?: Logger;
@@ -50,6 +54,7 @@ export class Indexer {
   constructor(baseDir: string, opts: IndexerOptions = {}) {
     this.baseDir = baseDir;
     this.maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES;
+    this.maxFileBytes = opts.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
     this.logger = opts.logger;
     this.ignores =
       opts.respectGitignore === false
@@ -214,6 +219,7 @@ export class Indexer {
   async walk(prev?: IndexResult | null): Promise<IndexResult> {
     const files: IndexedFile[] = [];
     let totalSize = 0;
+    let skipped = 0;
 
     const prevByPath = new Map<string, IndexedFile>();
     if (prev) {
@@ -221,6 +227,13 @@ export class Indexer {
     }
 
     this.eachSourceFile((fullPath, relPath, language, stat) => {
+      if (stat.size > this.maxFileBytes) {
+        skipped += 1;
+        this.logger?.warn(t("env.index_skip_large", { path: relPath }), {
+          bytes: stat.size,
+          limit: this.maxFileBytes,
+        });        return;
+      }
       const key = relPath.replace(/\\/g, "/");
       const cached = prevByPath.get(key);
       if (
@@ -252,7 +265,7 @@ export class Indexer {
       }
     });
 
-    return { files, totalSize };
+    return { files, totalSize, skipped };
   }
 
   /**
