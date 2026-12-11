@@ -252,20 +252,18 @@ export function assembleRunnerAgent(input: AssembleRunnerAgentInput): Agent {
   return agent;
 }
 
-/**
- * Подхват истории существующей сессии (зеркало REPL /resume): новый раннер
- * старой сессии стартует не с пустого контекста, а с её истории из стора.
- */
+/** Подхват истории существующей сессии (зеркало REPL /resume), fail-open с warn. */
 export function seedRunnerHistory(
   agent: Agent,
   sessionManager: SessionManager,
   sessionId: string,
+  logger?: Logger,
 ): void {
   try {
     const history = sessionManager.getHistory(sessionId);
     if (history.length > 0) agent.setContext(history);
-  } catch {
-    // fail-open: история не поднялась — ход начнётся с пустого контекста
+  } catch (err) {
+    logger?.warn(`history seed failed for ${sessionId}: ${String((err as Error)?.message ?? err)}`);
   }
 }
 

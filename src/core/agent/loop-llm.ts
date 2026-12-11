@@ -19,7 +19,8 @@ import type { SessionLogger } from "../session-logger";
 import type { PolicyState } from "../../modules/reasoning/policy";
 import type { ReasoningState } from "../../tools/set-thinking";
 import { handleLlmError } from "./loop-llm-errors";
-import { issueDirective, clearDirective } from "./directives";
+import { clearDirective } from "./directives";
+import { syncRepeatedCallDirective } from "./repeated-call-directive";
 import { detectRepeatedToolCall } from "./loop-repeat";
 import { MIN_NARRATION_CHARS } from "./constants";
 import { resetSilenceStreak } from "./silence-streak";
@@ -247,8 +248,7 @@ export async function runLlmPhase(
   );
   recordLlmOutput(deps.contextLogger, state, stream);
 
-  // Детекция повторных одинаковых тулов (структурная). Сигнал питает reasoning
-  // policy для понижения effort на рутине.
+  // Детекция повторных одинаковых тулов (структурная); сигнал питает reasoning policy.
   if (stream.sawToolCall) {
     const repeat = detectRepeatedToolCall(state, stream.toolCalls, deps.exitOnComplete === true);
     if (repeat.repeated) {
@@ -256,12 +256,8 @@ export async function runLlmPhase(
         "info",
         `Repeated identical tool call detected (iteration ${state.iteration}) — nudging model to finish or change approach`,
       );
-      issueDirective(
-        contextManager,
-        "repeated_call",
-        "You just called the same tool with identical arguments. If the task is done, answer with a final text response NOW. If the command failed, try a different approach.",
-      );
     }
+    syncRepeatedCallDirective(contextManager, repeat.repeated);
     if (repeat.stop) {
       if (deps.exitOnComplete) {
         logger.debug("Exit-on-complete: repeated identical status tool call, stopping");

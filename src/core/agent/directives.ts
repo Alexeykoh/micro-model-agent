@@ -49,6 +49,10 @@ export interface DirectiveSink {
  * добавляет второе сообщение.
  */
 export function issueDirective(sink: DirectiveSink, id: DirectiveId, text: string): void {
+  // Повторная выдача — supersede: вычёркиваем прошлое сообщение директивы
+  // (пока в реестре ещё старый текст), затем ставим новое. Иначе каждый
+  // повторный сигнал (`repeated_call`) добавлял ещё одну копию в историю.
+  sink.supersedeDirective?.(id);
   sink.setStandingDirective?.(id, text);
   sink.addMessage({ role: "user", content: `<system-summary>${text}</system-summary>` });
 }

@@ -131,9 +131,13 @@ export function resolveContextWindowSource(config: AppConfig): ContextWindowSour
 export function contextWindowHint(config: AppConfig, configDir: string, recommended: number): string {
   const src = resolveContextWindowSource(config);
   if (src.source === "global") {
-    return `run "mma context ${recommended}"`;
+    return t("prompt.overflow.hint_cmd", { recommended });
   }
-  return `edit "${join(configDir, "config", "provider.json")}" → provider.entries[label="${src.label}"].contextWindow = ${recommended}`;
+  return t("prompt.overflow.hint_entry", {
+    path: join(configDir, "config", "provider.json"),
+    label: src.label ?? "",
+    recommended,
+  });
 }
 
 /**
@@ -180,7 +184,7 @@ export function overflowHint(
   const requiredFraction = requiredSystemFraction(neededTokens, config.contextWindow);
   const how = configDir
     ? contextWindowHint(config, configDir, recommended)
-    : `increase contextWindow (e.g. to ${recommended})`;
+    : t("prompt.overflow.hint_increase_window", { recommended });
   return [
     t("prompt.overflow.hint_needed", {
       needed: neededTokens,

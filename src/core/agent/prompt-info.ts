@@ -10,7 +10,7 @@ import { buildSystemPrompt } from "./prompt-phase";
 import type { PromptPhaseHost } from "./prompt-phase";
 import type { SessionLogger } from "../session-logger";
 
-/** Текущий системный промпт с подсчётом токенов (для /sysprompt, диагностики). */
+/** Описание текущего системного промпта для `/sysprompt` и диагностики. */
 export interface SystemPromptInfo {
   text: string;
   /** Размер в той же линейке, что бюджет (`estimateTokens`, см. B2 выше). */
