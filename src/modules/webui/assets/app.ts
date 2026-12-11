@@ -2,7 +2,6 @@
 // surface, and hooks the tab hub back into the state projection. The projection
 // itself lives in `app-state.ts` and the static-chrome localization in
 // `app-i18n.ts` (both split out under file-size rule 6).
-import { token } from "./js/api.js";
 import { hasCachedI18n, loadI18n, t } from "./js/i18n.js";
 import { settings, session, hooks } from "./js/store.js";
 import { mergeUsage } from "./js/state-sync.js";
@@ -130,7 +129,6 @@ hooks.askAgent = (text) => submitPrompt(text);
 // stream; app.ts is the composition root that injects every surface).
 function connectSSE(): void {
   wireSse({
-    token,
     setConnStatus,
     resyncAfterReconnect,
     onText,

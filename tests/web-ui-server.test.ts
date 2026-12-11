@@ -297,6 +297,12 @@ describe("web-ui server", () => {
           method: "POST",
           body: JSON.stringify({ text: "ok" }),
         });
+        expect(res.status).toBe(401);
+        res = await doFetch(`${base}/api/message`, {
+          method: "POST",
+          headers: { "x-mma-token": "sekret", "Content-Type": "application/json" },
+          body: JSON.stringify({ text: "ok" }),
+        });
         expect(res.status).toBe(202);
       },
     );
