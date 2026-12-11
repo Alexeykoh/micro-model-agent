@@ -1,18 +1,15 @@
 /**
- * Гигиена токена в URL: document-вход `?token=` → cookie + 302 без токена;
- * `/api/*` и `/events` по-прежнему принимают query-токен (EventSource).
- * Cookie: Max-Age и Secure только по TLS-сокету (без доверия к
- * `x-forwarded-proto`). Клиентский bootstrap страхует strip.
+ * Гигиена токена в URL: `?token=` не принимается ни документом, ни `/api/*`,
+ * ни `/events`; cookie ставится только формой логина. Secure — только по TLS.
  */
 import { describe, expect, it } from "vitest";
 import type { IncomingMessage } from "node:http";
 import { createWebUiState } from "../../src/modules/webui/state";
 import { isSecureRequest, setAuthCookie } from "../../src/modules/webui/auth";
-import { stripTokenFromUrl } from "../../src/modules/webui/assets/js/api";
 import { withServer, doFetch } from "../helpers/webui-server";
 
-describe("token URL hygiene", () => {
-  it("redirects a document navigation to the same URL without token", async () => {
+describe("token stays out of the URL", () => {
+  it("document `?token=` is not a sign-in: login form, no cookie", async () => {
     const s = createWebUiState();
     s.token = "s3cret";
     await withServer(s, async (base) => {
@@ -20,25 +17,28 @@ describe("token URL hygiene", () => {
         headers: { Accept: "text/html" },
         redirect: "manual",
       });
-      expect(res.status).toBe(302);
-      expect(res.headers.get("location")).toBe("/?session=S1");
-      const cookie = res.headers.get("set-cookie") || "";
-      expect(cookie).toContain("mma_web_auth=s3cret");
-      expect(cookie).toContain("Max-Age=");
-      // plain HTTP: Secure не выставляется, иначе браузер отбросит куку.
-      expect(cookie).not.toContain("Secure");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.headers.get("set-cookie")).toBeNull();
+      expect(await res.text()).toContain('action="/api/auth"');
     });
   });
 
-  it("does not redirect API requests with ?token=", async () => {
+  it("API `?token=` is rejected with 401", async () => {
     const s = createWebUiState();
     s.token = "s3cret";
     await withServer(s, async (base) => {
-      const res = await doFetch(`${base}/api/i18n?token=s3cret`, {
-        headers: { Accept: "text/html" },
-        redirect: "manual",
-      });
-      expect(res.status).toBe(200);
+      const res = await doFetch(`${base}/api/i18n?token=s3cret`, { redirect: "manual" });
+      expect(res.status).toBe(401);
+    });
+  });
+
+  it("SSE `?token=` is rejected with 401", async () => {
+    const s = createWebUiState();
+    s.token = "s3cret";
+    await withServer(s, async (base) => {
+      const res = await doFetch(`${base}/events?token=s3cret`, { redirect: "manual" });
+      expect(res.status).toBe(401);
     });
   });
 
@@ -58,31 +58,5 @@ describe("token URL hygiene", () => {
       { secure: true },
     );
     expect(cookies[0]).toContain("Secure");
-  });
-
-  it("client bootstrap strips token but keeps other params and hash", () => {
-    let replaced = "";
-    stripTokenFromUrl(
-      { href: "http://127.0.0.1:1234/?token=abc&session=S1#feed" },
-      {
-        replaceState: (_data, _unused, url) => {
-          replaced = url ?? "";
-        },
-      },
-    );
-    expect(replaced).toBe("/?session=S1#feed");
-  });
-
-  it("client bootstrap is a no-op when token is absent", () => {
-    let calls = 0;
-    stripTokenFromUrl(
-      { href: "http://127.0.0.1:1234/?session=S1" },
-      {
-        replaceState: () => {
-          calls++;
-        },
-      },
-    );
-    expect(calls).toBe(0);
   });
 });

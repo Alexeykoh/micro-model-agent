@@ -1,8 +1,9 @@
 /**
  * Аутентификация и заголовки безопасности `mma web` (правило ≤300 строк).
  *
- * Вынесено из `util.ts`: токен-auth (заголовок/query/кука), HttpOnly-кука для
- * plain-навигаций, same-origin проверка и статические security-заголовки.
+ * Вынесено из `util.ts`: токен-auth (заголовок/кука), HttpOnly-кука логина,
+ * same-origin проверка и статические security-заголовки. `?token=` не
+ * принимается: токен не должен попадать в URL.
  */
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -123,15 +124,45 @@ export interface AuthState {
   token: string | null | undefined;
 }
 
-/** Токен-auth HTTP-поверхностей (заголовок `x-mma-token`, `?token=` или кука); без токена — разрешено. */
-export function checkAuth(req: IncomingMessage, reqUrl: URL, s: AuthState): boolean {
+/**
+ * True для loopback-биндинга (включая IPv6 в скобках). Такой сервер не
+ * генерирует токен и не требует входа: защита — `Host` allowlist, same-origin
+ * мутаций и отсутствие CORS.
+ */
+export function isLoopbackBind(host: string): boolean {
+  const h = host.trim().toLowerCase();
+  return (
+    h === "127.0.0.1" ||
+    h === "localhost" ||
+    h === "::1" ||
+    h === "[::1]" ||
+    h === "0:0:0:0:0:0:0:1"
+  );
+}
+
+/** Токен нужен: non-loopback бинд или явно заданный (`--token`/env). */
+export function needsAuthToken(host: string, explicit?: string | null): boolean {
+  return Boolean(explicit) || !isLoopbackBind(host);
+}
+
+/** Сравнение предъявленного токена с настроенным (константное время). */
+export function tokenMatches(value: string | null | undefined, s: AuthState): boolean {
+  const expected = s.token;
+  if (typeof value !== "string" || !expected) return false;
+  return safeEqual(value, expected);
+}
+
+/**
+ * Токен-auth HTTP-поверхностей: заголовок `x-mma-token` или HttpOnly-кука.
+ * `?token=` не принимается — токен в URL запрещён. Без токена (loopback) —
+ * разрешено.
+ */
+export function checkAuth(req: IncomingMessage, s: AuthState): boolean {
   if (!s.token) return true;
   const header = req.headers["x-mma-token"];
-  if (typeof header === "string" && safeEqual(header, s.token)) return true;
-  const query = reqUrl.searchParams.get("token");
-  if (query !== null && safeEqual(query, s.token)) return true;
+  if (tokenMatches(Array.isArray(header) ? header[0] : header, s)) return true;
   const cookie = cookieValue(req.headers.cookie, AUTH_COOKIE);
-  return cookie !== null && safeEqual(cookie, s.token);
+  return tokenMatches(cookie, s);
 }
 
 /**
