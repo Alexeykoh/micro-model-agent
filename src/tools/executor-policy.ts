@@ -53,7 +53,7 @@ export function managedPolicyRejection(
 ): ToolResult | null {
   const policy = ctx.managedPolicy;
   if (!policy) return null;
-  if (policy.mode === "read-only" && isMutatingCapability(tool.security.caps)) {
+  if (policy.mode === "read-only" && isMutatingCapability(tool.security?.caps ?? [])) {
     return block(ctx, call, "read-only");
   }
   if (policy.mode === "enforce") {

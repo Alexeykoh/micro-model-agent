@@ -142,6 +142,27 @@ function decryptDomain(data: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
+ * Пишет подмножество одного домена: three-way merge с диском, шифрование
+ * чувствительных полей, атомарная запись. Единственный writer домена — им
+ * пользуются и полный сейв, и персист одного ключа (`persistConfigChange`),
+ * иначе один из путей теряет encrypt/merge/atomic.
+ */
+export function writeDomainSubset(
+  configDir: string,
+  domain: string,
+  subset: Record<string, unknown>,
+): void {
+  const configDirPath = join(configDir, "config");
+  mkdirSync(configDirPath, { recursive: true });
+  const filePath = getDomainFilePath(configDir, domain);
+  const theirs = readDomainFile(filePath);
+  const base = baseSnapshot(configDir)[domain] ?? {};
+  const merged = mergeThreeWay(base, subset, theirs);
+  writeFileAtomic(filePath, JSON.stringify(encryptDomain(merged), regexReplacer, 2));
+  rememberDomain(configDir, domain, merged);
+}
+
+/**
  * Пишет полный AppConfig по файлам доменов в ~/.mma/config/.
  * Ключи каждого домена вырезаются и пишутся в config/<domain>.json.
  * RegExp сериализуются через regexReplacer.
@@ -150,9 +171,6 @@ function decryptDomain(data: Record<string, unknown>): Record<string, unknown> {
  * домен мержится с тем, что лежит на диске (аудит §7.4/§7.5).
  */
 export function saveDomainFiles(config: AppConfig, configDir: string): void {
-  const configDirPath = join(configDir, "config");
-  mkdirSync(configDirPath, { recursive: true });
-
   for (const [domain, keys] of Object.entries(CONFIG_DOMAINS)) {
     const subset: Record<string, unknown> = {};
     let hasContent = false;
@@ -164,12 +182,7 @@ export function saveDomainFiles(config: AppConfig, configDir: string): void {
       }
     }
     if (!hasContent) continue;
-
-    const filePath = getDomainFilePath(configDir, domain);
-    const theirs = readDomainFile(filePath);
-    const base = baseSnapshot(configDir)[domain] ?? {};
-    const merged = mergeThreeWay(base, subset, theirs);
-    writeFileAtomic(filePath, JSON.stringify(encryptDomain(merged), regexReplacer, 2));
+    writeDomainSubset(configDir, domain, subset);
   }
   rememberSnapshot(configDir, config);
 }
@@ -202,6 +215,16 @@ const snapshots = new Map<string, Record<string, Record<string, unknown>>>();
 /** Снимок по каталогу конфига. */
 function baseSnapshot(configDir: string): Record<string, Record<string, unknown>> {
   return snapshots.get(configDir) ?? {};
+}
+
+/** Запомнить снимок одного домена после его записи (база следующего merge). */
+function rememberDomain(
+  configDir: string,
+  domain: string,
+  subset: Record<string, unknown>,
+): void {
+  const current = snapshots.get(configDir) ?? {};
+  snapshots.set(configDir, { ...current, [domain]: subset });
 }
 
 /** Запомнить снимок после загрузки/сохранения. */
