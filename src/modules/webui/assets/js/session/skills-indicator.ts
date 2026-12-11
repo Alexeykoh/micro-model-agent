@@ -20,7 +20,20 @@ let globalLoaded: LoadedSkill[] = [];
 /** Кап на число сессий: закрытые вкладки не должны копить списки вечно. */
 const MAX_SESSIONS = 50;
 
-const host = document.getElementById("skillsBtn") as HTMLButtonElement | null;
+/** Кнопка ищется лениво: модуль переиспользуется в тестах с разным document. */
+const decorated = new WeakSet<HTMLElement>();
+
+function ensureHost(): HTMLButtonElement | null {
+  const host = document.getElementById("skillsBtn") as HTMLButtonElement | null;
+  if (!host) return null;
+  if (!decorated.has(host)) {
+    decorated.add(host);
+    host.replaceChildren(icon("biceps-flexed"), el("span", "skills-badge", ""));
+    attachTooltip(host, buildTooltip);
+    host.addEventListener("click", () => hooks.openSettingsAt?.("skills"));
+  }
+  return host;
+}
 
 function current(): LoadedSkill[] {
   const id = session.activeSessionId;
@@ -37,6 +50,7 @@ function kindLabel(kind: string): string {
 }
 
 function render(): void {
+  const host = ensureHost();
   if (!host) return;
   const loaded = current();
   host.hidden = loaded.length === 0;
@@ -102,9 +116,4 @@ export function refreshSkillsIndicatorI18n(): void {
   render();
 }
 
-if (host) {
-  host.replaceChildren(icon("biceps-flexed"), el("span", "skills-badge", ""));
-  attachTooltip(host, buildTooltip);
-  host.addEventListener("click", () => hooks.openSettingsAt?.("skills"));
-  render();
-}
+render();
