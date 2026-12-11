@@ -862,6 +862,7 @@
   "cli.web_login_label": "Токен доступа",
   "cli.web_login_submit": "Войти",
   "cli.web_login_error": "Неверный токен. Попробуйте ещё раз.",
+  "cli.web_login_foot": "токен остаётся в терминале и cookie; в URL его нет.",
   "cli.web_invalid_port": "некорректный --port «{port}»: нужно целое число от 1 до 65535",
   "cli.web_port_in_use": "порт {port} на {host} уже занят — закрой процесс, который его слушает, или передай другой --port",
   "cli.serve.description": "Запустить агента как HTTP-сервис (Agent Service API v1)",
