@@ -2,6 +2,8 @@
 // чтобы `state.ts` описывал состояние, а не цикл доставки; `state.ts`
 // реэкспортирует всё отсюда, поэтому публичная поверхность не меняется.
 import type { ServerResponse } from "node:http";
+import type { Logger } from "../../logger/app-logger";
+import { causeOf, logDegraded } from "../../logger/diagnose";
 
 /**
  * Роль: SSE-рассылка (буфер клиентов).
@@ -12,6 +14,8 @@ import type { ServerResponse } from "node:http";
  */
 export interface SseTransport {
   clients: Set<ServerResponse>;
+  /** Куда писать отказ сокета; опционален (тесты/сторонние вызывающие). */
+  logger?: Pick<Logger, "logSilent">;
 }
 
 /** SSE-событие: тип, время, произвольный пейлоад. */
@@ -39,9 +43,21 @@ export function broadcast(ev: SseEvent, s: SseTransport): void {
       if (!client.write(payload)) {
         s.clients.delete(client);
         client.end();
+        logDegraded(s.logger, {
+          source: "module:webui",
+          operation: "webui.sse.write",
+          kind: "degraded",
+          cause: "socket buffer full — slow SSE client dropped",
+        });
       }
-    } catch {
+    } catch (err: unknown) {
       s.clients.delete(client);
+      logDegraded(s.logger, {
+        source: "module:webui",
+        operation: "webui.sse.write",
+        kind: "degraded",
+        cause: causeOf(err),
+      });
     }
   }
 }

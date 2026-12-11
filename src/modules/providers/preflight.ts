@@ -27,6 +27,8 @@ export interface PreflightOptions {
   timeoutMs?: number;
   /** Тестовый шов: возвращает непустой текст, если модель отвечает. */
   probe?: (cfg: PreflightConfig, timeoutMs: number) => Promise<string>;
+  /** Куда писать нечитаемое тело ошибки провайдера (не только статус). */
+  log?: (message: string) => void;
 }
 
 /** Одна запись и форма провайдера, достаточная для выбора активной записи. */
@@ -86,7 +88,7 @@ export async function preflightFromConfig(ctx: PreflightContext): Promise<Prefli
       // Тип активной записи нужен probeChat для sticky-заголовка Zen/Go.
       providerType: resolveProviderType(ctx.config.provider),
     },
-    { timeoutMs: ctx.timeoutMs },
+    { timeoutMs: ctx.timeoutMs, log: (message) => ctx.logger?.logSilent("debug", message) },
   );
   if (!result.ok) {
     ctx.logger?.logSilent(
@@ -106,7 +108,11 @@ export async function preflightFromConfig(ctx: PreflightContext): Promise<Prefli
 export const PROBE_ANSWERED = "ok";
 
 /** Минимальная дешёвая chat-проба: подтверждает, что модель загружена. */
-export async function probeChat(cfg: PreflightConfig, timeoutMs: number): Promise<string> {
+export async function probeChat(
+  cfg: PreflightConfig,
+  timeoutMs: number,
+  log?: (message: string) => void,
+): Promise<string> {
   const url = `${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const headers: Record<string, string> = {
     Authorization: `Bearer ${cfg.apiKey}`,
@@ -137,7 +143,8 @@ export async function probeChat(cfg: PreflightConfig, timeoutMs: number): Promis
       try {
         detail = (await resp.text()).replace(/\s+/g, " ").trim().slice(0, 300);
       } catch (bodyErr: unknown) {
-        // Тело недоступно — причина не теряется, а идёт в текст ошибки пробы.
+        // Тело недоступно — причина не теряется: и в лог, и в текст ошибки пробы.
+        log?.(`Provider error body unreadable after HTTP ${resp.status}: ${errMsg(bodyErr)}`);
         throw new Error(`HTTP ${resp.status} (body unreadable: ${errMsg(bodyErr)})`);
       }
       throw new Error(detail ? `HTTP ${resp.status}: ${detail}` : `HTTP ${resp.status}`);
@@ -163,7 +170,7 @@ export async function preflightProvider(
   opts: PreflightOptions = {},
 ): Promise<PreflightResult> {
   const timeoutMs = opts.timeoutMs ?? 3000;
-  const probe = opts.probe ?? probeChat;
+  const probe = opts.probe ?? ((cfg: PreflightConfig, ms: number) => probeChat(cfg, ms, opts.log));
   const start = Date.now();
   try {
     const text = await probe(cfg, timeoutMs);

@@ -76,6 +76,7 @@ export async function reprobeActiveProvider(
       detected = (await probeProviderContext(nextEndpoint.baseUrl, config.model, {
         apiKey: nextEndpoint.apiKey,
         providerType: nextEndpoint.type,
+        log: (msg, meta) => loggerOf(host).logSilent("debug", msg, meta),
       })) ?? null;
       if (detected) host.probeWindowCache.set(cacheKey, detected);
     }

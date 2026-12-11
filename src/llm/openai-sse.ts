@@ -161,10 +161,12 @@ export function* parseStreamLine(
     }
   } catch (err: unknown) {
     // Битые JSON-строки пропускаем, но оставляем след: иначе «стрим пуст»
-    // неотличим от «все кадры битые».
-    debug?.("LLM stream line parse failed", {
+    // неотличим от «все кадры битые». Сам текст кадра не пишем.
+    debug?.("LLM stream line skipped: bad JSON", {
       sample: data.slice(0, 200),
-      error: err instanceof Error ? err.message : String(err),
+      cause: err instanceof Error ? err.message : String(err),
+      lineLength: trimmed.length,
+      nonData: !trimmed.startsWith("data: "),
     });
   }
   if (st.midStreamError) {

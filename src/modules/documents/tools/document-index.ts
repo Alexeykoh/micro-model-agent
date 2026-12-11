@@ -100,7 +100,7 @@ export function documentIndexTool(registry: DocumentRegistry, logger?: Logger): 
         // Пустой индекс не сохраняем: иначе `document_find` не увидит позже
         // добавленные документы (протухший пустой кэш лучше не писать).
         if (res.entries.length > 0) {
-          new DocumentsCache(join(ctx.baseDir, ".mma"), { root: resolve(ctx.baseDir, dir) }).save(
+          new DocumentsCache(join(ctx.baseDir, ".mma"), { root: resolve(ctx.baseDir, dir), logger: log }).save(
             res.entries,
             res.signature,
           );

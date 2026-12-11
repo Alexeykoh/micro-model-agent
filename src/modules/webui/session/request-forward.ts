@@ -17,6 +17,7 @@ import {
 import type { SessionLogEntry } from "../../session/store";
 import { broadcast, type SseTransport } from "../state";
 import type { RunPool } from "../../../runtime/run-pool/run-pool";
+import { causeOf, logDegraded } from "../../../logger/diagnose";
 
 /** Минимальное состояние, нужное мосту (тесты дают заглушку). */
 export interface RequestForwardState extends SseTransport {
@@ -38,8 +39,15 @@ function persistSnapshot(
       llmRequest: request,
     };
     runner?.sessionManager.appendLog(entry, sessionId);
-  } catch {
-    /* fail-open: журнал не имеет права уронить ход */
+  } catch (err: unknown) {
+    // fail-open: журнал не имеет права уронить ход, но потеря снимка видна.
+    logDegraded(state.logger, {
+      source: "module:webui",
+      operation: "webui.llm_request.persist",
+      kind: "degraded",
+      cause: causeOf(err),
+      detail: { sessionId },
+    });
   }
 }
 

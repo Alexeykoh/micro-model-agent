@@ -226,11 +226,12 @@ export class SchedulerEngine {
 
   private async tryAcquire(): Promise<void> {
     if (this.held || this.stopped) return;
-    const locked = await isSchedulerLocked(this.file, this.opts.limits.lockStaleMs ?? 10_000);
+    const locked = await isSchedulerLocked(this.file, this.opts.limits.lockStaleMs ?? 10_000, this.opts.log);
     if (locked) return;
     const lock = await acquireSchedulerLock(this.file, {
       staleMs: this.opts.limits.lockStaleMs ?? 10_000,
       onCompromised: (err) => this.opts.log.diagnostic("warn", "scheduler lock compromised", { reason: err.message }),
+      log: this.opts.log,
     });
     if (!lock || this.stopped) return;
     this.lock = lock;

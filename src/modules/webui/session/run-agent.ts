@@ -21,6 +21,7 @@ import {
 } from "../host-state";
 import { saveSessionUsage } from "./session-usage";
 import type { Forwarder, ReasoningInfo } from "./forward";
+import { causeOf, logDegraded } from "../../../logger/diagnose";
 
 /**
  * Интервал live-бродкаста контекстных метрик во время хода. Достаточно часто,
@@ -129,8 +130,15 @@ export function makeRunAgent(deps: RunAgentDeps): RunAgent {
           { type: "usage", ts: Date.now(), sessionId: owner, usage, usageSessionId: owner },
           state,
         );
-      } catch {
-        /* fail-open: живой снимок не должен ронять ход */
+      } catch (err: unknown) {
+        // fail-open: живой снимок не должен ронять ход, но его отказ виден.
+        logDegraded(state.logger, {
+          source: "module:webui",
+          operation: "webui.live_usage",
+          kind: "degraded",
+          cause: causeOf(err),
+          detail: { sessionId: owner },
+        });
       }
     };
     const timer = setInterval(tick, LIVE_USAGE_INTERVAL_MS);

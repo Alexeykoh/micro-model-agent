@@ -90,7 +90,7 @@ export function startIndexJob(opts: StartIndexJobOptions): IndexJobView {
     promise: Promise.resolve(),
   };
   jobs.set(opts.root, job);
-  const cache = new DocumentsCache(join(opts.baseDir, ".mma"), { root: opts.root });
+  const cache = new DocumentsCache(join(opts.baseDir, ".mma"), { root: opts.root, logger: opts.logger });
   const savePartial = (): void => {
     if (job.entries.length > 0) cache.save(job.entries, opts.signature);
   };
