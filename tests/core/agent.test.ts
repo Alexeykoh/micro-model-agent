@@ -160,6 +160,7 @@ function createMockDeps(overrides?: Record<string, unknown>) {
     hallucinationDetector: mockHallucinationDetector,
     logger: mockLogger,
     baseDir: "/tmp",
+    narrationGate: false,
     promptBlocks: [],
   };
 

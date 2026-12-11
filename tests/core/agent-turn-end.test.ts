@@ -113,6 +113,7 @@ function createMockDeps(chatImpl?: () => AsyncGenerator<any>) {
       hallucinationDetector: mockHallucinationDetector,
       logger: mockLogger,
       baseDir: "/tmp",
+      narrationGate: false,
       promptBlocks: [],
     },
     provider: mockProvider,

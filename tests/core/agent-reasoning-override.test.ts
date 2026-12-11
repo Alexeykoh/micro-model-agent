@@ -119,6 +119,7 @@ function createDeps(overrides?: Record<string, unknown>) {
       setSessionDir: vi.fn(),
     },
     baseDir: "/tmp",
+    narrationGate: false,
     promptBlocks: [],
     ...overrides,
   };

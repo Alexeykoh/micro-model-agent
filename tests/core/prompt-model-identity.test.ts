@@ -27,6 +27,7 @@ describe("B5: dynamic model identity survives reconfigure", () => {
     const blocks = collectDynamicPromptBlocks(
       {
         config: { model: "stale-model" },
+        baseDir: "/tmp/proj",
         toolCtx: { toolAllowlist: undefined, config: { model: "live-model" } },
         pluginManager: stubPlugins(),
         skillsModule: silentSkills(),
@@ -52,6 +53,8 @@ describe("B5: dynamic model identity survives reconfigure", () => {
       runnerTags: [],
       toolAllowlist: undefined,
       pluginManager: stubPlugins() as never,
+      getVisibleToolNames: () => [],
+      getExperimentalTools: () => [],
     });
     expect(getDynamic().map((b) => b.content).join("\n")).toContain("model-a");
     box.model = "model-b";

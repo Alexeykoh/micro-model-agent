@@ -36,6 +36,13 @@ function ensurePoll(): void {
   timer = window.setInterval(() => void load(), POLL_MS);
 }
 
+// Страница закрывается: гасим фоновый поллинг, чтобы не держать таймер.
+window.addEventListener("beforeunload", () => {
+  if (timer === null) return;
+  window.clearInterval(timer);
+  timer = null;
+});
+
 /** Точка на вкладке: видна, пока где-либо в инстансе бежит процесс. */
 function paintIndicator(): void {
   const tab = document.querySelector<HTMLElement>('.sb-tab[data-tab="processes"]');

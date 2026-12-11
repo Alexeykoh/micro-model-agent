@@ -112,6 +112,7 @@ function createMockDeps(chatImpl: (...args: any[]) => AsyncGenerator<any>) {
     hallucinationDetector: mockHallucinationDetector,
     logger: mockLogger,
     baseDir: "/tmp",
+    narrationGate: false,
     promptBlocks: [],
   } as AgentDeps;
   return { deps, provider: mockProvider, pluginManager: mockPluginManager, summaries };

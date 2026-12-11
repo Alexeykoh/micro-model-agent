@@ -121,6 +121,7 @@ function createMockDeps(overrides: Partial<AgentDeps> = {}) {
       setSessionDir: vi.fn(),
     },
     baseDir: "/tmp",
+    narrationGate: false,
     promptBlocks: [],
     ...overrides,
   } as any;
