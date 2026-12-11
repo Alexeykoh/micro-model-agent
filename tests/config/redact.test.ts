@@ -29,6 +29,12 @@ describe("redactConfigSecrets", () => {
     expect(out.security.auditNotifier.webhookUrl).toBe("***");
   });
 
+  it("redacts the service webhook HMAC secret", () => {
+    const input = { service: { webhookSecret: "hmac-secret" } };
+    const out = redactConfigSecrets(input) as any;
+    expect(out.service.webhookSecret).toBe("***");
+  });
+
   it("redacts env map values", () => {
     const input = { mcpServers: { s: { env: { API_TOKEN: "abc", PLAIN: "x" } } } };
     const out = redactConfigSecrets(input) as any;
@@ -86,5 +92,12 @@ describe("serializeConfigForWire", () => {
   it("still redacts secrets", () => {
     const input = { provider: { apiKey: "sk-secret" } };
     expect((serializeConfigForWire(input) as any).provider.apiKey).toBe("***");
+  });
+
+  it("redacts webhookSecret on the wire and keeps an empty one empty", () => {
+    const input = { service: { webhookSecret: "hmac-secret" }, other: { webhookSecret: "" } };
+    const out = serializeConfigForWire(input) as any;
+    expect(out.service.webhookSecret).toBe("***");
+    expect(out.other.webhookSecret).toBe("");
   });
 });

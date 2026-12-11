@@ -16,6 +16,7 @@ function toolPlugin(name: string, names: string[]): AgentPlugin {
         name: tool,
         description: `${name}:${tool}`,
         parameters: { type: "object", properties: {} },
+        security: { caps: [] },
         handler: (async () => ({ output: tool })) as never,
       })),
     onSessionStart: () => {},
@@ -70,6 +71,7 @@ describe("plugin tools — вклад в реестр", () => {
           name: "t",
           description: "d",
           parameters: {},
+          security: { caps: [] },
           tags: ["meta"],
           alwaysOn: false,
           handler: (async () => ({ output: "x" })) as never,
@@ -134,6 +136,7 @@ describe("plugin tools — контракт результата", () => {
           name: "t",
           description: "d",
           parameters: {},
+          security: { caps: [] },
           handler: (async () => ({ output: "ok" })) as never,
         },
       ],
@@ -154,6 +157,7 @@ describe("plugin tools — контракт результата", () => {
           name: "t",
           description: "d",
           parameters: {},
+          security: { caps: [] },
           handler: (async () => ({ success: false, output: { code: 7 } })) as never,
         },
       ],
@@ -201,6 +205,26 @@ describe("plugin tools — отказ вклада", () => {
     // Хуки плагина продолжают работать.
     manager.runOnBuildPrompt();
     expect(hookCalls).toBe(1);
+  });
+
+  it("тул без декларации security не попадает в реестр (fail closed)", () => {
+    const manager = new PluginManager();
+    manager.register({
+      name: "undeclared",
+      getToolDefinitions: () => [
+        {
+          name: "t",
+          description: "d",
+          parameters: {},
+          handler: (async () => ({ output: "x" })) as never,
+        } as never,
+      ],
+    });
+    const registry = new ToolRegistry();
+    const result = manager.attachToolRegistry(registry);
+    expect(registry.list()).toEqual([]);
+    expect(result.conflicts[0].reason).toBe("invalid");
+    expect(result.conflicts[0].detail).toContain("security");
   });
 
   it("невалидное определение не роняет синхронизацию", () => {

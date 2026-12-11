@@ -81,11 +81,25 @@ export function normalizeDraftCode(code: string): string {
 }
 
 /**
+ * Caps для сгенерированного тула из декларации прав. Без них enforcement
+ * молча пропускает плагин-тул, поэтому черновик обязан объявить, что умеет.
+ */
+function draftCaps(permissions: string[]): string {
+  const caps: Array<Record<string, unknown>> = [];
+  if (permissions.includes("fs:read")) caps.push({ fs: "read" });
+  if (permissions.includes("fs:write")) caps.push({ fs: "write" });
+  if (permissions.includes("process")) caps.push({ proc: true });
+  if (permissions.includes("network")) caps.push({ net: true });
+  return JSON.stringify(caps);
+}
+
+/**
  * Собрать исходник плагина из описания capability. Никакого `eval`: тело
  * хендлера пишется в файл как есть и исполняется загрузчиком плагинов.
  */
 export function renderDraft(spec: DraftSpec): string {
   const perms = JSON.stringify(spec.permissions);
+  const caps = draftCaps(spec.permissions);
   const body = normalizeDraftCode(spec.code)
     .split("\n")
     .map((l) => (l ? `  ${l}` : l))
@@ -113,6 +127,7 @@ export default {
       name: ${JSON.stringify(spec.name)},
       description: ${JSON.stringify(spec.description)},
       parameters: ${JSON.stringify(spec.parameters, null, 2)},
+      security: { caps: ${caps} },
       handler,
     },
   ],
