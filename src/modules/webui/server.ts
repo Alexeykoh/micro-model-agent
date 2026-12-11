@@ -8,6 +8,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createWebUiState, type WebUiState, type WebUiAssets } from "./state";
 import { listenError } from "./listen-error";
+import { displayUrl } from "./display-url";
 import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
 import { handleEvents } from "./events-stream";
@@ -249,7 +250,7 @@ export function startServer(
       s.server = srv;
       const addr = srv.address();
       const port = typeof addr === "object" && addr ? addr.port : desired;
-      s.url = `http://${s.host}:${port}`;
+      s.url = displayUrl(s.host, port);
       s.starting = null;
       resolve(s.url);
     });
