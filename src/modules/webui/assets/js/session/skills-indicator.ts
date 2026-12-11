@@ -17,12 +17,17 @@ interface LoadedSkill {
 const bySession = new Map<string, LoadedSkill[]>();
 let globalLoaded: LoadedSkill[] = [];
 
+/** Кап на число сессий: закрытые вкладки не должны копить списки вечно. */
+const MAX_SESSIONS = 50;
+
 const host = document.getElementById("skillsBtn") as HTMLButtonElement | null;
 
 function current(): LoadedSkill[] {
   const id = session.activeSessionId;
-  const own = id ? bySession.get(id) : undefined;
-  return own ?? globalLoaded;
+  // Активная сессия показывает только свой набор: легаси-глобальный список не
+  // должен протекать в чужую вкладку.
+  if (id) return bySession.get(id) ?? [];
+  return globalLoaded;
 }
 
 function kindLabel(kind: string): string {
@@ -66,8 +71,30 @@ export function applySkillsEvent(d: Dict): void {
     ? d.skills.map((s) => ({ name: String(s.name), kind: String(s.kind ?? "global") }))
     : [];
   const sid = typeof d.sessionId === "string" ? d.sessionId : undefined;
-  if (sid) bySession.set(sid, list);
-  else globalLoaded = list;
+  if (sid) {
+    // Перезапись существующего ключа не меняет порядок: сначала удаляем,
+    // чтобы Map работал как LRU по последнему событию.
+    bySession.delete(sid);
+    bySession.set(sid, list);
+    while (bySession.size > MAX_SESSIONS) {
+      const first = bySession.keys().next();
+      if (first.done) break;
+      bySession.delete(first.value);
+    }
+  } else globalLoaded = list;
+  render();
+}
+
+/** Вкладка сессии закрыта: её список больше не нужен. */
+export function forgetSkillsSession(sid: string): void {
+  if (!sid) return;
+  bySession.delete(sid);
+  render();
+}
+
+/** Всех вкладок нет (пустой экран): сбрасываем и per-session кэш. */
+export function clearSkillsSessions(): void {
+  bySession.clear();
   render();
 }
 

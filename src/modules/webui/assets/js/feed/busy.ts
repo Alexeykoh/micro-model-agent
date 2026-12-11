@@ -29,6 +29,29 @@ export function showBusy(feed?: HTMLElement | null): void {
   activityStart(sessionIdForFeed(feed));
 }
 
+// Отложенный показ busy (быстрый первый токен не должен мигать часами).
+// Таймер привязан к ленте: turn_end/tab close снимают именно свой, а не
+// чужой ход соседней вкладки.
+const pendingShow = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+
+export function scheduleShowBusy(feed?: HTMLElement | null, delayMs = 180): void {
+  if (!feed) return;
+  clearScheduledShowBusy(feed);
+  const timer = setTimeout(() => {
+    pendingShow.delete(feed);
+    showBusy(feed);
+  }, delayMs);
+  pendingShow.set(feed, timer);
+}
+
+export function clearScheduledShowBusy(feed?: HTMLElement | null): void {
+  if (!feed) return;
+  const timer = pendingShow.get(feed);
+  if (timer === undefined) return;
+  clearTimeout(timer);
+  pendingShow.delete(feed);
+}
+
 /**
  * Close the open step group. The folding itself (summary row, expand/collapse)
  * lives in `activity-group.ts`; this stays the single call site for live turns.

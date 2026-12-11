@@ -32,6 +32,7 @@ import { renderSessionsDropdown, initSessionsMenu } from "./sessions-menu.js";
 import { persistTabs } from "./tabs-persist.js";
 import { renderTabstrip, initTabstrip } from "./tabs-strip.js";
 import { activateServerSession, nextSwitchSeq } from "./tab-switch.js";
+import { forgetSkillsSession, clearSkillsSessions } from "./skills-indicator.js";
 
 export { reflectBusy } from "./composer.js";
 export { loadCommands } from "./cmdk.js";
@@ -212,6 +213,7 @@ export function closeTab(id: string): void {
     void api("/api/interrupt", { method: "POST", body: { sessionId: closing.id } });
   }
   tabState.tabs = tabState.tabs.filter((x) => x.id !== id);
+  if (closing.kind === "session") forgetSkillsSession(closing.id);
   if (closingActive) {
     // Переключение: activate ответившей вкладки уже неактуален.
     nextSwitchSeq();
@@ -251,6 +253,7 @@ function resetToEmpty(): void {
   tabState.liveTabId = null;
   session.activeSessionId = null;
   session.host = {};
+  clearSkillsSessions();
   if (inp) inp.value = "";
   tabState.attachments = [];
   renderAttachments();

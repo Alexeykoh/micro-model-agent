@@ -15,6 +15,8 @@ export interface RunBuf {
   meta: Dict;
   events: Dict[];
   seq: number;
+  /** Принятые `seq` для O(1)-дедупа (events может быть полон). */
+  seqs: Set<number>;
 }
 
 /** Буферы по runId (общие для вкладок; кап — LRU по вставке). */
@@ -24,7 +26,7 @@ const runs = new Map<string, RunBuf>();
 export function buf(runId: string): RunBuf {
   let b = runs.get(runId);
   if (!b) {
-    b = { meta: {}, events: [], seq: 0 };
+    b = { meta: {}, events: [], seq: 0, seqs: new Set<number>() };
     runs.set(runId, b);
     while (runs.size > MAX_RUNS) {
       const first = runs.keys().next();
@@ -54,9 +56,13 @@ export function mergeEvent(d: Dict): boolean {
   if (!d || typeof d.runId !== "string") return false;
   const b = buf(d.runId);
   const seq = Number(d.seq || 0);
-  if (seq > 0 && b.events.some((e) => Number(e.seq || 0) === seq)) return false;
-  if (b.events.length >= MAX_EVENTS) return false;
+  if (seq > 0 && b.seqs.has(seq)) return false;
+  // Terminal (end) принимаем даже после капа: финальный статус прогона
+  // важнее, чем тысячная строка транскрипта.
+  const terminal = d.kind === "end";
+  if (b.events.length >= MAX_EVENTS && !terminal) return false;
   b.events.push(d);
+  if (seq > 0) b.seqs.add(seq);
   b.seq = Math.max(b.seq, seq);
   b.meta = metaFor(b.events, { ...b.meta, ...d });
   if (d.kind === "context") {
@@ -78,9 +84,13 @@ export function mergeSnapshot(snap: Dict): string {
   const known = new Set(b.events.map((e) => Number(e.seq || 0)));
   for (const ev of Array.isArray(snap.events) ? snap.events : []) {
     const seq = Number(ev.seq || 0);
-    if (!known.has(seq)) b.events.push(ev);
+    if (!known.has(seq)) {
+      b.events.push(ev);
+      known.add(seq);
+    }
   }
   b.events.sort((a, c) => Number(a.seq || 0) - Number(c.seq || 0));
+  b.seqs = new Set(b.events.map((e) => Number(e.seq || 0)).filter((n) => n > 0));
   b.meta = metaFor(b.events, { ...b.meta, ...snap });
   return id;
 }

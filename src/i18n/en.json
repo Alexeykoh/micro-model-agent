@@ -2285,6 +2285,7 @@
   "web.settings.search": "search",
   "web.settings.saved": "saved",
   "web.settings.save_failed": "save failed",
+  "web.settings.list_placeholder": "comma-separated values",
   "web.config.unavailable": "config unavailable",
   "web.config.unknown_key": "unknown key: {key}",
   "web.config.read_only": "{key} is read-only",
