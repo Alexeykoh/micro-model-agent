@@ -259,9 +259,8 @@ export function ensureWebToken(s: Pick<WebUiState, "host" | "token">): void {
 /**
  * Свежее состояние с env-дефолтами (хост, токен, капы).
  *
- * Токен: `WEBUI_TOKEN=auto` генерирует случайный и печатается в терминале
- * (даже на loopback); явный `WEBUI_TOKEN` берётся как есть; иначе токен нужен
- * только для non-loopback бинда. Loopback без токена — чистый URL без входа.
+ * Токен: `auto` генерирует случайный (печатается в терминале) даже на loopback;
+ * явный — как есть; иначе нужен только non-loopback. Loopback — без входа.
  */
 export function createWebUiState(): WebUiState {
   const host = readEnv("WEBUI_HOST") || "127.0.0.1";
