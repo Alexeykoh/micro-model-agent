@@ -12,16 +12,26 @@ export {
   type OpenAICompatCapabilitiesProbe,
 } from "./openai-compat-models";
 
+/** Куда писать отказ сетевой пробы (app.jsonl через `logSilent`). */
+export type ProbeLog = (message: string, meta?: Record<string, unknown>) => void;
+
 async function fetchJson(
   url: string,
   timeoutMs: number,
   init?: RequestInit,
+  log?: ProbeLog,
 ): Promise<unknown | null> {
   try {
     const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) return null;
     return (await response.json()) as unknown;
-  } catch {
+  } catch (err: unknown) {
+    // Проба необязательна, но её отказ — не «бэкенд промолчал» без причины.
+    log?.("provider probe request failed", {
+      operation: "provider.probe.fetch",
+      url,
+      cause: err instanceof Error ? err.message : String(err),
+    });
     return null;
   }
 }
@@ -31,8 +41,9 @@ async function probeOllamaPs(
   origin: string,
   model: string,
   timeoutMs: number,
+  log?: ProbeLog,
 ): Promise<number | null> {
-  const ps = await fetchJson(`${origin}/api/ps`, timeoutMs);
+  const ps = await fetchJson(`${origin}/api/ps`, timeoutMs, undefined, log);
   const running = (ps as { models?: Record<string, unknown>[] } | null)?.models;
   if (!Array.isArray(running)) return null;
   const found = running.find(
@@ -53,17 +64,27 @@ function contextFromModelInfo(bag: Record<string, unknown>): number | null {
 }
 
 /** Ответы Ollama `/api/show` для полного и короткого имени (приоритет — полное). */
-function fetchOllamaShows(origin: string, model: string, timeoutMs: number): Promise<unknown[]> {
+function fetchOllamaShows(
+  origin: string,
+  model: string,
+  timeoutMs: number,
+  log?: ProbeLog,
+): Promise<unknown[]> {
   const short = model.split(":")[0];
   // Оба имени — параллельно: порядок имён задаёт приоритет ответа.
   const names = short === model || short === "" ? [model] : [model, short];
   return Promise.all(
     names.map((name) =>
-      fetchJson(`${origin}/api/show`, timeoutMs, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      }),
+      fetchJson(
+        `${origin}/api/show`,
+        timeoutMs,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        },
+        log,
+      ),
     ),
   );
 }
@@ -73,8 +94,9 @@ async function probeOllamaShow(
   origin: string,
   model: string,
   timeoutMs: number,
+  log?: ProbeLog,
 ): Promise<number | null> {
-  const shows = await fetchOllamaShows(origin, model, timeoutMs);
+  const shows = await fetchOllamaShows(origin, model, timeoutMs, log);
   for (const show of shows) {
     const info = show as {
       model_info?: Record<string, unknown>;
@@ -98,8 +120,9 @@ export async function probeOllamaCapabilities(
   origin: string,
   model: string,
   timeoutMs: number,
+  log?: ProbeLog,
 ): Promise<ModelCapabilities | null> {
-  const shows = await fetchOllamaShows(origin, model, timeoutMs);
+  const shows = await fetchOllamaShows(origin, model, timeoutMs, log);
   for (const show of shows) {
     const caps = (show as { capabilities?: unknown } | null)?.capabilities;
     if (!Array.isArray(caps)) continue;
@@ -114,14 +137,15 @@ export async function probeOllama(
   origin: string,
   model: string,
   timeoutMs: number,
+  log?: ProbeLog,
 ): Promise<number | null> {
   // `/api/show` сообщает контекст модели (напр. `llama.context_length` в
   // `model_info`), даже когда `/api/ps` размерных полей не несёт. Оба источника
   // гоняются параллельно (приоритет у `/api/ps`): медленный `/api/show` не
   // должен удваивать время пробы Ollama.
   const [ps, show] = await Promise.all([
-    probeOllamaPs(origin, model, timeoutMs),
-    probeOllamaShow(origin, model, timeoutMs),
+    probeOllamaPs(origin, model, timeoutMs, log),
+    probeOllamaShow(origin, model, timeoutMs, log),
   ]);
   return ps ?? show;
 }
@@ -138,13 +162,14 @@ async function fetchLlamaProps(
   origin: string,
   timeoutMs: number,
   model?: string,
+  log?: ProbeLog,
 ): Promise<Record<string, unknown> | null> {
   const urls = [`${origin}/props`];
   if (model) {
     urls.push(`${origin}/props?model=${encodeURIComponent(model)}&autoload=false`);
   }
   for (const url of urls) {
-    const props = await fetchJson(url, timeoutMs);
+    const props = await fetchJson(url, timeoutMs, undefined, log);
     if (props && typeof props === "object" && !Array.isArray(props)) {
       return props as Record<string, unknown>;
     }
@@ -157,8 +182,9 @@ export async function probeLlamaCpp(
   origin: string,
   timeoutMs: number,
   model?: string,
+  log?: ProbeLog,
 ): Promise<number | null> {
-  const bag = await fetchLlamaProps(origin, timeoutMs, model);
+  const bag = await fetchLlamaProps(origin, timeoutMs, model, log);
   if (!bag) return null;
   const direct = pickContextField(bag);
   if (direct !== null) return direct;
@@ -182,8 +208,9 @@ export async function probeLlamaCppModalities(
   origin: string,
   timeoutMs: number,
   model?: string,
+  log?: ProbeLog,
 ): Promise<LlamaCppModalities | null> {
-  const props = await fetchLlamaProps(origin, timeoutMs, model);
+  const props = await fetchLlamaProps(origin, timeoutMs, model, log);
   if (!props) return null;
   const mods = props.modalities;
   if (!mods || typeof mods !== "object" || Array.isArray(mods)) return null;
@@ -212,8 +239,9 @@ export async function probeLlamaCppReasoning(
   origin: string,
   timeoutMs: number,
   model?: string,
+  log?: ProbeLog,
 ): Promise<LlamaCppReasoningCaps | null> {
-  const bag = await fetchLlamaProps(origin, timeoutMs, model);
+  const bag = await fetchLlamaProps(origin, timeoutMs, model, log);
   if (!bag) return null;
   const caps = bag.chat_template_caps;
   if (caps && typeof caps === "object") {

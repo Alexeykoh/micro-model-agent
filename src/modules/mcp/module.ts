@@ -18,6 +18,7 @@ import {
   buildMcpPromptBlock,
   type DiscoveredTool,
 } from "./tool-shape";
+import { mcpToolOutcome } from "./tool-result";
 
 /** Модуль MCP: конфиги при init, коннект лениво, тул-дефиниции из найденного. */
 export class MCPModule implements AgentModule {
@@ -205,10 +206,7 @@ export class MCPModule implements AgentModule {
                   ).value
                 : args;
             const result = await client.callTool(d.toolName, callArgs);
-            return {
-              success: true,
-              output: typeof result === "string" ? result : JSON.stringify(result, null, 2),
-            };
+            return mcpToolOutcome(result);
           } catch (e: unknown) {
             return { success: false, output: `MCP call failed: ${e instanceof Error ? e.message : String(e)}` };
           }

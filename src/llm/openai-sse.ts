@@ -153,8 +153,14 @@ export function* parseStreamLine(
         toolCallAccs.clear();
       }
     }
-  } catch {
-    // Битые JSON-строки пропускаем
+  } catch (err: unknown) {
+    // Битые JSON-строки пропускаем — но не молча: отладка провайдера должна
+    // видеть, что поток содержал неразборчивый фрагмент (без самого текста).
+    debug?.("LLM stream line skipped: bad JSON", {
+      cause: err instanceof Error ? err.message : String(err),
+      lineLength: trimmed.length,
+      nonData: !trimmed.startsWith("data: "),
+    });
   }
   if (st.midStreamError) {
     throw new Error(

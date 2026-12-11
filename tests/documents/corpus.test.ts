@@ -86,6 +86,22 @@ describe("DocumentsCache", () => {
     expect(cache.load()).toBeNull();
     expect(existsSync(join(dir, "documents-cache.json"))).toBe(false);
   });
+
+  it("различает отсутствующий и битый кэш (INV-15)", () => {
+    const warns: Array<{ msg: string; meta?: Record<string, unknown> }> = [];
+    const logger = {
+      warn: (msg: string, meta?: Record<string, unknown>) => warns.push({ msg, ...(meta ? { meta } : {}) }),
+      debug: () => {},
+    };
+    expect(new DocumentsCache(dir, { root, logger }).loadWithStatus()).toEqual({ status: "absent" });
+
+    writeFileSync(join(dir, "documents-cache.json"), "{not json");
+    const corrupt = new DocumentsCache(dir, { root, logger }).loadWithStatus();
+    expect(corrupt.status).toBe("corrupt");
+    expect(warns[0]).toMatchObject({ msg: "documents cache read failed — rebuilding" });
+    expect(warns[0].meta?.operation).toBe("documents.cache.read");
+    expect(new DocumentsCache(dir, { root }).load()).toBeNull();
+  });
 });
 
 describe("indexDir", () => {

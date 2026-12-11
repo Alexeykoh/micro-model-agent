@@ -66,6 +66,28 @@
 | `updater.build`, `updater.prune`           | `module_degraded`   | `updater/factory.ts`, `versions.ts` (`logSilent`)       | `app.jsonl`                   | `tests/updater/signals.test.ts`                             |
 | `pricing.cost`                             | `provider_degraded` | `pricing/index.ts` (`logStructured`, один на модель)    | `app.jsonl`                   | `tests/pricing-unknown-signal.test.ts`                      |
 
+### W11: аудит тихих catch (2026-12-11)
+
+Закрыты места, где `catch` выглядел как штатное отсутствие. Сигнал — объект
+`Diagnostic` (`src/logger/diagnose.ts`) или запись `logSilent` с машинными полями
+`source/operation/kind/cause`.
+
+| Операция | Сигнал | Где | Поверхность | Тест |
+| --- | --- | --- | --- | --- |
+| `service.webhook.dlp_projection` | `delivery_degraded` (blocked) | `service/runtime/webhook.ts` | `session.jsonl` | `tests/service/webhook.test.ts` |
+| `indexer.cache.read`, `documents.cache.read` | `module_degraded` (degraded) | `indexer/cache.ts`, `documents/cache.ts` | `app.jsonl` | `tests/modules/indexer/cache.test.ts`, `tests/documents/corpus.test.ts` |
+| `indexer.watch.rebuild`, `indexer.watch.start`, `indexer.build.session_start` | `module_degraded` (degraded) | `indexer/watch.ts`, `indexer/module.ts` | `app.jsonl` | `tests/modules/indexer/watch.test.ts` |
+| `scheduler.lock.acquire`, `scheduler.lock.check` | `module_degraded` (degraded) | `plugins/scheduler/lock.ts` | `app.jsonl` | `tests/plugin-scheduler-lock.test.ts` |
+| `webui.index.refresh`, `webui.live_usage`, `webui.sse.write`, `webui.llm_request.persist` | `module_degraded` (degraded) | `webui/chat/actions-api.ts`, `webui/session/run-agent.ts`, `webui/state-sse.ts`, `webui/session/request-forward.ts` | `app.jsonl` | `tests/webui/failopen-logging.test.ts` |
+| `provider.probe.lmstudio`, `provider.probe.fetch`, `provider.context_probe` | `provider_degraded` (degraded) | `llm/provider-context.ts`, `llm/native-context.ts` | `app.jsonl` | `tests/llm/provider-probe-log.test.ts` |
+| `provider.preflight.error_body` | `provider_degraded` (degraded) | `providers/preflight.ts` | `app.jsonl` | `tests/modules/providers/preflight-log.test.ts` |
+| `llm.stream.parse` | `provider_degraded` (degraded) | `llm/openai-sse.ts` (`SseDebug`) | debug-лог | `tests/llm/sse-bad-json.test.ts` |
+
+`session/checkpoint-io.ts` не пишет сигнал само: оно возвращает `SessionRead`
+(`missing` / `unreadable`), и вызывающий обязан различать эти состояния —
+`tests/modules/session/checkpoint-io.test.ts`. MCP-исход `isError`/`error` —
+не лог, а `success:false` в результате тула: `tests/modules/mcp-tool-result.test.ts`.
+
 Аудит пропущен — отдельного `DiagnosticEvent` нет: запись `audit` со
 `status:"skipped"` (`core/agent/audit-gate.ts`), а инфра-сбой тест-прогона —
 `audit.testNote="inconclusive: …"` (`execution/audit-test-run.ts`). Тесты:

@@ -131,14 +131,6 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
     reason:
       "teardown пробы (close) в finally: результат проверки уже сформирован, ошибка уборки не actionable",
   },
-  "src/modules/indexer/module.ts": {
-    count: 1,
-    reason: "фоновая перестройка индекса, ошибка видна из других сигналов",
-  },
-  "src/modules/indexer/watch.ts": {
-    count: 1,
-    reason: "фоновая перестройка индекса, ошибка видна из других сигналов",
-  },
   "src/modules/critic/client.ts": {
     count: 3,
     reason:
@@ -151,10 +143,6 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
   },
   "src/core/agent/turn-run.ts": { count: 1, reason: "фоновая запись, не блокирует ход" },
   "src/tools/mcp-call.ts": { count: 1, reason: "disconnect MCP-клиента при уборке — best-effort" },
-  "src/modules/webui/chat/actions-api.ts": {
-    count: 2,
-    reason: "UI: команда/индексация fire-and-forget, ошибка не блокирует чат",
-  },
   "src/modules/webui/assets/js/sidebar/plugins.ts": {
     count: 1,
     reason: "UI: запись в clipboard best-effort",
