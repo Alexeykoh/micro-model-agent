@@ -878,7 +878,7 @@
   "cli.web.description": "Run the agent with a browser UI",
   "cli.web.port": "fixed port (default: random)",
   "cli.web.host": "bind address (default: 127.0.0.1)",
-  "cli.web.token": "require this token (mandatory for non-loopback)",
+  "cli.web.token": "auth token; \"auto\" generates a random one and prints it in the terminal (mandatory for non-loopback)",
   "cli.web.no_open": "do not open the browser automatically",
   "cli.web_started": "web ui → {url} (directory: {dir})",
   "cli.web_token": "auth token (enter it on the login page; keep it secret): {token}",
