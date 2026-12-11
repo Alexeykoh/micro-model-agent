@@ -102,6 +102,13 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
               cacheDir: join(deps.baseDir, ".mma/cache/compaction-summaries"),
               sessionId: deps.sessionManager?.getActiveMeta?.()?.id,
               ...(focus ? { focus } : {}),
+              onDiagnostic: (cause) =>
+                deps.onDiagnostic?.({
+                  source: "core",
+                  operation: "compaction.llm_summary",
+                  kind: "failed",
+                  cause,
+                }),
             })
         : null,
   });

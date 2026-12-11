@@ -15,6 +15,12 @@ import { gatherTurnToolEvents } from "./critic-events";
 import { recordFinalAnswer } from "./turn-output";
 import { t } from "../../i18n/index";
 
+/**
+ * Сколько раз деградированная проверка критика даёт один повтор с запросом
+ * verification, прежде чем честно перейти в fail-open.
+ */
+const CRITIC_DEGRADED_RETRY_LIMIT = 1;
+
 export interface ForcedFinalInput {
   deps: AgentDeps;
   state: LoopState;
@@ -72,7 +78,7 @@ export async function runForcedFinal(inp: ForcedFinalInput): Promise<boolean> {
     total: criticMs,
     gates: { critic: criticMs },
   });
-  if (action === "degraded" && state.criticDegradedCycles < 1) {
+  if (action === "degraded" && state.criticDegradedCycles < CRITIC_DEGRADED_RETRY_LIMIT) {
     // AQC-3: деградированная проверка на шаге с check → один повтор с запросом
     // verificaton, дальше честный fail-open (как и в обычном гейте).
     state.criticDegradedCycles++;

@@ -257,7 +257,7 @@ export function createSessionRunnerFactory(
       capabilitiesProbeRef,
       profileCompressed,
     });
-    seedRunnerHistory(agent, pinned, sessionId);
+    seedRunnerHistory(agent, pinned, sessionId, runnerLogger);
 
     return {
       sessionId,
