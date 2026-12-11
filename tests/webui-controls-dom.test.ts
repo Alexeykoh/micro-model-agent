@@ -12,6 +12,9 @@ g.location = win.location;
 g.localStorage = win.localStorage;
 
 const { controlFor } = await import("../src/modules/webui/assets/js/settings/controls.js");
+const i18n = await import("../src/modules/webui/assets/js/i18n.js");
+i18n.I18N.locale = "en";
+i18n.I18N.dicts = { en: { "web.settings.list_placeholder": "comma-separated values" } };
 
 type Dict = Record<string, unknown>;
 
@@ -97,6 +100,14 @@ const tagsDef = {
   valueType: "json",
   editor: { kind: "tags", placeholder: "eval\\(" },
 };
+
+describe("settings controlFor: list placeholder", () => {
+  it("uses the localized placeholder instead of a hardcoded sample", () => {
+    const node = controlFor({ key: "lsp.commands", valueType: "list" }, "a, b", ctx()) as HTMLInputElement;
+    expect(node.tagName).toBe("INPUT");
+    expect(node.placeholder).toBe("comma-separated values");
+  });
+});
 
 describe("settings controlFor: tags editor", () => {
   it("renders string chips and drops non-string entries", () => {

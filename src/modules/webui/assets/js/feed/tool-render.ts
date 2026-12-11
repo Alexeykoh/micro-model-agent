@@ -11,7 +11,7 @@ import {
 import { fileRow } from "./file-row.js";
 import { imageCard } from "./image-card.js";
 import { appendProcessCards } from "./process-card.js";
-import { feedForEvent, appendTo, insertAfter } from "./core.js";
+import { feedForEventStrict, appendTo, insertAfter } from "./core.js";
 
 function safeUrl(url: unknown): string | null {
   if (typeof url !== "string" || !url) return null;
@@ -29,7 +29,7 @@ function safeUrl(url: unknown): string | null {
 // File rows are always expanded: one `filerow` per file-tool call, no
 // collapsing group.
 function cardFor(name: string, args: Dict, sid: string | undefined, ok: boolean): HTMLElement | null {
-  const feed = feedForEvent(sid);
+  const feed = feedForEventStrict(sid);
   if (!feed) return null;
   if (FILE_TOOLS.indexOf(name) !== -1) {
     const row = fileRow(name, args, ok);
@@ -68,7 +68,7 @@ function cardFor(name: string, args: Dict, sid: string | undefined, ok: boolean)
 // либо inline data URL). Рисуем миниатюры после тела тула.
 export function appendImageCards(data: Dict): void {
   if (!data.success || !Array.isArray(data.images) || !data.images.length) return;
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   if (!feed) return;
   for (const url of data.images) {
     const card = imageCard(String(data.name || ""), String(url));
@@ -77,7 +77,7 @@ export function appendImageCards(data: Dict): void {
 }
 
 export function finishToolEnd(data: Dict): void {
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   const st = feed ? streamStateFor(feed) : null;
   const node = st ? st.toolNodes.get(data.toolCallId) : undefined;
   const line = node ? node.line : null;

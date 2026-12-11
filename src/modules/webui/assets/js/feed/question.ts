@@ -5,7 +5,12 @@ import { t } from "../i18n.js";
 import { hiddenText } from "../format.js";
 import { api } from "../api.js";
 import type { Dict } from "../core/store/types.js";
-import { feedForEvent, clearEmpty, appendTo, activeFeed, scroll } from "./core.js";
+import { feedForEventStrict, clearEmpty, appendTo, activeFeed, scroll } from "./core.js";
+
+/** Открыт любой оверлей (настройки/вложенный диалог/confirm). */
+function overlayOpen(): boolean {
+  return !!document.querySelector("#overlay.open, #subOverlay.open, #confirmOverlay.open");
+}
 
 interface QuestionBlock {
   block: HTMLElement;
@@ -28,6 +33,7 @@ function questionLabel(text: unknown): string {
 // what the user sees; `raw` is exactly what goes to `/api/answer`.
 function makeQuestionBlock(feed: HTMLElement, promptText: string, id: string): QuestionBlock {
   const block = el("div", "q");
+  block.setAttribute("role", "group");
   block.appendChild(el("div", "qtext", promptText));
   let answered = false;
   const settle = (display: unknown, raw: unknown): void => {
@@ -66,7 +72,9 @@ function questionTextInput(q: QuestionBlock, placeholder: string): HTMLElement {
       if (value) q.settle(value, value);
     }),
   );
-  if (q.feed === activeFeed()) setTimeout(() => input.focus(), 0);
+  // Не крадём фокус из открытого диалога/настроек: вопрос остаётся в ленте,
+  // пользователь ответит, когда вернётся.
+  if (q.feed === activeFeed() && !overlayOpen()) setTimeout(() => input.focus(), 0);
   return wrap;
 }
 
@@ -83,11 +91,14 @@ function questionChoice(q: QuestionBlock, data: Dict, options: unknown[]): void 
   if (allowCustom) entries.push({ label: t("web.question.custom"), raw: -1 });
   const rawOf = (i: number): unknown => (entries[i].raw != null ? entries[i].raw : i);
   const opts = el("div", "opts");
+  opts.setAttribute("role", "group");
+  opts.setAttribute("aria-label", hiddenText(String(data.text || "")));
   const selected: number[] = [];
   let sendBtn: HTMLButtonElement | null = null;
   entries.forEach((entry, i) => {
     const row = el("button", "qopt", i + 1 + ". " + entry.label);
     row.type = "button";
+    row.setAttribute("role", multiple ? "checkbox" : "radio");
     row.setAttribute("aria-checked", "false");
     row.addEventListener("click", () => {
       if (q.isAnswered()) return;
@@ -127,7 +138,7 @@ function questionChoice(q: QuestionBlock, data: Dict, options: unknown[]): void 
 
 export function onQuestion(data: Dict): void {
   if (!data || typeof data.text !== "string") return;
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   if (!feed) return;
   clearEmpty(feed);
   const q = makeQuestionBlock(feed, hiddenText(questionLabel(data.text)), data.id);
