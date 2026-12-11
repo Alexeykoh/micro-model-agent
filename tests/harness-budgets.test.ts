@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { validateWriteChunk, WRITE_CHUNK_LIMIT } from "../src/tools/write-file";
-import { isAliasModuleError } from "../src/modules/lsp/write-check";
+import { isAliasModuleError } from "../src/modules/lsp/error-classification";
 import { mutationTargetKey } from "../src/core/agent/loop-nudges";
 import { bumpBudgetAfterWriteTooLarge } from "../src/core/agent/tool-batch-effects";
 import { createLoopState } from "../src/core/agent/loop-state-init";

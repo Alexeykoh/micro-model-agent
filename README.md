@@ -227,8 +227,10 @@ bun run mma session show <id>          # Session details
 bun run mma session export <id>        # Export a session (--format md|json|jsonl, --out -)
 bun run mma session delete <id>        # Delete a session
 bun run mma session prune              # Drop old sessions
-bun run mma web [--port N] [--host H] [--token T] [--no-open]  # Browser chat
+bun run mma web [--port N] [--host H] [--token T|auto] [--no-open]  # Browser chat
 bun run mma serve [--port N] [--host H] [--token T]           # HTTP service (Agent Service API v1)
+# Web auth: loopback opens with no token; --host H or --token auto prints a token and shows a login form.
+# The token is never placed in the URL.
 
 # One-shot flags
 bun run mma "<prompt>" --json              # Machine-readable JSON result

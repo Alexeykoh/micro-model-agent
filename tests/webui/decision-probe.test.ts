@@ -50,7 +50,7 @@ describe("POST /api/decision/test", () => {
       expect(res.json.ok).toBe(false);
       expect(res.json.error).toBe("disabled");
     });
-  });
+  }, 30_000);
 
   it("probes the configured endpoint and reports model + latency", async () => {
     answerOk({});

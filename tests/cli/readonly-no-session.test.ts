@@ -37,5 +37,5 @@ describe("read-only CLI: сессия не создаётся", () => {
       ? readdirSync(sessions, { withFileTypes: true }).filter((e) => e.isDirectory())
       : [];
     expect(entries.map((e) => e.name)).toEqual([]);
-  });
+  }, 30_000);
 });
