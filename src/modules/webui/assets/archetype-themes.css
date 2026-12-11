@@ -2723,3 +2723,27 @@ body.aura *::after {
   border-radius: 0 !important;
   box-shadow: none !important;
 }
+
+/* ---- MMART-наушники: амбушюры / дужки / над головой ----
+   Остальные темы наследуют палитру из :root (styles.css). */
+body.phosphor-green { --hp-cup: #53ff53; --hp-stem: #5e8e5e; --hp-band: #b8d46a; --hp-note: #7fffb0; }
+body.phosphor-amber { --hp-cup: #ffb020; --hp-stem: #9c7834; --hp-band: #ffcc66; --hp-note: #d8b070; }
+body.ibm-3270 { --hp-cup: #00d8ff; --hp-stem: #4aa8be; --hp-band: #ffe66d; --hp-note: #7df9ff; }
+body.dos-norton { --hp-cup: #ffe45c; --hp-stem: #8fb6ff; --hp-band: #7dffb0; --hp-note: #7df0ff; }
+body.matrix { --hp-cup: #00ff41; --hp-stem: #4a844a; --hp-band: #88cc44; --hp-note: #66ff99; }
+body.red-alert { --hp-cup: #ff4d4d; --hp-stem: #8a8784; --hp-band: #d4b25a; --hp-note: #8fa8a8; }
+body.medical { --hp-cup: #4fd1c5; --hp-stem: #709ca8; --hp-band: #ffd166; --hp-note: #8ecae6; }
+body.blueprint { --hp-cup: #7cc7ff; --hp-stem: #7ea6c0; --hp-band: #ffd166; --hp-note: #a8c0ff; }
+body.thermal { --hp-cup: #ff8a3d; --hp-stem: #a89070; --hp-band: #ffcc4d; --hp-note: #7bdff2; }
+body.night-ops { --hp-cup: #7fa35a; --hp-stem: #6d8060; --hp-band: #b0a060; --hp-note: #7ea88a; }
+body.paper-tape { --hp-cup: #d35a4a; --hp-stem: #a89880; --hp-band: #d4b870; --hp-note: #98b8b0; }
+body.hacker-noir { --hp-cup: #baff2a; --hp-stem: #888888; --hp-band: #d8d86a; --hp-note: #98d8d8; }
+body.industrial { --hp-cup: #f2c14e; --hp-stem: #989082; --hp-band: #74b06b; --hp-note: #88a8a0; }
+body.oceanic { --hp-cup: #53d8c6; --hp-stem: #6c98a0; --hp-band: #e0c870; --hp-note: #8cb8d0; }
+body.ember { --hp-cup: #ff7a2f; --hp-stem: #a88870; --hp-band: #ffbf47; --hp-note: #d0a888; }
+body.icebox { --hp-cup: #7fd0e8; --hp-stem: #809aaa; --hp-band: #e0c870; --hp-note: #98b8e0; }
+body.synthwave { --hp-cup: #ff4fd8; --hp-stem: #9882ba; --hp-band: #ffd866; --hp-note: #56d8ff; }
+body.forest-ops { --hp-cup: #98b06a; --hp-stem: #849684; --hp-band: #c8b460; --hp-note: #84b89a; }
+body.mono-ink { --hp-cup: #f0f0f0; --hp-stem: #8c8c8c; --hp-band: #dcdcdc; --hp-note: #c8c8c8; }
+body.signal-orange { --hp-cup: #ff8a1c; --hp-stem: #908a82; --hp-band: #ffb454; --hp-note: #90a8a0; }
+body.aura { --hp-cup: #a277ff; --hp-stem: #9a98a8; --hp-band: #ffca85; --hp-note: #82e2ff; }

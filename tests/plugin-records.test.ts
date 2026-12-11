@@ -67,6 +67,12 @@ describe("records.ts — validatePluginMeta", () => {
     );
     expect(res.warnings.some((w) => w.includes("root:all"))).toBe(true);
   });
+
+  it("accepts the schedule permission without a warning", () => {
+    const res = validatePluginMeta(plugin({ permissions: ["schedule"] }));
+    expect(res.warnings).toEqual([]);
+    expect(PLUGIN_PERMISSIONS).toContain("schedule");
+  });
 });
 
 describe("records.ts — sanitizePermissions", () => {
@@ -91,7 +97,7 @@ describe("records.ts — sanitizePermissions", () => {
 
   it("exposes the canonical list", () => {
     expect(PLUGIN_PERMISSIONS).toContain("process");
-    expect(PLUGIN_PERMISSIONS).toHaveLength(6);
+    expect(PLUGIN_PERMISSIONS).toHaveLength(7);
   });
 });
 

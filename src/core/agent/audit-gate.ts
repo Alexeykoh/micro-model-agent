@@ -9,7 +9,8 @@ import { announceRetract, auditRetractInfo } from "./draft-retract";
 import { noticeAfter } from "./slow-notice";
 import { AUDIT_SLOW_NOTICE_MS } from "../../config/timeouts";
 import type { LoopState } from "./loop-state";
-import type { AuditEffects, PreparedAudit } from "../../modules/execution/final-audit";
+import { type AuditEffects, type PreparedAudit } from "../../modules/execution/final-audit";
+import { withGoalEvidence, type GoalEvidence } from "../../modules/execution/goal-audit";
 
 /** Результат финального аудита: покрытие плана и недостающие файлы. */
 export interface FinalAuditResult {
@@ -94,6 +95,7 @@ export class AuditGate {
   constructor(
     private readonly finalAudit: (() => Promise<FinalAuditResult | null>) | undefined,
     private readonly speculation?: AuditSpeculation,
+    private readonly goalEvidence?: () => GoalEvidence | undefined,
   ) {}
 
   /** Полное время работы аудита без ожидания критика (для `gate_timing.gates.audit`). */
@@ -111,10 +113,17 @@ export class AuditGate {
 
   /** Read-only prepare, а при отсутствии шва — обёртка над старым inline-путем. */
   private prepareRun(): (() => Promise<PreparedAudit>) | undefined {
-    if (this.speculation) return this.speculation.prepare;
+    const withEvidence = (prepared: PreparedAudit): PreparedAudit => ({
+      ...prepared,
+      result: prepared.result ? withGoalEvidence(prepared.result, this.goalEvidence?.()) : null,
+    });
+    if (this.speculation) {
+      const prepare = this.speculation.prepare;
+      return async () => withEvidence(await prepare());
+    }
     const run = this.finalAudit;
     if (!run) return undefined;
-    return async () => ({ result: await run(), effects: { target: null, updates: [] } });
+    return async () => withEvidence({ result: await run(), effects: { target: null, updates: [] } });
   }
 
   /** Оборачивает результат так, чтобы reject не стал unhandled rejection. */

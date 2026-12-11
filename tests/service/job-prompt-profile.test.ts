@@ -80,7 +80,7 @@ function agent(exec: ToolExecutor): Agent {
     llmProvider: { countTokens: (text: string) => estimateTokens(text) },
     toolExecutor: exec,
     pluginManager: {} as PluginManager,
-    contextManager: {},
+    contextManager: { getActiveHistory: () => [] },
     hallucinationDetector: {},
     logger: {},
     baseDir: "/tmp",
@@ -102,7 +102,7 @@ function agent(exec: ToolExecutor): Agent {
 /** Раннер-заглушка: только то, что читает `applyTaskScope`/`runTask`. */
 function runner(exec: ToolExecutor, allowlist?: string[]) {
   const agentValue = {
-    promptProfile: "full" as "full" | "service-job",
+    promptProfile: "full" as "full" | "service-job" | "service-interactive",
     async run() {
       return { success: true, text: "ок", iterationCount: 1 };
     },
@@ -225,13 +225,74 @@ describe("S-04: service-job prompt profile", () => {
     expect(r.seen.profile()).toBe("full");
   });
 
-  it("interactive mode keeps the full profile and its tools", () => {
+  // По спеке 2026-12-08-serve-interactive-prompt-profile-design (INV-SI-1):
+  // interactive получает свой короткий профиль, но не пустой allowlist —
+  // иначе отрезались бы question/approve и упал бы question-flow.
+  it("interactive mode gets service-interactive and keeps its tools", () => {
     const exec = executor();
     const r = runner(exec, undefined);
     const restore = applyTaskScope(r.value, task({ mode: "interactive" }));
-    expect(r.seen.profile()).toBe("full");
+    expect(r.seen.profile()).toBe("service-interactive");
     expect(r.seen.allowlist()).toBeUndefined();
     expect(exec.getToolDefinitions().length).toBe(FULL_TOOL_COUNT + 1);
     restore();
+    expect(r.seen.profile()).toBe("full");
+  });
+
+  it("Agent service-interactive ignores harness blocks and stays under threshold", () => {
+    const a = agent(executor([]));
+    a.promptProfile = "service-interactive";
+
+    const info = a.getSystemPromptInfo();
+    expect(info.tokenCount).toBeLessThan(LEAN_PROMPT_MAX_TOKENS);
+    expect(info.text).not.toContain("FULL HARNESS DIRECTIVE");
+    expect(info.blocks.map((b) => b.label)).toEqual(["service-interactive"]);
+
+    a.promptProfile = "full";
+    expect(a.getSystemPromptInfo().text).toContain("FULL HARNESS DIRECTIVE");
+  });
+
+  it("service-interactive ignores AGENTS.md refreshed on the turn boundary (INV-SI-1)", () => {
+    const a = agent(executor([]));
+    a.promptProfile = "service-interactive";
+    const loaded = a.reloadInstructions([
+      {
+        source: "agents-md",
+        label: "instructions",
+        content: "AGENTS REFRESHED ON TURN BOUNDARY",
+        priority: "high",
+        essential: true,
+        estimatedTokens: 8,
+        kind: "instructions",
+      },
+    ]);
+    expect(loaded).toBe(1);
+    const info = a.getSystemPromptInfo();
+    expect(info.text).not.toContain("AGENTS REFRESHED ON TURN BOUNDARY");
+    expect(info.blocks.map((b) => b.label)).toEqual(["service-interactive"]);
+    expect(info.tokenCount).toBeLessThan(LEAN_PROMPT_MAX_TOKENS);
+  });
+
+  it("runTask applies the interactive scope for the turn and restores it (INV-SI-1)", async () => {
+    const exec = executor();
+    const r = runner(exec, ["bash"]);
+    let duringAllow: string[] | undefined;
+    let duringProfile: string | undefined;
+    (r.value.agent as unknown as { run: () => Promise<unknown> }).run = async () => {
+      duringAllow = r.value.toolCtx.toolAllowlist;
+      duringProfile = r.seen.profile();
+      return { success: true, text: "ок", iterationCount: 1 };
+    };
+
+    const result = await runTask({
+      runner: r.value,
+      task: task({ mode: "interactive" }),
+      forwarder: forwarder(),
+    });
+    expect(result.success).toBe(true);
+    expect(duringProfile).toBe("service-interactive");
+    expect(duringAllow).toEqual(["bash"]);
+    expect(r.seen.profile()).toBe("full");
+    expect(r.seen.allowlist()).toEqual(["bash"]);
   });
 });

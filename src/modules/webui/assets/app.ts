@@ -2,7 +2,6 @@
 // surface, and hooks the tab hub back into the state projection. The projection
 // itself lives in `app-state.ts` and the static-chrome localization in
 // `app-i18n.ts` (both split out under file-size rule 6).
-import { token } from "./js/api.js";
 import { hasCachedI18n, loadI18n, t } from "./js/i18n.js";
 import { settings, session, hooks } from "./js/store.js";
 import { mergeUsage } from "./js/state-sync.js";
@@ -31,6 +30,7 @@ import {
   setTabStatus,
 } from "./js/session/tabs.js";
 import { restoreTabs } from "./js/session/restore-tabs.js";
+import { refreshSkillsIndicatorI18n } from "./js/session/skills-indicator.js";
 import {
   renderSelectors,
   renderSettings,
@@ -100,8 +100,7 @@ declare global {
   }
 }
 
-// App-shell hooks for the update chrome (`js/update-ui.ts`): MMART reaction,
-// settle-back-to-idle, and a post-install chrome refresh.
+// Хуки update-chrome: реакция MMART, возврат в idle, обновление chrome после установки.
 const updateHooks = {
   face: (state: FaceState) => composerFaceEvent(state),
   settleIdle: () => settleComposerFaceIdle(),
@@ -112,11 +111,12 @@ const updateHooks = {
 };
 
 initCollapsibleSections();
-// Lets `tabs.js` render a switched-to tab (cached snapshot or one REST fetch)
-// without importing app.
+// `tabs.js` рендерит вкладку из кэша/REST, не импортируя app.
 hooks.ensureTabState = ensureTabState;
-// Lets `tabs.js` reset the sidebar chrome when the last tab closes.
+// `tabs.js` сбрасывает chrome при закрытии последней вкладки.
 hooks.renderActive = renderActiveState;
+// Индикатор скиллов показывает набор активной вкладки.
+hooks.refreshSkillsIndicator = refreshSkillsIndicatorI18n;
 // `line` здесь не подсвечивается: переход к строке живёт в сайдбаре (`openFilesTabFor`).
 hooks.openFileInTree = (p) => openFilePreview(p);
 hooks.openFileAtLine = (p) => openFilePreview(p);
@@ -129,7 +129,6 @@ hooks.askAgent = (text) => submitPrompt(text);
 // stream; app.ts is the composition root that injects every surface).
 function connectSSE(): void {
   wireSse({
-    token,
     setConnStatus,
     resyncAfterReconnect,
     onText,

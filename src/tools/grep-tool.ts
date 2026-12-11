@@ -6,6 +6,7 @@ import type { ToolContext, ToolDefinition, ToolResult } from "./types";
 import { logBashCommand } from "../modules/security/audit-log";
 import { MAX_PREVIEW_LINES } from "./preview";
 import { searchWithJs } from "./grep-js";
+import { filterGrepOutput } from "./grep-filter";
 
 /** Потолок длины одной строки вывода: JSON-LD на страницах бывает >200k символов. */
 export const MAX_PREVIEW_LINE_CHARS = 300;
@@ -122,20 +123,45 @@ async function runExternalEngine(
   }
 }
 
-/** Собирает argv внешних движков (rg/grep) с опциональным include. */
-function buildSearchArgs(
+/**
+ * Собирает argv внешних движков (rg/grep) с опциональным include.
+ *
+ * `-e` привязывает паттерн к флагу, `--` завершает опции: иначе паттерн,
+ * начинающийся с `-`, разбирается как опция (`--pre=<cmd>` = исполнение
+ * команды). Include тоже идёт значением флага и не может сместиться.
+ */
+export function buildSearchArgs(
   pattern: string,
   searchPath: string,
   include: string | undefined,
 ): { rgArgs: string[]; grepArgs: string[] } {
   // Массивы аргументов: шелл не трактует метасимволы regex как операторы.
-  const rgArgs = ["-n", "--with-filename", pattern, searchPath];
-  const grepArgs = ["-rn", pattern, searchPath];
+  const rgArgs = ["-n", "--with-filename", "-e", pattern];
+  const grepArgs = ["-rn", "-e", pattern];
   if (include) {
     rgArgs.push("-g", include);
     grepArgs.push("--include", include);
   }
+  rgArgs.push("--", searchPath);
+  grepArgs.push("--", searchPath);
   return { rgArgs, grepArgs };
+}
+
+/**
+ * Паттерн, похожий на опцию, — всегда ошибка: `-e`/`--` уже защищают argv, но
+ * отказ до запуска движка не даёт модели шанс «случайно» попробовать флаг.
+ */
+function leadingDashRejection(pattern: string): ToolResult | null {
+  if (!pattern.startsWith("-")) return null;
+  return {
+    success: false,
+    output: t("error.grep_failed", { message: "pattern must not start with '-'" }),
+    errorMeta: {
+      code: "grep_bad_pattern",
+      retryable: true,
+      hint: "escape or prefix the pattern; options are not accepted as patterns",
+    },
+  };
 }
 
 /** Встроенный JS-поиск как финальный фолбэк. */
@@ -168,6 +194,8 @@ async function runGrepEngines(
   include: string | undefined,
   engine: "auto" | "rg" | "grep" | "js",
 ): Promise<ToolResult> {
+  const rejected = leadingDashRejection(pattern);
+  if (rejected) return rejected;
   const { rgArgs, grepArgs } = buildSearchArgs(pattern, searchPath, include);
   const engines = new Set(engine === "auto" ? ["rg", "grep", "js"] : [engine]);
   if (engines.has("rg")) {
@@ -214,12 +242,16 @@ export const grepTool: ToolDefinition = {
     const pattern = String(args.pattern);
     const searchPath = args.path ? resolve(ctx.baseDir, String(args.path)) : ctx.baseDir;
     const engine = ctx.config?.tools?.grepEngine ?? "auto";
-    return runGrepEngines(
+    const result = await runGrepEngines(
       ctx,
       pattern,
       searchPath,
       args.include ? String(args.include) : undefined,
       engine,
     );
+    if (!result.success) return result;
+    // Выдача любого движка фильтруется по scope/denied/protected: поиск без
+    // `path` идёт от baseDir и иначе раскрывает чужие файлы субагенту.
+    return { ...result, output: filterGrepOutput(result.output ?? "", ctx).output };
   },
 };

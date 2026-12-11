@@ -6,18 +6,28 @@
  * отвечают `501` с причиной, а не притворяются пустыми.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { MAX_BODY_BYTES, readJsonBody } from "../../runtime/http-body";
+import { safeDecode } from "../../runtime/decode";
+import { BodyTooLargeError, BodyOverloadedError } from "../../runtime/http-body";
 import type { WebUiState } from "./state";
 import { sendJson } from "./util";
 import type { WebDaemonHost } from "./daemon-contracts";
 import { handleOsThemeGet } from "./settings/os-theme";
 import { ROUTES, pluginRoute, type Ctx } from "./daemon-api-routes";
+import { readDaemonJson } from "./daemon-body";
+
+/** Безопасно декодирует сегмент; на битом escape ответ уже `400`. */
+function decodeOrNull(raw: string, res: ServerResponse): string | null {
+  const value = safeDecode(raw);
+  if (value === null) sendJson(res, 400, { error: "bad request" });
+  return value;
+}
 
 /** `METHOD /api/sessions/:id[/history|/log]`. */
 async function sessionRoute(ctx: Ctx): Promise<boolean> {
   const parts = ctx.reqUrl.pathname.split("/").filter(Boolean);
   if (parts[0] !== "api" || parts[1] !== "sessions" || parts.length < 3) return false;
-  const id = decodeURIComponent(parts[2]);
+  const id = decodeOrNull(parts[2], ctx.res);
+  if (id === null) return true;
   if (ctx.req.method === "DELETE" && parts.length === 3) {
     await ctx.host.deleteSession(id);
     ctx.res.writeHead(204);
@@ -26,12 +36,16 @@ async function sessionRoute(ctx: Ctx): Promise<boolean> {
   }
   if (parts.length === 6 && parts[3] === "subagents" && parts[5] === "interrupt") {
     if (ctx.req.method !== "POST") return false;
-    sendJson(ctx.res, 200, await ctx.host.interruptSubagent(id, decodeURIComponent(parts[4])));
+    const runId = decodeOrNull(parts[4], ctx.res);
+    if (runId === null) return true;
+    sendJson(ctx.res, 200, await ctx.host.interruptSubagent(id, runId));
     return true;
   }
   if (ctx.req.method !== "GET") return false;
   if (parts.length === 5 && parts[3] === "images") {
-    const img = await ctx.host.readImage(id, decodeURIComponent(parts[4]));
+    const name = decodeOrNull(parts[4], ctx.res);
+    if (name === null) return true;
+    const img = await ctx.host.readImage(id, name);
     if (!img) {
       sendJson(ctx.res, 404, { error: "not_found" });
       return true;
@@ -105,20 +119,22 @@ export async function handleDaemonApi(
     }
     if (await sessionRoute(ctx)) return;
     if (reqUrl.pathname.startsWith("/api/providers/") && req.method === "DELETE") {
-      const name = decodeURIComponent(reqUrl.pathname.slice("/api/providers/".length));
+      const name = decodeOrNull(reqUrl.pathname.slice("/api/providers/".length), res);
+      if (name === null) return;
       const result = await host.deleteProvider(name);
       sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
       return;
     }
     if (reqUrl.pathname.startsWith("/api/mcp/")) {
-      const id = decodeURIComponent(reqUrl.pathname.slice("/api/mcp/".length));
+      const id = decodeOrNull(reqUrl.pathname.slice("/api/mcp/".length), res);
+      if (id === null) return;
       const result =
         req.method === "POST"
-          ? await host.mcpToggle(id, Boolean((await readJsonBody(req, MAX_BODY_BYTES))?.enabled))
+          ? await host.mcpToggle(id, Boolean((await readDaemonJson(req))?.enabled))
           : req.method === "PUT"
             ? await host.mcpUpdate(
                 id,
-                (await readJsonBody(req, MAX_BODY_BYTES)) ?? {},
+                (await readDaemonJson(req)) ?? {},
               )
             : req.method === "DELETE"
               ? await host.mcpDelete(id)
@@ -131,11 +147,11 @@ export async function handleDaemonApi(
       return;
     }
     if (reqUrl.pathname.startsWith("/api/memory/") && req.method === "DELETE") {
-      const [category, n] = reqUrl.pathname
-        .slice("/api/memory/".length)
-        .split("/")
-        .map((part) => decodeURIComponent(part));
-      const result = await host.memoryDelete(category ?? "", Number(n));
+      const parts = reqUrl.pathname.slice("/api/memory/".length).split("/");
+      const category = decodeOrNull(parts[0] ?? "", res);
+      const n = decodeOrNull(parts[1] ?? "", res);
+      if (category === null || n === null) return;
+      const result = await host.memoryDelete(category, Number(n));
       sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
       return;
     }
@@ -150,8 +166,9 @@ export async function handleDaemonApi(
       return;
     }
     if (reqUrl.pathname.startsWith("/api/lsp/") && req.method === "PUT") {
-      const lang = decodeURIComponent(reqUrl.pathname.slice("/api/lsp/".length));
-      const body = (await readJsonBody(req, MAX_BODY_BYTES)) ?? {};
+      const lang = decodeOrNull(reqUrl.pathname.slice("/api/lsp/".length), res);
+      if (lang === null) return;
+      const body = (await readDaemonJson(req)) ?? {};
       const result = await host.lspUpdate(lang, body);
       sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
       return;
@@ -159,6 +176,16 @@ export async function handleDaemonApi(
     // Неизвестный путь: честный 501, а не пустой успех.
     sendJson(res, 501, { error: "not supported in daemon mode", path: reqUrl.pathname });
   } catch (err) {
+    // Перегрузка семафора больших тел — клиентская ошибка, не сбой демона.
+    if (err instanceof BodyOverloadedError) {
+      sendJson(res, 429, { error: "too_busy" });
+      return;
+    }
+    // Переполнение тела — ошибка клиента (413), а не сбой демона (502).
+    if (err instanceof BodyTooLargeError) {
+      sendJson(res, 413, { error: "body too large" });
+      return;
+    }
     sendJson(res, 502, {
       error: "daemon request failed",
       detail: err instanceof Error ? err.message : String(err),

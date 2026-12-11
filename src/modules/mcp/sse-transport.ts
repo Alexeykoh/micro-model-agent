@@ -4,6 +4,8 @@ import type { MCPServerConfig } from "./registry";
 import { defaultOutputBus } from "../../output";
 import { MCP_HTTP_TIMEOUT_MS as HTTP_TIMEOUT_MS } from "../../config/timeouts";
 import { MCP_ACCEPT_HEADER, type MCPToolInfo } from "./protocol";
+import { CappedBuffer, MCP_MAX_BUFFER_BYTES } from "./capped-buffer";
+import { fetchOutbound } from "../security/outbound-policy";
 
 /** SSE-транспорт одного MCP-сервера: подписка на поток и ответы по id. */
 export class SseTransport {
@@ -18,6 +20,16 @@ export class SseTransport {
   private seq = 0;
 
   constructor(private readonly config: MCPServerConfig) {}
+
+  /** Запрос через политику исходящих вызовов (SSRF/домены каркаса). */
+  private send(url: string, init: RequestInit): Promise<Response> {
+    return fetchOutbound(
+      url,
+      "module:mcp",
+      { operation: "mcp.sse", networkConfig: this.config.network },
+      init,
+    );
+  }
 
   /** Есть ли живое соединение. */
   isConnected(): boolean {
@@ -36,7 +48,7 @@ export class SseTransport {
     );
 
     try {
-      const response = await fetch(url, {
+      const response = await this.send(url, {
         method: "GET",
         headers: {
           Accept: "text/event-stream",
@@ -55,7 +67,7 @@ export class SseTransport {
 
       const reader = response.body!.getReader();
       const decoder = new TextDecoder();
-      const buffer = "";
+      const buffer = new CappedBuffer();
 
       this.readSSE(reader, decoder, buffer);
     } catch (err) {
@@ -67,16 +79,26 @@ export class SseTransport {
   private async readSSE(
     reader: ReadableStreamDefaultReader<Uint8Array>,
     decoder: TextDecoder,
-    buffer: string,
+    buffer: CappedBuffer,
   ): Promise<void> {
     try {
       while (this.connected) {
         const { done, value } = await reader.read();
         if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
+        const lines = buffer.append(decoder.decode(value, { stream: true }));
+        if (buffer.overflow) {
+          // Поток без разделителя событий: рвём соединение, а не копим память.
+          buffer.reset();
+          defaultOutputBus.log(
+            "error",
+            "module:mcp",
+            `[MCPClient] SSE buffer exceeded ${MCP_MAX_BUFFER_BYTES} bytes; aborting stream`,
+            { persist: true },
+          );
+          this.abortController?.abort();
+          break;
+        }
 
         let eventType = "";
         let data = "";
@@ -151,7 +173,7 @@ export class SseTransport {
       method: "tools/list",
     };
 
-    const response = await fetch(this.config.url!, {
+    const response = await this.send(this.config.url!, {
       method: "POST",
       headers: {
         Accept: MCP_ACCEPT_HEADER,
@@ -199,7 +221,7 @@ export class SseTransport {
       const timer = setTimeout(() => settle(() => reject(new Error("MCP call timeout"))), timeout);
       this.pending.set(id, { resolve, reject, timer });
 
-      fetch(this.config.url!, {
+      this.send(this.config.url!, {
         method: "POST",
         headers: {
           Accept: MCP_ACCEPT_HEADER,

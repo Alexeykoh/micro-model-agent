@@ -1,7 +1,7 @@
 // INV-20 (W3.4): запись одного ключа пишет только его домен — параллельная
 // правка другого домена (например, CLI во время открытой вкладки) не теряется.
 import { describe, it, expect, afterEach } from "vitest";
-import { mkdtempSync, rmSync, existsSync } from "fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { DEFAULTS } from "../../src/config/defaults";
@@ -72,6 +72,41 @@ describe("persistConfigChange — merge by changed key (INV-20)", () => {
     expect(domainForConfigKey("model")).toBe("core");
     expect(domainForConfigKey("provider.active")).toBe("provider");
     expect(domainForConfigKey("lsp.enabled")).toBe("lsp");
+    expect(domainForConfigKey("experimental.contextEditing")).toBe("core");
     expect(domainForConfigKey("nope.not.a.key")).toBeNull();
+  });
+
+  it("persists the experimental context editing flag across reloads", () => {
+    const dir = tmp();
+    const configPath = join(dir, "config.json");
+    const config = structuredClone(DEFAULTS);
+    expect(setConfigValue(config, "experimental.contextEditing", "true").ok).toBe(true);
+    persistConfigChange(config, "experimental.contextEditing", configPath, dir);
+    const reread = loadConfig({ configDir: dir, projectConfigPath: join(dir, ".mmrc") }).config;
+    expect(reread.experimental?.contextEditing).toBe(true);
+  });
+
+  it("encrypts secrets when persisting one domain (security P0)", () => {
+    const dir = tmp();
+    const previous = process.env.MMA_CONFIG_DIR;
+    process.env.MMA_CONFIG_DIR = dir;
+    try {
+      const config = structuredClone(DEFAULTS);
+      config.provider = {
+        ...config.provider,
+        type: "openai-compat",
+        apiKey: "sk-persist-secret-123456",
+      };
+      persistConfigChange(config, "provider.apiKey", join(dir, "config.json"), dir);
+
+      const raw = readFileSync(getDomainFilePath(dir, "provider"), "utf-8");
+      expect(raw).not.toContain("sk-persist-secret-123456");
+
+      const reread = loadConfig({ configDir: dir, projectConfigPath: join(dir, ".mmrc") }).config;
+      expect(reread.provider.apiKey).toBe("sk-persist-secret-123456");
+    } finally {
+      if (previous === undefined) delete process.env.MMA_CONFIG_DIR;
+      else process.env.MMA_CONFIG_DIR = previous;
+    }
   });
 });

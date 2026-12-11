@@ -143,6 +143,24 @@ export async function postConfig(
     // рисуем «saved» рядом с числом, которое так и не изменилось.
     if (key === "contextAuto" && r.data.probed === false) {
       setIndicator(t("web.selectors.auto_failed"), true);
+    } else if (key === "decision.enabled" && r.data.decisionProbe) {
+      // Автопроба слоя решений: включение не блокируется, но причина видна
+      // сразу — «saved» рядом с нерабочим endpoint был бы ложью.
+      const probe = r.data.decisionProbe as {
+        ok?: boolean;
+        latencyMs?: number;
+        model?: string;
+        error?: string;
+      };
+      setIndicator(
+        probe.ok
+          ? t("web.settings.decision.probe.saved_ok", {
+              ms: Number(probe.latencyMs ?? 0),
+              model: String(probe.model ?? ""),
+            })
+          : t("web.settings.decision.probe.saved_fail", { error: String(probe.error ?? "unknown") }),
+        !probe.ok,
+      );
     } else {
       setIndicator(
         persisted ? t("web.settings.saved") : r.data.warning || "not persisted",
@@ -234,7 +252,16 @@ export async function loadConfig(): Promise<void> {
   syncThemeFromConfig();
   applyFontSize();
   renderSelectors();
-  writeHooks.renderSettings?.();
+  // Фоновое config-событие не должно сносить открытую панель настроек и
+  // каретку в поле: полная перерисовка — только когда фокуса в ней нет.
+  if (!settingsHasFocus()) writeHooks.renderSettings?.();
+}
+
+/** Настройки открыты и фокус внутри них (пользователь что-то правит). */
+export function settingsHasFocus(): boolean {
+  const overlay = document.getElementById("overlay");
+  const active = document.activeElement;
+  return !!overlay && overlay.classList.contains("open") && !!active && overlay.contains(active);
 }
 
 /** Monotonic guard: a slow boot reply must not repaint over a newer switch. */

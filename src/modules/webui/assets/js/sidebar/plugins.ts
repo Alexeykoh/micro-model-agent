@@ -10,6 +10,9 @@ import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { setIndicator } from "../dialog.js";
 import { openSubDialog } from "../subdialog.js";
+import { settingsChip } from "../settings/plugin-settings-form.js";
+import { openPluginSettings } from "../plugin-settings-dialog.js";
+import { pluginSettingsRow } from "./plugin-settings-chip.js";
 import type { Dict } from "../core/store/types.js";
 import { sb } from "./state.js";
 import { badges, descriptionLine, pluginGlyph, rowMeta, type PluginRow } from "./plugin-meta.js";
@@ -216,6 +219,19 @@ function drawPluginInfo(box: HTMLElement, row: PluginRow): void {
   toggle.title = t("web.plugins.switch_enabled");
   toggleRow.appendChild(toggle);
   box.appendChild(toggleRow);
+
+  // Тот же поддиалог, что шестерёнка в настройках; он заменяет текущий попап.
+  if (row.hasSettings === true) {
+    box.appendChild(
+      pluginSettingsRow(
+        settingsChip(String(row.name), (name) => {
+          openPluginSettings(name, () => {
+            redrawPopup = null;
+          });
+        }),
+      ),
+    );
+  }
 
   box.appendChild(el("div", "plg-desc-block", String(row.description || t("web.plugins.no_description"))));
 

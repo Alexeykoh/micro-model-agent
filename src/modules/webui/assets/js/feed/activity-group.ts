@@ -5,7 +5,7 @@
 // no re-render, so timers, statuses and file cards survive.
 import { el, setIcon } from "../dom.js";
 import { t } from "../i18n.js";
-import { hooks, streamStateFor } from "../store.js";
+import { hooks, streamStateFor, tabs as tabState } from "../store.js";
 import { collapseSteps } from "../format.js";
 import { activeFeed, scroll } from "./core.js";
 import { buildGroupSummary, buildParts, emptyCounts, metaText } from "./group-summary.js";
@@ -21,14 +21,22 @@ export { buildGroupSummary } from "./group-summary.js";
 // ленте и закрывает прогон. Сворачиваем только служебные строки шагов, иначе
 // текст модели пропадает в раскрывающемся детале.
 const ACTIVITY =
-  ".think:not(.retract-block):not(.critic-block), .act, .procrow, .filerow, .linkline, " +
+  ".think:not(.retract-block):not(.critic-block), .act:not(.jev), .procrow, .filerow, .linkline, " +
   ".cmdout, .metaln:not(.status), .errline, .warnline, .detail";
 // Only real content splits a turn into separate groups. Failure/status rows
 // belong to the same step run — otherwise every tool error starts a new
-// summary instead of updating the current one.
+// summary instead of updating the current one. `.msg-actions` (copy buttons)
+// is deliberately NOT a boundary: it is a chrome row of the answer above, and
+// treating it as content split a run after an empty/zero-width answer.
 const BOUNDARY =
-  ".u, .md, .ans, .msg-actions, .startbanner, .metric, " +
-  ".act[data-tool-call-id], .retract-block, .critic-block, .q, .qcustom";
+  ".u, .md, .ans, .startbanner, .metric, " +
+  ".act[data-tool-call-id], .act.jev, .retract-block, .critic-block, .q, .qcustom";
+// Rows that are chrome/status, not content: a step run stays one summary
+// across them even when a replay pass left two summaries around one.
+const NEUTRAL = ".sysline, .msg-actions";
+// Invisible formatting characters: `.trim()` keeps them, `textContent` looks
+// non-empty while the row renders blank. Such a row must not split a run.
+const HIDDEN_CHARS = /[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]/g;
 
 interface GroupState {
   summary: HTMLElement;
@@ -40,9 +48,24 @@ function isActivity(node: HTMLElement): boolean {
   return node.matches(ACTIVITY) && !node.dataset.toolCallId;
 }
 
-/** An empty Markdown row is invisible: it must not split the step run. */
+/** Текст без скрытых форматирующих символов; пустой — не контент. */
+export function stripHidden(text: string): string {
+  return text.replace(HIDDEN_CHARS, "").trim();
+}
+
+/** Видимый текст узла: скрытые форматирующие символы не считаются контентом. */
+export function visibleText(node: Element): string {
+  return stripHidden(node.textContent || "");
+}
+
+/** An empty (or only zero-width) Markdown row is invisible: no split. */
 function isBlankText(node: Element): boolean {
-  return node.matches(".md") && !(node.textContent || "").trim();
+  return node.matches(".md") && !visibleText(node);
+}
+
+/** Chrome/status rows that never separate two runs into different summaries. */
+function isNeutral(node: Element): boolean {
+  return node.matches(NEUTRAL) || isBlankText(node);
 }
 
 /** Neutral notes stay in the detail but are not counted as steps. */
@@ -179,7 +202,14 @@ function unfoldIn(feed: HTMLElement): void {
 
 /** Re-apply the option to feeds that already have content. */
 export function syncStepFolding(): void {
-  for (const feed of Array.from(document.querySelectorAll(".feed")) as HTMLElement[]) {
+  // Only the active tab's feed is mounted in `#msgs`; background tabs keep
+  // their feed detached. `querySelectorAll` alone missed them, so switching to
+  // such a tab showed the opposite grouping until the option was toggled again.
+  const feeds = new Set<HTMLElement>();
+  for (const tab of tabState.tabs) if (tab?.feed) feeds.add(tab.feed as HTMLElement);
+  for (const feed of Array.from(document.querySelectorAll(".feed")) as HTMLElement[])
+    feeds.add(feed);
+  for (const feed of feeds) {
     if (collapseSteps()) foldHistory(feed);
     else unfoldIn(feed);
   }
@@ -193,6 +223,42 @@ export function foldRun(feed?: HTMLElement | null): void {
   foldHistory(feed);
 }
 
+/**
+ * Merge adjacent summaries separated only by neutral chrome rows. A replay or
+ * sync pass can leave two summaries for one run when an invisible row (blank
+ * Markdown, zero-width text, status line) sat between the steps — the user sees
+ * the same run "breaking apart" into several cards. Real content (user/answer)
+ * keeps the groups apart.
+ */
+function mergeRuns(feed: HTMLElement): void {
+  for (const head of Array.from(feed.children) as HTMLElement[]) {
+    if (!head.classList.contains("group-sum")) continue;
+    const detail = head.nextElementSibling as HTMLElement | null;
+    if (!detail || !detail.classList.contains("group-detail")) continue;
+    // Absorb every following group reachable through neutral rows only.
+    for (;;) {
+      const skipped: Element[] = [];
+      let next = detail.nextElementSibling;
+      while (next && isNeutral(next)) {
+        skipped.push(next);
+        next = next.nextElementSibling;
+      }
+      if (!next || !next.classList.contains("group-sum")) break;
+      const nextDetail = next.nextElementSibling as HTMLElement | null;
+      if (!nextDetail || !nextDetail.classList.contains("group-detail")) break;
+      while (nextDetail.firstChild) detail.appendChild(nextDetail.firstChild);
+      nextDetail.remove();
+      next.remove();
+      // The skipped rows were chrome of the phantom answer (blank md + copy
+      // bar). Leaving them would park a stale copy bar in front of the next
+      // real answer, so consume them with the group they separated.
+      for (const row of skipped) row.remove();
+      refresh(feed, { summary: head, detail });
+    }
+  }
+  groups.delete(feed);
+}
+
 /** Fold consecutive activity rows (history replay or a sync pass). */
 export function foldHistory(feed: HTMLElement): void {
   groups.delete(feed);
@@ -204,6 +270,7 @@ export function foldHistory(feed: HTMLElement): void {
     if (isActivity(child)) groupNode(feed, child);
     else if (child.matches(BOUNDARY) && !isBlankText(child)) groups.delete(feed);
   }
+  mergeRuns(feed);
 }
 
 /** Expand/collapse one group in place, mirroring the `.think-h` toggle. */

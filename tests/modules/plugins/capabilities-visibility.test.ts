@@ -52,6 +52,8 @@ describe("plugin capabilities", () => {
       registry: new ToolRegistry(),
       runnerTags: [],
       pluginManager: manager,
+      getVisibleToolNames: () => new Set<string>(),
+      getExperimentalTools: () => [],
     })();
     const caps = blocks.find((b) => b.source === "plugins");
     expect(caps?.content ?? "").not.toContain("plugin__weather__weather");

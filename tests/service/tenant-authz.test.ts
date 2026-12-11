@@ -304,6 +304,27 @@ describe("tier/scopes from a verified principal", () => {
     expect(task?.scopes).toEqual(["read", "write"]);
   });
 
+  it("ignores spoofed X-Mma-Tier/X-Mma-Scopes headers", async () => {
+    const url = await bootAuthz();
+    const token = signed({ sub: "u-real", tier: "free", scopes: ["read"] });
+    const spoofed = {
+      [TOKEN_HEADER]: token,
+      "X-Mma-Tier": "enterprise",
+      "X-Mma-Scopes": "read,write,admin",
+    };
+
+    const denied = await httpJson(`${url}/v1/sessions`, {
+      method: "POST",
+      json: {},
+      headers: spoofed,
+    });
+    expect(denied.status).toBe(403);
+    expect(problemType(denied)).toBe("https://mma.dev/errors/forbidden");
+    expect(String(denied.json.detail)).toContain("write");
+
+    expect((await httpJson(`${url}/v1/sessions`, { headers: spoofed })).status).toBe(200);
+  });
+
   it("writes only labels to audit and never the token or secret", async () => {
     const url = await bootAuthz();
     const token = signed({ tier: "free", scopes: ["read"] });

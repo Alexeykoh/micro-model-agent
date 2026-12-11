@@ -214,12 +214,13 @@ export class Renderer {
     error?: boolean,
     ctxDelta?: number,
     costUsd?: number,
+    context?: { used: number; limit: number },
   ): void {
     this.spinner.stop();
     this.fmt.flushPartialNow();
     if (!this.card) return;
     const { label, summary, deferred } = this.card;
-    const tail = footerTail(error ? failureMark() : successMark(), duration, ctxDelta, costUsd);
+    const tail = footerTail(error ? failureMark() : successMark(), duration, ctxDelta, costUsd, context);
     if (deferred) {
       this.quiet.finish(this.card, duration, error, tail);
     } else {

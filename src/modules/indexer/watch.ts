@@ -3,6 +3,8 @@
 // Вынесен из `module.ts` (правило 6 AGENTS): lifecycle вотчера — отдельный шов
 // от сборки индекса и его представления.
 
+import { causeOf } from "../../logger/diagnose";
+import type { Logger } from "../../logger/app-logger";
 import type { Indexer } from "./walker";
 
 /** Дебаунс между событием ФС и пересборкой индекса. */
@@ -22,6 +24,9 @@ export class IndexWatch {
   constructor(
     private readonly indexer: Indexer,
     private readonly rebuild: () => Promise<unknown>,
+    private readonly logger?: Pick<Logger, "warn">,
+    /** Тестовый шов: дебаунс в мс. */
+    private readonly debounceMs = REBUILD_DEBOUNCE_MS,
   ) {}
 
   start(onSettled?: () => void): void {
@@ -32,13 +37,24 @@ export class IndexWatch {
         if (this.timer) clearTimeout(this.timer);
         this.timer = setTimeout(() => {
           void this.rebuild()
-            .catch(() => {})
+            .catch((err: unknown) => {
+              // Best-effort не значит «молча»: ручной refresh работает, но
+              // автопересборка могла отваливаться на каждом изменении.
+              this.logger?.warn("index watcher rebuild failed", {
+                operation: "indexer.watch.rebuild",
+                cause: causeOf(err),
+              });
+            })
             .finally(() => onSettled?.());
-        }, REBUILD_DEBOUNCE_MS);
+        }, this.debounceMs);
       });
       this.active = true;
-    } catch {
+    } catch (err: unknown) {
       // Вотчинг best-effort; ручной refresh всё равно работает.
+      this.logger?.warn("index watcher unavailable", {
+        operation: "indexer.watch.start",
+        cause: causeOf(err),
+      });
     }
   }
 

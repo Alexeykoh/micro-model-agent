@@ -83,6 +83,10 @@ export const SECURITY_EXTRA_DEFS: ConfigKeyDef[] = [
     (c) => c.security?.network.allowedDomains ?? DEFAULT_SECURITY_CONFIG.network.allowedDomains,
     (c, v) => { sec(c).network.allowedDomains = v as string[]; },
     { kind: "tags", placeholder: "api.example.com" }),
+  list("security.network.allowedHosts", "security",
+    (c) => c.security?.network.allowedHosts ?? DEFAULT_SECURITY_CONFIG.network.allowedHosts,
+    (c, v) => { sec(c).network.allowedHosts = v as string[]; },
+    { kind: "tags", placeholder: "b4390" }),
 
   int("security.network.requestTimeout", "security", 1000, 120000, 1000, false,
     (c) => c.security?.network.requestTimeout ?? DEFAULT_SECURITY_CONFIG.network.requestTimeout,

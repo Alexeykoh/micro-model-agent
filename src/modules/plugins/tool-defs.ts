@@ -88,5 +88,24 @@ export function definitionProblem(def: ToolDefinition | undefined): string | nul
     return "needs name, description and parameters";
   }
   if (typeof def.handler !== "function") return "needs a handler(ctx, args) returning {output}";
+  const security = (def as { security?: { caps?: unknown } }).security;
+  if (!security || typeof security !== "object" || !Array.isArray(security.caps)) {
+    return "needs security.caps (enforcement reads this declaration)";
+  }
+  // Декларация не должна врать: pathArgs ⇒ fs-cap, urlArgs ⇒ net-cap. Иначе
+  // enforcement применяет политику к аргументам, но caps говорит «ничего не
+  // умею» (аудит W2).
+  const caps = security.caps.filter(
+    (c): c is Record<string, unknown> => !!c && typeof c === "object",
+  );
+  const decl = security as { pathArgs?: unknown; urlArgs?: unknown };
+  const hasPathArgs = Array.isArray(decl.pathArgs) && decl.pathArgs.length > 0;
+  const hasUrlArgs = Array.isArray(decl.urlArgs) && decl.urlArgs.length > 0;
+  if (hasPathArgs && !caps.some((c) => "fs" in c)) {
+    return "pathArgs declared without an fs capability";
+  }
+  if (hasUrlArgs && !caps.some((c) => "net" in c)) {
+    return "urlArgs declared without a net capability";
+  }
   return null;
 }

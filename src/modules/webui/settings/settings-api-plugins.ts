@@ -10,13 +10,24 @@ import { setConfigValue } from "../../../config/registry";
 import { mcpServersView } from "../../../runtime/mcp-view";
 import type { SettingsState } from "./settings-api-write";
 
-/** `GET /api/skills` — доступные скиллы с флагом загруженности. */
-export function handleSkillsGet(res: ServerResponse, s: SettingsState): void {
+/**
+ * `GET /api/skills` — доступные скиллы с флагом загруженности.
+ * `?sessionId=` — загруженность конкретной сессии; без него — главный агент.
+ */
+export function handleSkillsGet(
+  res: ServerResponse,
+  s: SettingsState,
+  req?: IncomingMessage,
+): void {
   if (!s.skills) {
     sendJson(res, 503, { error: "skills_unavailable" });
     return;
   }
-  const loaded = new Set(s.skills.getLoaded().map((skill) => skill.name));
+  const sessionId = req?.url ? new URL(req.url, "http://localhost").searchParams.get("sessionId") : null;
+  const loadedSet = sessionId && s.skills.getSessionLoaded
+    ? s.skills.getSessionLoaded(sessionId)
+    : s.skills.getLoaded();
+  const loaded = new Set(loadedSet.map((skill) => skill.name));
   const skills = s.skills.getAvailable().map((skill) => {
     const info: Record<string, unknown> = { name: skill.name, enabled: loaded.has(skill.name) };
     if (skill.kind) info.kind = skill.kind;

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { isCommandAllowed } from "../../src/modules/security/command-validator";
+import { detectShellDestructive } from "../../src/modules/security/command-shapes";
 import { DEFAULT_SECURITY_CONFIG } from "../../src/config/security";
 import {
   BALANCED_POLICY,
@@ -27,6 +28,9 @@ const DANGEROUS_COMMANDS = [
   "attrib +s C:\\x",
   "wscript //E:javascript:x",
   "shred -u secret",
+  "rm important.txt",
+  "mv a.txt b.txt",
+  "Remove-Item secret.txt",
 ];
 
 describe("чёрные списки команд", () => {
@@ -46,6 +50,24 @@ describe("чёрные списки команд", () => {
       expect(isCommandAllowed("find . -exec rm {} ;", preset.config.bash).allowed).toBe(false);
       expect(isCommandAllowed("ls | xargs rm", preset.config.bash).allowed).toBe(false);
     }
+  });
+
+  it("блокирует прямые rm/mv в bash, но не составные команды", () => {
+    for (const preset of [BALANCED_POLICY, PERMISSIVE_POLICY]) {
+      expect(isCommandAllowed("rm important.txt", preset.config.bash).allowed).toBe(false);
+      expect(isCommandAllowed("mv a.txt b.txt", preset.config.bash).allowed).toBe(false);
+      expect(isCommandAllowed("docker rm container", preset.config.bash).allowed).toBe(true);
+      expect(isCommandAllowed("echo rm", preset.config.bash).allowed).toBe(true);
+    }
+  });
+
+  it("destructive-shape always-on: работает и при security.bash.enabled=false", () => {
+    expect(detectShellDestructive('del "C:\\tmp\\trash.txt"')).toBeDefined();
+    expect(detectShellDestructive("rm file.txt")).toBeDefined();
+    // Сам blacklist при выключенной защите разрешает всё — блокирует отдельный always-on гейт в bash.
+    expect(
+      isCommandAllowed("del file.txt", { ...DEFAULT_SECURITY_CONFIG.bash, enabled: false }).allowed,
+    ).toBe(true);
   });
 
   it("не блокирует обычные команды", () => {

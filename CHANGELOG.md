@@ -4,7 +4,40 @@ All notable changes to Micro Models Agent (MMA) will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.26.6] - 2026-12-11
+
+### Added
+
+- Web UI: loopback-запуск без токена; --token auto и non-loopback генерируют случайный токен с печатью в терминале и login-формой. Токен не попадает в URL (?token= отвергнут), меняется на HttpOnly SameSite=Strict cookie.
+- **Service: task outcome in `session.jsonl`.** Every `mma serve` task now leaves exactly one terminal `service_task` entry with `status` (`succeeded|failed|cancelled|timeout`) and `duration`; the start entry is unchanged, and older readers ignore the additive semantics. Covers success, failure, timeout and cancellation.
+- CLI: /goal command (show|set|clear) keeps a per-session goal with machine-checkable criteria; evidence comes from real file facts, free-form criteria stay pending, and the audit gate keeps the only verdict (H05 waves 2-3).
+- Persistent Goal (H05): a per-session goal with machine-checkable criteria; the verifier supplies evidence only, never a verdict, and a broken source leaves goal_verifier_degraded in the log (waves 0-1).
+- Subagents: context observability — each delegation records its context state (loaded skills, token budget, scope) in state events and the result field; the web run store keeps it, the terminal footer and chat chip show it, and the grid marks active runs (W5).
+- Plugin settings: `settingsSchema` supports an optional `group` field; the settings subdialog renders category tabs in first-appearance order, so plugins can separate credentials by provider (e.g. Google vs Apple). Ungrouped keys render as before.
+- Skills: per-session state — loaded skills, their token budget and change events are scoped to each session; the catalog, usage counters and skills.budget stay process-global. skills.perSession (default true) keeps the legacy shared path available.
+- Skills: unload_skill tool lets the agent free its skills budget on demand — no args lists loaded skills, name unloads one, all=true unloads all. A full-budget rejection now teaches the model to call it, and load/unload messages report the same effective budget as the rejection.
+
+### Changed
+
+- Plugin-контракт: security.caps обязательна, alwaysOn по умолчанию false; docs/plugins.md и сайт приведены в соответствие.
+- **`mma serve`: compact interactive prompt.** Interactive service tasks now run with an internal `service-interactive` profile: a short system prompt (<300 tokens) instead of the full harness, so AGENTS.md, the project map and REPL/workstation directives are no longer sent to the model. The honest tool contract, `question`/`approve` flow, security line and enforcement are unchanged; `job` mode keeps its strict zero-tool profile. Guards: `tests/service/interactive-prompt-profile.test.ts`, `tests/service/interactive-live-prompt.test.ts`, `tests/arch/service-prompt-profiles.test.ts`.
+- Subagents: stopping the top-level run now cascades to every live child; the feed folds subagent steps and turns file rows into links, and elapsed time survives tab switches (7RT8E5).
+- Web UI: the skills SSE event carries sessionId and the composer indicator shows the active tab loaded set; GET /api/skills and /v1/host/skills accept an optional ?sessionId= query.
+
+### Fixed
+
+- Тестовая сюита: устранены order-dependent падения (global fetch/DOM/буферы), добавлены таймауты spawn-тестам; bun test зелёный.
+- **Pricing: `hy4-flash`.** Added OpenCode Go prices (input 0.07 / output 0.281 USD per 1M tokens), so the model no longer reports `pricing_unknown` and its cost is accounted for. Test: `tests/pricing.test.ts`.
+- **`mma serve`: readiness no longer sticks on a transient probe failure.** `/v1/ready` now probes with an 8 s timeout and caches only a successful result; a failed probe is rechecked by the next request instead of returning 503 for 30 s while chat tasks keep working. Guards: `tests/service/ready-retry.test.ts`, `tests/providers/preflight-timeout.test.ts`.
+- Execution: the plan directory is recreated before writing when a scaffold removed it (S15).
+- Web UI: long unbroken tokens in plan steps no longer overflow the feed or the sidebar (MD9WZB).
+- Web UI: the Plugins tab popup now has a settings button for plugins with `hasSettings`, opening the same subdialog as the gear in Settings → Plugins · MCP.
+- Web UI: removed a duplicate skills SSE listener that applied every event twice.
+- LSP: post-write diagnostics now reuse the pre-write alias/derived/stale classification and report such errors as unverified instead of hard [LSP errors]; versionless pushes that were not replaced by a full set are flagged unverified through CheckResult, and a silent pre-write check is recorded as pre_write_check_inconclusive instead of being treated as clean.
+
+### Security
+
+- Audit 2026-12-11: закрыт RCE в grep (--pre), запись секретов config в plaintext, path traversal по id сессии, DNS rebinding через Host, обход scope в grep, SSRF на редиректах браузера; плагинные тулы без security.caps больше не регистрируются.
 
 ## [0.26.4] - 2026-12-04
 

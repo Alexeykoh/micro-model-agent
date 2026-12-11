@@ -8,17 +8,20 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createWebUiState, type WebUiState, type WebUiAssets } from "./state";
 import { listenError } from "./listen-error";
+import { displayUrl } from "./display-url";
 import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
-import { skillsEventPayload } from "./skills-events";
+import { handleEvents } from "./events-stream";
 import {
   checkAuth,
-  isLoopback,
+  hostAllowed,
+  isLoopbackBind,
   sameOrigin,
   sendJson,
-  setAuthCookie,
   SECURITY_HEADERS,
 } from "./util";
+import { handleAuthRoute } from "./auth-route";
+import { isDocumentNavigation, sendLoginPage, sendLoginScript } from "./login-page";
 import { handleMessagePost } from "./session/turn-post";
 import { handleQueueCancel, handleQueueStart, handleQueueEdit, handleQueueGet } from "./session/queue-api";
 import { handleSteerGet } from "./session/steer-events";
@@ -49,58 +52,6 @@ import { handleFaviconGet } from "./favicon";
 import { readEnv } from "../../config/env";
 export { tryOpenBrowser } from "./util"; // реэкспорт для CLI
 
-/**
- * SSE-хендлер: поток `/events` с капом клиентов и heartbeat.
- *
- * Backpressure: `res.write() === false` — буфер сокета полон (медленный/виснущий
- * читатель). Дропаем клиента сразу, а не копим события безгранично — живой вид
- * не стоит OOM.
- */
-function handleEvents(req: IncomingMessage, res: ServerResponse, s: WebUiState): void {
-  if (s.clients.size >= s.maxClients) {
-    sendJson(res, 503, { error: "too many clients" });
-    return;
-  }
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-cache",
-    Connection: "keep-alive",
-  });
-  const greeted =
-    res.write("retry: 1200\n\n") &&
-    res.write(`event: state\ndata: ${JSON.stringify({ ts: Date.now(), ...sessionStatus(s) })}\n\n`);
-  if (!greeted) {
-    res.end();
-    return;
-  }
-  if (s.skills) {
-    res.write(`event: skills\ndata: ${JSON.stringify(skillsEventPayload(s.skills))}\n\n`);
-  }
-  s.clients.add(res);
-  const hb = setInterval(() => {
-    try {
-      if (!res.write(`: hb ${Date.now()}\n\n`)) dropClient(res, s);
-    } catch {
-      dropClient(res, s); // клиент отвалился — heartbeat больше не нужен
-    }
-  }, 15_000);
-  const close = (): void => {
-    clearInterval(hb);
-    s.clients.delete(res);
-  };
-  req.on("close", close);
-  res.on("close", close);
-}
-
-/** Убирает медленного/битого SSE-клиента и закрывает его ответ. */
-function dropClient(res: ServerResponse, s: WebUiState): void {
-  s.clients.delete(res);
-  try {
-    res.end();
-  } catch {
-    /* уже ушёл */
-  }
-}
 /** Точные роуты `METHOD путь` (правило #17: карта хендлеров, без `if`). */
 const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: WebUiState) => void> = {
   "GET /api/state": async (req, res, s) => {
@@ -184,9 +135,15 @@ export function handleRequest(
   assets: WebUiAssets,
   s: WebUiState,
 ): void {
+  const rawHost = req.headers.host || s.host;
+  // `Host` — клиентский ввод: не пускаем имена вне allowlist (DNS rebinding).
+  if (!hostAllowed(rawHost, [s.host, readEnv("WEBUI_HOST")])) {
+    sendJson(res, 400, { error: "bad host" });
+    return;
+  }
   let reqUrl: URL;
   try {
-    reqUrl = new URL(req.url || "/", `http://${req.headers.host || s.host}`);
+    reqUrl = new URL(req.url || "/", `http://${rawHost}`);
   } catch {
     // Битый/враждебный `Host` (или URL абсолютной формы): не роняем листенер —
     // отвергаем запрос.
@@ -199,33 +156,65 @@ export function handleRequest(
     res.setHeader(key, value);
   }
 
-  if (reqUrl.pathname === "/events") {
-    // Auth и на SSE-поток: не-loopback бинд с токеном не должен светить события.
-    // `?token=` принимаем, т.к. EventSource заголовки ставить не умеет.
-    if (!checkAuth(req, reqUrl, s)) {
-      sendJson(res, 401, { error: "unauthorized" });
+  // Общий предохранитель: кривой `%`-escape в параметрическом пути бросает
+  // `URIError` из `decodeURIComponent`. Раньше это не ловилось и роняло
+  // листенер; теперь это 400, а прочие сбои — 500 (сокет не рвём).
+  try {
+    routeRequest(req, res, reqUrl, assets, s);
+  } catch (err) {
+    if (res.headersSent) {
+      try {
+        res.end();
+      } catch {
+        /* ответ уже закрыт */
+      }
       return;
     }
-    setAuthCookie(res, s);
+    if (err instanceof URIError) sendJson(res, 400, { error: "bad request" });
+    else sendJson(res, 500, { error: "internal error" });
+  }
+}
+
+/** Маршрутизация запроса после проверок `Host` и security-заголовков. */
+function routeRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  reqUrl: URL,
+  assets: WebUiAssets,
+  s: WebUiState,
+): void {
+  // Login-эндпоинт доступен до auth-гейта: форму шлёт ещё не вошедший браузер.
+  if (reqUrl.pathname === "/api/auth") {
+    if (handleAuthRoute(req, res, reqUrl, s)) return;
+  }
+  if (reqUrl.pathname === "/login.js" && s.token) {
+    sendLoginScript(res);
+    return;
+  }
+
+  // Auth-гейт: `?token=` не принимается — только заголовок или cookie.
+  if (!checkAuth(req, s)) {
+    // Document-навигация получает форму входа; API/SSE/статика — 401.
+    if (isDocumentNavigation(req, reqUrl)) sendLoginPage(res);
+    else sendJson(res, 401, { error: "unauthorized" });
+    return;
+  }
+
+  if (reqUrl.pathname === "/events") {
     handleEvents(req, filterResponse(res, apiGuardFor(s, req.socket.remoteAddress), "sse"), s);
     return;
   }
 
-  // Статика (документ, стили, скрипты) — под auth и с security-заголовками.
+  // Статика (документ, стили, скрипты) — после auth, с security-заголовками.
   if (serveStatic(req, res, reqUrl, assets, s)) {
     return;
   }
 
   if (reqUrl.pathname.startsWith("/api/")) {
-    if (!checkAuth(req, reqUrl, s)) {
-      sendJson(res, 401, { error: "unauthorized" });
-      return;
-    }
     if (!sameOrigin(req, reqUrl)) {
       sendJson(res, 403, { error: "cross-origin requests are not allowed" });
       return;
     }
-    setAuthCookie(res, s);
     handleApi(req, filterResponse(res, apiGuardFor(s, req.socket.remoteAddress), "json"), reqUrl, s);
     return;
   }
@@ -251,7 +240,7 @@ export function startServer(
 ): Promise<string> {
   if (s.server) return Promise.resolve(s.url);
   if (s.starting) return s.starting;
-  if (!isLoopback(s.host) && !s.token) {
+  if (!isLoopbackBind(s.host) && !s.token) {
     return Promise.reject(new Error(`refusing to bind ${s.host} without a token (non-loopback)`));
   }
   const desired = Number(readEnv("WEBUI_PORT")) || 0;
@@ -265,7 +254,7 @@ export function startServer(
       s.server = srv;
       const addr = srv.address();
       const port = typeof addr === "object" && addr ? addr.port : desired;
-      s.url = `http://${s.host}:${port}`;
+      s.url = displayUrl(s.host, port);
       s.starting = null;
       resolve(s.url);
     });

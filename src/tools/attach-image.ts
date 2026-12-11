@@ -17,12 +17,9 @@ import { logSecurityBlock } from "../modules/security/audit-log";
 export const attachImageTool: ToolDefinition = {
   name: "attach_image",
   security: {
-    caps: [{ fs: "read" }],
-    manual: {
-      reason: "source — путь или URL, тип определяется в хендлере",
-      reviewedBy: "architecture-v2",
-      date: "2026-10-13",
-    },
+    caps: [{ fs: "read" }, { net: true }],
+    pathArgs: ["source"],
+    urlArgs: ["source"],
   },
   icon: "🖼️",
   description:

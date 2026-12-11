@@ -5,6 +5,8 @@ import { resolve } from "path";
 import type { EvidencePack } from "./types";
 import { summarizeToolArgs, redactContextSecrets } from "../../core/api";
 import { extractAmountClaims, normalizeDigits } from "../../core/hallucination/web-claims";
+import { unwrapUntrusted } from "../../tools/web-content";
+import { enrichWebEvents, excerptWithClaims } from "./web-evidence";
 
 const MUTATING_TOOLS = new Set(["write_file", "edit_file", "delete_file", "move_file", "create_dir"]);
 
@@ -18,8 +20,10 @@ export interface EvidenceToolEvent {
   tool: string;
   args?: Record<string, unknown>;
   ok?: boolean;
-  /** Хвост вывода тула (уже обрезан бюджетом выше по потоку). */
+  /** Вывод тула (уже обрезан бюджетом выше по потоку; для веб-страниц — начало). */
   output?: string;
+  /** Относительный путь полной страницы web_fetch — дочитывается в пакете. */
+  fullPath?: string;
 }
 
 /** Вход сборки пакета: задача, план, события тулов, корень проекта. */
@@ -46,31 +50,71 @@ const MAX_EXCERPT_CHARS = 1200;
 const MAX_PENDING_STEPS = 8;
 /** Выдержка ответа модели в пакете (у критика свой бюджет; секреты редактируются). */
 const MAX_ANSWER_CHARS = 2000;
-/** Минимальный объём вывода web_fetch, считающийся содержательным (не навбар/шелл). */
-const MIN_GROUNDING_CHARS = 200;
+/** Минимальный объём вывода веб-тула для ПОКАЗА выдержки (не навбар/шелл). */
+const MIN_WEB_EXCERPT_CHARS = 60;
+/**
+ * Минимальный объём ТЕЛА страницы для веб-обоснования. Рамка
+ * `<untrusted-web-content>` в счёт не идёт: `wrapUntrusted(url, "")` уже ~68
+ * символов, и проверка по длине вывода пропускала пустые страницы/JS-шеллы.
+ */
+const MIN_GROUNDING_BODY_CHARS = 200;
 /** Сетевые тулы, дающие веб-обоснование. */
 const GROUNDING_TOOLS = new Set(["web_fetch", "web_search", "web_browse"]);
-/** Сколько выдержек страниц приложить и какой длины. */
-const MAX_WEB_EXCERPTS = 3;
+/** Сколько выдержек страниц показываем и какой длины (остальные — «+N more»). */
+const MAX_WEB_EXCERPTS = 8;
 const MAX_WEB_EXCERPT_CHARS = 1200;
+/** Кап выдержки с окнами вокруг сумм из ответа (бюджет критика всё ещё ограничен). */
+const MAX_WEB_EXCERPT_DISPLAY_CHARS = 1600;
 
-/** Выдержки успешно прочитанных страниц: критик проверяет числа по ним. */
-function computeWebExcerpts(events: EvidenceToolEvent[]): string[] | undefined {
-  const excerpts = events
+/** Одна выдержка успешно прочитанной страницы: URL + начало её текста. */
+interface WebExcerpt {
+  url: string;
+  /** Полный текст страницы (уже сжатые пробелы) — для grounding и поиска сумм. */
+  full: string;
+  /** Ограниченная выдержка для показа критику. */
+  text: string;
+  /** Тело без рамки <untrusted-web-content> — для проверки содержательности. */
+  body: string;
+}
+
+/**
+ * Все успешные web_fetch/web_browse с содержательным выводом. Текст берётся
+ * с НАЧАЛА страницы: цены/JSON-LD лежат вверху, а подвал и `partialHint` — внизу
+ * (ses_mxc96pcl). web_search не даёт страницы и в выдержки не идёт.
+ */
+function collectWebExcerpts(events: EvidenceToolEvent[]): WebExcerpt[] {
+  return events
     .filter(
       (ev) =>
         ev.ok !== false &&
         (ev.tool === "web_fetch" || ev.tool === "web_browse") &&
         typeof ev.output === "string" &&
-        ev.output.length > 60,
+        ev.output.length > MIN_WEB_EXCERPT_CHARS,
     )
-    .slice(-MAX_WEB_EXCERPTS)
     .map((ev) => {
-      const url = typeof ev.args?.url === "string" ? ev.args.url : "(url unknown)";
-      const text = (ev.output ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_WEB_EXCERPT_CHARS);
-      return `${url}: ${text}`;
+      const output = ev.output ?? "";
+      const full = output.replace(/\s+/g, " ").trim();
+      return {
+        url: typeof ev.args?.url === "string" ? ev.args.url : "(url unknown)",
+        full,
+        text: full.slice(0, MAX_WEB_EXCERPT_CHARS),
+        body: unwrapUntrusted(output),
+      };
     });
-  return excerpts.length > 0 ? excerpts : undefined;
+}
+
+/** Выдержки успешно прочитанных страниц: ранние фетчи видны, хвост — «+N more». */
+function computeWebExcerpts(events: EvidenceToolEvent[], answerText?: string): string[] | undefined {
+  const all = collectWebExcerpts(events);
+  if (all.length === 0) return undefined;
+  const claims = answerText ? extractAmountClaims(answerText) : [];
+  const shown = all.slice(0, MAX_WEB_EXCERPTS);
+  // Цена может лежать глубоко в странице — окна вокруг сумм из ответа.
+  const lines = shown.map(
+    (e) => `${e.url}: ${excerptWithClaims(e.full, e.text, claims, MAX_WEB_EXCERPT_DISPLAY_CHARS)}`,
+  );
+  if (all.length > shown.length) lines.push(`(+${all.length - shown.length} more web fetch excerpts)`);
+  return lines;
 }
 
 /** Веб-обоснование по событиям тулов: сколько было сетевых чтений и дало ли хоть одно контент. */
@@ -80,10 +124,14 @@ function computeWebGrounding(
 ): { attempted: number; verified: boolean; unverifiedClaims?: string[] } | undefined {
   const web = events.filter((ev) => GROUNDING_TOOLS.has(ev.tool));
   if (web.length === 0) return undefined;
+  // Те же начальные выдержки, что видит критик, но только от страниц с
+  // содержательным ТЕЛОМ (≥200 символов без рамки): суммы из реально загруженных
+  // страниц не помечаются выдуманными, а пустой шелл не даёт ложный verified
+  // (ses_mxc96pcl). Claim-aware логика ниже сохраняется.
   const fetchedText = normalizeDigits(
-    web
-      .filter((ev) => ev.tool === "web_fetch" && ev.ok !== false && (ev.output?.length ?? 0) >= MIN_GROUNDING_CHARS)
-      .map((ev) => ev.output ?? "")
+    collectWebExcerpts(events)
+      .filter((e) => e.body.trim().length >= MIN_GROUNDING_BODY_CHARS)
+      .map((e) => e.full)
       .join("\n"),
   );
   const hadContent = fetchedText.length > 0;
@@ -103,7 +151,10 @@ export function buildEvidencePack(input: EvidenceInput): EvidencePack {
   const changedFiles = new Set<string>();
   const commands: EvidencePack["commands"] = [];
   const digest: string[] = [];
-  for (const ev of input.toolEvents) {
+  // Полный текст сохранённой страницы живёт только внутри пакета: наружу
+  // уходят ограниченные выдержки и вердикт grounding (бюджет критика).
+  const events = enrichWebEvents(input.toolEvents, input.baseDir);
+  for (const ev of events) {
     digest.push(digestLine(ev));
     const file = changedFileOf(ev);
     if (file) changedFiles.add(file);
@@ -127,8 +178,8 @@ export function buildEvidencePack(input: EvidenceInput): EvidencePack {
     answerExcerpt: input.answerText
       ? redactContextSecrets(input.answerText).slice(0, MAX_ANSWER_CHARS)
       : undefined,
-    webGrounding: computeWebGrounding(input.toolEvents, input.answerText),
-    webExcerpts: computeWebExcerpts(input.toolEvents),
+    webGrounding: computeWebGrounding(events, input.answerText),
+    webExcerpts: computeWebExcerpts(events, input.answerText),
   };
 }
 

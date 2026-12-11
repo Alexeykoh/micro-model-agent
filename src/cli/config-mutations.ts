@@ -82,6 +82,9 @@ export function renderConfigError(
     case "read-only":
       ctx.output.writeLine(pc.yellow(t("config.read_only", { key })), "stderr");
       return;
+    case "model-not-allowed":
+      ctx.output.writeLine(pc.yellow(t("config.model_not_allowed", { key })), "stderr");
+      return;
     case "range":
       ctx.output.writeLine(pc.yellow(t("config.range", { key })), "stderr");
       return;

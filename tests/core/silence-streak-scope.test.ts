@@ -190,6 +190,7 @@ function createMockDeps(sessionManager: SessionManager, chat: () => AsyncGenerat
       hallucinationDetector: mockHallucinationDetector,
       logger: mockLogger,
       baseDir: "/tmp",
+      narrationGate: false,
       promptBlocks: [],
       sessionManager,
     } as any,

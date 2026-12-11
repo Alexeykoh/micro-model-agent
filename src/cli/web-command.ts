@@ -102,6 +102,8 @@ function startWebUpdater(config: AppConfig, state: WebUiState): UpdaterModule | 
 /** Адаптер `web --daemon`: статика + прокси `/api/*`, без локального рантайма. */
 async function runWebDaemon(opts: WebCommandOptions): Promise<void> {
   const host = new RemoteHost({ baseUrl: opts.daemonUrl!, token: opts.token ?? readDaemonToken() });
+  // Веб-токен не путаем с токеном демона: без явного флага и на loopback —
+  // токен не нужен; non-loopback генерирует сам `startWebDaemon`.
   const web = await startWebDaemon({
     daemon: host,
     ...(opts.host ? { host: opts.host } : {}),
@@ -109,6 +111,7 @@ async function runWebDaemon(opts: WebCommandOptions): Promise<void> {
   });
   const url = await web.url;
   getDefaultChannel().writeLine(t("cli.web_daemon_started", { url, daemon: opts.daemonUrl! }));
+  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token", { token: web.state.token }));
   if (!opts.noOpen) tryOpenBrowser(url);
   await new Promise<void>((resolve) => {
     const shutdown = (): void => {
@@ -129,6 +132,8 @@ export async function runWeb(opts: WebCommandOptions): Promise<void> {
   if (opts.port !== undefined) process.env[MMA_ENV.WEBUI_PORT] = String(opts.port);
   if (opts.host) process.env[MMA_ENV.WEBUI_HOST] = opts.host;
   if (opts.token) process.env[MMA_ENV.WEBUI_TOKEN] = opts.token;
+  // Токен не генерируем здесь: loopback работает без auth, non-loopback
+  // получает токен в `createWebUiState`/`startWebUi` и печатает его отдельно.
   if (opts.noOpen) process.env[MMA_ENV.WEBUI_OPEN] = "0";
 
   if (opts.daemonUrl) {
@@ -217,6 +222,8 @@ export async function runWeb(opts: WebCommandOptions): Promise<void> {
   // хвостовой бэкслэш) может молча указать не туда, и эта строка — единственное
   // место, где веб-режим его репортит (зеркало баннера REPL).
   getDefaultChannel().writeLine(t("cli.web_started", { url, dir: baseDir }));
+  // Токен — отдельной строкой; в URL его нет (вход через форму логина).
+  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token", { token: web.state.token }));
   if (!opts.noOpen) tryOpenBrowser(url);
 
   await new Promise<void>((resolve) => {

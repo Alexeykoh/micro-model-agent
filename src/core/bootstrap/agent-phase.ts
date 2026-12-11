@@ -179,6 +179,11 @@ export async function assembleAgent(
     finalAudit: () => execModule.runFinalAudit(),
     prepareFinalAudit: () => execModule.prepareFinalAudit(),
     commitFinalAudit: (effects) => execModule.commitFinalAudit(effects),
+    // H05: улика о цели из реальных фактов (execution-модуль, INV-22).
+    goalEvidence: () => {
+      const sid = sessionManager?.getActiveMeta()?.id;
+      return sid ? execModule.goalEvidence(sid) : undefined;
+    },
     lazyPromptBlocks,
     sessionManager,
     memoryStore,

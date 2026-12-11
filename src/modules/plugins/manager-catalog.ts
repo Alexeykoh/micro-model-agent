@@ -32,6 +32,12 @@ export class PluginCatalog {
     private readonly log: PluginLog,
   ) {}
 
+  /** Авто-отмена заданий владельца при выгрузке (не полагаемся на onUnload). */
+  private unloadHook?: (name: string) => void;
+  setUnloadHook(fn: (name: string) => void): void {
+    this.unloadHook = fn;
+  }
+
   /**
    * Регистрирует плагин. Одноимённые дедупятся — побеждает старшая `version`
    * (безверсейные считаются "0.0.0"). Проигравший отбрасывается; `skipped_older`
@@ -104,6 +110,7 @@ export class PluginCatalog {
     if (index < 0) return false;
     this.plugins.splice(index, 1);
     this.loadedAt.delete(name);
+    this.unloadHook?.(name);
     this.observer.changed();
     this.observer.broadcastRemoval(name);
     return true;

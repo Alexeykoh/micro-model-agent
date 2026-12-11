@@ -7,8 +7,10 @@
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import type { Dict } from "../core/store/types.js";
-import { buildThinkBlock, mdOpts } from "./core.js";
-import { labelOf, argText, formatMs, verbosity, firstOutputLine } from "../format.js";
+import { buildThinkBlock, mdOpts, appendTo } from "./core.js";
+import { fileRow, markFileRow } from "./file-row.js";
+import { foldRun } from "./activity-group.js";
+import { labelOf, argText, jevArgText, formatMs, verbosity, firstOutputLine } from "../format.js";
 import { mountMarkdown } from "../../md.js";
 
 /** Состояние рендера одного прогона (сегменты + строки тулов). */
@@ -16,7 +18,7 @@ export interface RunRender {
   body: HTMLElement;
   text: { write(chunk: string): void; end(): void } | null;
   think: { wrap: HTMLElement; body: HTMLElement } | null;
-  tools: Map<string, { line: HTMLElement; status: HTMLElement }>;
+  tools: Map<string, { line: HTMLElement; status: HTMLElement; file?: boolean }>;
 }
 
 /** Новое состояние рендера для пустого тела. */
@@ -46,7 +48,7 @@ function ensureText(r: RunRender) {
 function ensureThink(r: RunRender) {
   if (!r.think) {
     const b = buildThinkBlock(true, true);
-    r.body.appendChild(b.wrap);
+    appendTo(r.body, b.wrap);
     r.think = { wrap: b.wrap, body: b.body };
   }
   return r.think;
@@ -60,7 +62,7 @@ function appendOutput(r: RunRender, line: HTMLElement | null, text: string, ok: 
     if (cause) {
       const d = el("div", "detail", "↳ " + cause);
       if (line && line.parentNode) line.parentNode.insertBefore(d, line.nextSibling);
-      else r.body.appendChild(d);
+      else appendTo(r.body, d);
     }
     return;
   }
@@ -69,7 +71,7 @@ function appendOutput(r: RunRender, line: HTMLElement | null, text: string, ok: 
   code.textContent = text;
   wrap.appendChild(code);
   if (line && line.parentNode) line.parentNode.insertBefore(wrap, line.nextSibling);
-  else r.body.appendChild(wrap);
+  else appendTo(r.body, wrap);
 }
 
 /** Рендерит одно событие прогона; `ev` — wire-событие из SSE/снимка. */
@@ -86,22 +88,36 @@ export function renderRunEvent(r: RunRender, ev: Dict): void {
     case "note": {
       closeSegments(r);
       const text = String(ev.chunk ?? "").trim();
-      if (text) r.body.appendChild(el("div", "detail", text));
+      if (text) appendTo(r.body, el("div", "detail", text));
       break;
     }
     case "tool_start": {
       closeSegments(r);
-      const line = el("div", "act " + (ev.tool ? "run" : "meta"));
-      line.dataset.callId = String(ev.callId ?? "");
+      const name = String(ev.tool ?? "");
+      const callId = String(ev.callId ?? "");
+      const args = (ev.args || {}) as Dict;
+      // Файловый тул сразу рисуется кликабельной filerow — та же разметка,
+      // что и в основной ленте (открытие файла, DLP-маркер, копирование).
+      const row = fileRow(name, args);
+      if (row) {
+        appendTo(r.body, row);
+        const status = row.querySelector(".st") as HTMLElement;
+        r.tools.set(callId, { line: row, status, file: true });
+        break;
+      }
+      const jev = name === "jev_decide";
+      const line = el("div", "act " + (ev.tool ? "run" : "meta") + (jev ? " jev" : ""));
+      line.dataset.callId = callId;
       line.appendChild(el("span", "g", "◇"));
-      line.appendChild(el("span", "lab", labelOf(String(ev.tool ?? ""))));
-      const args = argText(ev.args || {});
-      if (args) line.appendChild(el("span", "args", args));
+      if (jev) line.appendChild(el("span", "jev-badge", t("web.feed.jev_badge")));
+      line.appendChild(el("span", "lab", labelOf(name)));
+      const argLine = name === "jev_decide" ? jevArgText(args) : argText(args);
+      if (argLine) line.appendChild(el("span", "args", argLine));
       const status = el("span", "ok", "");
       line.appendChild(status);
       line.classList.add("running");
-      r.body.appendChild(line);
-      r.tools.set(String(ev.callId ?? ""), { line, status });
+      appendTo(r.body, line);
+      r.tools.set(callId, { line, status });
       break;
     }
     case "tool_end": {
@@ -111,8 +127,12 @@ export function renderRunEvent(r: RunRender, ev: Dict): void {
       const ok = ev.success !== false;
       if (node) {
         node.line.classList.remove("running");
-        node.status.textContent = (ok ? " ✓" : " ✗") + (ev.durationMs ? " " + formatMs(ev.durationMs) : "");
-        if (!ok) node.status.classList.add("fail");
+        const suffix = ev.durationMs ? " " + formatMs(ev.durationMs) : "";
+        if (node.file) markFileRow(node.line, ok, suffix);
+        else {
+          node.status.textContent = (ok ? " ✓" : " ✗") + suffix;
+          if (!ok) node.status.classList.add("fail");
+        }
         appendOutput(r, node.line, String(ev.output ?? ""), ok);
       } else if (ev.output) {
         appendOutput(r, null, String(ev.output), ok);
@@ -127,7 +147,7 @@ export function renderRunEvent(r: RunRender, ev: Dict): void {
         const reason =
           String(ev.error ?? "") ||
           t(status === "interrupted" ? "web.subagent.interrupted" : "web.subagent.failed");
-        r.body.appendChild(el("div", cls, (status === "interrupted" ? "⚠ " : "✗ ") + reason));
+        appendTo(r.body, el("div", cls, (status === "interrupted" ? "⚠ " : "✗ ") + reason));
       }
       const parts: string[] = [];
       if (typeof ev.iterations === "number") parts.push(t("web.subagent.iterations", { n: ev.iterations }));
@@ -135,7 +155,9 @@ export function renderRunEvent(r: RunRender, ev: Dict): void {
       if (typeof ev.usage?.totalTokens === "number") {
         parts.push(t("web.subagent.tokens", { n: ev.usage.totalTokens }));
       }
-      if (parts.length) r.body.appendChild(el("div", "metric", "⟡ " + parts.join(" · ")));
+      if (parts.length) appendTo(r.body, el("div", "metric", "⟡ " + parts.join(" · ")));
+      // Группы activity остаются открытыми на весь просмотр прогона без этого.
+      foldRun(r.body);
       break;
     }
     default:

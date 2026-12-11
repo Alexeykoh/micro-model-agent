@@ -1,6 +1,7 @@
 // Таблицы чата: парсинг markdown-строк, выравнивание колонок (без рамок, см. STYLE.md).
 import stringWidth from "string-width";
 import { pc } from "./colors";
+import { formatInline } from "./md-inline";
 import { t } from "../i18n/index";
 
 /** Выравнивание ячейки. */
@@ -16,8 +17,6 @@ export interface TableOptions {
   maxColumns?: number;
 }
 
-const ELLIPSIS = "…";
-
 function pad(text: string, width: number, align: CellAlign): string {
   const visible = stringWidth(text);
   const gap = Math.max(0, width - visible);
@@ -29,14 +28,31 @@ function pad(text: string, width: number, align: CellAlign): string {
   return text + " ".repeat(gap);
 }
 
-function truncate(text: string, width: number): string {
+const ANSI_SEQ = /^\x1b\[[0-9;]*m/;
+
+/** Обрезка ANSI-размеченной строки по видимой ширине: стили не рвутся. */
+function truncateAnsi(text: string, width: number): string {
   if (stringWidth(text) <= width) return text;
-  let acc = "";
-  for (const ch of text) {
-    if (stringWidth(acc + ch) > width - 1) break;
-    acc += ch;
+  let out = "";
+  let visible = 0;
+  let sawAnsi = false;
+  for (let i = 0; i < text.length; ) {
+    const rest = text.slice(i);
+    const m = ANSI_SEQ.exec(rest);
+    if (m) {
+      out += m[0];
+      sawAnsi = true;
+      i += m[0].length;
+      continue;
+    }
+    const ch = String.fromCodePoint(text.codePointAt(i) ?? 0);
+    const w = stringWidth(ch);
+    if (visible + w > width - 1) break;
+    out += ch;
+    visible += w;
+    i += ch.length;
   }
-  return acc + ELLIPSIS;
+  return `${out}${sawAnsi ? "\x1b[0m" : ""}…`;
 }
 
 /** Режет строку `| a | b |` на ячейки. */
@@ -107,7 +123,7 @@ export function formatTable(tableLines: string[], opts: TableOptions = {}): stri
     let w = MIN_COL_WIDTH;
     for (const row of rows) {
       const cell = row[c];
-      if (cell !== undefined) w = Math.max(w, stringWidth(cell));
+      if (cell !== undefined) w = Math.max(w, stringWidth(formatInline(cell)));
     }
     widths.push(w);
   }
@@ -119,7 +135,7 @@ export function formatTable(tableLines: string[], opts: TableOptions = {}): stri
   // Ужимаем справа налево, но не ниже собственной шапки: «Об…»/«Со…» теряют
   // информацию, пока рядом есть колонка с длинным содержимым (имя сессии).
   const headerFloor = (c: number): number =>
-    Math.max(MIN_COL_WIDTH, stringWidth(headerRow[c] ?? ""));
+    Math.max(MIN_COL_WIDTH, stringWidth(formatInline(headerRow[c] ?? "")));
   for (let i = widths.length - 1; i >= 0 && overflow > 0; i--) {
     if (widths[i] <= headerFloor(i)) continue;
     const cut = Math.min(widths[i] - headerFloor(i), overflow);
@@ -134,15 +150,16 @@ export function formatTable(tableLines: string[], opts: TableOptions = {}): stri
     overflow -= cut;
   }
   // Даже минимальные колонки не влезают: последняя колонка переносится по
-  // словам — вылет за экран хуже переноса.
-  const wrapLast = overflow > 0 && columnCount > 0;
+  // словам — вылет за экран хуже переноса. Перенос включаем всегда: обрезка
+  // последней колонки «…» теряла содержимое, ради которого таблицу и рисовали.
+  const wrapLast = columnCount > 0;
   const lastWidth = widths[columnCount - 1] ?? MIN_COL_WIDTH;
 
   const renderCells = (row: string[], isHeader: boolean): string[] => {
     const cells: string[] = [];
     for (let c = 0; c < columnCount; c++) {
       const raw = row[c] ?? "";
-      const cell = truncate(raw, widths[c]);
+      const cell = truncateAnsi(formatInline(raw), widths[c]);
       const a = align[c] ?? (isHeader ? "center" : "left");
       cells.push(pad(cell, widths[c], a));
     }
@@ -163,7 +180,7 @@ export function formatTable(tableLines: string[], opts: TableOptions = {}): stri
     chunks.forEach((chunk, i) => {
       const line = [...cells];
       line[columnCount - 1] = pad(
-        truncate(chunk, lastWidth),
+        truncateAnsi(formatInline(chunk), lastWidth),
         lastWidth,
         align[columnCount - 1] ?? (isHeader ? "center" : "left"),
       );

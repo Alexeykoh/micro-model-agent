@@ -7,6 +7,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DocChunk } from "./chunks";
+import type { Logger } from "../../logger/app-logger";
+import { causeOf } from "../../logger/diagnose";
 
 /** Версия схемы кэша: инкремент делает старые кэши протухшими. */
 export const CACHE_VERSION = 3;
@@ -44,7 +46,16 @@ export interface DocumentsCacheOptions {
   root?: string;
   /** Текущая сигнатура дерева; при расхождении кэш отвергается. */
   signature?: () => string;
+  /** Куда сообщить о битом кэше: «нет файла» и «файл не разобрался» — разное. */
+  logger?: Pick<Logger, "warn" | "debug">;
 }
+
+/** Результат чтения кэша корпуса: отсутствие и повреждение различимы. */
+export type DocumentsCacheRead =
+  | { status: "ok"; entries: DocEntry[] }
+  | { status: "absent" }
+  | { status: "stale"; cause: string }
+  | { status: "corrupt"; cause: string };
 
 /** Проверяет форму одного чанка. */
 function isChunk(v: unknown): v is DocChunk {
@@ -77,37 +88,70 @@ export class DocumentsCache {
   private cache: DocEntry[] | null = null;
   private readonly root: string | undefined;
   private readonly signature: (() => string) | undefined;
+  private readonly logger: Pick<Logger, "warn" | "debug"> | undefined;
 
   constructor(cacheDir: string, opts: DocumentsCacheOptions = {}) {
     this.cachePath = join(cacheDir, CACHE_FILE);
     this.root = opts.root;
     this.signature = opts.signature;
+    this.logger = opts.logger;
   }
 
   /**
    * Разбирает envelope и проверяет версию/root/форму. Чужой формат, битый JSON
-   * или частично записанный файл — `null` (кэш отвергается, не доверяется).
+   * или частично записанный файл — `corrupt` (кэш отвергается, не доверяется);
+   * отсутствующий файл — `absent`.
    */
-  private readEnvelope(): DocEntry[] | null {
-    if (!existsSync(this.cachePath)) return null;
+  private readEnvelope(): DocumentsCacheRead {
+    if (!existsSync(this.cachePath)) return { status: "absent" };
     try {
       const parsed = JSON.parse(readFileSync(this.cachePath, "utf-8")) as Partial<CacheEnvelope>;
-      if (parsed.version !== CACHE_VERSION || !Array.isArray(parsed.entries)) return null;
-      if (!parsed.entries.every(isEntry)) return null;
-      if (this.root !== undefined && parsed.root !== this.root) return null;
-      if (this.signature && this.currentSignature() !== (parsed.signature ?? "")) return null;
-      return parsed.entries;
-    } catch {
-      return null;
+      if (parsed.version !== CACHE_VERSION) {
+        return { status: "corrupt", cause: `schema version ${String(parsed.version)} != ${CACHE_VERSION}` };
+      }
+      if (!Array.isArray(parsed.entries)) return { status: "corrupt", cause: "entries is not an array" };
+      if (!parsed.entries.every(isEntry)) return { status: "corrupt", cause: "invalid entry shape" };
+      if (this.root !== undefined && parsed.root !== this.root) {
+        return { status: "corrupt", cause: "cache root mismatch" };
+      }
+      if (this.signature && this.currentSignature() !== (parsed.signature ?? "")) {
+        return { status: "stale", cause: "cached corpus signature does not match current tree" };
+      }
+      return { status: "ok", entries: parsed.entries };
+    } catch (err: unknown) {
+      return { status: "corrupt", cause: causeOf(err) };
     }
+  }
+
+  /**
+   * Читает кэш с честным статусом; битый файл логируется, а не выглядит как
+   * «кэша ещё не было».
+   */
+  loadWithStatus(): DocumentsCacheRead {
+    if (this.cache) return { status: "ok", entries: this.cache };
+    const read = this.readEnvelope();
+    if (read.status === "corrupt") {
+      this.logger?.warn("documents cache read failed — rebuilding", {
+        operation: "documents.cache.read",
+        cause: read.cause,
+      });
+      return read;
+    }
+    if (read.status === "stale") {
+      this.logger?.debug("documents cache is stale — rebuilding", {
+        operation: "documents.cache.read",
+        cause: read.cause,
+      });
+      return read;
+    }
+    if (read.status === "ok") this.cache = read.entries;
+    return read;
   }
 
   /** Загружает записи, только если кэш валиден; иначе `null` (полная пересборка). */
   load(): DocEntry[] | null {
-    if (this.cache) return this.cache;
-    const entries = this.readEnvelope();
-    if (entries) this.cache = entries;
-    return entries;
+    const read = this.loadWithStatus();
+    return read.status === "ok" ? read.entries : null;
   }
 
   /** Сохраняет записи в кэш (память + диск); `signature` — отпечаток инвентаря. */

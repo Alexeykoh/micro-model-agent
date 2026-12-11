@@ -280,6 +280,26 @@ describe("queued-message edit popup (UX spec 2026-11-07)", () => {
     expect(overlayEl().classList.contains("open")).toBe(true);
     expect(textarea().value).toBe("mine");
   });
+
+  it("closing the editor resets its editState for the next dialog", () => {
+    const tab = mountTab("L");
+    store.tabs.activeTabId = "L";
+    queueEdit.openQueueEdit(tab as never, "q1", "original", () => {}, []);
+    const stale = textarea();
+    // Чистый закрытый редактор: guard разрешает закрытие.
+    subdialog.closeSubDialog();
+    expect(overlayEl().classList.contains("open")).toBe(false);
+
+    // Если editState не сброшен, правка отсоединённого textarea делает guard
+    // «грязным» и следующий диалог нельзя закрыть (открывается discard-confirm).
+    stale.value = "changed after close";
+    stale.dispatchEvent(new win.Event("input", { bubbles: true }));
+
+    subdialog.openSubDialog("другой диалог", win.document.createElement("div"));
+    subdialog.closeSubDialog();
+    expect(overlayEl().classList.contains("open")).toBe(false);
+    expect(confirmEl().classList.contains("open")).toBe(false);
+  });
 });
 
 // happy-dom never computes the cascade, so "the popup has no CSS" (defect 1)
@@ -291,6 +311,11 @@ describe("queued-message edit popup CSS (spec §4 guard)", () => {
     const block = css.match(/\.queue-edit \.qe-text\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(block).toContain("min-height");
     expect(block).toContain("resize: vertical");
+  });
+
+  it("declares the popup rules once — no duplicated block after merges", () => {
+    const rules = css.match(/\.queue-edit \.qe-text\s*\{/g) ?? [];
+    expect(rules).toHaveLength(1);
   });
 
   it("gives `.qe-err` the error color (defect 3)", () => {

@@ -53,6 +53,36 @@ describe("validateSettingsSchema", () => {
   });
 });
 
+describe("settings group contract", () => {
+  it("preserves a trimmed group on a valid def", () => {
+    const { defs, warnings } = validateSettingsSchema([
+      { key: "clientId", type: "string", group: "  Google  " },
+    ]);
+    expect(warnings).toEqual([]);
+    expect(defs[0]?.group).toBe("Google");
+  });
+
+  it("drops an invalid group with a warning but keeps the setting", () => {
+    const { defs, warnings } = validateSettingsSchema([
+      { key: "clientId", type: "string", group: 42 },
+      { key: "token", type: "string", group: "x".repeat(65) },
+      str,
+    ]);
+    expect(defs.map((d) => d.key)).toEqual(["clientId", "token", "greeting"]);
+    expect(defs[0]?.group).toBeUndefined();
+    expect(defs[1]?.group).toBeUndefined();
+    expect(warnings.length).toBe(2);
+    expect(warnings.every((w) => /group/i.test(w))).toBe(true);
+  });
+
+  it("keeps defs without group exactly as before", () => {
+    const { defs, warnings } = validateSettingsSchema([str]);
+    expect(warnings).toEqual([]);
+    expect(defs[0]).toEqual(str);
+    expect(Object.prototype.hasOwnProperty.call(defs[0], "group")).toBe(false);
+  });
+});
+
 describe("checkValue / coerceValue", () => {
   it("rejects out-of-range numbers and unknown enum values", () => {
     expect(checkValue(num, 9)).toMatch(/above max/);

@@ -31,6 +31,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "context.instructions", titleKey: "web.settings.sec.context.instructions", descKey: "web.settings.sec.context.instructions.desc", keys: ["instructions.summarize", "instructions.sources", "instructions.fallback"] },
     { id: "context.indexer", titleKey: "web.settings.sec.context.indexer", descKey: "web.settings.sec.context.indexer.desc", keys: ["indexer.maxFiles", "indexer.respectGitignore", "indexer.mapTokenBudget"] },
     { id: "context.log", titleKey: "web.settings.sec.context.log", descKey: "web.settings.sec.context.log.desc", keys: ["contextLog.enabled", "contextLog.redact"] },
+    { id: "context.experimental", titleKey: "web.settings.sec.context.experimental", descKey: "web.settings.sec.context.experimental.desc", keys: ["experimental.contextEditing"] },
   ],
   reasoning: [
     { id: "reasoning.display", titleKey: "web.settings.sec.reasoning.display", master: true, keys: ["showReasoning"] },
@@ -43,7 +44,9 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "agent.experts", titleKey: "web.settings.sec.agent.experts", descKey: "web.settings.sec.agent.experts.desc", keys: ["experts"] },
     { id: "agent.critic", titleKey: "web.settings.sec.agent.critic", master: true, keys: ["critic.enabled"] },
     { id: "agent.critic.tuning", titleKey: "web.settings.sec.agent.critic.tuning", descKey: "web.settings.sec.agent.critic.tuning.desc", keys: ["critic.model", "critic.provider", "critic.tools", "critic.maxCalls", "critic.maxRepairCycles", "critic.timeoutMs", "critic.maxTokens"] },
-    { id: "agent.tools", titleKey: "web.settings.sec.agent.tools", descKey: "web.settings.sec.agent.tools.desc", keys: ["tools.enableOnDemand", "tools.defaultTags", "tools.grepEngine", "skills.budget", "changes.enabled", "changes.maxFileBytes", "changes.maxTotalBytes", "changes.maxRevisionsPerFile"] },
+    { id: "agent.decision", titleKey: "web.settings.sec.agent.decision", descKey: "web.settings.sec.agent.decision.desc", master: true, keys: ["decision.enabled"] },
+    { id: "agent.decision.tuning", titleKey: "web.settings.sec.agent.decision.tuning", descKey: "web.settings.sec.agent.decision.tuning.desc", keys: ["decision.provider", "decision.endpoint", "decision.apiKey", "decision.model", "decision.timeoutMs", "decision.minConfidence"] },
+    { id: "agent.tools", titleKey: "web.settings.sec.agent.tools", descKey: "web.settings.sec.agent.tools.desc", keys: ["tools.enableOnDemand", "tools.defaultTags", "tools.grepEngine", "skills.budget", "skills.perSession", "changes.enabled", "changes.maxFileBytes", "changes.maxTotalBytes", "changes.maxRevisionsPerFile"] },
     { id: "agent.subagent", titleKey: "web.settings.sec.agent.subagent", descKey: "web.settings.sec.agent.subagent.desc", keys: ["subagent.resultMode", "subagent.maxSummaryChars", "subagent.maxParallelChunkQueries", "subagent.stableSystemPrompt", "subagent.timeoutMs", "subagent.maxDurationMs"] },
     { id: "agent.hallucination", titleKey: "web.settings.sec.agent.hallucination", descKey: "web.settings.sec.agent.hallucination.desc", keys: ["hallucination.judge.enabled"] },
   ],
@@ -61,11 +64,12 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
   ],
   sessions: [
     { id: "sessions.main", titleKey: "web.settings.sec.sessions.main", descKey: "web.settings.sec.sessions.main.desc", keys: ["session.autoSave", "session.autoName", "session.maxSessions", "session.isolateMemory"] },
-    { id: "sessions.isolation", titleKey: "web.settings.sec.sessions.isolation", descKey: "web.settings.sec.sessions.isolation.desc", keys: ["sessionIsolation.enabled", "sessionIsolation.isolatePlugins", "sessionIsolation.isolateTempFiles"] },
+    { id: "sessions.isolation", titleKey: "web.settings.sec.sessions.isolation", descKey: "web.settings.sec.sessions.isolation.desc", keys: ["sessionIsolation.enabled", "sessionIsolation.isolateTempFiles"] },
   ],
   ui: [
     { id: "ui.chat", titleKey: "web.settings.sec.ui.chat", descKey: "web.settings.sec.ui.chat.desc", keys: ["ui.fontSize", "ui.activityRail", "ui.spinner", "ui.showContextStats", "ui.showCompaction", "ui.collapseSteps", "ui.draftMode"] },
     { id: "ui.sounds", titleKey: "web.settings.sec.ui.sounds", descKey: "web.settings.sec.ui.sounds.desc", keys: ["ui.sounds.enabled", "ui.sounds.done", "ui.sounds.question", "ui.sounds.failed", "ui.sounds.volume"] },
+    { id: "ui.media", titleKey: "web.settings.sec.ui.media", descKey: "web.settings.sec.ui.media.desc", master: true, keys: ["media.enabled", "media.capture.enabled", "media.capture.device", "media.pollMs"] },
     { id: "ui.images", titleKey: "web.settings.sec.ui.images", descKey: "web.settings.sec.ui.images.desc", keys: ["images.maxCount", "images.maxBytes"] },
   ],
   security: [
@@ -74,7 +78,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "security.limits", titleKey: "web.settings.sec.security.limits", descKey: "web.settings.sec.security.limits.desc", keys: ["security.maxRecursionDepth", "security.maxFileOperations", "security.rateLimits.maxRequestsPerMinute", "security.rateLimits.maxParallelTasks", "security.network.requestTimeout", "security.network.maxResponseSize"] },
     { id: "security.bash", titleKey: "web.settings.sec.security.bash", descKey: "web.settings.sec.security.bash.desc", keys: ["security.bash.blacklist", "security.bash.whitelist", "security.bash.dangerousFlags", "security.bash.dangerousOperators"] },
     { id: "security.paths", titleKey: "web.settings.sec.security.paths", descKey: "web.settings.sec.security.paths.desc", keys: ["security.paths.denied", "security.paths.allowed"] },
-    { id: "security.network", titleKey: "web.settings.sec.security.network", descKey: "web.settings.sec.security.network.desc", keys: ["security.network.deniedDomains", "security.network.allowedDomains", "security.network.allowPrivateOutbound", "security.network.allowLoopback"] },
+    { id: "security.network", titleKey: "web.settings.sec.security.network", descKey: "web.settings.sec.security.network.desc", keys: ["security.network.deniedDomains", "security.network.allowedDomains", "security.network.allowedHosts", "security.network.allowPrivateOutbound", "security.network.allowLoopback"] },
     { id: "security.scan", titleKey: "web.settings.sec.security.scan", descKey: "web.settings.sec.security.scan.desc", keys: ["security.contentScan.dangerousPatterns"] },
     { id: "security.audit", titleKey: "web.settings.sec.security.audit", descKey: "web.settings.sec.security.audit.desc", keys: ["security.auditNotifier.enabled", "security.auditNotifier.filePath", "security.auditNotifier.webhookUrl", "security.auditNotifier.webhookTimeout", "security.auditNotifier.minSeverity", "security.auditNotifier.maxRetries", "security.auditNotifier.eventTypes"] },
     { id: "security.approvals", titleKey: "web.settings.sec.security.approvals", descKey: "web.settings.sec.security.approvals.desc", keys: ["hitl.killSwitch", "hitl.autoApproveLow", "compliance.enabled", "compliance.retentionDays"] },
@@ -87,7 +91,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "advanced.diagnostics", titleKey: "web.settings.sec.advanced.diagnostics", descKey: "web.settings.sec.advanced.diagnostics.desc", keys: ["logLevel"] },
     { id: "advanced.retry", titleKey: "web.settings.sec.advanced.retry", descKey: "web.settings.sec.advanced.retry.desc", keys: ["retry.maxRetries", "retry.baseDelay", "retry.maxDelay", "retry.maxStreamRetries", "retry.noDataTimeoutMs"] },
     { id: "advanced.service", titleKey: "web.settings.sec.advanced.service", descKey: "web.settings.sec.advanced.service.desc", keys: ["pricing.enabled", "pricing.overrides", "otel.enabled", "otel.endpoint", "otel.serviceName"] },
-    { id: "advanced.plugins", titleKey: "web.settings.sec.advanced.plugins", descKey: "web.settings.sec.advanced.plugins.desc", keys: ["plugins.disabled"] },
+    { id: "advanced.plugins", titleKey: "web.settings.sec.advanced.plugins", descKey: "web.settings.sec.advanced.plugins.desc", keys: ["plugins.disabled", "plugins.scheduler.enabled", "plugins.scheduler.maxJobs", "plugins.scheduler.minIntervalMs", "plugins.scheduler.maxModelCallsPerRun", "plugins.scheduler.maxModelCallsPerHour", "plugins.scheduler.lockStaleMs"] },
   ],
   plugins: [
     { id: "plugins.loader", titleKey: "web.settings.sec.plugins.loader", descKey: "web.settings.sec.plugins.loader.desc", keys: ["plugins.maxDrafts"] },

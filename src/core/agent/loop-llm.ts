@@ -19,10 +19,12 @@ import type { SessionLogger } from "../session-logger";
 import type { PolicyState } from "../../modules/reasoning/policy";
 import type { ReasoningState } from "../../tools/set-thinking";
 import { handleLlmError } from "./loop-llm-errors";
-import { issueDirective, clearDirective } from "./directives";
+import { clearDirective } from "./directives";
+import { syncRepeatedCallDirective } from "./repeated-call-directive";
 import { detectRepeatedToolCall } from "./loop-repeat";
 import { MIN_NARRATION_CHARS } from "./constants";
 import { resetSilenceStreak } from "./silence-streak";
+import { gateSilentToolBatch } from "./narration-gate";
 import { consumeLlmStream, createLlmStreamResult } from "./loop-llm-stream";
 import { predictMaxTokens } from "./harness-budget";
 import { buildLlmResponse, finalizeLlmUsage, recordLlmOutput } from "./loop-llm-usage";
@@ -103,13 +105,14 @@ export async function runLlmPhase(
       deps.capabilitiesProbeRef?.probe,
       config.modelCapabilities?.[config.model],
     );
+  const reasoningDefault = deps.reasoningDefault ?? deps.capabilitiesProbeRef?.probe?.reasoningDefault;
   const reasoning = reasoningResolver.resolve({
     state,
     policyState: host.policyState,
     reasoningConfig: config.reasoning,
-    probePassed: host.probePassed,
     reasoningStrategy: deps.reasoningStrategy,
     reasoningLevels,
+    reasoningDefault,
     reasoningState: host.reasoningState,
   });
 
@@ -135,7 +138,7 @@ export async function runLlmPhase(
       iteration: state.iteration,
       level: reasoning.level,
       strategy: reasoning.strategy,
-      probePassed: host.probePassed,
+      probePassed: reasoning.strategy !== "none",
       source: reasoning.source,
     });
     contextManager.thinkingLevel = reasoning.level;
@@ -150,7 +153,7 @@ export async function runLlmPhase(
       source: "core",
       operation: "reasoning.negotiate",
       kind: "degraded",
-      cause: !host.probePassed ? "mechanism ignored" : "no granular levels",
+      cause: "no granular levels",
     });
   }
 
@@ -226,6 +229,13 @@ export async function runLlmPhase(
 
   if (host.isShutdownRequested()) return { kind: "break" };
 
+  // Молчаливый пакет возвращается модели до детекции повторов и исполнения.
+  if (
+    host.deps.narrationGate !== false &&
+    gateSilentToolBatch(stream.sawToolCall, stream.textContent, state, contextManager, logger)
+  )
+    return { kind: "continue" };
+
   // Сообщаем модели, что аргументы тула были невалидным JSON: иначе она видит
   // лишь «пустой» вызов и не знает, что нужно повторить корректно.
   if (stream.malformedToolArgs > 0) {
@@ -241,8 +251,7 @@ export async function runLlmPhase(
   );
   recordLlmOutput(deps.contextLogger, state, stream);
 
-  // Детекция повторных одинаковых тулов (структурная). Сигнал питает reasoning
-  // policy для понижения effort на рутине.
+  // Детекция повторных одинаковых тулов (структурная); сигнал питает reasoning policy.
   if (stream.sawToolCall) {
     const repeat = detectRepeatedToolCall(state, stream.toolCalls, deps.exitOnComplete === true);
     if (repeat.repeated) {
@@ -250,12 +259,8 @@ export async function runLlmPhase(
         "info",
         `Repeated identical tool call detected (iteration ${state.iteration}) — nudging model to finish or change approach`,
       );
-      issueDirective(
-        contextManager,
-        "repeated_call",
-        "You just called the same tool with identical arguments. If the task is done, answer with a final text response NOW. If the command failed, try a different approach.",
-      );
     }
+    syncRepeatedCallDirective(contextManager, repeat.repeated);
     if (repeat.stop) {
       if (deps.exitOnComplete) {
         logger.debug("Exit-on-complete: repeated identical status tool call, stopping");

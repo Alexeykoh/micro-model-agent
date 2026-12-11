@@ -22,6 +22,12 @@ export interface PresetCapabilities {
   reasoningOff?: boolean;
   /** Объявленные значения effort (нижний слой, INV-R7). */
   reasoningLevels?: string[];
+  /** Каталоговый дефолтный уровень reasoning (INV-R12). */
+  reasoningDefault?: string;
+  /** Токенный бюджет reasoning, если объявлен. */
+  reasoningBudget?: { min?: number; max?: number };
+  /** Поле ответа с рассуждением. */
+  reasoningField?: string;
 }
 
 /**
@@ -48,6 +54,9 @@ export function resolveModelCapabilities(
         reasoningStrategy: preset.reasoningStrategy,
         reasoningOff: preset.reasoningOff,
         reasoningLevels: preset.reasoningLevels,
+        reasoningDefault: preset.reasoningDefault,
+        reasoningBudget: preset.reasoningBudget,
+        reasoningField: preset.reasoningField,
       }
     : { ...DEFAULT_MODEL_CAPABILITIES };
   return { ...base, ...(probe ?? {}), ...(override ?? {}) };

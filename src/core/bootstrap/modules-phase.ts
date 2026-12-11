@@ -29,6 +29,8 @@ import { indexerModuleDef } from "../../modules/indexer/lifecycle";
 import { memoryModuleDef } from "../../modules/memory/lifecycle";
 import { skillsModuleDef } from "../../modules/skills/lifecycle";
 import { documentsModuleDef } from "../../modules/documents";
+import { evidenceModuleDef } from "../../modules/evidence";
+import { attachSchedulerToPlugins, createSchedulerFor } from "./scheduler-phase";
 import { MemoryModule } from "../../modules/memory/module";
 import { MemoryStore } from "../../modules/memory/store";
 import { setMemoryEncryptor } from "../../modules/memory/at-rest";
@@ -43,6 +45,8 @@ import { selectByName } from "../build/sets";
 import { restoreStartupPlanFrom } from "./startup-plan";
 import { admissionDiagnosticSink } from "./tool-context";
 import { defaultOutputBus } from "../../output";
+import { setProbeDiagnostic } from "../../llm/probe-diagnostics";
+import { createMediaModule, mediaModuleDef } from "./media-module.js";
 import { globalPluginsDir as resolveGlobalPluginsDir, projectMmaDir } from "../../config/paths";
 import type { ModulesPhaseInput, ModulesPhase } from "./state";
 import {
@@ -61,28 +65,33 @@ import {
  * @returns реестр модулей, exec-модуль и блоки системного промпта.
  */
 export async function setupModulesPhase(input: ModulesPhaseInput): Promise<ModulesPhase> {
+  setProbeDiagnostic((msg, meta) => input.logger.debug(msg, meta)); // пробы LLM не молчат
   const moduleRegistry = new ModuleRegistry();
   // Единый владелец жизненного цикла модулей (INV-2/5/7/8): `setup()` — до сбора
   // тулов/блоков, `dispose()` — на завершении процесса (см. `BootstrapResult`).
   const moduleHost = new ModuleHost(input.config, input.logger, defaultOutputBus);
-
   const core = await registerCoreModules(input, moduleRegistry);
   const languages = startLanguageModules(input, moduleRegistry);
+  const mediaModule = createMediaModule(input, moduleRegistry);
   const startupCheckPromise = languages.startupCheck;
   // Единый хост жизненного цикла и сбора тулов (INV-2/5/7/8). Набор модулей
   // задаёт edition (W-BC2): без манифеста — все кандидаты, как раньше.
   // Статические импорты остаются: bootstrap по-прежнему собирает инстансы, а
   // резолвер решает, какие из них попадают в хост (filter, без unregister).
+  const scheduler = createSchedulerFor(input);
   const candidates = [
+    scheduler.def,
     executionModuleDef(core.execModule),
     sessionModuleDef(core.sessionModule),
     indexerModuleDef(input.indexerModule),
     mcpModuleDef(core.mcpModule),
     memoryModuleDef(core.memoryModule),
     ...(languages.browserModule ? [browserModuleDef(languages.browserModule)] : []),
+    ...(mediaModule ? [mediaModuleDef(mediaModule)] : []),
     lspModuleDef(languages.lspModule),
     skillsModuleDef(input.skillsModule),
     documentsModuleDef(),
+    evidenceModuleDef(),
   ];
   const selected = selectByName(candidates, input.editionSets?.modules);
   if (input.editionSets) {
@@ -96,12 +105,10 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   for (const def of selected) moduleHost.register(def);
   await moduleHost.setup();
   registerModuleToolsAndPlugins(input, moduleHost);
+  attachSchedulerToPlugins(input, scheduler.engine);
 
   // HTTPS-источники инструкций: фильтр SSRF + таймаут до сборки промпта.
-  await preloadRemoteInstructions(
-    input.config.instructions?.sources ?? [],
-    input.config.security?.network,
-  );
+  await preloadRemoteInstructions(input.config.instructions?.sources ?? [], input.config.security?.network);
   const promptBlocks = buildStaticPromptBlocks(input, moduleHost, core.execModule);
   // MCP-блок собран до discovery: обновляем его и тулы по резолву,
   // не задерживая первый ответ (GC9TGK).
@@ -132,6 +139,7 @@ export async function setupModulesPhase(input: ModulesPhaseInput): Promise<Modul
   return {
     moduleRegistry,
     moduleHost,
+    scheduler: scheduler.engine,
     execModule: core.execModule,
     sessionModule: core.sessionModule,
     mcpModule: core.mcpModule,

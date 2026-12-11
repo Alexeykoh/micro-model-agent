@@ -45,5 +45,7 @@ export interface OpenAICompatConfig {
   reasoningOff?: boolean;
   /** Объявленные значения effort; пусто = канонические (INV-R7). */
   reasoningLevels?: string[];
+  /** Поле ответа с рассуждением (нестандартные шлюзы). */
+  reasoningField?: string;
   logger?: import("../logger/app-logger").Logger;
 }

@@ -116,6 +116,7 @@ function createMockDeps(replies: Array<() => AsyncGenerator<any>>) {
       setSessionDir: vi.fn(),
     },
     baseDir: "/tmp",
+    narrationGate: false,
     promptBlocks: [],
   } as unknown as AgentDeps;
   return { deps, provider, messages };

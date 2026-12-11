@@ -18,4 +18,10 @@ describe("dynamic skills budget", () => {
     const mod = new SkillsModule([], 1000);
     expect(mod.getBudget()).toEqual({ used: 0, total: 1000, remaining: 1000 });
   });
+
+  it("caps the budget the model sees, matching the load rejection", () => {
+    const mod = new SkillsModule([], 20000);
+    expect(mod.getBudget().total).toBe(20000); // REPL/UI показывают долю окна
+    expect(mod.getEffectiveBudget()).toEqual({ used: 0, total: 6000, remaining: 6000 });
+  });
 });

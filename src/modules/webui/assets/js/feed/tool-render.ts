@@ -2,18 +2,16 @@
 // вынесено из `feed/turn.ts` (правило ≤300). Тело тула рисует ОДИН канал —
 // `meta(kind:"tool")` в `feed/stream.ts` (паритет с терминальным
 // `BodyStream.write`); `tool_end` только закрывает строку действия статусом.
-import { el, icon } from "../dom.js";
-import { t } from "../i18n.js";
-import { streamStateFor, session, hooks } from "../store.js";
+import { el } from "../dom.js";
+import { streamStateFor } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 import {
-  FILE_TOOLS, OPENABLE_TOOLS, LINK_TOOLS,
-  categoryOf, labelOf, formatMs, verbosity, firstOutputLine, hiddenText, isHiddenText, readRangeText,
+  FILE_TOOLS, LINK_TOOLS, formatMs, verbosity, firstOutputLine,
 } from "../format.js";
-import { copyText } from "../../md.js";
+import { fileRow } from "./file-row.js";
 import { imageCard } from "./image-card.js";
 import { appendProcessCards } from "./process-card.js";
-import { feedForEvent, appendTo, insertAfter } from "./core.js";
+import { feedForEventStrict, appendTo, insertAfter } from "./core.js";
 
 function safeUrl(url: unknown): string | null {
   if (typeof url !== "string" || !url) return null;
@@ -30,90 +28,12 @@ function safeUrl(url: unknown): string | null {
 
 // File rows are always expanded: one `filerow` per file-tool call, no
 // collapsing group.
-function displayPathFromRoot(path: unknown): string {
-  const raw = String(path == null ? "" : path).replace(/\\/g, "/");
-  try {
-    const ws = session && session.host && session.host.workspace
-      ? String(session.host.workspace).replace(/\\/g, "/").replace(/\/+$/, "")
-      : "";
-    if (ws && (raw === ws || raw.indexOf(ws + "/") === 0)) {
-      const rel = raw === ws ? "" : raw.slice(ws.length + 1);
-      if (rel) return rel;
-    }
-  } catch {
-    /* fail-open: show raw path */
-  }
-  return raw;
-}
-
 function cardFor(name: string, args: Dict, sid: string | undefined, ok: boolean): HTMLElement | null {
-  const feed = feedForEvent(sid);
+  const feed = feedForEventStrict(sid);
   if (!feed) return null;
   if (FILE_TOOLS.indexOf(name) !== -1) {
-    const path = args.path || args.file || args.dir;
-    if (!path) return null;
-    const rawPath = String(path);
-    // Внешнему клиенту путь приходит псевдонимом: ссылка на файл всё равно
-    // не сработает, поэтому показываем маркер вместо битого URL.
-    const hidden = isHiddenText(rawPath);
-    const shown = hidden ? hiddenText(rawPath) : displayPathFromRoot(path);
-    const row = el("div", "filerow " + categoryOf(name));
-    row.appendChild(el("span", "g", "◇"));
-    row.appendChild(el("span", "lab", labelOf(name)));
-    row.appendChild(el("span", "sep", " · "));
-    if (OPENABLE_TOOLS.indexOf(name) !== -1 && !hidden) {
-      const openLink = el("a", "path", shown || rawPath);
-      openLink.href = "/api/file?path=" + encodeURIComponent(rawPath);
-      openLink.target = "_blank";
-      openLink.rel = "noopener noreferrer";
-      openLink.title = t("web.card.open_title") + " · " + rawPath;
-      // Left click opens the Files tab with the tree revealed to the file (the
-      // hook is registered by app.js); modifiers / middle-click keep the raw
-      // preview in a new browser tab as a fallback.
-      openLink.addEventListener("click", (ev) => {
-        const open = hooks.openFileInTree;
-        if (!open) return;
-        if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
-          return;
-        }
-        ev.preventDefault();
-        open(String(path));
-      });
-      row.appendChild(openLink);
-    } else {
-      // DLP marker: a gray Lucide lock instead of the long "hidden by data
-      // policy" phrase, with the explanation as the tooltip.
-      const s = el("span", "tail" + (hidden ? " dlp-lock" : ""), hidden ? "" : shown || rawPath);
-      if (hidden) s.appendChild(icon("lock"));
-      s.title = hidden ? t("web.egress.hidden_tip") : rawPath;
-      if (hidden) s.setAttribute("aria-label", t("web.egress.hidden_tip"));
-      row.appendChild(s);
-    }
-    const range = readRangeText(name, args);
-    if (range) {
-      row.appendChild(el("span", "sep", " · "));
-      const r = el("span", "tail range", range);
-      r.title = t("web.tool.lines_title");
-      row.appendChild(r);
-    }
-    const copyBtn = el("button", "copy-btn");
-    copyBtn.type = "button";
-    copyBtn.title = t("web.card.copy_title");
-    copyBtn.setAttribute("aria-label", t("web.card.copy_title"));
-    copyBtn.appendChild(icon("copy"));
-    copyBtn.addEventListener("click", () => {
-      copyText(rawPath).then((ok: boolean) => {
-        copyBtn.replaceChildren(icon(ok ? "check" : "copy"));
-        if (!ok) { const st = row.querySelector(".st"); if (st) st.textContent = " ⚠"; }
-        window.setTimeout(() => copyBtn.replaceChildren(icon("copy")), 1400);
-      });
-    });
-    row.appendChild(copyBtn);
-    row.appendChild(el("span", "st", ok === false ? " ✗" : ok === true ? " ✓" : ""));
-    if (ok === false) row.dataset.fail = "1";
-    if (/\.drawio(\.xml)?$/i.test(rawPath) && verbosity() === "verbose") {
-      row.appendChild(el("span", "detail", "↳ " + t("web.card.drawio_hint")));
-    }
+    const row = fileRow(name, args, ok);
+    if (!row) return null;
     appendTo(feed, row);
     return row;
   }
@@ -148,7 +68,7 @@ function cardFor(name: string, args: Dict, sid: string | undefined, ok: boolean)
 // либо inline data URL). Рисуем миниатюры после тела тула.
 export function appendImageCards(data: Dict): void {
   if (!data.success || !Array.isArray(data.images) || !data.images.length) return;
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   if (!feed) return;
   for (const url of data.images) {
     const card = imageCard(String(data.name || ""), String(url));
@@ -157,7 +77,7 @@ export function appendImageCards(data: Dict): void {
 }
 
 export function finishToolEnd(data: Dict): void {
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   const st = feed ? streamStateFor(feed) : null;
   const node = st ? st.toolNodes.get(data.toolCallId) : undefined;
   const line = node ? node.line : null;

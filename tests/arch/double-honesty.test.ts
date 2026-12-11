@@ -72,6 +72,7 @@ export const UNCOVERED_CONTEXT_METHODS: Record<string, string> = {
   onCompact: "хук после компакции; ставится в context-factory, не в AgentDeps",
   wasLastJumpImplausible: "диагностика калибровки; веб-панель качества",
   getSnapshot: "снапшот контекста для HostStateSnapshot; веб-поверхность, не цикл",
+  editing: "экспериментальный фасад drop/pin/expand; покрыт tests/core/context-manager-edit.test.ts с реальным менеджером",
   setProgressDiagnosticSink: "сеттер трекера no-progress; ставится в createContextManager",
   setEgressTrusted: "taint: доверие цели egress; ставится в iteration-prologue, дабл taint не моделирует",
   isTainted: "taint: производность записи; юнит-тест tests/security/taint.test.ts",

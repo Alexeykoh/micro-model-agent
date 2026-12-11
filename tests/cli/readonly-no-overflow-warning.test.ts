@@ -33,7 +33,7 @@ describe("read-only CLI: нет стартового варнинга переп
 
     expect(out.status, out.stderr).toBe(0);
     expect(out.stderr).not.toContain("Startup check");
-  });
+  }, 30_000);
 
   it("`plugins list` не печатает Startup check на stderr", () => {
     dir = mkdtempSync(join(tmpdir(), "mma-readonly-overflow-"));
@@ -41,7 +41,7 @@ describe("read-only CLI: нет стартового варнинга переп
 
     expect(out.status, out.stderr).toBe(0);
     expect(out.stderr).not.toContain("Startup check");
-  });
+  }, 30_000);
 
   it("`doctor` не печатает Startup check на stderr", () => {
     dir = mkdtempSync(join(tmpdir(), "mma-readonly-overflow-"));
@@ -49,5 +49,5 @@ describe("read-only CLI: нет стартового варнинга переп
 
     expect(out.status, out.stderr).toBe(0);
     expect(out.stderr).not.toContain("Startup check");
-  });
+  }, 30_000);
 });

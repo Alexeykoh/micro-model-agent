@@ -251,6 +251,11 @@ export class LspConnection {
     return this.store.peek(uri);
   }
 
+  /** Диагностики последней проверки не подтверждены полным пушем сервера. */
+  lastUnverified(): boolean {
+    return this.store.lastUnverified();
+  }
+
   /** Счётчики гонки versionless-пушей: после didChange / заменены. */
   get versionlessCounters(): VersionlessCounters {
     return this.store.counters();

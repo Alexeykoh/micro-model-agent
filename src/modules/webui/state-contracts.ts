@@ -88,9 +88,12 @@ export interface WebLoadedSkill {
 export interface WebSkillsModule {
   getAvailable(): WebSkillInfo[];
   getLoaded(): WebSkillInfo[];
-  /** Подписка на изменение загруженного набора (веб-индикатор). Возвращает отписку. */
   onChange?(cb: (loaded: WebLoadedSkill[]) => void): () => void;
-  /** Пересканировать каталоги навыков (reload); undefined — не умеет. */
+  /** Изменения во всех сессиях с sessionId (по-сессионный SSE). */
+  onSessionChange?(cb: (ref: { sessionId: string; loaded: WebLoadedSkill[] }) => void): () => void;
+  /** Загруженные скиллы сессии (REST `?sessionId=`) и снятие форка при удалении. */
+  getSessionLoaded?(sessionId: string): WebLoadedSkill[];
+  dropSession?(sessionId: string): void;
   reloadSources?(): { added: number; removed: number };
 }
 
@@ -191,9 +194,8 @@ export interface WebUiWiring {
   /** Стратегия reasoning и возможности активного эндпоинта (честность UI). */
   providerReasoning?: () => {
     strategy?: string;
-    levels?: string[] | null;
-    reasoningOff?: boolean;
-    reachable?: boolean;
+    levels?: string[] | null; defaultLevel?: string;
+    reasoningOff?: boolean; reachable?: boolean;
     /** Холодная модель не отдала /props — есть смысл повторить пробу. */
     needsReprobe?: boolean;
     vision?: boolean;

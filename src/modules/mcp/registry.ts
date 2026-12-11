@@ -13,6 +13,11 @@ export interface MCPServerConfig {
   rateLimitMs?: number;
   /** OAuth 2.1: токен файла per-user (spec 2026-11-09-mcp-oauth-design). */
   oauth?: import("./oauth").OAuthConfig;
+  /**
+   * Политика исходящих вызовов (`security.network`): MCP-транспорты ходят
+   * через `fetchOutbound`, поэтому loopback/приватные адреса требуют opt-in.
+   */
+  network?: import("../../config/types-security").NetworkSecurityConfig;
 }
 
 /** Реестр конфигов MCP-серверов по именам. */

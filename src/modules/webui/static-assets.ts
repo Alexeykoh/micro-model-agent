@@ -3,12 +3,11 @@
 // Вынесено из `server.ts`: отдача статики — самостоятельный шов (вместе с
 // auth-гейтом), а диспетчер запросов не растёт (правило 6 AGENTS).
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { checkAuth, sendJson, setAuthCookie } from "./util";
+import { sendJson } from "./util";
 import type { WebUiAssets } from "./state";
 
-/** Узкий срез состояния, который нужен статике: токен, источник ассетов, ETag. */
-export interface StaticAuth {
-  token: string | null | undefined;
+/** Узкий срез состояния, который нужен статике: источник ассетов и ETag. */
+export interface StaticSource {
   assetSource?: () => WebUiAssets;
   assetEtag?: () => string | undefined;
 }
@@ -56,8 +55,8 @@ export const STATIC_ASSETS: Record<string, { type: string; key: StaticAssetKey }
 };
 
 /**
- * Отдаёт статику (документ, стили, скрипты) — под тем же auth, что и API:
- * не-loopback бинд с токеном не должен отдавать UI без токена (аудит §6.2).
+ * Отдаёт статику (документ, стили, скрипты). Auth-гейт (login или `401`)
+ * выполняется в диспетчере `server.ts` до вызова — здесь только файлы.
  *
  * @returns true, если запрос обслужен статикой.
  */
@@ -66,18 +65,11 @@ export function serveStatic(
   res: ServerResponse,
   reqUrl: URL,
   assets: WebUiAssets,
-  s: StaticAuth,
+  s: StaticSource,
 ): boolean {
   const asset = STATIC_ASSETS[reqUrl.pathname === "/" ? "/index.html" : reqUrl.pathname];
   const isJsModule = reqUrl.pathname.endsWith(".js");
   if (!asset && !isJsModule) return false;
-
-  if (!checkAuth(req, reqUrl, s)) {
-    sendJson(res, 401, { error: "unauthorized" });
-    return true;
-  }
-  // Кука с токеном — чтобы следующие запросы браузера (ассеты) прошли auth.
-  setAuthCookie(res, s);
 
   // Снапшот из кеша; фиксированный снапшот из `startServer` — фолбэк
   // (тесты, ошибки чтения). `no-cache` + ETag: браузер перепроверяет документ

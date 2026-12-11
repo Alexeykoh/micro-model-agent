@@ -7,6 +7,7 @@ import type { SseDeps } from "./sse-deps.js";
 import { activityPhase } from "./core/activity.js";
 import { activityKey } from "./core/activity-stream.js";
 import { ownsActiveSession } from "./store.js";
+import { initNowPlaying, setNowPlaying } from "./mascot-music.js";
 
 /** Всё, что нужно маскоту от потока: разбор и подписка на состояние лица. */
 export interface FaceSseDeps {
@@ -105,5 +106,15 @@ export function attachFaceSse(es: EventSource, deps: FaceSseDeps): void {
   es.addEventListener("update", (e) => {
     const d = parse(e);
     if (d) applyUpdateEvent(d, updateHooks);
+  });
+  // Глобальное событие: маскот реагирует независимо от активной сессии.
+  es.addEventListener("now_playing", (e) => {
+    const d = parse(e);
+    if (d && typeof d.playing === "boolean") {
+      const bpm = typeof d.bpm === "number" ? d.bpm : null;
+      const phaseMs = typeof d.phaseMs === "number" ? d.phaseMs : 0;
+      if (d.initial === true) initNowPlaying(d.playing, bpm, phaseMs);
+      else setNowPlaying(d.playing, bpm, phaseMs);
+    }
   });
 }

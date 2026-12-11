@@ -9,8 +9,11 @@ import type { DraftHost } from "../../modules/plugins/drafts";
 import type { AppConfig, ModelCapabilities } from "../../config/types";
 import type { Logger } from "../../logger/app-logger";
 import type { FileChangesPort, ToolContext } from "../../tools/types";
+import type { EvidencePort } from "../api/evidence";
+import { evidencePort } from "../../modules/evidence/api";
 import { ApprovalStore } from "../approvals";
 import { subagentLogEntry } from "../../tools/subagent-session-log";
+import { appendContextEdit } from "./session-log-seams";
 import type { Diagnostic, DiagnosticEvent } from "../../output/types";
 import { moduleOf } from "../../output";
 import { createFileChangesPort } from "../../modules/changes";
@@ -27,8 +30,12 @@ export interface ToolContextInput {
   configRef: { current: AppConfig };
   capabilitiesRef: { probe?: ModelCapabilities };
   draftHost?: DraftHost;
+  /** Модуль скиллов текущей сессии (см. ToolContext.skillsModule). */
+  skillsModule?: import("../../modules/skills/module").SkillsModule;
   /** Тестовый/альтернативный порт; по умолчанию создаётся лениво. */
   fileChanges?: FileChangesPort;
+  /** Тестовый/альтернативный evidence-порт; по умолчанию — процессный. */
+  evidence?: EvidencePort;
 }
 
 /**
@@ -159,6 +166,8 @@ export function createToolContext(input: ToolContextInput): ToolContext {
     activeToolTags,
     recursionDepth: 0,
     fileOperationsCount: 0,
+    evidence: input.evidence ?? evidencePort,
+    skillsModule: input.skillsModule,
     managedPolicy: getActiveManagedPolicy() ?? undefined,
     sessionHistory: {
       append: async (type: string, content: unknown) => {
@@ -193,6 +202,9 @@ export function createToolContext(input: ToolContextInput): ToolContext {
           ...(iteration !== undefined ? { iteration } : {}),
         });
       },
+      contextEdit: (event: string, detail: string, iteration?: number) => {
+        appendContextEdit(sessionManager, event, detail, iteration);
+      },
     },
     // Журнал прогонов субагентов: подпоток пишет только факты (старт/тулы/
     // usage/конец) — историю хода пишет родитель (спека
@@ -204,6 +216,8 @@ export function createToolContext(input: ToolContextInput): ToolContext {
     // Одноразовые разрешения `approve`: общее состояние для тула (минтит) и
     // enforcement в `ToolExecutor` (потребляет). Живёт столько же, сколько контекст.
     approvals: new ApprovalStore(),
+    // Scope destructive-тулов на текущий ход; сбрасывается в executeAgentLoop.
+    destructiveScope: { named: new Set<string>(), touched: new Set<string>() },
     // Живая пробы для субагентов: их агент при эксперте-модели получает ту
     // же discovery-решение, что и родитель (INV-R2/INV-R8).
     capabilitiesProbeRef: capabilitiesRef,

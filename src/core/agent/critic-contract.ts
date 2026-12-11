@@ -17,6 +17,8 @@ export interface CriticGateDeps {
   task: string;
   /** Рабочая директория — нужна для проверки файловых утверждений критика (BCP-1). */
   baseDir?: string;
+  /** ID сессии — изолирует in-memory улики web_fetch между сессиями serve. */
+  sessionId?: string;
   planSummary?: string;
   /** Незакрытые шаги плана (S5): критик видит, что работа не завершена. */
   planPendingSteps?: string[];
@@ -26,6 +28,8 @@ export interface CriticGateDeps {
     args?: Record<string, unknown>;
     ok?: boolean;
     output?: string;
+    /** Относительный путь сохранённой страницы web_fetch (дочитывается в пакете). */
+    fullPath?: string;
   }>;
   /** True, если проверка идёт прямо перед принятием финального ответа. */
   beforeFinish: boolean;

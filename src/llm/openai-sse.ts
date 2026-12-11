@@ -74,8 +74,11 @@ export function* parseStreamLine(
   const trimmed = line.trim();
   if (!trimmed) return;
   let data: string;
-  if (trimmed.startsWith("data: ")) {
-    data = trimmed.slice(6);
+  // `data:` по спеке SSE — без обязательного пробела после двоеточия.
+  // Раньше `data:{...}` уходил в NDJSON-ветку и терялся как непарсящийся шум.
+  if (trimmed.startsWith("data:")) {
+    data = trimmed.slice(5);
+    if (data.startsWith(" ")) data = data.slice(1);
     if (data === "[DONE]") {
       st.sawDone = true;
       return;
@@ -125,8 +128,14 @@ export function* parseStreamLine(
       const finishReason = choice.finish_reason;
       if (finishReason) st.lastFinishReason = finishReason;
 
-      // `reasoning` — алиас Ollama для openai-`reasoning_content`.
-      const reasoningDelta = delta.reasoning_content ?? delta.reasoning;
+      // `reasoning` — алиас Ollama, `reasoning_text` — OpenCode; последним
+      // пробуем поле, объявленное конкретным шлюзом в `/models`.
+      const deltaRec = delta as Record<string, unknown>;
+      const custom = st.reasoningField ? deltaRec[st.reasoningField] : undefined;
+      const reasoningDelta = (delta.reasoning_content ??
+        delta.reasoning ??
+        deltaRec.reasoning_text ??
+        custom) as string | undefined;
       if (reasoningDelta) {
         st.sawReasoning = true;
         yield { type: "reasoning", content: reasoningDelta };
@@ -142,13 +151,23 @@ export function* parseStreamLine(
         yield { type: "text", content: delta.content };
       }
 
-      if (finishReason === "tool_calls" && toolCallAccs.size > 0) {
+      // Вызов отдаём на любом финале, кроме "length": часть бэкендов закрывает
+      // ответ с `finish_reason:"stop"`, хотя внутри уже собран tool_call.
+      // При "length" незаконченный вызов объясняет `truncationError`.
+      if (finishReason && finishReason !== "length" && toolCallAccs.size > 0) {
         for (const chunk of assembledToolCalls(toolCallAccs)) yield chunk;
         toolCallAccs.clear();
       }
     }
-  } catch {
-    // Битые JSON-строки пропускаем
+  } catch (err: unknown) {
+    // Битые JSON-строки пропускаем, но оставляем след: иначе «стрим пуст»
+    // неотличим от «все кадры битые». Сам текст кадра не пишем.
+    debug?.("LLM stream line skipped: bad JSON", {
+      sample: data.slice(0, 200),
+      cause: err instanceof Error ? err.message : String(err),
+      lineLength: trimmed.length,
+      nonData: !trimmed.startsWith("data: "),
+    });
   }
   if (st.midStreamError) {
     throw new Error(

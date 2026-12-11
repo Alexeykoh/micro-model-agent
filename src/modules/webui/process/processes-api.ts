@@ -5,6 +5,7 @@
 //
 // Ответы — данные, без готовых подписей: статус/тексты локализует клиент.
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { resolve, sep } from "node:path";
 import { processRegistry, type ManagedProcess } from "../../processes";
 import { readJsonBody } from "../http/body";
 import { sendJson } from "../util";
@@ -20,6 +21,8 @@ export interface ProcessView {
   pid: number;
   command: string;
   cwd: string;
+  /** Сессия-владелец; отсутствует у процессов, запущенных без сессии. */
+  sessionId?: string;
   status: ManagedProcess["status"];
   exitCode: number | null;
   startedAt: string;
@@ -46,6 +49,7 @@ function viewOf(entry: ManagedProcess, tail?: number): ProcessView {
     pid: entry.pid,
     command: entry.command,
     cwd: entry.cwd,
+    sessionId: entry.sessionId,
     status: entry.status,
     exitCode: entry.exitCode,
     startedAt: entry.startedAt,
@@ -90,6 +94,14 @@ function killOr404(
   sendJson(res, 200, { ok: true, process: viewOf(after) });
 }
 
+/** Свежие сверху; сравнение числовое, чтобы порядок не зависел от локали. */
+function listViews(sessionId?: string): ProcessView[] {
+  return processRegistry
+    .list(sessionId)
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+    .map((entry) => viewOf(entry));
+}
+
 /** `GET /api/processes?session=<id>` — процессы сессии (свежие сверху). */
 export function handleProcessList(req: IncomingMessage, res: ServerResponse, reqUrl: URL): void {
   if (req.method !== "GET") return;
@@ -98,12 +110,49 @@ export function handleProcessList(req: IncomingMessage, res: ServerResponse, req
     sendJson(res, 400, { error: "session_required" });
     return;
   }
-  const processes = processRegistry
-    .list(session)
-    // Новые сверху; сравнение числовое, чтобы порядок не зависел от локали.
-    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
-    .map((entry) => viewOf(entry));
-  sendJson(res, 200, { processes });
+  sendJson(res, 200, { processes: listViews(session) });
+}
+
+/** Нормализация пути для сравнения (Windows — без регистра). */
+function normPath(path: string): string {
+  const abs = resolve(path);
+  return process.platform === "win32" ? abs.toLowerCase() : abs;
+}
+
+/** `cwd` лежит внутри workspace (или совпадает с ним). */
+function inWorkspace(cwd: string, workspace: string): boolean {
+  const root = normPath(workspace);
+  const target = normPath(cwd);
+  return target === root || target.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
+}
+
+/**
+ * `GET /api/processes/all?session=<id>` — процессы в скоупе проекта/сессии.
+ *
+ * Без `session` возвращаются только процессы, чей `cwd` лежит внутри
+ * workspace: глобальный список больше не раскрывает команды чужих проектов.
+ * С `session` — только процессы этой сессии.
+ */
+export function handleProcessListAll(
+  req: IncomingMessage,
+  res: ServerResponse,
+  reqUrl: URL,
+  workspace?: string,
+): void {
+  if (req.method !== "GET") return;
+  const session = sessionOf(reqUrl);
+  if (session) {
+    sendJson(res, 200, { processes: listViews(session) });
+    return;
+  }
+  const scoped = workspace
+    ? processRegistry
+        .list()
+        .filter((entry) => inWorkspace(entry.cwd, workspace))
+        .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+        .map((entry) => viewOf(entry))
+    : [];
+  sendJson(res, 200, { processes: scoped });
 }
 
 /** `GET /api/process?id=<proc>&session=<id>&tail=<n>` — один процесс + вывод. */
@@ -155,9 +204,11 @@ export async function handleProcessKill(
   killOr404(res, id, session);
 }
 
-/** Узкий срез состояния, нужный группе (кап тела POST). */
+/** Узкий срез состояния, нужный группе (кап тела POST, workspace). */
 export interface ProcessApiState {
   maxBodyBytes: number;
+  /** Корень workspace: без сессии `/all` ограничен им. */
+  workspace?: string;
 }
 
 /**
@@ -170,6 +221,10 @@ export function handleProcessesApi(
   reqUrl: URL,
   s: ProcessApiState,
 ): boolean {
+  if (reqUrl.pathname === "/api/processes/all" && req.method === "GET") {
+    handleProcessListAll(req, res, reqUrl, s.workspace);
+    return true;
+  }
   if (reqUrl.pathname === "/api/processes" && req.method === "GET") {
     handleProcessList(req, res, reqUrl);
     return true;

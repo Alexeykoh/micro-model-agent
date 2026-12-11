@@ -29,7 +29,8 @@ const ZEN_PRICES: Record<string, ModelPrice> = {
   "kimi-k3": { input: 3.0, output: 15.0 },
   "kimi-k2.6": { input: 0.95, output: 4.0 },
   "kimi-k2.5": { input: 0.6, output: 3.0 },
-  // Qwen
+  // Qwen / OpenCode Go
+  "hy4-flash": { input: 0.07, output: 0.281 },
   "qwen3.7-max": { input: 2.5, output: 7.5 },
   "qwen3.7-plus": { input: 0.4, output: 1.6 },
   "qwen3.6-plus": { input: 0.5, output: 3.0 },

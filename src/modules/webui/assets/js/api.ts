@@ -1,8 +1,6 @@
-// REST helper for the `mma web` frontend. The `?token=` query carries auth
-// for non-loopback binds (EventSource and fetch share it); same-origin POSTs
-// additionally rely on the `mma_web_auth` cookie the server sets.
-
-export const token = new URLSearchParams(location.search).get("token") || "";
+// REST helper for the `mma web` frontend. Auth rides the HttpOnly
+// `mma_web_auth` cookie set by `POST /api/auth` — the token is never read from
+// or written to the URL, and no header is needed in the browser.
 
 export interface ApiResponse<T = unknown> {
   ok: boolean;
@@ -22,7 +20,6 @@ export async function api<T = unknown>(
 ): Promise<ApiResponse<T>> {
   const headers: Record<string, string> = Object.assign({}, opts.headers || {});
   if (opts.body !== undefined) headers["content-type"] = "application/json";
-  if (token) headers["x-mma-token"] = token;
   let res: Response;
   try {
     res = await fetch(path, {

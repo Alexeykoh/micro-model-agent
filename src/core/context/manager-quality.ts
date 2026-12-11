@@ -15,7 +15,10 @@ import type { ContextState } from "./manager-state";
  */
 export function qualityFactors(s: ContextState): QualityFactors {
   const usedTokens = historyTokensForThresholds(s);
-  const load = s.budget.history > 0 ? Math.max(0, 1 - usedTokens / s.budget.history) : 0;
+  // Нулевой бюджет истории — не «загрузка 0», а отсутствие знаменателя:
+  // пустая история не должна штрафоваться (load=1), непустая — полностью (0).
+  const load =
+    s.budget.history > 0 ? Math.max(0, 1 - usedTokens / s.budget.history) : usedTokens > 0 ? 0 : 1;
 
   // Восстанавливаемый штраф: каждая компакция теряет часть информации, но штраф
   // ОГРАНИЧЕН СВЕРХУ, чтобы кумулятивные компакции не прикалывали качество ниже

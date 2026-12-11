@@ -71,6 +71,7 @@ export function handleModelsGet(
       strategy: probe?.strategy as never,
       levels: probe?.levels,
       reasoningOff: probe?.reasoningOff,
+      defaultLevel: probe?.defaultLevel,
     });
     // Capabilities активной модели для чипа композера. Отдельного запроса нет:
     // композер и так перечитывает список моделей после смены пары.

@@ -6,6 +6,7 @@ import { fileURLToPath } from "url";
 import { arch, homedir, hostname, platform, release } from "os";
 import { env } from "process";
 import { readMmaVersion } from "./version";
+import { formatReleaseVersion } from "./release-codenames";
 import { sanitizeUrl } from "../modules/security/network-validator";
 import { t } from "../i18n/index";
 import type { Logger } from "../logger/app-logger";
@@ -283,7 +284,7 @@ export function collectEnvironment(opts: {
  */
 export function logEnvironment(report: EnvironmentReport, logger: Logger): void {
   logger.info(
-    `Environment: ${report.os.platform} ${report.os.arch} | ${report.runtime.runtime} ${report.runtime.runtimeVersion} (node ${report.runtime.nodeVersion}) | mma ${report.mmaVersion} | ${report.provider?.model ?? "no provider"}`,
+    `Environment: ${report.os.platform} ${report.os.arch} | ${report.runtime.runtime} ${report.runtime.runtimeVersion} (node ${report.runtime.nodeVersion}) | mma ${formatReleaseVersion(report.mmaVersion)} | ${report.provider?.model ?? "no provider"}`,
   );
   logger.logStructured("environment", report as unknown as Record<string, unknown>);
 }

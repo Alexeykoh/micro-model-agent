@@ -92,6 +92,7 @@ export function openQueueEdit(
   box.appendChild(area);
 
   editState = { original: current, onSaved, area };
+  const opened = editState;
   setSubDialogCloseGuard(
     () => !isDirty(),
     () => {
@@ -161,5 +162,9 @@ export function openQueueEdit(
   });
   actions.append(save, cancel);
   box.appendChild(actions);
-  openSubDialog(t("web.queue.edit_title"), box);
+  // Любое закрытие (в т.ч. не через наши кнопки) снимает ссылку на textarea:
+  // иначе guard следующего диалога держит отсоединённое поле.
+  openSubDialog(t("web.queue.edit_title"), box, () => {
+    if (editState === opened) editState = null;
+  });
 }

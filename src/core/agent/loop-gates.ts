@@ -91,6 +91,8 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
     verbose: resolveVerbosity(host.config.ui) === "verbose",
     // Заземление заявлений на диск. Резолвится здесь — у гейта нет fs.
     artifacts: resolveArtifactStates(host.baseDir, textContent),
+    baseDir: host.baseDir,
+    sessionId: host.sessionManager?.getActiveMeta()?.id,
     slog,
     // INV-15: деградация проверки заявлений обязана дойти до сессии, иначе
     // «claim проверен» и «проверять было нечем» неразличимы.
@@ -181,9 +183,14 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
     slog,
     task,
     baseDir: host.baseDir,
+    sessionId: host.sessionManager?.getActiveMeta()?.id,
     planSummary: host.planSummary?.() ?? undefined,
     planPendingSteps: host.planPendingSteps?.() ?? undefined,
-    toolEvents: gatherTurnToolEvents(contextManager, state.criticHistoryMark),
+    toolEvents: gatherTurnToolEvents(
+      contextManager,
+      state.criticHistoryMark,
+      host.sessionManager?.getActiveMeta()?.id,
+    ),
     beforeFinish: true,
     // Текст ответа нужен критику и после мутаций: read-only bash/read_file
     // инкрементят mutationsSinceCritic, и раньше ANSWER пропадал — критик

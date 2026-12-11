@@ -273,8 +273,15 @@ describe("webui server", () => {
       const denied = await get(`${base}/events`);
       expect(denied.status).toBe(401);
 
+      // `?token=` больше не принимается на SSE-потоке.
+      const queryDenied = await get(`${base}/events?token=s3cret`);
+      expect(queryDenied.status).toBe(401);
+
       const controller = new AbortController();
-      const ok = await doFetch(`${base}/events?token=s3cret`, { signal: controller.signal });
+      const ok = await doFetch(`${base}/events`, {
+        signal: controller.signal,
+        headers: { "x-mma-token": "s3cret" },
+      });
       expect(ok.status).toBe(200);
       expect(ok.headers.get("content-type")).toContain("text/event-stream");
       controller.abort();

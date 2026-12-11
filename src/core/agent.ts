@@ -10,6 +10,7 @@ import { executeAgentLoop } from "./agent/loop-run";
 import { drainSteered } from "./agent/steer-inject";
 import { AgentBase } from "./agent/agent-base";
 import { setContext, shutdownAgent } from "./agent/surface";
+import { stopAllSubagentRuns } from "../tools/subagent-registry";
 import {
   batchHost,
   iterationPrologueHost,
@@ -271,7 +272,8 @@ export class Agent extends AgentBase {
    * (параллельные раннеры не трогают чужие фоновые процессы; без него —
    * все, как раньше).
    */
-  shutdown(sessionId?: string): void {
+  shutdown(sessionId?: string, stopSubagents = true): void {
+    if (this.shutdownRequested) return;
     const { pluginManager, logger, sessionManager, contextManager, moduleHost, baseDir } = this.deps;
     shutdownAgent(
       {
@@ -288,6 +290,7 @@ export class Agent extends AgentBase {
           // выйдет по isShutdownRequested().
           this.resume();
         },
+        stopSubagents: stopSubagents ? () => stopAllSubagentRuns(sessionId) : undefined,
       },
       sessionId,
     );

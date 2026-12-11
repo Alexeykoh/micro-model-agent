@@ -11,7 +11,15 @@ import { SIGNATURE_KINDS } from "../../src/modules/session/diagnose";
  */
 const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const REGISTER = join(REPO_ROOT, "docs", "agents", "debt.md");
-const SCAN_ROOTS = ["src", "docs"];
+const SCAN_ROOTS = ["src", "docs", "tests"];
+/**
+ * Тесты-гварды с синтетическими пометками: сканировать их бессмысленно —
+ * фикстура сканера принимается за настоящий якорь.
+ */
+const SKIP_FILES = new Set([
+  "tests/arch/debt-register.test.ts",
+  "tests/arch/todo-tracking.test.ts",
+]);
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "coverage"]);
 const FILE_RE = /\.(ts|tsx|js|mjs|md)$/;
 const ROW_RE = /^\|\s*`([a-z0-9-]+)`\s*\|(.*)\|\s*$/;
@@ -42,7 +50,7 @@ export function parseRegister(md: string): DebtRow[] {
 export function collectDebtRefs(files: { path: string; text: string }[]): Map<string, string[]> {
   const refs = new Map<string, string[]>();
   for (const file of files) {
-    if (file.path.endsWith("debt.md")) continue;
+    if (file.path.endsWith("debt.md") || SKIP_FILES.has(file.path)) continue;
     DEBT_RE.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = DEBT_RE.exec(file.text)) !== null) {

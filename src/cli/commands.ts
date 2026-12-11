@@ -3,12 +3,14 @@
 import { Command } from "commander";
 import { t } from "../i18n/index";
 import { buildSessionCommands } from "./session-commands";
+import { buildScheduleCommands } from "./schedule-commands";
 import { buildHarnessCommands } from "./harness-commands";
 import { buildUndoCommand } from "./undo-command";
 import { createSecurityCommand } from "./security-commands";
 import { createPluginCommand } from "./plugin-commands";
 import { createDoctorCommand } from "./doctor-command";
 import { readMmaVersion } from "../core/version";
+import { formatReleaseVersion } from "../core/release-codenames";
 import { currentExitCode } from "./exit-code";
 import {
   buildAgentsCommand,
@@ -20,6 +22,7 @@ import {
 } from "./setup-commands";
 import { buildConfigCommands, buildContextCommand } from "./config-commands";
 import { buildModelCommands } from "./model-commands";
+import { buildReasoningCommands } from "./reasoning-commands";
 import { buildProviderCommands } from "./provider-commands";
 import { buildChangelogCommand, buildMapCommand, buildUsageCommand } from "./info-commands";
 import { buildBuildCommands } from "./build-commands";
@@ -33,7 +36,7 @@ export function createProgram(): Command {
   const program = new Command()
     .name("mma")
     .description(t("cli.description"))
-    .version(version)
+    .version(formatReleaseVersion(version))
     .option("--no-agents-md", t("cli.no_agents_md"))
     .option("-d, --dir <path>", t("cli.dir"))
     .option("-e, --exit-on-complete", t("cli.exit_on_complete"))
@@ -51,11 +54,13 @@ export function createProgram(): Command {
   buildServeCommand(program);
   buildConfigCommands(program);
   buildModelCommands(program);
+  buildReasoningCommands(program);
   buildContextCommand(program);
   buildUsageCommand(program);
   buildMapCommand(program);
   buildProviderCommands(program);
   buildSessionCommands(program);
+  buildScheduleCommands(program);
   buildHarnessCommands(program);
   buildBuildCommands(program);
   buildUndoCommand(program);

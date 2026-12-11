@@ -69,7 +69,9 @@ export function createLoadSkillTool(skillsModule: SkillsModule): ToolDefinition 
       },
       required: [],
     },
-    handler: async (_ctx, args) => {
+    handler: async (ctx, args) => {
+      // Сессионный инстанс из ctx; замыкание фабрики — фолбэк для прямых вызовов.
+      const mod = ctx.skillsModule ?? skillsModule;
       const name = args.name ? String(args.name) : undefined;
       const query = args.query ? String(args.query) : undefined;
 
@@ -78,7 +80,7 @@ export function createLoadSkillTool(skillsModule: SkillsModule): ToolDefinition 
       }
 
       if (!name) {
-        const matches = skillsModule.search(query!).slice(0, 8);
+        const matches = mod.search(query!).slice(0, 8);
         if (matches.length === 0) {
           return { success: false, output: t("tool.skill_search_none", { query: query! }) };
         }
@@ -91,10 +93,10 @@ export function createLoadSkillTool(skillsModule: SkillsModule): ToolDefinition 
         };
       }
 
-      const result = skillsModule.loadByName(name);
+      const result = mod.loadByName(name);
 
       if (!result.success) {
-        const available = skillsModule.getAvailable();
+        const available = mod.getAvailable();
         const names = available.map((s) => s.name);
         const nearest = name ? nearestSkillNames(name, names) : [];
         const suggest =
@@ -114,7 +116,7 @@ export function createLoadSkillTool(skillsModule: SkillsModule): ToolDefinition 
         };
       }
 
-      const budget = skillsModule.getBudget();
+      const budget = mod.getEffectiveBudget();
       const tokens = result.skill ? estimateTokens(result.skill.content) : 0;
       return {
         success: true,

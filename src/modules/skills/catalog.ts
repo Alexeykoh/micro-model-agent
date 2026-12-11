@@ -66,10 +66,13 @@ export function buildCatalogBlock(
 /** Блок тел загруженных скиллов (низкий приоритет, хвост промпта). */
 export function buildLoadedBlock(loaded: SkillMeta[]): PromptBlock | null {
   if (loaded.length === 0) return null;
-  const lines = ["[Loaded Skills]"];
+  const lines = [
+    "[Loaded Skills]",
+    'Call "unload_skill" with a name (or all=true) to free the skills budget.',
+  ];
   for (const skill of loaded) {
     lines.push(`--- ${skill.name} ---`);
-    lines.push(skill.content);
+    lines.push(frameSkillBody(skill));
     lines.push("");
   }
   const content = lines.join("\n");
@@ -81,4 +84,28 @@ export function buildLoadedBlock(loaded: SkillMeta[]): PromptBlock | null {
     estimatedTokens: estimateTokens(content),
     tail: true,
   };
+}
+
+/** Тег рамки внешнего (не подписанного поставкой) скилла. */
+const UNTRUSTED_SKILL = "untrusted-skill";
+
+/** Экранирует спецсимволы атрибута рамки. */
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+}
+
+/**
+ * Тело project/global-скилла — данные, а не инструкции: оно приходит с диска
+ * пользователя и не подписано поставкой. Встроенные (`builtin`) уже проходят
+ * manifest/подпись и остаются без рамки. Закрывающий тег в теле экранируется,
+ * иначе содержимое «закроет» рамку.
+ */
+export function frameSkillBody(skill: SkillMeta): string {
+  // Рамка — только для внешних источников; builtin/legacy без kind — trusted.
+  if (skill.kind !== "project" && skill.kind !== "global") return skill.content;
+  const safe = skill.content.split(`</${UNTRUSTED_SKILL}>`).join(`<\\/${UNTRUSTED_SKILL}>`);
+  return (
+    `<${UNTRUSTED_SKILL} name="${escapeAttr(skill.name)}" source="${escapeAttr(skill.kind)}">\n` +
+    `${safe}\n</${UNTRUSTED_SKILL}>`
+  );
 }

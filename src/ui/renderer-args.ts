@@ -113,6 +113,15 @@ export function humanArgs(tool: string, args: Record<string, unknown>): string {
     if (action && items !== undefined) return t("ui.todo_action", { action, count: String(items) });
     if (action) return action;
   }
+  if (tool === "jev_decide") {
+    const state = typeof args.state === "string" ? args.state : "";
+    const questions = args.questions;
+    const count =
+      questions && typeof questions === "object" && !Array.isArray(questions)
+        ? Object.keys(questions as Record<string, unknown>).length
+        : 0;
+    return t("ui.jev_summary", { state: truncateArg(state, 70), count: String(count) });
+  }
   // Обычные экшен-тулы (browser, project_map, lsp_check, …) несут `action` плюс
   // пару коротких скаляров — рендерим фразу, а не сырой JSON.
   if (typeof args.action === "string" && args.action) {
@@ -151,6 +160,22 @@ export function humanArgs(tool: string, args: Record<string, unknown>): string {
   return summarizeArgs(args);
 }
 
+// Реестровое имя тула плагина — `plugin__<плагин>__<тул>`. Простое очеловечивание
+// всей строки дублирует имя плагина, если им начинается имя тула.
+const PLUGIN_TOOL = /^plugin__(.+?)__(.+)$/;
+
+function pluginToolLabel(tool: string): string | null {
+  const m = PLUGIN_TOOL.exec(tool);
+  if (!m) return null;
+  const humanize = (value: string) => value.replace(/[_-]+/g, " ").trim();
+  const plugin = humanize(m[1]);
+  const name = humanize(m[2]);
+  const body = name.toLowerCase().startsWith(plugin.toLowerCase()) ? name : `${plugin} · ${name}`;
+  const key = "tool.plugin_label";
+  const value = t(key, { name: body });
+  return value !== key ? value : null;
+}
+
 /**
  * Локализованный человеческий ярлык тула. Системные имена (`read_file`, `bash`, …)
  * НЕ показываются юзеру — см. `docs/design/ui/STYLE.md`.
@@ -159,6 +184,8 @@ export function friendlyTool(tool: string): string {
   const key = `tool.friendly.${tool}`;
   const value = t(key);
   if (value !== key) return value;
+  const plugin = pluginToolLabel(tool);
+  if (plugin) return plugin;
   const fallback = t("ui.action_fallback");
   return fallback !== "ui.action_fallback" ? fallback : "Action";
 }

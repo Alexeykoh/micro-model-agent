@@ -7,7 +7,9 @@ import type {
   UndoResult,
 } from "../modules/changes/types";
 import type { ToolSecurityDecl } from "./security-decl";
+import type { ToolResult } from "./tool-result";
 export type { ToolCapability, ToolSecurityDecl } from "./security-decl";
+export type { ToolResult } from "./tool-result";
 
 /** Журнал правок файлов: snapshot до/после тула и откат (модуль `changes`). */
 export interface FileChangesPort {
@@ -25,20 +27,20 @@ export interface ToolDefinition {
   description: string;
   parameters: Record<string, unknown>;
   /**
-   * Декларация возможностей и аргументов-политик (INV-9/10). Обязательна:
-   * без неё неизвестно, что тул умеет, и enforcement не может применить
-   * общие правила в одной точке (`ToolExecutor.execute`).
+   * Декларация возможностей и аргументов-политик (INV-9/10): без неё enforcement
+   * не применит общие правила в одной точке (`ToolExecutor.execute`).
    */
   security: ToolSecurityDecl;
   /** Иконка в заголовке тула. Без неё — маркер из `toolMarker()`. */
   icon?: string;
   tags?: string[];
   /**
-   * Тулы вне tag-фильтрации (getAllForLLM/getByTags/filterToolsByTags).
-   * Структурные тулы (plan/todo/verify/project_map/lsp_check/enable_tools) —
+   * Тулы вне tag-фильтрации: структурные (plan/todo/verify/project_map/…)
    * alwaysOn, чтобы сужение набора не ломало план и LSP-проверки.
    */
   alwaysOn?: boolean;
+  /** Динамическая видимость по конфигу: `false` — тул скрыт из схемы и не исполняется. */
+  when?: (ctx: ToolContext) => boolean;
   /** Интерактивный тул: ждёт ввода пользователя, без таймаута выполнения. */
   interactive?: boolean;
   /**
@@ -105,11 +107,8 @@ export interface ToolContext {
   sessionHistory?: {
     append(type: string, content: unknown): Promise<void>;
   };
-  /** События плана/директив в session.jsonl (post-mortem анализ). */
-  sessionLog?: {
-    plan(event: string, detail: string, iteration?: number): void;
-    directive(event: string, detail: string, iteration?: number): void;
-  };
+  /** События плана/директив/context editing в session.jsonl (post-mortem). */
+  sessionLog?: import("./session-log-port").SessionLogPort;
   /** Журнал прогонов субагентов (`type:"subagent"`, см. `subagent-runs.ts`). */
   subagentLog?: (event: import("./subagent-runs").SubagentRunEvent) => void;
   /**
@@ -138,6 +137,8 @@ export interface ToolContext {
    * модели не участвует (закрытый долг `approve-marker-not-authoritative`).
    */
   approvals?: import("../core/approvals").ApprovalStore;
+  /** Скиллы текущей сессии (форк шаблона); без него — процессный инстанс. */
+  skillsModule?: import("../modules/skills/module").SkillsModule;
   /**
    * ID выполняемого tool call. Ставит исполнитель, чтобы долгие тулы
    * (напр. bash) можно было убить по таймауту.
@@ -156,6 +157,8 @@ export interface ToolContext {
   activeToolTags?: string[];
   /** Ручные per-session on/off тулов (`mma web` → Tools); allowlist главнее. */
   toolOverrides?: { enabled?: string[]; disabled?: string[] };
+  /** `false` — экспериментальные тулы жёстко выключены на поверхности (субагент). */
+  experimentalToolsEnabled?: boolean;
   /**
    * Строгий allowlist тулов на ход/сессию. Когда задан, модели видны и
    * исполнимы ТОЛЬКО эти имена — `alwaysOn` и теги его НЕ обходят.
@@ -164,10 +167,10 @@ export interface ToolContext {
   toolAllowlist?: string[];
   /**
    * Когда задан, write_file/edit_file пишут только в эти абсолютные пути
-   * (без учёта регистра). Для онбординга `init` (только AGENTS.md).
-   * Undefined — без ограничений.
+   * (без учёта регистра); онбординг `init` — только AGENTS.md.
    */
   writePathAllowlist?: string[];
+  destructiveScope?: import("./destructive-scope").DestructiveScope;
   /**
    * Повторная проверка пути НЕПОСРЕДСТВЕННО перед файловой операцией (TOCTOU):
    * между первой проверкой и `write/rename/unlink` симлинк может быть
@@ -175,11 +178,7 @@ export interface ToolContext {
    * хендлер политику не реализует (INV-9/10).
    */
   pathGuard?: { recheck(path: string): ToolResult | undefined };
-  /**
-   * Общее состояние онбординга. Ставит `meet_done`, читает REPL для выхода
-   * из meet-режима. Несёт активный guide-блок для снятия при выходе.
-   * Undefined вне онбординга.
-   */
+  /** Онбординг: ставит `meet_done`, несёт guide-блок для снятия при выходе. */
   onboarding?: { done: boolean; block?: import("../core/types").PromptBlock };
   /**
    * Опциональный cleanup при таймауте/аборте тула. Для subagent — восстановить
@@ -204,7 +203,7 @@ export interface ToolContext {
       onReasoning?: (reasoning: string) => void,
     ): Promise<import("../core/types").AgentResult>;
     /** Остановка прогона (реальный Agent); в тестовых моках опционален. */
-    shutdown?(): void;
+    shutdown?(sessionId?: string, stopSubagents?: boolean): void;
   };
   /**
    * Менеджер сессий — метаданные активной сессии для тулов.
@@ -240,55 +239,9 @@ export interface ToolContext {
    */
   subagentRuns?: import("./subagent-runs").SubagentRunSink;
   fileChanges?: FileChangesPort;
+  /** Индекс страниц: хендлы и якоря, без путей к файлам (Evidence Handle). */
+  evidence?: import("../core/api/evidence").EvidencePort;
   managedPolicy?: import("../modules/build/policy").ManagedPolicyState;
-}
-
-/** Результат тула: успех, вывод, вложения, артефакты. */
-export interface ToolResult {
-  success: boolean;
-  output: string;
-  /** Производный от защищённого содержимого (ответ субагента): контекст пометит taint. */
-  taint?: boolean;
-  toolCallId?: string;
-  display?: string;
-  data?: Record<string, unknown>; // data: machine-readable result signature
-  diff?: string;
-  /**
-   * Изображения, произведённые тулом (например, browser screenshot или
-   * будущий рендер графика). Доставляются модели отдельным user-сообщением
-   * (см. `queueToolImages`), а НЕ строкой base64 внутри `output`: в
-   * `role:"tool"` content по контракту OpenAI/Jinja — только текст.
-   */
-  images?: import("../llm/provider").ImageUrlPart[];
-  /**
-   * Полноразмерные ассеты для персиста и показа (диск/веб-лента). Модель
-   * получает `images` (может быть ресайзнут); вебу и истории нужны оригинальные
-   * байты. Заполняется тулом, спаривается ядром в `imageRefs` после записи.
-   */
-  imageFiles?: import("../modules/session/image-store").ToolImageAsset[];
-  /**
-   * Ref'ы сохранённых картинок — заполняет ядро после персиста
-   * (`SessionLogger.persistToolImages`); читают forwarder и session.jsonl.
-   */
-  imageRefs?: import("../modules/session/image-store").ToolImageRef[];
-  /**
-   * True, если `onBeforeTool` плагина отклонил вызов до запуска тула.
-   * Это `success:false`, но НЕ признак сломанного действия — плагин может
-   * ограждать порядок/скоуп/безопасность. Такие вызовы исключать из учёта
-   * failures/retry (иначе транзиентный гард навсегда отучит агента
-   * повторять корректное действие).
-   */
-  blocked?: boolean;
-  /** Абсолютный путь сохранённого артефакта (subagent result_mode:"file"). */
-  artifactPath?: string;
-  /** Токены прогона субагента (атрибуция стоимости по expert_tag). */
-  usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
-  /**
-   * Структурированная ошибка: код, повторяемость, подсказка. Отдельное
-   * model-facing поле — доставляется модели компактной директивой, но НЕ
-   * протекает в чат (см. `appendErrorMeta`).
-   */
-  errorMeta?: { code: string; retryable?: boolean; hint?: string };
 }
 
 /** Вызов тула: id, имя, аргументы. */

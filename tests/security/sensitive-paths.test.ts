@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -116,6 +116,25 @@ describe("sensitive paths: config secrets and agent source", () => {
       sensitiveCommandReason("sh -c 'cat ${MMA_CONFIG_DIR}/sessions/s1/session.jsonl'", workspace),
     ).toContain("private");
     expect(sensitivePathReason("${MMA_CONFIG_DIR}/config/provider.json", workspace)).toBeUndefined();
+  });
+
+  it("expands home shorthands before containment checks", () => {
+    const workspace = tempDir("mma-ws-");
+    process.env.MMA_CONFIG_DIR = join(homedir(), ".mma");
+
+    expect(sensitivePathReason("~/.mma/sessions/s1/session.jsonl", workspace)).toContain(
+      "private",
+    );
+    expect(sensitivePathReason("$HOME/.mma/sessions/s1/session.jsonl", workspace)).toContain(
+      "private",
+    );
+    expect(
+      sensitivePathReason("${USERPROFILE}/.mma/sessions/s1/session.jsonl", workspace),
+    ).toContain("private");
+    expect(sensitivePathReason("%USERPROFILE%/.mma/.encryption-key", workspace)).toContain("key");
+    expect(
+      sensitiveCommandReason("cat ~/.mma/sessions/s1/session.jsonl", workspace),
+    ).toContain("private");
   });
 
   it("allows symlinks that stay inside the workspace", () => {

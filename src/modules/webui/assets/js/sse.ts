@@ -22,7 +22,6 @@ import { onSteerEvent } from "./session/steer-sse.js";
 import { onUiBlock } from "./feed/ui-block.js";
 export function connectSSE(deps: SseDeps): void {
   const {
-    token,
     setConnStatus,
     resyncAfterReconnect,
     onText,
@@ -71,8 +70,9 @@ export function connectSSE(deps: SseDeps): void {
     mergeUsage,
     renderUsage,
   } = deps;
-  const sseUrl = "/events" + (token ? "?token=" + encodeURIComponent(token) : "");
-  const es = new EventSource(sseUrl);
+  // Cookie-based auth: EventSource cannot set headers, but the HttpOnly cookie
+  // set at login rides same-origin automatically. No token in the URL.
+  const es = new EventSource("/events");
   let dropped = false;
   es.onopen = () => {
     if (!dropped) return;
@@ -235,15 +235,11 @@ export function connectSSE(deps: SseDeps): void {
     sidebarPluginsEvent();
     sidebarMcpEvent();
   });
-  // Загруженные скиллы — SSE-событие от модуля скилов (single source).
+  // Загруженные скиллы: событие с sessionId адресуется одной вкладке,
+  // без sessionId — легаси-глобальное (показываем во всех).
   es.addEventListener("skills", (e) => {
     const d = parse(e as MessageEvent);
-    if (d) applySkillsEvent(d);
-  });
-  // Загруженные скиллы — SSE-событие от модуля скилов (single source).
-  es.addEventListener("skills", (e) => {
-    const d = parse(e as MessageEvent);
-    if (d) applySkillsEvent(d);
+    if (d && sidebarOwns(d)) applySkillsEvent(d);
   });
   // Config changed anywhere (settings write or a slash command) — re-read it so
   // the open Settings panel and the composer selectors never show a stale value.

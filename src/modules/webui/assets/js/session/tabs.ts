@@ -32,6 +32,7 @@ import { renderSessionsDropdown, initSessionsMenu } from "./sessions-menu.js";
 import { persistTabs } from "./tabs-persist.js";
 import { renderTabstrip, initTabstrip } from "./tabs-strip.js";
 import { activateServerSession, nextSwitchSeq } from "./tab-switch.js";
+import { forgetSkillsSession, clearSkillsSessions } from "./skills-indicator.js";
 
 export { reflectBusy } from "./composer.js";
 export { loadCommands } from "./cmdk.js";
@@ -151,6 +152,7 @@ export function openTab(
   if ((kind || "session") === "session") {
     session.activeSessionId = id;
     sidebarSessionChanged(id);
+    hooks.refreshSkillsIndicator?.();
     resetSpeedChip();
     // Render the tab's cached snapshot instantly (or fetch it once from REST).
     hooks.ensureTabState?.(id);
@@ -211,6 +213,7 @@ export function closeTab(id: string): void {
     void api("/api/interrupt", { method: "POST", body: { sessionId: closing.id } });
   }
   tabState.tabs = tabState.tabs.filter((x) => x.id !== id);
+  if (closing.kind === "session") forgetSkillsSession(closing.id);
   if (closingActive) {
     // Переключение: activate ответившей вкладки уже неактуален.
     nextSwitchSeq();
@@ -250,10 +253,12 @@ function resetToEmpty(): void {
   tabState.liveTabId = null;
   session.activeSessionId = null;
   session.host = {};
+  clearSkillsSessions();
   if (inp) inp.value = "";
   tabState.attachments = [];
   renderAttachments();
   hooks.renderActive?.();
+  hooks.refreshSkillsIndicator?.();
   showEmptyFeed();
   persistTabs();
   void api("/api/sessions/deactivate", { method: "POST", body: {} });

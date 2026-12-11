@@ -45,6 +45,7 @@ export class OpenAICompatProvider implements LLMProvider {
   // сломал бы assignability (INV-R2: обёртки пробрасывают 1:1).
   reasoningStrategy: ReasoningStrategy;
   private reasoningOff: boolean;
+  private reasoningField?: string;
   reasoningLevels?: string[];
 
   constructor(config: OpenAICompatConfig) {
@@ -55,6 +56,7 @@ export class OpenAICompatProvider implements LLMProvider {
     this.cache = config.cache;
     this.reasoningStrategy = config.reasoningStrategy ?? "openai-effort"; // INV-R1
     this.reasoningOff = config.reasoningOff === true;
+    this.reasoningField = config.reasoningField;
     this.reasoningLevels = config.reasoningLevels;
     // Без capability всё равно читаем OpenAI-совместимые поля: это не меняет
     // запрос и работает для локальных/кастомных серверов.
@@ -202,6 +204,7 @@ export class OpenAICompatProvider implements LLMProvider {
         model: this.model,
         baseUrl: this.config.baseUrl,
         sleep: (ms, signal) => this.sleep(ms, signal),
+        debug: this.debug ?? undefined,
       },
       url,
       init,
@@ -214,6 +217,7 @@ export class OpenAICompatProvider implements LLMProvider {
       model: this.model,
       baseUrl: this.config.baseUrl,
       cacheReport: this.cacheReport,
+      reasoningField: this.reasoningField,
       retryConfig: this.retryConfig,
       idleTimeoutMs: this.idleTimeoutMs,
       debug: this.debug,
@@ -241,6 +245,7 @@ export class OpenAICompatProvider implements LLMProvider {
         model: this.model,
         baseUrl: this.config.baseUrl,
         cacheReport: this.cacheReport,
+        reasoningField: this.reasoningField,
         maxTokensFor: (opts) => this.maxTokensFor(opts),
         buildBody: (input) => this.buildBody(input),
         resolveSessionId: (override) => override ?? this.getSessionId?.(),

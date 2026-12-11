@@ -60,7 +60,7 @@ export function actionMark(): string {
 }
 
 /** Категории тулов: форма глифа одна, вид кодируется цветом. */
-export type ToolCategory = "recon" | "mutate" | "execute" | "meta";
+export type ToolCategory = "recon" | "mutate" | "execute" | "meta" | "decision";
 
 const CATEGORY_TOOLS: Record<ToolCategory, ReadonlySet<string>> = {
   recon: new Set([
@@ -110,6 +110,8 @@ const CATEGORY_TOOLS: Record<ToolCategory, ReadonlySet<string>> = {
     "load_skill",
     "remember",
   ]),
+  // System One / Jev decisions (experimental): read-only semantic judgment.
+  decision: new Set(["jev_decide"]),
 };
 
 /** Категория тула по имени. Неизвестные — meta. */
@@ -137,6 +139,8 @@ export function toolAccent(tool: string): (text: string) => string {
       return pc.magenta;
     case "execute":
       return pc.blue;
+    case "decision":
+      return pc.cyan;
     default:
       return pc.dim;
   }

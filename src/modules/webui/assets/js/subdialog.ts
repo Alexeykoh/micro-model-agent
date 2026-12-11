@@ -98,6 +98,10 @@ export function closeSubDialog(): void {
     }
   }
   overlay.classList.remove("open");
+  // Guard принадлежит закрытому диалогу: иначе он вмешивается в закрытие
+  // следующего (stale veto из прошлого editState).
+  subCloseGuard = null;
+  subOnVeto = null;
   const after = subOnClose;
   subOnClose = null;
   if (subReturnFocus && subReturnFocus.focus) subReturnFocus.focus();

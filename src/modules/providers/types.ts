@@ -21,6 +21,10 @@ export interface ProviderCapabilities {
   reasoningOff?: boolean;
   /** Объявленные значения `reasoning_effort` (INV-R7). */
   reasoningLevels?: string[];
+  /** Каталоговый дефолтный уровень reasoning (INV-R12). */
+  reasoningDefault?: string;
+  /** Поле ответа с рассуждением. */
+  reasoningField?: string;
   listModels: boolean;
   requiresKey: boolean;
   auth?: "bearer" | "header";

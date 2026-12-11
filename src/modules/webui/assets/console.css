@@ -32,6 +32,10 @@ body.console {
 
   --accent: #d0cecc;
   --accent-bg: #171718;
+  --hp-cup: #d0cecc;
+  --hp-stem: #8a8686;
+  --hp-band: #e8c46a;
+  --hp-note: #6fd0e6;
 
   --green: #86d992;
   --green-fill: #86d992;
@@ -101,6 +105,10 @@ body.console.light {
   --dim-c: #8a8a84;
   --accent: #1b1b19;
   --accent-bg: #ecece7;
+  --hp-cup: #1b1b19;
+  --hp-stem: #6a6a64;
+  --hp-band: #9a6700;
+  --hp-note: #116329;
   --green: #1a7f37;
   --green-fill: #1a7f37;
   --red: #cf222e;

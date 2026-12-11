@@ -9,7 +9,9 @@ setupHappyDom(`<div id="msgs" class="msgs"><div class="feed" id="feed"></div></d
 
 const { I18N } = await import("../src/modules/webui/assets/js/i18n.js");
 const store = await import("../src/modules/webui/assets/js/store.js");
-const { foldHistory } = await import("../src/modules/webui/assets/js/feed/activity-group.js");
+const { foldHistory, syncStepFolding } = await import(
+  "../src/modules/webui/assets/js/feed/activity-group.js"
+);
 const turn = await import("../src/modules/webui/assets/js/feed/turn.js");
 const stream = await import("../src/modules/webui/assets/js/feed/stream.js");
 
@@ -92,6 +94,123 @@ describe("one step summary per run", () => {
     expect(feed().querySelectorAll(".group-sum").length).toBe(1);
     expect(feed().querySelector(".md")).toBeNull();
     expect(parts()[0]).toBe("2 thoughts · 1 read · 1 tool");
+  });
+
+  it("history replay ignores a zero-width-only Markdown row between steps", () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    const blank = el("md");
+    blank.textContent = "\u200b\u200d";
+    for (const node of [el("think"), el("act recon"), blank, el("think"), el("act recon")]) {
+      feed().appendChild(node);
+    }
+
+    foldHistory(feed());
+
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+    expect(parts()[0]).toBe("2 thoughts · 2 reads");
+  });
+
+  it("merges summaries left around neutral chrome rows by a replay pass", () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    feed().appendChild(el("think"));
+    foldHistory(feed());
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+
+    // Re-open/re-fold (tab switch, config sync): an invisible status line and a
+    // copy row still must not split the same run into a second summary.
+    feed().appendChild(el("sysline"));
+    feed().appendChild(el("msg-actions"));
+    feed().appendChild(el("act recon"));
+    foldHistory(feed());
+
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+    expect(parts()[0]).toBe("1 thought · 1 read");
+    expect(feed().querySelectorAll(".group-detail > *").length).toBe(2);
+    // The phantom answer's chrome must be consumed, not parked after the group
+    // where it would read as the copy row of the next real answer.
+    expect(feed().querySelectorAll(".sysline, .msg-actions").length).toBe(0);
+  });
+
+  it("a zero-width answer leaves no phantom markdown/copy row in history", async () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "question" },
+        { ts: "t2", kind: "assistant", text: "\u200b\u200d" },
+        { ts: "t3", kind: "tool_call", toolCallId: "c1", name: "read_file", args: {} },
+        { ts: "t4", kind: "tool_result", toolCallId: "c1", tool: "read_file", success: true, duration: 1 },
+        { ts: "t5", kind: "assistant", text: "done" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const { loadHistory } = await import("../src/modules/webui/assets/js/feed/history.js");
+    await loadHistory({ id: "ZERO_WIDTH_ANSWER", feed: feed() } as never);
+
+    expect(feed().querySelector(".md")).not.toBeNull();
+    expect(feed().querySelectorAll(".md").length).toBe(1);
+    expect(feed().querySelectorAll(".msg-actions").length).toBe(1);
+  });
+
+  it("live reasoning with only zero-width text opens no empty thought card", () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    liveTab();
+
+    stream.onReasoning("\u200b\u200d ", "s1");
+
+    expect(feed().querySelector(".think")).toBeNull();
+    expect(feed().querySelectorAll(".group-sum").length).toBe(0);
+  });
+
+  it("re-folds detached tab feeds, not just the mounted one", () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    const detached = document.createElement("div");
+    detached.className = "feed";
+    detached.appendChild(el("think"));
+    detached.appendChild(el("act recon"));
+    (store.tabs as unknown as { tabs: unknown[] }).tabs = [
+      { id: "detached", kind: "session", feed: detached },
+    ];
+
+    syncStepFolding();
+
+    expect(detached.querySelectorAll(".group-sum").length).toBe(1);
+    expect(detached.querySelectorAll(".group-detail > *").length).toBe(2);
+  });
+
+  it("history replay skips empty reasoning instead of an empty thought card", async () => {
+    store.settings.config = {};
+    feed().replaceChildren();
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "question" },
+        { ts: "t2", kind: "reasoning", text: "   \u200b" },
+        { ts: "t3", kind: "tool_call", toolCallId: "c1", name: "read_file", args: {} },
+        { ts: "t4", kind: "plan", text: "Step 1 check not satisfied: file-modified:src/x.ts" },
+        { ts: "t5", kind: "tool_result", toolCallId: "c1", tool: "read_file", success: true, duration: 1 },
+        { ts: "t6", kind: "assistant", text: "done" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const { loadHistory } = await import("../src/modules/webui/assets/js/feed/history.js");
+    await loadHistory({ id: "HR_EMPTY_THINK", feed: feed() } as never);
+
+    expect(feed().querySelector(".think")).toBeNull();
+    expect(feed().querySelector(".sysline")).toBeNull();
+    expect(feed().querySelectorAll(".group-sum").length).toBe(1);
+    expect(parts()[0]).toBe("1 read");
   });
 
   it("real narration still splits the run into a visible reply and the next steps", () => {

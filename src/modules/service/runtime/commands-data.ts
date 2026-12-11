@@ -15,6 +15,7 @@ import {
   MEMORY_CATEGORIES,
 } from "../../../runtime/memory-view";
 import { dispatchInteractive } from "../api/tasks-submit";
+import { cleanupSession } from "../session-cleanup";
 import { fail, ok, type CommandCtx } from "./commands-types";
 
 /** Менеджер сессий или null (honest-ошибка у вызывающего). */
@@ -94,10 +95,7 @@ export function deleteCommand(ctx: CommandCtx, args: string[]): ReturnType<typeo
   if (ctx.s.pool.isBusy(id) || ctx.s.pool.queueLen(id) > 0) {
     return fail(t("daemon.command_session_busy", { id }));
   }
-  ctx.s.pool.drop(id);
-  ctx.s.envelopes.clear(id);
-  ctx.s.subagentRuns.forgetSession(id);
-  ctx.s.deps.execModule?.forgetSession?.(id);
+  cleanupSession(ctx.s, id);
   mgr.delete(id);
   return ok(t("daemon.command_session_deleted", { id }));
 }

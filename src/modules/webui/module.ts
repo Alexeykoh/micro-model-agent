@@ -18,6 +18,7 @@ import { makeWebCommands } from "./chat/commands";
 import { installModelSurface } from "./settings/model-surface";
 import { installWebForwarding } from "./event-forward";
 import { installSkillsEvents } from "./skills-events";
+import { onMusicChange } from "../../core/api/music-state.js";
 import { createWebUiBridge } from "./ui-bridge";
 import { installWebPromptIO } from "./session/prompt-io";
 import { startServer, stopServer } from "./server";
@@ -30,6 +31,7 @@ import {
   activeUsage,
   broadcast,
   createWebUiState,
+  ensureWebToken,
   type WebUiState,
 } from "./state";
 import { pushState } from "./session/session-status";
@@ -86,8 +88,8 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
   const state = createWebUiState();
   if (deps.host) state.host = deps.host;
   if (deps.token) state.token = deps.token;
-  // Гейтинг первого запуска + данные визарда. `buildSetupDisplay` дёшев и
-  // зависит только от пресетов провайдеров, поэтому заполняется всегда.
+  ensureWebToken(state);
+  // Гейтинг первого запуска + данные визарда (buildSetupDisplay дёшев).
   state.setupRequired = deps.setupRequired ?? false;
   state.setup = buildSetupDisplay();
   // Коллабораторы REST конфига/сессий/моделей. `state.config` — алиас живого
@@ -107,6 +109,10 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
   state.memory = deps.memory;
   state.skills = deps.skills;
   const detachSkillsEvents = installSkillsEvents(state, deps.skills);
+  const detachMusicEvents = onMusicChange((music) =>
+    broadcast({ type: "now_playing", ts: Date.now(), playing: music.playing, bpm: music.bpm,
+      phaseMs: music.phaseMs, beatsPerBar: music.beatsPerBar, downbeatMs: music.downbeatMs,
+      meterConfidence: music.meterConfidence }, state));
   state.plugins = deps.plugins;
   // Плагины рисуют блоки в ленте через `ctx.webUi`; мост живёт на этом
   // состоянии, чтобы блоки и действия адресовались серверным id и сессии.
@@ -284,6 +290,7 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
       detachIndexWatcher();
       detachRenameListener?.();
       detachSkillsEvents();
+      detachMusicEvents();
       cancelPendingQuestions(state);
       stopForwarding();
       state.pool.clear();

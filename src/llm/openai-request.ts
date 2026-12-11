@@ -85,6 +85,8 @@ export interface RetryContext {
   model: string;
   baseUrl: string;
   sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Диагностика подавленных сбоев дренажа тела (fail-open). */
+  debug?: (msg: string, meta?: Record<string, unknown>) => void;
 }
 
 export function isRetryableStatus(status: number): boolean {
@@ -108,6 +110,15 @@ export async function fetchWithRetry(
       lastStatus = response.status;
       const retryAfter = Number(response.headers.get("retry-after") ?? 0);
       lastRetryAfter = retryAfter > 0 ? retryAfter * 1000 : 0;
+      // Дренаж/отмена тела перед повтором: непрочитанный body держит
+      // соединение и сокет, повтор конкурирует сам с собой.
+      try {
+        await response.body?.cancel();
+      } catch (cancelErr: unknown) {
+        ctx.debug?.("LLM retry body cancel failed", {
+          error: cancelErr instanceof Error ? cancelErr.message : String(cancelErr),
+        });
+      }
     } catch (err: unknown) {
       if (err instanceof Error && err.name === "AbortError") {
         throw err;

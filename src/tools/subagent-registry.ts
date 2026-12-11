@@ -91,6 +91,24 @@ export function stopSubagentRun(
   return "ok";
 }
 
+/**
+ * Останавливает все активные прогоны сессии (без sessionId — все в процессе).
+ * Ручка очищается ДО вызова: stopSubAgent зовёт shutdown дочернего агента,
+ * и без этого каскад ушёл бы в рекурсию и погасил сиблингов (7RT8E5).
+ */
+export function stopAllSubagentRuns(sessionId?: string): number {
+  let stopped = 0;
+  for (const run of runs.values()) {
+    if (sessionId !== undefined && run.parentSessionId !== sessionId) continue;
+    if (run.status !== "running" || !run.stop) continue;
+    const stop = run.stop;
+    run.stop = undefined;
+    stop();
+    stopped++;
+  }
+  return stopped;
+}
+
 /** Удаляет запись (например, при удалении сессии). */
 export function forgetSubagentRun(runId: string): void {
   runs.delete(runId);

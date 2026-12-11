@@ -31,6 +31,21 @@ describe("PlanStore", () => {
     expect(loaded!.steps).toHaveLength(2);
   });
 
+  it("recreates .mma/plans if the agent moved it away before saving (S15)", () => {
+    const plan = mkPlan("After Scaffold", ["step A"]);
+    rmSync(join(TEST_DIR, ".mma"), { recursive: true, force: true });
+    expect(() => store.saveActive(plan)).not.toThrow();
+    expect(existsSync(join(TEST_DIR, ".mma", "plans", "active.json"))).toBe(true);
+    expect(store.loadActive()?.title).toContain("After Scaffold");
+  });
+
+  it("recreates the directory for drafts too", () => {
+    const plan = mkPlan("Draft After Scaffold", ["step X"]);
+    rmSync(join(TEST_DIR, ".mma"), { recursive: true, force: true });
+    expect(() => store.saveDraft(plan)).not.toThrow();
+    expect(store.loadDraft(plan.id)?.title).toContain("Draft After Scaffold");
+  });
+
   it("should return null when no active plan exists", () => {
     expect(store.loadActive()).toBeNull();
   });

@@ -34,6 +34,11 @@ jobs:
       - name: Lint (Biome)
         run: bun run lint
 
+      # Arch gates (INV-*) отдельным шагом: падение архитектурного инварианта
+      # должно быть видно по имени шага, а не тонуть в полном bun test.
+      - name: Arch gates
+        run: bun run check:arch
+
       # Harness gate (H18.5): structural validate of system prompt, tools,
       # skills, AGENTS.md and memory. Warnings are allowed, errors fail.
       - name: Harness validate

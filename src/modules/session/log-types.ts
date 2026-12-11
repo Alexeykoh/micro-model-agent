@@ -70,7 +70,10 @@ export interface SessionLogEntry {
     | "build_applied"
     | "build_rolled_back"
     | "ui_block"
+    | "context_edit"
     | OnboardingEvent;
+  /** Экспериментальная запись (`experimental.*` включён на момент прогона). */
+  experimental?: boolean;
   /** Источник записи (INV-13); `llm_usage` пишет origin отдельно (W11). */
   source: Source;
   /**

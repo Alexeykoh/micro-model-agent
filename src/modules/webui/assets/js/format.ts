@@ -40,6 +40,7 @@ export const CATEGORIES: Record<string, string[]> = {
     "enable_tools",
     "set_thinking",
     "load_skill",
+    "unload_skill",
     "remember",
   ],
 };
@@ -66,11 +67,33 @@ export function categoryOf(name: string): string {
   return "meta";
 }
 
+// Registry names of plugin tools are `plugin__<plugin>__<tool>`; the fallback
+// humanizer would repeat the plugin when the tool name already starts with it
+// («Plugin weather weather forecast»). Show the plugin name once.
+const PLUGIN_TOOL = /^plugin__(.+?)__(.+)$/;
+
+function humanizeToken(value: string): string {
+  return value.replace(/[_-]+/g, " ").trim();
+}
+
+function pluginToolLabel(name: string): string | null {
+  const m = PLUGIN_TOOL.exec(name);
+  if (!m) return null;
+  const plugin = humanizeToken(m[1]);
+  const tool = humanizeToken(m[2]);
+  const body = tool.toLowerCase().startsWith(plugin.toLowerCase()) ? tool : `${plugin} · ${tool}`;
+  const key = "tool.plugin_label";
+  const rendered = t(key, { name: body });
+  return rendered === key ? null : rendered;
+}
+
 // Friendly, localized tool label from `tool.friendly.*`; humanize unknown names.
 export function labelOf(name: string): string {
   const key = "tool.friendly." + name;
   const s = t(key);
   if (s !== key) return s;
+  const plugin = pluginToolLabel(name);
+  if (plugin) return plugin;
   const human = String(name).replace(/_/g, " ");
   return human.charAt(0).toUpperCase() + human.slice(1);
 }
@@ -96,6 +119,23 @@ export function hiddenText(text: string): string {
   return text.replace(HIDDEN_TOKEN_G, (_all: string, label: string) =>
     t("web.egress.hidden_short", { kind: label.toUpperCase() }),
   );
+}
+
+/**
+ * Сводка аргументов `jev_decide`: состояние (обрезанное) + число вопросов.
+ * Сырой JSON вопросов в строке шага не читается и шумит.
+ */
+export function jevArgText(args: unknown): string {
+  if (!args || typeof args !== "object") return "";
+  const rec = args as Record<string, unknown>;
+  const state = typeof rec.state === "string" ? rec.state : "";
+  const questions = rec.questions;
+  const count =
+    questions && typeof questions === "object" && !Array.isArray(questions)
+      ? Object.keys(questions as Record<string, unknown>).length
+      : 0;
+  const short = state.length > 70 ? state.slice(0, 67) + "…" : state;
+  return t("ui.jev_summary", { state: hiddenText(short), count: String(count) });
 }
 
 export function argText(args: unknown): string {

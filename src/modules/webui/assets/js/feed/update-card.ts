@@ -2,10 +2,9 @@
 // a dismiss ✕. Extracted from `feed/core.ts` (file-size rule 6).
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
-import { api } from "../api.js";
 import { createFace } from "../loader.js";
-import { setIndicator } from "../dialog.js";
-import { dismissUpdate, type UpdateInfo } from "../update-state.js";
+import { dismissUpdate, getInstallUi, type UpdateInfo } from "../update-state.js";
+import { runInstall } from "../update-ui.js";
 
 export function updateCard(upd: UpdateInfo): HTMLElement {
   const card = el("div", "upd-card");
@@ -13,9 +12,11 @@ export function updateCard(upd: UpdateInfo): HTMLElement {
   const body = el("div", "upd-body");
   body.appendChild(el("div", "upd-t", t("web.update.card_title", { latest: upd.latest })));
   body.appendChild(el("div", "upd-s", t("web.update.card_sub", { current: upd.current })));
-  const btn = el("button", "upd-btn", t("web.update.install"));
+  const ui = getInstallUi();
+  const btn = el("button", "upd-btn", ui?.label ?? t("web.update.install"));
   btn.type = "button";
-  btn.addEventListener("click", () => void runUpdate(btn));
+  btn.disabled = ui?.disabled ?? false;
+  btn.addEventListener("click", () => void runInstall(btn));
   body.appendChild(btn);
   card.appendChild(body);
   const close = el("button", "upd-x", "✕");
@@ -28,22 +29,4 @@ export function updateCard(upd: UpdateInfo): HTMLElement {
   });
   card.appendChild(close);
   return card;
-}
-
-// POST the install to the server; report the outcome via the shared toast. The
-// live progress/button updates arrive over SSE (`update` → `app.ts`).
-async function runUpdate(btn: HTMLButtonElement): Promise<void> {
-  btn.disabled = true;
-  btn.textContent = t("web.update.installing");
-  const r = await api<{ ok?: boolean; installed?: string; error?: string }>("/api/update", {
-    method: "POST",
-    body: {},
-  });
-  if (r.ok && r.data && r.data.ok) {
-    setIndicator(t("web.update.installed", { latest: r.data.installed || "" }), false);
-  } else {
-    setIndicator(t("web.update.failed"), true);
-    btn.disabled = false;
-    btn.textContent = t("web.update.install");
-  }
 }

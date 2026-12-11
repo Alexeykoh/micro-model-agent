@@ -38,6 +38,34 @@ describe("таблица: вписывается в терминал", () => {
     expect(out.join("\n")).toContain("more columns");
   });
 
+  it("wraps the last column even when the table fits the width", () => {
+    // Таблица влезает в 120 колонок, но последняя ячейка многословная: обрезка
+    // «…» теряла половину содержимого, ради которого таблицу и печатали.
+    const out = formatTable(
+      [
+        "| Слой | Где | Что внутри |",
+        "|---|---|---|",
+        "| Модули | `src/modules` | всё отключаемое, подключается через ModuleHost |",
+      ],
+      { maxWidth: 120 },
+    );
+    expect(out.join("\n")).toContain("подключается через ModuleHost");
+    expect(out.join("\n")).not.toContain("…");
+  });
+
+  it("keeps inline formatting inside cells without losing content to truncation", () => {
+    const out = formatTable(
+      ["| Имя | Путь |", "|---|---|", "| модули | `src/modules` и `src/core` |"],
+      { maxWidth: 30 },
+    );
+    const text = out.join("\n");
+    expect(text).toContain("src/modules");
+    expect(text).toContain("src/core");
+    for (const line of out) {
+      expect(stringWidth(line)).toBeLessThanOrEqual(30);
+    }
+  });
+
   it("keeps header text readable: a long column absorbs the cut, not the headers", () => {
     // /sessions на 80 колонках: длинное имя сессии сжимало «Обновлено» и
     // «Сообщений» до «Об…»/«Со…». Шапку ниже её собственного текста не режем,

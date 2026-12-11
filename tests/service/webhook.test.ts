@@ -153,4 +153,42 @@ describe("webhook delivery", () => {
     expect(result.ok).toBe(true);
     expect(calls).toHaveLength(2);
   });
+
+  it("blocks delivery when DLP projection throws (never sends raw payload)", async () => {
+    const { calls, fetchImpl } = captureFetch([200]);
+    const diags: Diagnostic[] = [];
+    const result = await deliverWebhook({
+      url: "https://example.com/hook",
+      eventId: "evt_dlp",
+      body: '{"secret":"x"}',
+      timeoutMs: 1000,
+      egress: {
+        filterClient() {
+          throw new Error("classifier unavailable");
+        },
+      },
+      onDiagnostic: (d) => diags.push(d),
+      fetchImpl,
+      sleep: noSleep,
+    });
+    expect(result).toMatchObject({ ok: false, attempts: 0, blocked: true });
+    expect(calls).toHaveLength(0);
+    expect(diags[0]).toMatchObject({ kind: "blocked", operation: "service.webhook.dlp_projection" });
+    expect(diags[0].cause).toContain("classifier unavailable");
+  });
+
+  it("blocks delivery when the body is not JSON and egress is enabled", async () => {
+    const { calls, fetchImpl } = captureFetch([200]);
+    const result = await deliverWebhook({
+      url: "https://example.com/hook",
+      eventId: "evt_raw",
+      body: "not-json",
+      timeoutMs: 1000,
+      egress: { filterClient: (p) => p },
+      fetchImpl,
+      sleep: noSleep,
+    });
+    expect(result).toMatchObject({ ok: false, blocked: true });
+    expect(calls).toHaveLength(0);
+  });
 });

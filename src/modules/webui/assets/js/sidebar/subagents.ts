@@ -22,6 +22,10 @@ let loading = false;
 let unavailable = false;
 let loadedFor = "";
 let timer: ReturnType<typeof setTimeout> | null = null;
+/** Сессия, для которой сейчас в полёте запрос (разные сессии — параллельно). */
+let loadingSid = "";
+/** Монотонный номер запроса: ответ прошлой сессии не перезаписывает runs. */
+let loadSeq = 0;
 /** Событие пришло во время запроса: перечитать ещё раз после ответа. */
 let reloadQueued = false;
 
@@ -126,19 +130,25 @@ export function renderSubagents(): void {
 
 async function load(): Promise<void> {
   const sid = sessionId();
-  if (!sid || loading) {
-    if (!sid) {
-      runs = [];
-      loaded = true;
-      renderSubagents();
-    }
+  if (!sid) {
+    runs = [];
+    loaded = true;
+    loading = false;
+    loadingSid = "";
+    renderSubagents();
     return;
   }
+  // Тот же sid уже грузится — второй запрос не нужен; другая сессия — новый.
+  if (loading && loadingSid === sid) return;
+  const seq = ++loadSeq;
   loading = true;
+  loadingSid = sid;
   try {
     const r = await api<{ runs?: Dict[] }>(
       "/api/sessions/" + encodeURIComponent(sid) + "/subagents",
     );
+    // Ответ устарел: сессия сменилась или стартовал более новый запрос.
+    if (seq !== loadSeq || sessionId() !== sid) return;
     if (!r.ok || !r.data || !Array.isArray(r.data.runs)) {
       unavailable = true;
       runs = [];
@@ -152,18 +162,30 @@ async function load(): Promise<void> {
     }
     loaded = true;
   } catch {
+    if (seq !== loadSeq || sessionId() !== sid) return;
     unavailable = true;
     runs = [];
     loaded = true;
   } finally {
-    loading = false;
-    if (reloadQueued && sb.active === "subagents") {
-      reloadQueued = false;
-      void load();
-      return;
+    if (seq === loadSeq) {
+      let again = false;
+      loading = false;
+      loadingSid = "";
+      if (sessionId() !== sid) {
+        // Пока ждали ответ, вкладка ушла: чужой список не показываем.
+        runs = [];
+        loaded = false;
+        unavailable = false;
+        reloadQueued = false;
+      } else if (reloadQueued && sb.active === "subagents") {
+        reloadQueued = false;
+        again = true;
+      } else {
+        reloadQueued = false;
+      }
+      renderSubagents();
+      if (again) void load();
     }
-    reloadQueued = false;
-    renderSubagents();
   }
 }
 
@@ -186,7 +208,7 @@ export function sidebarSubagentsState(): void {
     unavailable = false;
     runs = [];
   }
-  if (!loaded && !loading) void load();
+  if (!loaded && (!loading || loadingSid !== sid)) void load();
   else renderSubagents();
 }
 

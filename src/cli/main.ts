@@ -3,6 +3,7 @@ import { createProgram } from "./commands";
 import {
   bootstrap,
   setOneShotMode,
+  setSchedulerHostMode,
   setSessionAutocreate,
   applyReasoningCliOverride,
 } from "../core/bootstrap";
@@ -102,12 +103,15 @@ async function main(): Promise<void> {
   }
   const onboardingStart =
     firstPositional === "meet" ? "meet" : firstPositional === "agents" ? "init" : null;
-  // One-shot для любого первого позиционного аргумента, который не команда.
+  // One-shot для любого первого позиционного аргумента. Долгоживущие хосты
+  // (serve/web) — исключение: им нужен планировщик заданий плагинов.
+  const commandNames = new Set(program.commands.map((c) => c.name()));
+  const schedulerHosts = new Set(["serve", "web", "meet", "agents"]);
   if (firstPositional && !onboardingStart) {
     setOneShotMode(true);
+    if (!schedulerHosts.has(firstPositional)) setSchedulerHostMode(false);
   }
   // A-01: read-only команды не должны создавать сессию (см. command-scope.ts).
-  const commandNames = new Set(program.commands.map((c) => c.name()));
   setSessionAutocreate(sessionNeededFor(firstPositional, commandNames));
 
   // Машинный stdout подкоманд (`config show` JSON, `session export --out -`):

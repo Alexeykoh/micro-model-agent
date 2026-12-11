@@ -125,4 +125,30 @@ describe("ToolExecutor managed policy (BC3)", () => {
     const result = await exec.execute({ id: "1", name: "write_file", arguments: {} });
     expect(result.success).toBe(true);
   });
+
+  it("read-only does not crash on a tool without a security declaration", async () => {
+    // Malformed plugin tool: `definitionProblem` уже отбраковывает такие, но
+    // точка исполнения не должна падать, если определение всё же доехало.
+    handler.mockClear();
+    const reg = new ToolRegistry();
+    reg.upsert(
+      {
+        name: "plugin__demo__bare",
+        description: "d",
+        parameters: { type: "object", properties: {} },
+        handler,
+      } as ToolDefinition,
+      "plugin:demo",
+    );
+    const ctx = {
+      config: {} as never,
+      baseDir: process.cwd(),
+      logger: logger(),
+      managedPolicy: readOnly(),
+    } as ToolContext;
+    const exec = new ToolExecutor(reg, ctx, { getAllPlugins: () => [] });
+    const result = await exec.execute({ id: "1", name: "plugin__demo__bare", arguments: {} });
+    expect(result.success).toBe(true);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
 });

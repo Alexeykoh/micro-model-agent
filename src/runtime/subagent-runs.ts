@@ -107,6 +107,10 @@ export class SubagentRunStore {
         this.flush(run, send);
         this.push(run, event, send);
         break;
+      case "context":
+        run.context = { used: event.used, limit: event.limit, ...(event.compactionCount ? { compactionCount: event.compactionCount } : {}) };
+        this.push(run, event, send);
+        break;
       case "end":
         this.flush(run, send);
         this.finish(run, event, send);
@@ -210,6 +214,7 @@ export class SubagentRunStore {
     run.output = cleanRunText(event.output);
     run.error = cleanRunText(event.error);
     run.usage = event.usage;
+    if (event.context) run.context = event.context;
     this.push(run, event, send);
   }
 
@@ -244,6 +249,7 @@ export class SubagentRunStore {
       error: run.error,
       iterations: run.iterations,
       usage: run.usage,
+      context: run.context,
       events: run.events.map((e) => ({ ...e })),
     };
   }
