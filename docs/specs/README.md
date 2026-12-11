@@ -45,6 +45,7 @@
 
 Спеки за последнюю неделю (2026-10-30 …) — текущий контекст, а не вечный контракт:
 
+- [Аудит тулов W2: SSRF редиректов, MCP caps, scope grep/glob, TOCTOU download](./2026-12-11-audit-tools-w2-design.md) — `PE8KC3`: route-перехват браузера, фильтр grep по scope, MCP fs-cap, scope в мемо, define_capability/attach_image декларации, кламп download
 - [Security P0: grep RCE, plaintext config secrets, plugin tool declarations](./2026-12-11-audit-security-p0-design.md) — `QRLI22`: `-e`/`--` в argv, единый encrypt+atomic+merge writer, `webhookSecret` в redact, plugin `security.caps`, раскрытие `~`/`$HOME`/`%USERPROFILE%`
 - [audit memory](./2026-12-11-audit-memory-design.md) — `96OZ1W`: границы кешей/буферов (documents jobs, list-cache, OTel, MCP, ZIP, per-file cap) и единая очистка сессии в сервисе
 - [serve interactive prompt profile](./2026-12-08-serve-interactive-prompt-profile-design.md) — компактный честный харнесс для интерактивных задач `mma serve`

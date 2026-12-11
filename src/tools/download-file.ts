@@ -12,6 +12,7 @@ import { logNetworkRequest, logFileWrite, logSecurityBlock } from "../modules/se
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
 import { DEFAULT_SECURITY_CONFIG } from "../config/security";
 import { safeResolvePath } from "./path-utils";
+import { recheckWrite } from "./path-guards";
 import { httpError, networkError } from "./web-errors";
 
 /** Дефолтный cap скачивания (байты). Чанковые ответы без content-length
@@ -69,7 +70,10 @@ export const downloadFileTool: ToolDefinition = {
     const securityConfig = ctx.sessionContext
       ? getSessionSecurityConfig(ctx.config, ctx.sessionContext).network
       : ctx.config.security?.network || DEFAULT_SECURITY_CONFIG.network;
-    const maxBytes = Number(args.max_bytes) > 0 ? Number(args.max_bytes) : MAX_DOWNLOAD_BYTES;
+    const maxBytes =
+      Number(args.max_bytes) > 0
+        ? Math.min(Number(args.max_bytes), MAX_DOWNLOAD_BYTES)
+        : MAX_DOWNLOAD_BYTES;
 
     try {
       // Редиректы перевадидируются (SSRF) внутри хелпера.
@@ -104,6 +108,10 @@ export const downloadFileTool: ToolDefinition = {
         };
       }
 
+      // TOCTOU: между enforcement и записью путь/родитель могли стать
+      // симлинком наружу — политику повторяем прямо перед mkdir/write.
+      const unsafe = recheckWrite(resolved, ctx);
+      if (unsafe) return unsafe;
       try {
         mkdirSync(dirname(resolved), { recursive: true });
         writeFileSync(resolved, buffer);

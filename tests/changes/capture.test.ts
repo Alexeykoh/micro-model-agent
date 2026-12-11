@@ -297,4 +297,21 @@ describe("ChangeCapture", () => {
       callId: "fail", sessionId: "s1", path: "a.txt", call: "write_file",
     });
   });
+
+  it("does not read an after-state above changes.maxFileBytes (W2)", () => {
+    const small = structuredClone(config);
+    small.changes!.maxFileBytes = 4;
+    const cap = new ChangeCapture(store, () => small, (d) => diags.push(d));
+    let puts = 0;
+    const orig = store.putBlob.bind(store);
+    store.putBlob = (sid: string, buf: Buffer) => { puts++; return orig(sid, buf); };
+    writeFileSync(join(root, "a.txt"), "old");
+    cap.before(local(small), tool("write_file"), call("big1", "write_file", { path: "a.txt" }));
+    writeFileSync(join(root, "a.txt"), "0123456789");
+    cap.after("big1", true);
+    const e = store.readEntries("s1")[0]!;
+    expect(e.after).toBeNull();
+    expect(e.bytes).toBe(10);
+    expect(puts).toBe(1); // только `before`; after сверх лимита не читался
+  });
 });
