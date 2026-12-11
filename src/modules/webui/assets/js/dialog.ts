@@ -16,8 +16,22 @@ interface IndicatorMessage {
 let indicatorTimer: any = null;
 const indicatorQueue: IndicatorMessage[] = [];
 let indicatorShowing = false;
+let indicatorDoc: Document | null = null;
+
+/** Модуль переиспользуется в тестах с новым document: сбрасываем toast-очередь. */
+function resetIndicatorForDocument(): void {
+  if (indicatorDoc === document) return;
+  indicatorDoc = document;
+  indicatorQueue.length = 0;
+  indicatorShowing = false;
+  if (indicatorTimer) {
+    clearTimeout(indicatorTimer);
+    indicatorTimer = null;
+  }
+}
 
 function showNextIndicator(): void {
+  resetIndicatorForDocument();
   const saveIndicator = saveIndicatorEl();
   if (!saveIndicator) return;
   const next = indicatorQueue.shift();
@@ -41,6 +55,7 @@ function showNextIndicator(): void {
 // Save toast. Overlapping messages queue (cap 3) instead of overwriting —
 // a single message behaves exactly as before (2.4s, then hide).
 export function setIndicator(msg: string, fail?: boolean): void {
+  resetIndicatorForDocument();
   const saveIndicator = saveIndicatorEl();
   if (!saveIndicator) return;
   indicatorQueue.push({ msg, fail });

@@ -22,7 +22,8 @@ describe("subagent buffer: at → startedAt", () => {
   });
 
   it("живое SSE-событие даёт стабильную мету в sessionRuns", async () => {
-    const { mergeEvent, sessionRuns } = await load();
+    const { mergeEvent, sessionRuns, resetSubagentBuffers } = await load();
+    resetSubagentBuffers();
     mergeEvent({ runId: "r1", seq: 1, kind: "start", at: 1000, sessionId: "s1", task: "t" });
     const runs = sessionRuns("s1");
     expect(runs).toHaveLength(1);
