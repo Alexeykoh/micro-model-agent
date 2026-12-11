@@ -67,6 +67,17 @@ export function captureArgs(platform: NodeJS.Platform, device: string | null): s
   return ["-hide_banner", "-loglevel", "error", "-f", "pulse", "-i", device ?? "default.monitor", ...tail];
 }
 
+/** Причина смерти процесса захвата: бэкенд, код выхода и хвост stderr. */
+export function captureExitMessage(
+  backend: CaptureBackend,
+  code: number | null,
+  tail: string,
+): string {
+  const who = backend === "wasapi" ? "wasapi helper" : "ffmpeg";
+  const detail = tail.trim();
+  return detail ? `${who} exited ${code}: ${detail}` : `${who} exited ${code}`;
+}
+
 function probeDevices(): Promise<string[]> {
   return new Promise((resolve) => {
     let stderr = "";
@@ -133,7 +144,7 @@ export class AudioCapture {
       if (!this.stopped) this.onFail(e.message);
     });
     child.on("close", (code) => {
-      if (!this.stopped) this.onFail(`ffmpeg exited ${code}: ${tail.trim()}`);
+      if (!this.stopped) this.onFail(captureExitMessage(this.spec.backend, code, tail));
     });
   }
 
