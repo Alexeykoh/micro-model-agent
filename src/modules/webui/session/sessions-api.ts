@@ -205,7 +205,10 @@ export function handleSessionDelete(res: ServerResponse, id: string, s: Sessions
     sendJson(res, 503, { error: "sessions_unavailable" });
     return;
   }
-  if (!id || !s.sessionManager.get(id)) {
+  // Чужой проект — 404, а не удаление: store общий на все workspace, и id,
+  // утёкший/подобранный, не должен сносить историю другого проекта.
+  const meta = id ? s.sessionManager.get(id) : null;
+  if (!meta || !inWorkspace(meta, s.workspace)) {
     sendJson(res, 404, { error: "not_found" });
     return;
   }

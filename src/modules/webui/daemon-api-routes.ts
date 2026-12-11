@@ -3,9 +3,9 @@
  * Транспорт/диспетчер — в `daemon-api.ts`, чтобы файл оставался ≤300 строк.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { MAX_BODY_BYTES, readJsonBody } from "../../runtime/http-body";
 import { broadcast, type WebUiState } from "./state";
-import { sendJson } from "./util";
+import { parseMessageBody, sendJson } from "./util";
+import { readDaemonJson } from "./daemon-body";
 import { handleI18nGet } from "./i18n/i18n-api";
 import { handleFaviconGet } from "./favicon";
 import { daemonModelsGet } from "./daemon-models-get";
@@ -40,7 +40,7 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, 200, await host.getConfig());
   },
   "POST /api/config": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { ok: false, error: "invalid JSON" });
     const result = await host.setConfig(String(body.key ?? ""), body.value);
     sendJson(res, result.ok ? 200 : 400, result);
@@ -56,7 +56,7 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, 200, await host.setup());
   },
   "POST /api/setup": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { ok: false, error: "invalid JSON" });
     const result = await host.setupApply(body);
     sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
@@ -70,7 +70,7 @@ export const ROUTES: Record<string, Handler> = {
   "POST /api/setup/context": async ({ req, res, host }) =>
     setupProbe(req, res, host, "context"),
   "POST /api/setup/locale": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     const result = await host.setupLocale(String(body?.locale ?? ""));
     sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
   },
@@ -88,7 +88,7 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
   },
   "POST /api/lsp/check": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     const result = await host.lspCheck(typeof body?.path === "string" ? body.path : "");
     sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
   },
@@ -100,7 +100,7 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, 200, await host.memory());
   },
   "POST /api/memory": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { ok: false, error: "invalid JSON" });
     const result = await host.memoryAdd(String(body.category ?? ""), String(body.text ?? ""));
     sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
@@ -155,7 +155,7 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, 200, await host.providers());
   },
   "POST /api/providers": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { ok: false, error: "invalid JSON" });
     const result = await host.saveProvider(body);
     sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
@@ -164,7 +164,7 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, 200, await host.mcpList());
   },
   "POST /api/mcp": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { ok: false, error: "invalid JSON" });
     const result = await host.mcpCreate(body);
     sendJson(res, result.status, (result.body ?? {}) as Record<string, unknown>);
@@ -185,25 +185,24 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, 200, { sessions: await host.listSessions() });
   },
   "POST /api/sessions": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     const name = typeof body?.name === "string" && body.name.trim() ? body.name.trim() : undefined;
     const meta = await host.createSession(name);
     sendJson(res, 201, meta);
   },
   "POST /api/message": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { error: "invalid JSON" });
-    const text = typeof body.text === "string" ? body.text : "";
-    if (!text.trim()) return sendJson(res, 400, { error: "empty" });
+    // Тот же разбор, что у обычного web: кап текста, формат/число/размер
+    // картинок, `display`. Раньше daemon доверял сырому `body.images`.
+    const parsed = parseMessageBody(JSON.stringify(body));
+    if ("error" in parsed) return sendJson(res, 400, { error: parsed.error });
     if (typeof body.sessionId === "string" && body.sessionId) host.setSessionId(body.sessionId);
-    const images = Array.isArray(body.images)
-      ? body.images.filter((x): x is string => typeof x === "string")
-      : [];
-    await host.submit(text, images.length ? { images } : undefined);
+    await host.submit(parsed.text, parsed.images.length ? { images: parsed.images } : undefined);
     sendJson(res, 202, { ok: true, queued: 0 });
   },
   "POST /api/answer": async ({ req, res, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { error: "invalid JSON" });
     await host.answer(String(body.id ?? ""), body.answer);
     sendJson(res, 202, { ok: true });
@@ -221,7 +220,7 @@ export const ROUTES: Record<string, Handler> = {
     sendJson(res, 202, { ok: true });
   },
   "POST /api/command": async ({ req, res, s, host }) => {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { error: "invalid JSON" });
     const result = await host.executeCommand(String(body.line ?? ""));
     broadcast(
@@ -245,7 +244,7 @@ async function setupProbe(
   host: WebDaemonHost,
   kind: "models" | "test" | "context",
 ): Promise<void> {
-  const body = (await readJsonBody(req, MAX_BODY_BYTES)) ?? {};
+  const body = (await readDaemonJson(req)) ?? {};
   const result =
     kind === "models"
       ? await host.setupModels(body)
@@ -267,13 +266,13 @@ export async function pluginRoute(
   if (isSettings) {
     if (req.method === "GET") return host.pluginSettingsGet(name);
     if (req.method === "PUT") {
-      const body = await readJsonBody(req, MAX_BODY_BYTES);
+      const body = await readDaemonJson(req);
       return host.pluginSettingsPut(name, (body?.values ?? {}) as Record<string, unknown>);
     }
     return undefined;
   }
   if (req.method === "POST") {
-    const body = await readJsonBody(req, MAX_BODY_BYTES);
+    const body = await readDaemonJson(req);
     return host.pluginToggle(name, Boolean(body?.enabled));
   }
   return undefined;
@@ -286,7 +285,7 @@ export async function pluginRoute(
   host: WebDaemonHost,
   action: "cancel" | "edit" | "start",
 ): Promise<void> {
-  const body = await readJsonBody(req, MAX_BODY_BYTES);
+  const body = await readDaemonJson(req);
   const sessionId =
     (typeof body?.sessionId === "string" && body.sessionId.trim()) ||
     (await host.getState().catch(() => undefined))?.sessionId;

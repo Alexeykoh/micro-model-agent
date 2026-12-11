@@ -22,6 +22,7 @@ import type { SessionLogEntry } from "./log-types";
 import { SessionListCache, scanSessionList } from "./list-cache";
 import { loadInterruptFile, saveInterruptFile, type InterruptState } from "./interrupt";
 import { rotateSessions } from "./prune";
+import { InvalidSessionIdError, isSafeSessionIdPath } from "./id";
 export type { SessionLogEntry, OnboardingEvent } from "./log-types";
 
 /** Файловое хранилище сессий: meta.json, history.jsonl, session.jsonl. */
@@ -50,10 +51,8 @@ export class SessionStore {
     return this.baseDir;
   }
 
-  /** Каталог сессии по id. */
-  getSessionDir(id: string): string {
-    return join(this.baseDir, id);
-  }
+  /** Каталог сессии; небезопасный id (traversal/абсолютный путь) — исключение. */
+  getSessionDir(id: string): string { if (!isSafeSessionIdPath(id)) throw new InvalidSessionIdError(id); return join(this.baseDir, id); }
 
   /** Обновить конфиг шифрования. */
   updateEncryption(config: SessionEncryptionConfig): void {
@@ -91,10 +90,8 @@ export class SessionStore {
     return join(this.getSessionDir(id), "session.log.tail");
   }
 
-  /** Есть ли сессия (по meta.json). */
-  sessionExists(id: string): boolean {
-    return existsSync(this.metaPath(id));
-  }
+  /** Есть ли сессия (по meta.json). Невалидный id — false (ФС не трогаем). */
+  sessionExists(id: string): boolean { return isSafeSessionIdPath(id) && existsSync(this.metaPath(id)); }
 
   /** Сохранить мету (кеш + диск 0600, опционально шифр). */
   saveMeta(id: string, meta: SessionMeta): void {
@@ -113,6 +110,7 @@ export class SessionStore {
    * кешируется (INV-W3, `list-cache.ts`): каталогов на порядок больше, чем мет.
    */
   loadMeta(id: string): SessionMeta | null {
+    if (!isSafeSessionIdPath(id)) return null;
     const cached = this._metaCache.get(id);
     if (cached) return cached;
     const now = Date.now();
@@ -135,6 +133,7 @@ export class SessionStore {
 
   /** Мета с причиной: повреждённая не выглядит удалённой (INV-15). */
   loadMetaWithStatus(id: string): SessionRead<SessionMeta> {
+    if (!isSafeSessionIdPath(id)) return { status: "missing" };
     const cached = this._metaCache.get(id);
     const path = this.metaPath(id);
     if (cached || !existsSync(path)) {
@@ -160,6 +159,7 @@ export class SessionStore {
 
   /** Мета строго с диска, мимо _metaCache (там, где важнее точность счётчика). */
   private readMetaFromDisk(id: string): SessionMeta | null {
+    if (!isSafeSessionIdPath(id)) return null;
     const path = this.metaPath(id);
     if (!existsSync(path)) return null;
     try {
@@ -196,6 +196,7 @@ export class SessionStore {
 
   /** Загрузить историю (битые строки пропускаются); нет файла — []. */
   loadHistory(id: string): SessionMessage[] {
+    if (!isSafeSessionIdPath(id)) return [];
     const enc = this.encryptor;
     const decrypt = enc?.isEnabled() ? (line: string) => enc.decryptFileContent(line) : undefined;
     return readHistoryFile(this.historyPath(id), decrypt);
@@ -203,7 +204,7 @@ export class SessionStore {
 
   /** История ротированной сессии из `<baseDir>/<id>.jsonl.gz`. Нет gz — []. */
   loadRotatedHistory(id: string): SessionMessage[] {
-    return readRotatedHistory(join(this.baseDir, `${id}.jsonl.gz`));
+    return isSafeSessionIdPath(id) ? readRotatedHistory(join(this.baseDir, `${id}.jsonl.gz`)) : [];
   }
 
   /** Добавить запись в session-лог. */
@@ -215,6 +216,7 @@ export class SessionStore {
 
   /** Загрузить session-лог (битые строки пропускаются); нет файла — []. */
   loadSessionLog(id: string, opts: { since?: string } = {}): SessionLogEntry[] {
+    if (!isSafeSessionIdPath(id)) return [];
     // Инкрементальное чтение: с курсором берём только хвост (аудит §6.13).
     const path = opts.since ? this.sessionLogTailPath(id) : this.sessionLogPath(id);
     return readLogEntries(path, this.encryptor) ?? [];
@@ -223,22 +225,23 @@ export class SessionStore {
   /** Сохранить чекпоинт хода (атомарно; шифр при включённой опции). */
   saveCheckpoint(id: string, checkpoint: TurnCheckpoint): void { saveCheckpointFile(this.getSessionDir(id), checkpoint, this.encryptor); }
 
-  /** Загрузить чекпоинт хода; нет/битая/чужая версия — null (fail-open). */
-  loadCheckpoint(id: string): TurnCheckpoint | null { return loadCheckpointFile(this.getSessionDir(id), this.encryptor); }
+  /** Загрузить чекпоинт хода; нет/битая/чужая версия/невалидный id — null. */
+  loadCheckpoint(id: string): TurnCheckpoint | null { return isSafeSessionIdPath(id) ? loadCheckpointFile(this.getSessionDir(id), this.encryptor) : null; }
 
   /** Удалить чекпоинт хода (граница хода: состояние хода больше не актуально). */
-  deleteCheckpoint(id: string): void { deleteCheckpointFile(this.getSessionDir(id)); }
+  deleteCheckpoint(id: string): void { if (isSafeSessionIdPath(id)) deleteCheckpointFile(this.getSessionDir(id)); }
 
   /** Записать durable-interrupt паузы (`interrupt.json`). */
   saveInterrupt(id: string, state: InterruptState): void { saveInterruptFile(this.getSessionDir(id), state); }
 
-  /** Прочитать durable-interrupt паузы; нет/битый — null. */
-  loadInterrupt(id: string): InterruptState | null { return loadInterruptFile(this.getSessionDir(id)); }
+  /** Прочитать durable-interrupt паузы; нет/битый/невалидный id — null. */
+  loadInterrupt(id: string): InterruptState | null { return isSafeSessionIdPath(id) ? loadInterruptFile(this.getSessionDir(id)) : null; }
   /** session-лог с причиной: «нет файла» ≠ «не прочитан» (INV-15). */
   loadSessionLogWithStatus(
     id: string,
     opts: { since?: string } = {},
   ): SessionRead<SessionLogEntry[]> {
+    if (!isSafeSessionIdPath(id)) return { status: "missing" };
     const path = opts.since ? this.sessionLogTailPath(id) : this.sessionLogPath(id);
     return readLogEntriesResult(path, this.encryptor);
   }
@@ -269,6 +272,7 @@ export class SessionStore {
 
   /** Удалить сессию (кеш + каталог). */
   deleteSession(id: string): void {
+    if (!isSafeSessionIdPath(id)) return; // traversal/абсолютный путь: ничего не удаляем
     this._metaCache.delete(id);
     this.listCache.forget(id);
     this.listCache.invalidate();
@@ -283,11 +287,9 @@ export class SessionStore {
     rotateSessions(this);
   }
 
-  /**
-   * Сжимает history.jsonl в `<id>.jsonl.gz` и удаляет исходник (ротация).
-   * Возвращает true, если архив создан.
-   */
+  /** Сжимает history.jsonl в `<id>.jsonl.gz` (ротация); true — архив создан. */
   archiveHistory(id: string): boolean {
+    if (!isSafeSessionIdPath(id)) return false;
     const historyPath = this.historyPath(id);
     if (!existsSync(historyPath)) return false;
     const compressed = gzipSync(readFileSync(historyPath, "utf-8"));
