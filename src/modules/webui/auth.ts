@@ -60,6 +60,51 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "no-referrer",
 };
 
+/** Loopback-имена/адреса, которые допустимы в `Host` всегда. */
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]", "0:0:0:0:0:0:0:1"]);
+
+/**
+ * Достаёт хост из заголовка `Host` (с портом, IPv6 в скобках) в нижнем
+ * регистре. Порт отбрасывается; для IPv6 без скобок весь литерал — хост.
+ */
+export function normalizeHostHeader(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("[")) {
+    const end = trimmed.indexOf("]");
+    return end > 0 ? trimmed.slice(0, end + 1) : null;
+  }
+  const colons = (trimmed.match(/:/g) ?? []).length;
+  if (colons === 0) return trimmed;
+  // Один `:` — host:port; больше — IPv6-литерал без скобок.
+  return colons === 1 ? trimmed.split(":")[0] ?? null : trimmed;
+}
+
+/** Literal-IP в `Host`: не имя, поэтому DNS rebinding через него невозможен. */
+function isIpLiteral(host: string): boolean {
+  if (host.startsWith("[") && host.endsWith("]")) return true;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return true;
+  return host.includes(":") && /^[0-9a-f:.]+$/i.test(host);
+}
+
+/**
+ * Allowlist `Host` (анти-DNS-rebinding). Разрешены loopback-имена/адреса,
+ * literal-IP (LAN/Docker) и хост, на котором реально слушаем (`configured`,
+ * включая `WEBUI_HOST`). Имя вида `evil.example` — отказ, даже если оно
+ * резолвится в 127.0.0.1: браузер пришлёт именно его в `Host`.
+ */
+export function hostAllowed(raw: string | undefined, configured: Array<string | undefined>): boolean {
+  const host = normalizeHostHeader(raw);
+  if (!host) return false;
+  if (LOOPBACK_HOSTS.has(host) || isIpLiteral(host)) return true;
+  for (const value of configured) {
+    const next = normalizeHostHeader(value);
+    if (next && next === host) return true;
+  }
+  return false;
+}
+
 /** Узкий срез состояния для auth-проверок: только токен. */
 export interface AuthState {
   token: string | null | undefined;

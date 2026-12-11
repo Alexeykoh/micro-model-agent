@@ -8,7 +8,14 @@ import { exec } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { errMsg } from "../../utils/error";
 
-export { checkAuth, sameOrigin, SECURITY_HEADERS, setAuthCookie } from "./auth";
+export {
+  checkAuth,
+  hostAllowed,
+  normalizeHostHeader,
+  sameOrigin,
+  SECURITY_HEADERS,
+  setAuthCookie,
+} from "./auth";
 export type { AuthState } from "./auth";
 import { redactContextSecrets } from "../../core/api";
 import type { SendMode } from "../../core/api/steer";

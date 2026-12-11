@@ -2,8 +2,8 @@
 // mascot otherwise. Read-only, bounded, and rooted at the workspace — the
 // endpoint never accepts a path from the client.
 import type { ServerResponse } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { extname, isAbsolute, join, relative, resolve } from "node:path";
 
 /** Узкий срез состояния: только корень workspace. */
 export interface FaviconSource {
@@ -50,22 +50,40 @@ export interface FaviconAsset {
 }
 
 /**
+ * Лежит ли `targetReal` внутри `rootReal`. `relative` даёт `..`/абсолютный путь
+ * для выхода наружу; пустая строка — сам корень (файлом быть не может).
+ */
+export function isWithinRoot(rootReal: string, targetReal: string): boolean {
+  const rel = relative(rootReal, targetReal);
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+}
+
+/**
  * Ищет иконку проекта в workspace по фиксированному списку имён и каталогов.
- * Путь клиента не участвует — обойти allowlist нельзя.
+ * Путь клиента не участвует — обойти allowlist нельзя. Симлинк в workspace,
+ * ведущий наружу, разрешается `realpath` и отбрасывается: jail держится на
+ * реальном пути, а не на имени ссылки.
  */
 export function findProjectFavicon(workspace: string | undefined): FaviconAsset | null {
   if (!workspace) return null;
-  const root = resolve(workspace);
+  let rootReal: string;
+  try {
+    rootReal = realpathSync(resolve(workspace));
+  } catch {
+    return null; // workspace недоступен — иконки нет
+  }
   for (const dir of DIRS) {
     for (const name of NAMES) {
-      const path = join(root, dir, name);
+      const path = join(rootReal, dir, name);
       try {
         if (!existsSync(path)) continue;
-        const stat = statSync(path);
+        const real = realpathSync(path);
+        if (!isWithinRoot(rootReal, real)) continue; // symlink/junction наружу
+        const stat = statSync(real);
         if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_FAVICON_BYTES) continue;
         const type = MIME[extname(name).toLowerCase()];
         if (!type) continue;
-        return { body: readFileSync(path), type };
+        return { body: readFileSync(real), type };
       } catch {
         /* нет доступа/битый файл — ищем дальше */
       }
