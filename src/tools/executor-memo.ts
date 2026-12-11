@@ -17,10 +17,12 @@ export class ToolMemo {
   constructor(
     private readonly sessionId: () => string | undefined,
     readonly entries: Map<string, MemoEntry> = new Map(),
+    /** Скоуп входит в ключ: выдача родителя не отдаётся субагенту (аудит W2). */
+    private readonly scopeKey: () => string = () => "",
   ) {}
 
   private key(name: string, args: Record<string, unknown>): string {
-    return `${this.sessionId() ?? ""}::${name}::${JSON.stringify(stableArgsKey(args))}`;
+    return `${this.sessionId() ?? ""}::${this.scopeKey()}::${name}::${JSON.stringify(stableArgsKey(args))}`;
   }
 
   /**

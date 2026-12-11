@@ -6,6 +6,7 @@ import type { ToolContext, ToolDefinition, ToolResult } from "./types";
 import { logBashCommand } from "../modules/security/audit-log";
 import { MAX_PREVIEW_LINES } from "./preview";
 import { searchWithJs } from "./grep-js";
+import { filterGrepOutput } from "./grep-filter";
 
 /** Потолок длины одной строки вывода: JSON-LD на страницах бывает >200k символов. */
 export const MAX_PREVIEW_LINE_CHARS = 300;
@@ -241,12 +242,16 @@ export const grepTool: ToolDefinition = {
     const pattern = String(args.pattern);
     const searchPath = args.path ? resolve(ctx.baseDir, String(args.path)) : ctx.baseDir;
     const engine = ctx.config?.tools?.grepEngine ?? "auto";
-    return runGrepEngines(
+    const result = await runGrepEngines(
       ctx,
       pattern,
       searchPath,
       args.include ? String(args.include) : undefined,
       engine,
     );
+    if (!result.success) return result;
+    // Выдача любого движка фильтруется по scope/denied/protected: поиск без
+    // `path` идёт от baseDir и иначе раскрывает чужие файлы субагенту.
+    return { ...result, output: filterGrepOutput(result.output ?? "", ctx).output };
   },
 };
