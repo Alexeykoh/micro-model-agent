@@ -60,4 +60,9 @@ describe("MemoryStore", () => {
     expect(() => store.read("../../etc/passwd")).toThrow(/unknown memory category/);
     expect(() => store.append("../../evil", "x")).toThrow(/unknown memory category/);
   });
+
+  it("delete* also rejects a path-traversal category", () => {
+    expect(() => store.deleteEntry("../../evil", 1)).toThrow(/unknown memory category/);
+    expect(() => store.deleteEntriesMatching("../../evil", "x")).toThrow(/unknown memory category/);
+  });
 });

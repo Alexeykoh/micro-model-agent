@@ -3,8 +3,27 @@
 // Вынесено из `server.ts`: отдача статики — самостоятельный шов (вместе с
 // auth-гейтом), а диспетчер запросов не растёт (правило 6 AGENTS).
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { checkAuth, sendJson, setAuthCookie } from "./util";
+import { checkAuth, isSecureRequest, sendJson, setAuthCookie } from "./util";
 import type { WebUiAssets } from "./state";
+
+/**
+ * Document navigation: GET `/` (или `/index.html`) с Accept text/html.
+ * Только для такого запроса `?token=` превращается в cookie + 302: `/api/*`
+ * и `/events` продолжают принимать query-токен (EventSource/совместимость).
+ */
+function isDocumentNavigation(req: IncomingMessage, reqUrl: URL): boolean {
+  if (req.method !== "GET" && req.method !== "HEAD") return false;
+  if (reqUrl.pathname !== "/" && reqUrl.pathname !== "/index.html") return false;
+  const accept = req.headers.accept;
+  return typeof accept === "string" && accept.includes("text/html");
+}
+
+/** URL без `token`, с сохранением остальных параметров и hash-фрагмента. */
+function stripTokenParam(reqUrl: URL): string {
+  const target = new URL(reqUrl.toString());
+  target.searchParams.delete("token");
+  return `${target.pathname}${target.search}${target.hash}`;
+}
 
 /** Узкий срез состояния, который нужен статике: токен, источник ассетов, ETag. */
 export interface StaticAuth {
@@ -76,8 +95,19 @@ export function serveStatic(
     sendJson(res, 401, { error: "unauthorized" });
     return true;
   }
+  // Document-вход по `?token=`: cookie + 302 без токена. Токен не должен
+  // оставаться в адресной строке/истории/логах. Остальные query — сохраняем.
+  if (isDocumentNavigation(req, reqUrl) && reqUrl.searchParams.has("token")) {
+    setAuthCookie(res, s, { secure: isSecureRequest(req) });
+    res.writeHead(302, {
+      Location: stripTokenParam(reqUrl),
+      "Cache-Control": "no-store",
+    });
+    res.end();
+    return true;
+  }
   // Кука с токеном — чтобы следующие запросы браузера (ассеты) прошли auth.
-  setAuthCookie(res, s);
+  setAuthCookie(res, s, { secure: isSecureRequest(req) });
 
   // Снапшот из кеша; фиксированный снапшот из `startServer` — фолбэк
   // (тесты, ошибки чтения). `no-cache` + ETag: браузер перепроверяет документ

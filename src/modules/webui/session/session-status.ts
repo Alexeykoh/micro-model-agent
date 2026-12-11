@@ -2,6 +2,7 @@
 // Вынесено из `state.ts` (правило #1: ≤300 строк/файл). Сам `WebUiState`
 // (типы, создание, broadcast) остаётся в `state.ts`.
 import { broadcast, type RuntimeState, type SseTransport } from "../state";
+import { causeOf, logDegraded, type DiagnosticLogger } from "../../../logger/diagnose";
 
 /** Счётчики очереди по сессиям (для бейджей вкладок; legacy-слот мимо). */
 export function queuedCounts(s: RuntimeState): Record<string, number> {
@@ -63,7 +64,7 @@ export function syncBusy(s: RuntimeState): void {
  * активной сессии).
  */
 export function pushState(
-  s: RuntimeState & SseTransport & { activeSessionId?: string },
+  s: RuntimeState & SseTransport & { activeSessionId?: string; logger?: DiagnosticLogger },
   sessionId?: string | null,
 ): void {
   const owner = sessionId ?? s.activeSessionId ?? null;
@@ -77,7 +78,17 @@ export function pushState(
   // в этом случае порядок событий не меняем.
   const maybe = s.bridge?.getState?.(owner ?? undefined) as unknown;
   if (maybe instanceof Promise) {
-    void maybe.then((state) => broadcast({ ...base, state: state ?? null }, s));
+    void maybe
+      .then((state) => broadcast({ ...base, state: state ?? null }, s))
+      .catch((err: unknown) => {
+        // INV-15: отказ снапшота не должен выглядеть как «состояние не менялось».
+        logDegraded(s.logger, {
+          source: "module:webui",
+          operation: "webui.state.push",
+          kind: "degraded",
+          cause: causeOf(err),
+        });
+      });
     return;
   }
   broadcast({ ...base, state: maybe ?? null }, s);

@@ -6,7 +6,12 @@
  * ответ уходил модели как `success: true`, то есть отказ инструмента выглядел
  * как его успешный результат (INV-15). Текст ошибки собирается из `content`,
  * чтобы модель видела причину, а не голый флаг.
+ *
+ * Текст произвольного MCP-сервера — недоверенные данные (prompt injection):
+ * при заданном `source` и успех, и ошибка оборачиваются в рамку
+ * `wrapUntrusted`, которую понимают капы `clipUntrusted`.
  */
+import { wrapUntrusted } from "../../tools/web-content";
 
 /** Исход одного MCP-вызова в форме тула. */
 export interface McpToolOutcome {
@@ -39,16 +44,22 @@ function errorText(rec: Record<string, unknown>): string {
   return "MCP tool reported an error";
 }
 
-/** Преобразует сырой ответ MCP в `{success, output}`; ошибка инструмента — `false`. */
-export function mcpToolOutcome(result: unknown): McpToolOutcome {
+/** Оборачивает вывод в рамку недоверенного контента (source — `mcp:server/tool`). */
+function framed(source: string | undefined, body: string): string {
+  return source ? wrapUntrusted(source, body) : body;
+}
+
+/**
+ * Преобразует сырой ответ MCP в `{success, output}`; ошибка инструмента — `false`.
+ * `source` (например `mcp:github/search`) включает untrusted-рамку.
+ */
+export function mcpToolOutcome(result: unknown, source?: string): McpToolOutcome {
   if (result && typeof result === "object") {
     const rec = result as Record<string, unknown>;
     if (rec.isError === true || rec.error !== undefined) {
-      return { success: false, output: `MCP tool error: ${errorText(rec)}` };
+      return { success: false, output: framed(source, `MCP tool error: ${errorText(rec)}`) };
     }
   }
-  return {
-    success: true,
-    output: typeof result === "string" ? result : JSON.stringify(result, null, 2),
-  };
+  const body = typeof result === "string" ? result : JSON.stringify(result, null, 2);
+  return { success: true, output: framed(source, body) };
 }
