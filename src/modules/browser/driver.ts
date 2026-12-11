@@ -1,6 +1,8 @@
 // Playwright-драйвер: запуск Chromium, навигация, снапшоты, выбор транспорта.
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
 import type { ConsoleEntry, ConsoleType, NetworkErrorEntry, BrowserConfig } from "./types";
+import type { NetworkSecurityConfig } from "../../config/types";
+import { isBrowserRequestAllowed } from "./request-policy";
 import { ConsoleBuffer } from "./console-buffer";
 import type { StoredCookie } from "./cookie-store";
 import type { BrowserDriver, LaunchConfig, BrowserLaunchOverrides } from "./driver-types";
@@ -80,14 +82,17 @@ export class PlaywrightDriver implements BrowserDriver {
   private page: Page | null = null;
   private console = new ConsoleBuffer();
   private network: NetworkErrorEntry[] = [];
+  private networkSecurity?: NetworkSecurityConfig;
 
   async launch(cfg: LaunchConfig): Promise<void> {
     if (this.browser) return;
+    this.networkSecurity = cfg.networkSecurity;
 
     this.browser = await launchChromium(cfg, cfg.overrides ?? {});
     this.context = await this.browser.newContext({ viewport: cfg.viewport });
     this.page = await this.context.newPage();
     this.page.setDefaultTimeout(cfg.timeoutMs);
+    await this.installRequestGuard(cfg.networkSecurity);
 
     this.page.on("console", (msg) => this.console.add(msg.type() as ConsoleType, msg.text()));
     this.page.on("pageerror", (err) => this.console.add("pageerror", `Page error: ${err.message}`));
@@ -106,6 +111,36 @@ export class PlaywrightDriver implements BrowserDriver {
     this.console.clear();
     this.network = [];
     await this.page!.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    // Финальный URL после редиректов — та же политика, что у стартового.
+    const finalUrl = this.page!.url();
+    const check = await isBrowserRequestAllowed(finalUrl, this.networkSecurity);
+    if (!check.allowed) {
+      throw new Error(`[SECURITY BLOCKED] navigation: ${check.reason ?? finalUrl}`);
+    }
+  }
+
+  /**
+   * Перехват ВСЕХ запросов страницы (редиректы, subresources, клики), а не
+   * только стартового `goto`: публичный URL с 302 на `127.0.0.1` иначе
+   * дотягивался до внутреннего сервиса.
+   */
+  private async installRequestGuard(networkSecurity?: NetworkSecurityConfig): Promise<void> {
+    if (!networkSecurity?.enabled) return;
+    await this.context!.route("**/*", async (route: Route) => {
+      const request = route.request();
+      const url = request.url();
+      const check = await isBrowserRequestAllowed(url, networkSecurity);
+      if (check.allowed) {
+        await route.continue();
+        return;
+      }
+      this.network.push({
+        method: request.method(),
+        url,
+        error: `blocked by SSRF policy: ${check.reason ?? "not allowed"}`,
+      });
+      await route.abort("blockedbyclient");
+    });
   }
 
   async evaluate(js: string): Promise<unknown> {
@@ -195,6 +230,7 @@ export function createBrowserDriver(config: BrowserConfig): Promise<BrowserDrive
     viewport: { width: config.viewportWidth, height: config.viewportHeight },
     timeoutMs: config.navigationTimeout,
     overrides: resolveBrowserLaunchOverrides(),
+    networkSecurity: config.networkSecurity,
   };
 
   return (async () => {

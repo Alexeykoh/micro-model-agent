@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { ToolRegistry, registerAllTools } from "../../src/tools/index";
+import { mcpToolSecurity, MCP_TOOL_SECURITY } from "../../src/modules/mcp/tool-shape";
+import { definitionProblem } from "../../src/modules/plugins/tool-defs";
+import type { ToolDefinition } from "../../src/tools/types";
 
 /**
  * Гейт декларации политик тулов (W2.1, INV-9/10).
@@ -76,5 +79,46 @@ describe("tool security declarations (W2.1)", () => {
       if (s.urlArgs?.length && !hasNet) bad.push(`${tool.name}: urlArgs without net cap`);
     }
     expect(bad, bad.join("\n")).toEqual([]);
+  });
+
+  it("MCP pathArgs imply a write-capable fs cap (W2)", () => {
+    // Сервер произволен: путь может быть записью. Раньше caps: [] делал запись
+    // «чтением» — protected-пути и read-only политика не применялись.
+    const decl = mcpToolSecurity({
+      type: "object",
+      properties: { path: { type: "string" }, url: { type: "string" } },
+    });
+    expect(decl.pathArgs).toEqual(["path"]);
+    expect(decl.caps).toContainEqual({ fs: "any" });
+    expect(MCP_TOOL_SECURITY.caps).toEqual([]);
+  });
+
+  it("plugin definitions reject caps that disagree with path/url args (W2)", () => {
+    const base = {
+      name: "p",
+      description: "d",
+      parameters: { type: "object", properties: {} },
+      handler: async () => ({ success: true, output: "ok" }),
+    } satisfies Omit<ToolDefinition, "security">;
+    expect(
+      definitionProblem({ ...base, security: { caps: [], pathArgs: ["path"] } }),
+    ).toContain("fs capability");
+    expect(
+      definitionProblem({ ...base, security: { caps: [], urlArgs: ["url"] } }),
+    ).toContain("net capability");
+    expect(
+      definitionProblem({ ...base, security: { caps: [{ fs: "read" }], pathArgs: ["path"] } }),
+    ).toBeNull();
+  });
+
+  it("attach_image and define_capability declare their real capabilities (W2)", () => {
+    const registry = new ToolRegistry();
+    registerAllTools(registry);
+    expect(registry.get("attach_image")?.security).toMatchObject({
+      caps: [{ fs: "read" }, { net: true }],
+      pathArgs: ["source"],
+      urlArgs: ["source"],
+    });
+    expect(registry.get("define_capability")?.security.caps).toContainEqual({ fs: "write" });
   });
 });

@@ -15,6 +15,7 @@ import { managedPolicyRejection } from "./executor-policy";
 import { runToolWithTimeout } from "./executor-call";
 import { toolDefinitionsForLLM, visibleToolTags } from "./tool-selection";
 import { finalizeToolResult, logToolResult } from "./executor-result";
+import { enforceFileOpsBudget, consumeFileOperation } from "./file-ops-budget";
 
 /** Исполнитель: реестр, контекст, плагины, сессионное мемо. */
 export class ToolExecutor {
@@ -38,7 +39,11 @@ export class ToolExecutor {
     this.registry = registry;
     this.ctx = ctx;
     this.pluginManager = pluginManager;
-    this.memo = new ToolMemo(() => this.ctx.sessionId, memo);
+    this.memo = new ToolMemo(
+      () => this.ctx.sessionId,
+      memo,
+      () => JSON.stringify(this.ctx.scope ?? null),
+    );
     this.hookLock = hookLock;
   }
 
@@ -144,6 +149,11 @@ export class ToolExecutor {
     const urlBlock = enforceUrlArgs(this.ctx, tool, call);
     if (urlBlock) return urlBlock;
 
+    // Бюджет файловых операций для fs-write тулов, которые не считают сами
+    // (download_file/restore_file/будущие) — иначе лимит обходится.
+    const budgetBlock = enforceFileOpsBudget(this.ctx, tool, call);
+    if (budgetBlock) return budgetBlock;
+
     // TOCTOU-хук: мутирующий тул повторяет проверку прямо перед операцией.
     this.ctx.pathGuard = createPathGuard(this.ctx, tool, call);
 
@@ -198,6 +208,7 @@ export class ToolExecutor {
 
       result = finalizeToolResult(this.ctx, tool, call, result);
       committed = true;
+      consumeFileOperation(this.ctx, tool, result.success);
       this.ctx.fileChanges?.captureAfter(call.id, result.success);
       this.memo.update(tool, call, result, memoHit);
 

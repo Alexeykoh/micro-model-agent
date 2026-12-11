@@ -8,9 +8,10 @@ describe("ToolExecutor tag enforcement (INV-11)", () => {
   function makeExecutor(
     activeToolTags: string[],
     toolOverrides?: ToolContext["toolOverrides"],
+    config: Record<string, unknown> = {},
   ): ToolExecutor {
     const ctx = {
-      config: {} as any,
+      config: config as any,
       baseDir: process.cwd(),
       activeToolTags,
       toolOverrides,
@@ -45,6 +46,7 @@ describe("ToolExecutor tag enforcement (INV-11)", () => {
   register({ name: "tagged", tags: ["file"] });
   register({ name: "untagged" });
   register({ name: "structural", tags: ["code"], alwaysOn: true });
+  register({ name: "context", tags: ["experimental"] });
 
   it("blocks a tool outside the active tag set before the handler runs", async () => {
     handler.mockClear();
@@ -82,5 +84,23 @@ describe("ToolExecutor tag enforcement (INV-11)", () => {
     expect(result.success).toBe(false);
     expect(result.output).toContain("disabled");
     expect(exec.getToolDefinitions(["file"]).map((t) => t.name)).not.toContain("structural");
+  });
+
+  it("does not tag-block an enabled experimental tool (W2)", async () => {
+    // `applyToolSelection` показывает его вне тегов; исполнение не должно
+    // отвечать `tags_blocked`.
+    const exec = makeExecutor(
+      ["file"],
+      undefined,
+      { experimental: { contextEditing: true } },
+    );
+    const result = await exec.execute({ id: "1", name: "context", arguments: {} });
+    expect(result.success).toBe(true);
+  });
+
+  it("still blocks an experimental tool when the flag is off", async () => {
+    const result = await makeExecutor(["file"]).execute({ id: "1", name: "context", arguments: {} });
+    expect(result.success).toBe(false);
+    expect(result.output).not.toContain("tag");
   });
 });

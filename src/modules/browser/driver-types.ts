@@ -1,6 +1,7 @@
 // Контракт драйвера браузера и конфиг запуска (без циклов импортов).
 import type { ConsoleEntry, NetworkErrorEntry } from "./types";
 import type { StoredCookie } from "./cookie-store";
+import type { NetworkSecurityConfig } from "../../config/types";
 
 /** Явный путь/канал браузера из окружения. */
 export interface BrowserLaunchOverrides {
@@ -14,6 +15,8 @@ export interface LaunchConfig {
   viewport: { width: number; height: number };
   timeoutMs: number;
   overrides?: BrowserLaunchOverrides;
+  /** SSRF-политика для перехвата всех запросов (route), а не только goto. */
+  networkSecurity?: NetworkSecurityConfig;
 }
 
 /**

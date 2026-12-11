@@ -11,6 +11,9 @@ import { t } from "../i18n/index";
 import type { ToolDefinition } from "./types";
 import type { DraftHost, DraftSpec } from "../modules/plugins/drafts";
 import { askUser, type AskUserOptions } from "./user-input";
+import { join } from "path";
+import { safeResolvePath } from "./path-utils";
+import { assertWritable, recheckWrite } from "./path-guards";
 
 /** Разрешение на выполнение черновиков: один вопрос с двумя вариантами. */
 const CONSENT_OPTIONS: AskUserOptions = {
@@ -72,7 +75,7 @@ async function ensureConsent(
 /** Тул: описать новую capability и записать её черновиком. */
 export const defineCapabilityTool: ToolDefinition = {
   name: "define_capability",
-  security: { caps: [] },
+  security: { caps: [{ fs: "write" }] },
   icon: "◆",
   description:
     "Define a new tool for yourself: write it as a draft capability in .mma/plugins/drafts/. " +
@@ -140,6 +143,13 @@ export const defineCapabilityTool: ToolDefinition = {
       };
     }
     const spec = readSpec(args);
+    // Область записи — только черновики проекта; onboarding-allowlist и
+    // TOCTOU-политика применяются как к обычной записи файла (аудит W2).
+    const draftRel = join(".mma", "plugins", "drafts", `${spec.name}.ts`);
+    const notAllowed = assertWritable(draftRel, ctx);
+    if (notAllowed) return notAllowed;
+    const unsafe = recheckWrite(safeResolvePath(ctx.baseDir, draftRel), ctx);
+    if (unsafe) return unsafe;
     const written = host.write(spec);
     if (!written.ok) {
       return { success: false, output: t("draft.capability_invalid", { problem: written.error ?? "" }) };

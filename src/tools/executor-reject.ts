@@ -43,7 +43,8 @@ export function earlyToolRejection(
   // Экспериментальный тул: выключенный флаг блокирует исполнение даже при
   // ручном enable/активном теге — иначе модель могла бы позвать тул по имени,
   // которого нет в схеме (INV-9/10, одна точка enforcement).
-  if (isExperimentalTool(call.name) && !enabledExperimentalFor(ctx).includes(call.name)) {
+  const experimentalEnabled = enabledExperimentalFor(ctx);
+  if (isExperimentalTool(call.name) && !experimentalEnabled.includes(call.name)) {
     return {
       success: false,
       output: t("tool.experimental_disabled", { name: call.name }),
@@ -80,7 +81,16 @@ export function earlyToolRejection(
   // При жёстком allowlist схема строится только по именам (`selectForLLM`),
   // поэтому tag-фильтр на исполнении должен быть отключён: иначе тул виден
   // модели, но блокируется при вызове.
-  if (!allow && !forcedOn && filterToolsByTags([tool], ctx.activeToolTags ?? []).length === 0) {
+  // `applyToolSelection` показывает включённый экспериментальный тул независимо
+  // от тегов, поэтому исполнитель не должен резать его tag-фильтром (иначе тул
+  // виден, но всегда `tags_blocked`).
+  const experimentalExempt = experimentalEnabled.includes(call.name);
+  if (
+    !allow &&
+    !forcedOn &&
+    !experimentalExempt &&
+    filterToolsByTags([tool], ctx.activeToolTags ?? []).length === 0
+  ) {
     return {
       success: false,
       output: t("tool.tags_blocked", { name: call.name }),
