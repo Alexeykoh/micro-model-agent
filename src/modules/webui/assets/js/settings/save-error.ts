@@ -9,6 +9,7 @@ export function saveErrorText(code: unknown, key: string): string {
     "invalid-value": t("web.config.invalid_value", { key }),
     "unknown-key": t("web.config.unknown_key", { key }),
     "read-only": t("web.config.read_only", { key }),
+    "model-not-allowed": t("web.config.model_not_allowed", { key }),
   };
   const raw = String(code ?? "");
   return byCode[raw] ?? raw;

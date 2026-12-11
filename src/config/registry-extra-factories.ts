@@ -82,7 +82,7 @@ export function strOpt(
   get: (c: AppConfig) => unknown,
   set: (c: AppConfig, v: unknown) => void,
 ): ConfigKeyDef {
-  return str(key, domain, get, set);
+  return { ...str(key, domain, get, set), allowEmpty: true };
 }
 
 /** Фабрика json-дефа с опц. валидацией и редактором. */

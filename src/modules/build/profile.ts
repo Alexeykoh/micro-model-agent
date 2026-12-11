@@ -16,6 +16,7 @@ import type {
 import type { AppConfig } from "../../config/types";
 import type { BuildIssue } from "./types";
 import { parseBuildYaml, readBuildManifest } from "./schema";
+import { registerModuleConfigKeysAtBoot } from "./profile-keys";
 
 export interface LoadedProfileLayers {
   layers: ConfigProfileLayer[];
@@ -126,6 +127,8 @@ export function applyConfigProfileAtBoot(
   config: AppConfig,
   input: { configDir: string; projectDir: string },
 ): BootProfileResult {
+  // Модульные ключи должны резолвиться до первой записи профиля (INV-21).
+  registerModuleConfigKeysAtBoot();
   const loaded = loadProfileLayers(input);
   if (loaded.issues.length > 0) {
     throw new Error(`config profile rejected: ${formatProfileIssues(loaded.issues)}`);

@@ -28,8 +28,12 @@ export const VERBOSITY_LEVELS = ["quiet", "normal", "verbose"] as const;
 /** Допустимые локали. */
 export const LOCALES = ["en", "ru"] as const;
 
-/** Причина ошибки конфига: неизвестный ключ / read-only / плохое значение. */
-export type ConfigErrorReason = "unknown-key" | "read-only" | "invalid-value";
+/** Причина ошибки конфига: неизвестный ключ / read-only / политика / плохое значение. */
+export type ConfigErrorReason =
+  | "unknown-key"
+  | "read-only"
+  | "model-not-allowed"
+  | "invalid-value";
 /** Причина отказа доли бюджета: вне диапазона / сумма переполнена. */
 export type ConfigRangeReason = "range" | "combined";
 

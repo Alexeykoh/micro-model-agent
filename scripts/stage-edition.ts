@@ -108,16 +108,26 @@ export async function stageEdition(opts: StageEditionOptions = {}): Promise<Stag
 
   const outDir = opts.outDir ?? join(root, "release", "editions", manifest.edition);
   const stage = `${outDir}.staging`;
+  const previous = `${outDir}.old`;
   const version = await readPackageVersion();
   const distDir = opts.distDir ?? join(root, "dist");
 
   await rm(stage, { recursive: true, force: true });
-  await rm(outDir, { recursive: true, force: true });
+  await rm(previous, { recursive: true, force: true });
   try {
     await buildStage(stage, version, { distDir });
     const editionJsonPath = join(stage, "edition.json");
     await writeFile(editionJsonPath, `${JSON.stringify(artifact, null, 2)}\n`);
-    await rename(stage, outDir);
+    // Swap: старый артефакт не удаляется до успешной сборки, поэтому провал
+    // staging не уничтожает предыдущую поставку.
+    if (existsSync(outDir)) await rename(outDir, previous);
+    try {
+      await rename(stage, outDir);
+    } catch (error) {
+      if (existsSync(previous) && !existsSync(outDir)) await rename(previous, outDir);
+      throw error;
+    }
+    await rm(previous, { recursive: true, force: true });
     return {
       edition: artifact.edition,
       revision: artifact.revision,
