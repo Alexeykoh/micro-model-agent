@@ -143,6 +143,28 @@ describe("config registry", () => {
     expect(keys).toEqual(["contextBudget.systemPrompt", "contextBudget.responseReserve", "contextBudget.compactionThreshold", "contextBudget.compactionMinLoad", "contextBudget.policy", "contextBudget.compactionSummary", "contextBudget.overflowCooldown", "contextBudget.toolResultKeep", "contextBudget.toolDigest", "contextBudget.admitMaxTokens", "contextBudget.notesPath", "contextBudget.ledgerMax", "contextBudget.calibrationWarmup", "contextBudget.ratioFloor"]);
   });
 
+  it("reads modelLoad.evalBatchSize from DEFAULTS and returns a pure value", () => {
+    expect(DEFAULTS.modelLoad.evalBatchSize).toBe(512);
+    const cfg = freshConfig();
+    expect(getConfigValue(cfg, "modelLoad.evalBatchSize").value).toBe(512);
+    expect(setConfigValue(cfg, "modelLoad.evalBatchSize", "256").ok).toBe(true);
+    expect(cfg.modelLoad?.evalBatchSize).toBe(256);
+  });
+
+  it("does not mutate config when a data-policy getter reads a missing section", () => {
+    const cfg = freshConfig();
+    delete cfg.security;
+    const read = getConfigValue(cfg, "security.dataPolicy.enabled");
+    expect(read.ok).toBe(true);
+    expect(cfg.security).toBeUndefined();
+  });
+
+  it("allows empty optional strings via strOpt", () => {
+    const cfg = freshConfig();
+    expect(resolveConfigKey("security.auditNotifier.filePath")?.allowEmpty).toBe(true);
+    expect(setConfigValue(cfg, "security.auditNotifier.filePath", "").ok).toBe(true);
+  });
+
   it("captures a boot snapshot", () => {
     const cfg = freshConfig();
     const snap = captureConfigSnapshot(cfg);

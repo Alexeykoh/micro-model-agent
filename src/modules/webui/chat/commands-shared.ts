@@ -43,6 +43,8 @@ export function configErrorText(reason: string, input: string, key?: string): st
       return t("web.config.unknown_key", { key: input });
     case "read-only":
       return t("web.config.read_only", { key: target });
+    case "model-not-allowed":
+      return t("web.config.model_not_allowed", { key: target });
     case "range":
       return t("web.config.range", { key: target });
     case "combined":

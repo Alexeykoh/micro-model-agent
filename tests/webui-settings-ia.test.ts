@@ -8,6 +8,11 @@ setupHappyDom("");
 const { PANEL_SECTIONS, keyToPanel } = await import(
   "../src/modules/webui/assets/js/settings/controls.js"
 );
+const { registerModuleConfigKeysAtBoot } = await import(
+  "../src/modules/build/profile-keys.ts"
+);
+// Boot регистрирует ключи модулей (INV-21); без него IA видит их как «мёртвые».
+registerModuleConfigKeysAtBoot();
 const { resolveConfigKey } = await import("../src/config/registry.ts");
 const i18n = await import("../src/modules/webui/assets/js/i18n.js");
 const readDict = (name: string): Record<string, string> =>
@@ -110,10 +115,17 @@ describe("settings IA", () => {
     expect(orphaned).toEqual([]);
   });
 
-  it("has a registry definition for every Security panel key", () => {
-    const missing = keysOf("security").filter(
-      (key) => resolveConfigKey(key) === null,
-    );
+  it("has a registry definition for every key in every panel", () => {
+    const missing: Array<{ panel: string; key: string }> = [];
+    for (const panel of Object.keys(PANEL_SECTIONS)) {
+      for (const key of keysOf(panel)) {
+        if (resolveConfigKey(key) === null) missing.push({ panel, key });
+      }
+    }
     expect(missing).toEqual([]);
+  });
+
+  it("does not advertise the non-existent sessionIsolation.isolatePlugins key", () => {
+    expect(keysOf("sessions")).not.toContain("sessionIsolation.isolatePlugins");
   });
 });

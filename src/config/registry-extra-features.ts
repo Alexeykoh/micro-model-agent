@@ -13,7 +13,7 @@ function optionalStr(
   get: (c: AppConfig) => unknown,
   set: (c: AppConfig, v: unknown) => void,
 ): ConfigKeyDef {
-  return { ...strOpt(key, "research", get, set), allowEmpty: true };
+  return strOpt(key, "research", get, set);
 }
 
 export const FEATURE_DEFS: ConfigKeyDef[] = [
@@ -79,9 +79,9 @@ export const FEATURE_DEFS: ConfigKeyDef[] = [
       c.modelLoad ??= structuredClone(DEFAULTS.modelLoad);
       c.modelLoad.offloadKvCacheToGpu = v as boolean;
     }),
-  // Дефолта в схеме нет (поле опускается, пока не задано); 512 зеркалит дефолт llama.cpp.
+  // 512 зеркалит дефолт llama.cpp; значение — в DEFAULTS (единый источник правды).
   int("modelLoad.evalBatchSize", "provider", 1, 4096, 1, true,
-    (c) => c.modelLoad?.evalBatchSize ?? 512,
+    (c) => c.modelLoad?.evalBatchSize ?? DEFAULTS.modelLoad.evalBatchSize,
     (c, v) => {
       c.modelLoad ??= structuredClone(DEFAULTS.modelLoad);
       c.modelLoad.evalBatchSize = v as number;

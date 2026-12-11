@@ -13,11 +13,16 @@ function sec(c: AppConfig) {
   return c.security;
 }
 
-/** Лениво создаёт гнездо dataPolicy внутри security и возвращает его. */
+/** Лениво создаёт гнездо dataPolicy внутри security и возвращает его (только для записи). */
 function dp(c: AppConfig): DataPolicyConfig {
   const s = sec(c);
   s.dataPolicy ??= structuredClone(DEFAULT_DATA_POLICY);
   return s.dataPolicy;
+}
+
+/** Read-only вид: getter не должен создавать гнёзда конфига. */
+function dpView(c: AppConfig): DataPolicyConfig {
+  return c.security?.dataPolicy ?? DEFAULT_DATA_POLICY;
 }
 
 /** bool-деф `security.dataPolicy.<key>` (влияет на сборку провайдера). */
@@ -32,7 +37,7 @@ function dpBool(
     domain: "security",
     valueType: "bool",
     effects: REBUILD,
-    get: (c) => pick(dp(c)),
+    get: (c) => pick(dpView(c)),
     set: (c, v) => put(dp(c), v as boolean),
   };
 }
@@ -55,7 +60,7 @@ function dpList(
     valueType: "list",
     effects: REBUILD,
     editor: { kind: "tags", placeholder },
-    get: (c) => pick(dp(c)),
+    get: (c) => pick(dpView(c)),
     set: (c, v) => put(dp(c), v as string[]),
   };
 }
