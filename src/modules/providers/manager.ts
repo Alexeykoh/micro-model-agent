@@ -114,9 +114,15 @@ export class ProviderManager {
     // на уровне провайдера и не знает ни живой пробы, ни конфиг-оверрайда
     // пользователя — второй источник правды по capabilities (W8, D6).
     const override = this.opts.modelCapabilities?.[this.model];
-    const probe = this.opts.probeCapabilities?.();
     for (const e of this.list()) {
-      const caps = resolveModelCapabilities(this.registry.get(e.type)?.capabilities, probe, override);
+      // Живая проба описывает ТОЛЬКО активную модель — чужим записям её
+      // применять нельзя (иначе vision/tools активного вручаются соседу).
+      const isActive = (e.label ?? e.type) === this.activeProviderName;
+      const caps = resolveModelCapabilities(
+        this.registry.get(e.type)?.capabilities,
+        isActive ? this.opts.probeCapabilities?.() : undefined,
+        override,
+      );
       if (needs.vision && !caps.vision) continue;
       if (needs.tools && !caps.tools) continue;
       if (
@@ -192,7 +198,9 @@ export class ProviderManager {
 
   private resolveActive(config: ProviderConfig): string {
     if (config.active && this.entryByName(config.active)) return config.active;
-    const first = this.entries[0];
+    // Без явного active — первая запись по priority-sort, а не `entries[0]`:
+    // порядок массива не равен приоритету пользователя.
+    const first = this.list()[0];
     return first ? (first.label ?? "openai-compat") : "openai-compat";
   }
 
@@ -238,9 +246,12 @@ export class ProviderManager {
     if (!spec) return { cache: resolveCacheCapability(undefined, entry.cache) };
     // Механизм reasoning — трёхслойно (INV-R2), как vision/tools: оверрайд
     // модели → живая проба → пресет. Экземпляр получает РЕЗОЛВНУТЫЙ механизм.
+    // Проба возможностей принадлежит активной модели: чужим записям (failover)
+    // её подмешивать нельзя.
+    const isActive = entry === this.entryByName(this.activeProviderName);
     const caps = resolveModelCapabilities(
       spec.capabilities,
-      this.opts.probeCapabilities?.(),
+      isActive ? this.opts.probeCapabilities?.() : undefined,
       this.opts.modelCapabilities?.[this.model],
     );
     return {
@@ -248,6 +259,8 @@ export class ProviderManager {
       reasoningStrategy: caps.reasoningStrategy ?? spec.capabilities.reasoningStrategy,
       reasoningOff: caps.reasoningOff ?? spec.capabilities.reasoningOff,
       reasoningLevels: caps.reasoningLevels ?? spec.capabilities.reasoningLevels,
+      reasoningDefault: caps.reasoningDefault ?? spec.capabilities.reasoningDefault,
+      reasoningField: caps.reasoningField ?? spec.capabilities.reasoningField,
       cache: resolveCacheCapability(spec, entry.cache),
     };
   }

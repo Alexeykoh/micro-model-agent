@@ -38,6 +38,8 @@ export interface ProviderProbesBox {
   reasoningStrategy?: import("../../config/types").ReasoningStrategy;
   /** Уровни, реально объявленные эндпоинтом. */
   reasoningLevels?: string[];
+  /** Каталоговый дефолтный уровень (INV-R12). */
+  reasoningDefault?: string;
   /** Поддерживает ли выключатель reasoning. */
   reasoningOff?: boolean;
   /**
@@ -76,6 +78,11 @@ export interface AgentDeps {
   /** Per-call usage прогона: субагент отдаёт его в журнал сессии (`subagent`-записи). */
   onUsage?: (usage: import("../../tools/subagent-runs").SubagentUsageRecord) => void;
   baseDir: string;
+  /**
+   * Тестовый шов: `false` отключает пре-исполнительный narration-gate.
+   * В проде не задаётся (гейт всегда включён).
+   */
+  narrationGate?: boolean;
   scope?: ToolScope;
   toolTags?: string[];
   promptBlocks: PromptBlock[];
@@ -101,6 +108,8 @@ export interface AgentDeps {
    */
   prepareFinalAudit?: () => Promise<PreparedAudit>;
   commitFinalAudit?: (effects: AuditEffects) => void;
+  /** Улика о цели (H05): поставщик данных, не вердикт (INV-22). */
+  goalEvidence?: () => import("../../modules/execution/goal-verifier").GoalEvidence | undefined;
   sessionManager?: SessionManager;
   /** Общий ToolContext (состояние скоупа: allowlist, онбординг). */
   toolCtx?: import("../../tools/types").ToolContext;
@@ -138,6 +147,8 @@ export interface AgentDeps {
   reasoningStrategy?: import("../../config/types").ReasoningStrategy;
   /** Объявленные эндпоинтом уровни effort (тот же резолв, что стратегия). */
   reasoningLevels?: string[];
+  /** Каталоговый дефолтный уровень reasoning (INV-R12). */
+  reasoningDefault?: string;
   /**
    * Живая проба возможностей (INV-R2): пересборка провайдера при `reconfigure`
    * и смене модели обязана видеть те же discovery-данные, что и bootstrap,

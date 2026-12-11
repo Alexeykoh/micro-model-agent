@@ -2,6 +2,8 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from "fs";
 import { join } from "path";
 import type { IndexResult, IndexedFile } from "./walker";
+import type { Logger } from "../../logger/app-logger";
+import { causeOf } from "../../logger/diagnose";
 
 /**
  * Инкремент при смене envelope или формы `IndexResult`: кэши старого MMA
@@ -60,6 +62,8 @@ export interface IndexCacheOptions {
    * никогда не попадёт в системный промпт. Опусти для отключения валидации.
    */
   signature?: () => string;
+  /** Куда сообщить о битом кэше: «нет файла» и «файл не разобрался» — разное. */
+  logger?: Pick<Logger, "warn" | "debug">;
 }
 
 /** Разобранный envelope до валидации сигнатуры. */
@@ -69,6 +73,18 @@ interface ParsedCache {
   signature: string;
 }
 
+/** Результат чтения кэша: «нет файла», «битый файл» и «протух» — разные. */
+export type IndexCacheRead =
+  | { status: "ok"; result: IndexResult }
+  | { status: "absent" }
+  | { status: "stale"; cause: string }
+  | { status: "corrupt"; cause: string };
+
+type EnvelopeRead =
+  | { status: "ok"; parsed: ParsedCache }
+  | { status: "absent" }
+  | { status: "corrupt"; cause: string };
+
 /** Дисковый кэш индекса с валидацией версии/root/сигнатуры. */
 export class IndexCache {
   private cachePath: string;
@@ -76,48 +92,79 @@ export class IndexCache {
   private cachedBuiltAt: number | null = null;
   private root: string | undefined;
   private signature: (() => string) | undefined;
+  private logger: Pick<Logger, "warn" | "debug"> | undefined;
 
   constructor(cacheDir: string, opts: IndexCacheOptions = {}) {
     this.cachePath = join(cacheDir, "index-cache.json");
     this.root = opts.root;
     this.signature = opts.signature;
+    this.logger = opts.logger;
   }
 
   /**
    * Разбирает `index-cache.json` и проверяет версию схемы, `root` и форму
    * результата — общее для строгой загрузки и загрузки для reuse.
    */
-  private readEnvelope(): ParsedCache | null {
-    if (!existsSync(this.cachePath)) return null;
+  private readEnvelope(): EnvelopeRead {
+    if (!existsSync(this.cachePath)) return { status: "absent" };
     try {
       const parsed = JSON.parse(readFileSync(this.cachePath, "utf-8")) as Partial<CacheEnvelope>;
-      if (parsed.version !== CACHE_VERSION || !isIndexResult(parsed.result)) return null;
-      if (this.root !== undefined && parsed.root !== this.root) return null;
+      if (parsed.version !== CACHE_VERSION) {
+        return { status: "corrupt", cause: `schema version ${String(parsed.version)} != ${CACHE_VERSION}` };
+      }
+      if (!isIndexResult(parsed.result)) return { status: "corrupt", cause: "invalid result shape" };
+      if (this.root !== undefined && parsed.root !== this.root) {
+        return { status: "corrupt", cause: "cache root mismatch" };
+      }
       return {
-        result: parsed.result,
-        builtAt: typeof parsed.builtAt === "number" ? parsed.builtAt : null,
-        signature: typeof parsed.signature === "string" ? parsed.signature : "",
+        status: "ok",
+        parsed: {
+          result: parsed.result,
+          builtAt: typeof parsed.builtAt === "number" ? parsed.builtAt : null,
+          signature: typeof parsed.signature === "string" ? parsed.signature : "",
+        },
       };
-    } catch {
-      return null;
+    } catch (err: unknown) {
+      return { status: "corrupt", cause: causeOf(err) };
     }
   }
 
   /**
+   * Читает кэш с честным статусом: `absent` (файла нет), `corrupt` (не
+   * разобрался/чужая схема/root), `stale` (сигнатура дерева разошлась) или `ok`.
+   * Битый кэш пишется в лог — иначе он неотличим от «кэша ещё не было».
+   */
+  loadWithStatus(): IndexCacheRead {
+    if (this.cache) return { status: "ok", result: this.cache };
+    const read = this.readEnvelope();
+    if (read.status === "corrupt") {
+      this.logger?.warn("index cache read failed — rebuilding", {
+        operation: "indexer.cache.read",
+        cause: read.cause,
+      });
+      return { status: "corrupt", cause: read.cause };
+    }
+    if (read.status === "absent") return { status: "absent" };
+    if (this.signature && this.currentSignature() !== read.parsed.signature) {
+      const cause = "cached tree signature does not match current tree";
+      this.logger?.debug("index cache is stale — rebuilding", {
+        operation: "indexer.cache.read",
+        cause,
+      });
+      return { status: "stale", cause };
+    }
+    this.cache = read.parsed.result;
+    this.cachedBuiltAt = read.parsed.builtAt;
+    return { status: "ok", result: this.cache };
+  }
+
+  /**
    * Возвращает кэшированный индекс, только если он описывает текущее дерево
-   * И имеет пригодную форму. Отвергает кэш при расхождении версии схемы,
-   * сохранённого `root`, `signature` или формы `result` (чужая версия агента,
-   * битый JSON, частично записанный файл); легаси-кэш (сырой `IndexResult`
-   * без envelope) считается протухшим. Вызывающие на `null` делают полный обход.
+   * И имеет пригодную форму. Вызывающие на `null` делают полный обход.
    */
   load(): IndexResult | null {
-    if (this.cache) return this.cache;
-    const parsed = this.readEnvelope();
-    if (!parsed) return null;
-    if (this.signature && this.currentSignature() !== parsed.signature) return null;
-    this.cache = parsed.result;
-    this.cachedBuiltAt = parsed.builtAt;
-    return this.cache;
+    const read = this.loadWithStatus();
+    return read.status === "ok" ? read.result : null;
   }
 
   /**
@@ -127,7 +174,8 @@ export class IndexCache {
    * (строгая `load()` должна остаться честной).
    */
   loadForReuse(): IndexResult | null {
-    return this.readEnvelope()?.result ?? null;
+    const read = this.readEnvelope();
+    return read.status === "ok" ? read.parsed.result : null;
   }
 
   /** Сохраняет результат индекса в кэш (память + диск). */

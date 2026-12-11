@@ -60,6 +60,12 @@ export interface ModelCapabilities {
   reasoningOff?: boolean;
   /** Объявленные эндпоинтом значения `reasoning_effort` (INV-R7). */
   reasoningLevels?: string[];
+  /** Каталоговый уровень по умолчанию (INV-R12): старт, если не задан baseline. */
+  reasoningDefault?: string;
+  /** Объявленный токенный бюджет reasoning (Anthropic-style), хранится как есть. */
+  reasoningBudget?: { min?: number; max?: number };
+  /** Поле ответа с рассуждением: reasoning | reasoning_content | reasoning_text. */
+  reasoningField?: string;
 }
 
 /** Одна настроенная запись провайдера (из возможных многих). */

@@ -95,7 +95,10 @@ export function renderRow(entry: TraceEntry): HTMLElement {
   if (args) row.appendChild(el("span", "args", args));
   if (entry.durationMs) row.appendChild(el("span", "t", formatMs(entry.durationMs)));
   appendStamp(row, entry);
-  row.addEventListener("click", () => {
+  // Строка — действие, доступное и с клавиатуры: тот же контракт, что клик.
+  row.tabIndex = 0;
+  row.setAttribute("role", "button");
+  const activate = (): void => {
     // Снимок исходящего запроса (U20) — не деталь строки, а поп-ап: там
     // system/messages/tools целиком, в узкую панель они не влезают.
     if (entry.kind === "request") {
@@ -110,6 +113,12 @@ export function renderRow(entry: TraceEntry): HTMLElement {
     sb.selected = entry.id;
     row.classList.add("sel");
     renderDetail(entry);
+  };
+  row.addEventListener("click", activate);
+  row.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    activate();
   });
   return row;
 }

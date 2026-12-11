@@ -1,7 +1,6 @@
 // Перезагрузка навыков без рестарта: новый `.md` виден, удалённый выгружает��я,
-// счётчик токенов пересчитывается. Модуль мутируется НА МЕСТЕ — `load_skill`
-// замкнул инстанс при построении реестра тулов, per-session раннеры держат тот
-// же объект из `BootstrapResult`.
+// счётчик токенов пересчитывается. Rescan мутирует общий каталог шаблона;
+// сессионные форки подхватывают изменение лениво на чтении (generation).
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -99,5 +98,20 @@ describe("SkillsModule.reload", () => {
     );
     expect(res.added).toBe(1);
     expect(bare.getAvailable()).toHaveLength(2);
+  });
+
+  it("propagates a rescan to session forks without touching their loaded set", () => {
+    const session = module.fork("ses_reload");
+    expect(session.loadByName("alpha").success).toBe(true);
+    writeFileSync(join(projectDir, "beta.skill.md"), skillFile("beta", "written at runtime"));
+    rescan();
+    // Каталог обновился у всех, но загруженный скилл сессии остался.
+    expect(session.getAvailable().map((s) => s.name).sort()).toEqual(["alpha", "beta"]);
+    expect(session.getLoaded().map((s) => s.name)).toEqual(["alpha"]);
+    // Удалённый файл выгружается и из форка.
+    rmSync(join(projectDir, "alpha.skill.md"));
+    rescan();
+    expect(session.getLoaded()).toEqual([]);
+    expect(session.getBudget().used).toBe(0);
   });
 });

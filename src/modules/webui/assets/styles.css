@@ -20,6 +20,12 @@
   --dim-c: #737373;
   --accent: #c4a8ec;
   --accent-bg: #241e30;
+  /* MMART-наушники: амбушюры / дужки / над головой. Каждая тема задаёт свой
+     характер через эти три токена; дефолт наследует её акценты. */
+  --hp-cup: var(--accent);
+  --hp-stem: var(--dim-a);
+  --hp-band: var(--yellow);
+  --hp-note: var(--cyan);
   --green: #c9c5bd;
   --green-fill: #8a8781;
   --red: #e08080;
@@ -352,6 +358,11 @@ body[data-font="large"] { font-size: 17px; }
 .act .sep, .act .args { color: var(--args); }
 .act .ok { color: var(--green); }
 .act .ok.fail { color: var(--red); }
+/* Jev decision (experimental): distinct badge + accent so a decision is not
+   mistaken for an ordinary tool call. */
+.act.jev { border-left: 2px solid var(--accent); padding-left: 8px; }
+.act.jev .g, .act.jev .lab { color: var(--accent); }
+.act .jev-badge { flex: none; font-size: 9.5px; letter-spacing: .08em; padding: 0 4px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); text-transform: uppercase; }
 .detail { color: var(--dim-a); padding-left: 26px; overflow-wrap: anywhere; }
 .metric { color: var(--dim-a); overflow-wrap: anywhere; }
 .dlp-badge {
@@ -564,7 +575,8 @@ body.light .codeblock { border: 1px solid var(--border); }
   max-width: 480px;
 }
 .planblock .ph2 { color: var(--dim-a); margin-bottom: 5px; }
-.planblock .st { padding: 2px 0 2px 14px; position: relative; color: var(--muted); }
+/* Длинный DSN/URL в шаге не должен вылезать за карточку: .msgs режет overflow-x. */
+.planblock .st { padding: 2px 0 2px 14px; position: relative; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; line-height: 1.45; }
 .planblock .st.done { color: var(--green); }
 .planblock .st.cur { color: var(--accent); }
 .planblock .st.fail { color: var(--err); }
@@ -943,6 +955,17 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .dlp-lock .svg-icon { width: 13px; height: 13px; display: inline-block; vertical-align: -0.15em; }
 .ws-line .ws-v { color: var(--dim-a); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: anywhere; }
 .ws-line .ws-ver { color: var(--dim-b); margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+/* Коднейм релиза — акцентная пилюля рядом с версией: имя читается как подпись,
+   а не как часть номера. Тот же язык «таблеток», что у git-чипов (`.gchip`). */
+.ws-line .ws-codename {
+  display: inline-flex; align-items: center; flex: none;
+  margin-left: 6px; padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border-2));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent); font-size: 11px; line-height: 1.6;
+  font-weight: 600; letter-spacing: .02em; cursor: help;
+}
 .ws-line .ws-dev { color: var(--accent); margin-left: 6px; flex: none; font-weight: 600; letter-spacing: .04em; }
 /* Available update chip — green, sits right before the installed version so
    `↑ 2.37.0  mma 2.36.0` reads as "newer is available, this is what you run". */
@@ -1098,27 +1121,6 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .queue-edit .qe-actions .btn.primary { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
 .queue-edit .qe-err { color: var(--red-strong); font-size: 12px; }
 .queue-item .qi-dim { color: var(--dim-a); }
-
-/* Queue edit popup (`session/queue-edit.ts`, UX spec docs/specs/2026-11-07-…):
-   textarea in the composer field language, actions via .btn/.btn.primary,
-   error in the error role, counter via .inp-meta. */
-.queue-edit { display: flex; flex-direction: column; gap: 10px; }
-.queue-edit .qe-text {
-  /* 8 visible lines: 8 × 1.5 line-height = 12em at the field's 13.5px font. */
-  width: 100%; padding: 12px 14px; resize: vertical; min-height: 12em;
-  background: var(--inp-bg); border: 1px solid var(--inp-border); border-radius: 6px;
-  color: var(--fg); font: inherit; font-size: 13.5px; line-height: 1.5; outline: none;
-}
-.queue-edit .qe-text:focus { border-color: var(--inp-focus); box-shadow: 0 0 0 2px var(--input-shadow); }
-.queue-edit .qe-text::placeholder { color: var(--dim-a); }
-.queue-edit .inp-meta { margin-top: 0; padding: 0; }
-.queue-edit .qe-count { color: var(--dim-b); font-size: 11.5px; }
-.queue-edit .qe-count.warn { color: var(--yellow); }
-.queue-edit .qe-imgs { font-size: 11px; color: var(--dim-a); }
-.queue-edit .qe-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.queue-edit .qe-actions .btn { padding: 5px 14px; border: 1px solid var(--border); border-radius: 6px; background: none; }
-.queue-edit .qe-actions .btn.primary { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
-.queue-edit .qe-err { color: var(--red-strong); font-size: 12px; }
 
 /* image attachments */
 .attach-strip { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -1858,6 +1860,21 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 .sbrun-g.ok { color: var(--green); }
 .sbrun-g.warn { color: var(--red); }
 .sbrun-g.dim { color: var(--dim-c); }
+.sbrun.live { background: var(--accent-bg); }
+.sbrun.live .sbrun-task { color: var(--accent); }
+/* Внутренние табы вкладки «Процессы»: «Все» + сессии с процессами. */
+.proc-scopes { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.proc-scope {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px;
+  border: 1px solid transparent; border-radius: 5px; background: transparent;
+  color: var(--dim-c); font: inherit; font-size: 11.5px; line-height: 1.4; cursor: pointer;
+}
+.proc-scope:hover { color: var(--fg); background: var(--hover-bg); }
+.proc-scope.on { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
+.proc-scope:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.proc-scope-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+.proc-scope-n { color: var(--dim-c); font-size: 10.5px; }
+.proc-scope-live { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .sbrun-main, .mcpsrv-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .sbrun-task { color: var(--fg); font-size: 12.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbrun-meta, .mcpsrv-meta { color: var(--dim-c); font-size: 11.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1873,7 +1890,8 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 .plan-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--plan-bar-fg); font-size: 12px; }
 .pbar { flex: 1; height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
 .pbar i { display: block; height: 100%; background: var(--green-fill); transition: width .2s; }
-.plan-step { padding: 4px 0 4px 16px; position: relative; color: var(--muted); }
+/* Тот же класс используют сайдбар и sidebar/trace-detail.ts: перенос везде. */
+.plan-step { padding: 4px 0 4px 16px; position: relative; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; line-height: 1.45; }
 .plan-step.done { color: var(--green); }
 .plan-step.cur { color: var(--accent); }
 .plan-step.fail { color: var(--red); }
@@ -2366,6 +2384,20 @@ body.light .toggle:not(.on) { background: var(--toggle-off); }
   background: var(--surface);
 }
 .pform-title { font-size: 12.5px; color: var(--fg); margin-bottom: 10px; }
+/* Plugin settings: tabs from the plugin's own `group` strings. */
+.pform-tabs {
+  display: flex; gap: 2px; flex-wrap: wrap;
+  margin: 0 0 14px; border-bottom: 1px solid var(--border-3);
+}
+.pform-tab {
+  font: inherit; font-size: 12.5px; cursor: pointer;
+  padding: 7px 12px; margin-bottom: -1px;
+  background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.pform-tab:hover { color: var(--fg); }
+.pform-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.pform-panel { display: block; }
 .pform-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
@@ -3564,6 +3596,19 @@ body.light .act.srun-card[data-variant="soft"] {
 }
 .srun-dot:hover { background: var(--hover-bg); }
 .srun-dot.on { background: var(--hover-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+/* Кольцо заполнения контекста прогона: видно, что ребёнок подходит к краю. */
+.srun-dot { position: relative; --ctx: 0; }
+.srun-dot::after {
+  content: ""; position: absolute; inset: 1px; border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--ctx) * 1%), transparent 0);
+  -webkit-mask: radial-gradient(closest-side, transparent 76%, #000 78%);
+  mask: radial-gradient(closest-side, transparent 76%, #000 78%);
+  pointer-events: none; opacity: .8;
+}
+/* Заполнение контекста в шапке вида и в строке прогона родительской ленты. */
+.srun-ctx { color: var(--dim-a); font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.srun-ctx[hidden] { display: none; }
+.act .ctx { color: var(--dim-a); font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* Шапка прогона: всегда сверху — быстро вернуться или переключиться. */
 .srun-head {
@@ -4308,14 +4353,30 @@ body.light .act.srun-card[data-variant="soft"] {
 
 /* --- match-3 mini-game ------------------------------------------------- */
 
-.match3-overlay .game-box { width:min(460px,96vw); }
+.match3-overlay .game-box { width:min(600px,96vw); }
 .match3-stage {
-  position:relative; width:calc(100% - 28px); aspect-ratio:364/392; overflow:hidden;
+  position:relative; width:calc(100% - 28px); aspect-ratio:364/420; overflow:hidden;
   margin:14px 14px 0; background:var(--bg);
   image-rendering:pixelated; touch-action:manipulation;
 }
 .match3-canvas { width:100%; height:100%; display:block; image-rendering:pixelated; }
-.match3-canvas:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
+/* The in-canvas cursor shows keyboard focus; a DOM ring around the board is noise. */
+.match3-canvas:focus-visible { outline:none; }
+.match3-over {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:7px; padding:16px; text-align:center; background:rgba(0,0,0,.88);
+}
+.match3-over[hidden] { display:none; }
+.match3-over-title {
+  font-size:26px; font-weight:700; letter-spacing:.04em; color:var(--accent);
+  text-shadow:0 2px 4px #000;
+}
+.match3-over-note { font-size:12px; color:var(--dim-a); text-shadow:0 1px 2px #000; }
+.match3-over-score-row { display:inline-flex; align-items:baseline; gap:8px; margin-top:4px; }
+.match3-over-label {
+  font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim-a);
+}
+.match3-over-score { font-size:24px; font-variant-numeric:tabular-nums; color:var(--fg); }
 .match3-overlay.spinning .match3-status::after {
   content:""; display:inline-block; width:1ch; animation:slotWait 1s steps(4) infinite;
 }

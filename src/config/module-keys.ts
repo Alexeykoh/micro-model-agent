@@ -26,6 +26,7 @@ const REGISTERED: ConfigKeyDef[] = [];
  */
 export function registerConfigKeys(defs: readonly ConfigKeyDef[]): void {
   for (const def of defs) {
+    if (BY_NAME.get(def.key) === def) continue;
     if (BY_NAME.has(def.key)) {
       logger.warn(`config key "${def.key}" already registered; module declaration ignored`);
       continue;

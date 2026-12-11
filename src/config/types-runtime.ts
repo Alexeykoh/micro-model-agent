@@ -2,6 +2,7 @@
 import type { ProviderConfig } from "./types-provider";
 import type { ThemeMode, UiThemeId } from "./theme-ids";
 import type { WebSearchProvider } from "./web-search-provider";
+import type { PluginSchedulerConfig } from "./types-scheduler";
 
 export interface SessionConfig {
   autoSave: boolean;
@@ -202,6 +203,8 @@ export interface ErrorWebSearchConfig {
 
 export interface SkillsConfig {
   budget: number;
+  /** По-сессионное состояние скиллов (форк на раннер); default false на переходе. */
+  perSession: boolean;
 }
 
 export interface HallucinationConfig {
@@ -290,4 +293,8 @@ export interface PluginsConfig {
    * явно не разрешит их для этого проекта (`mma plugins drafts approve`).
    */
   maxDrafts?: number;
+  /** Планировщик заданий плагинов (см. docs/specs/2026-12-05-plugin-scheduler-design.md). */
+  scheduler?: PluginSchedulerConfig;
 }
+
+export type { PluginSchedulerConfig } from "./types-scheduler";

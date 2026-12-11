@@ -9,6 +9,7 @@ import { join } from "path";
 import type { AppConfig } from "../config/types";
 import { globalMmaDir } from "../config/paths";
 import type { EnvironmentReport } from "./environment";
+import { formatReleaseVersion } from "./release-codenames";
 import type { ModuleHost } from "./module-host";
 import type { PluginManager } from "../modules/plugins/manager";
 import { checkPathShadowing, classifyInstall } from "./install-path";
@@ -92,7 +93,7 @@ function environmentSection(input: DoctorInput): DoctorSection {
     };
   }
   const lines = [
-    `mma ${r.mmaVersion}`,
+    `mma ${formatReleaseVersion(r.mmaVersion)}`,
     `runtime: ${r.runtime.runtime} ${r.runtime.runtimeVersion} (node ${r.runtime.nodeVersion})` +
       (r.runtime.engineOk ? "" : ` — below engines ${r.runtime.engine}`),
     `os: ${r.os.platform} ${r.os.arch} · shell ${r.os.shell}`,

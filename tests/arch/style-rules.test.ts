@@ -60,8 +60,61 @@ export const STYLE_RULES: Array<
     baseline: "порядок секций не проверяется автоматически — только ревью",
   },
   { heading: "Именование", guard: { file: "tests/arch/style-rules.test.ts", anchor: "KEBAB_RE" } },
-  { heading: "Пользовательские строки", guard: { file: "tests/i18n.test.ts", anchor: "ru" } },
+  {
+    heading: "Пользовательские строки",
+    guard: { file: "tests/arch/style-rules.test.ts", anchor: "USER_VISIBLE_SINK_RES" },
+  },
 ];
+
+/**
+ * Стоки пользовательского текста: литерал, попавший сюда напрямую, обязан идти
+ * через `t()` — иначе он виден пользователю только на одном языке.
+ *
+ * Эвристика сознательно узкая: она ловит НОВЫЙ литерал в известном стоке, но не
+ * доказывает отсутствие обхода (литерал, собранный в переменной, или новый сток
+ * вне списка). Зато у неё нет ложных срабатываний на пунктуации и именах полей —
+ * см. `looksLikeUserText`.
+ */
+export const USER_VISIBLE_SINK_RES: RegExp[] = [
+  /(?:writeLine|printAbove|writeNonTtyLine)\(\s*"((?:[^"\\]|\\.)*)"/g,
+  /(?:writeLine|printAbove|writeNonTtyLine)\(\s*pc\.\w+\(\s*"((?:[^"\\]|\\.)*)"/g,
+  /\.(?:textContent|innerHTML|innerText|placeholder|title)\s*=\s*"((?:[^"\\]|\\.)*)"/g,
+  /\.(?:textContent|innerHTML|innerText|placeholder|title)\s*=\s*`([^`]*)`/g,
+];
+
+/**
+ * Разрешённые литералы в стоках: `файл::литерал` → причина. Только нетекстовые
+ * значения (пунктуация, глифы, примеры) и бренд-строка продукта.
+ */
+export const I18N_LITERAL_ALLOWLIST: Record<string, string> = {
+  "src/modules/webui/assets/js/footer.ts::micro-models-agent ${version}":
+    "имя продукта и версия — бренд-строка, не переводится (AGENTS.md: бренд не локализуется)",
+};
+
+const PROSE_WORD_RE = /[\p{L}]{2,}/gu;
+
+/** Похож ли литерал на пользовательский текст, а не на пунктуацию/пример/имя поля. */
+export function looksLikeUserText(literal: string): boolean {
+  // Литерал, который сам встраивает `t(...)`, уже локализован.
+  if (/\bt\(/.test(literal)) return false;
+  const words = literal.match(PROSE_WORD_RE) ?? [];
+  return words.length >= 2 || words.join("").length >= 8;
+}
+
+/** Находит литералы в пользовательских стоках без `t()` (экспорт — для позитивного контроля). */
+export function findI18nViolations(files: { path: string; text: string }[]): string[] {
+  const found: string[] = [];
+  for (const file of files) {
+    for (const re of USER_VISIBLE_SINK_RES) {
+      re.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(file.text)) !== null) {
+        if (looksLikeUserText(m[1])) found.push(`${file.path}::${m[1]}`);
+      }
+    }
+  }
+  return found;
+}
 
 /**
  * Объявленные `as unknown as *Host` в `src/core/agent.ts`, по имени фазовой
@@ -131,14 +184,6 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
     reason:
       "teardown пробы (close) в finally: результат проверки уже сформирован, ошибка уборки не actionable",
   },
-  "src/modules/indexer/module.ts": {
-    count: 1,
-    reason: "фоновая перестройка индекса, ошибка видна из других сигналов",
-  },
-  "src/modules/indexer/watch.ts": {
-    count: 1,
-    reason: "фоновая перестройка индекса, ошибка видна из других сигналов",
-  },
   "src/modules/critic/client.ts": {
     count: 3,
     reason:
@@ -151,10 +196,6 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
   },
   "src/core/agent/turn-run.ts": { count: 1, reason: "фоновая запись, не блокирует ход" },
   "src/tools/mcp-call.ts": { count: 1, reason: "disconnect MCP-клиента при уборке — best-effort" },
-  "src/modules/webui/chat/actions-api.ts": {
-    count: 2,
-    reason: "UI: команда/индексация fire-and-forget, ошибка не блокирует чат",
-  },
   "src/modules/webui/assets/js/sidebar/plugins.ts": {
     count: 1,
     reason: "UI: запись в clipboard best-effort",
@@ -314,5 +355,54 @@ describe("gate: style rules have a guard or a declared reason (W12)", () => {
       .map((f) => relative(SRC, f).replace(/\\/g, "/").split("/").pop() ?? "")
       .filter((name) => !KEBAB_RE.test(name));
     expect(bad, `Не kebab-case (раздел «Именование»): ${bad.join(", ")}`).toEqual([]);
+  });
+
+  it("user-visible literals in src/ and assets/ go through t() (Пользовательские строки)", () => {
+    const files = srcFiles.map((f) => ({
+      path: relative(REPO_ROOT, f).replace(/\\/g, "/"),
+      text: readFileSync(f, "utf-8"),
+    }));
+    // Не вакуумный скан: проверяем, что стоки вообще читаются.
+    expect(files.length).toBeGreaterThan(50);
+    const undeclared = findI18nViolations(files).filter(
+      (v) => !(v in I18N_LITERAL_ALLOWLIST),
+    );
+    expect(
+      undeclared,
+      "Литерал в пользовательском стоке без t(). Вынеси строку в en/ru и вызови t(), " +
+        `либо объяви в I18N_LITERAL_ALLOWLIST с причиной:\n${undeclared.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("i18n sink scanner flags an artificial violation (positive control)", () => {
+    expect(
+      findI18nViolations([
+        { path: "src/x.ts", text: 'getDefaultChannel().writeLine("Something went wrong");' },
+        { path: "src/x.ts", text: 'getDefaultChannel().writeLine(pc.yellow("File is missing"));' },
+        { path: "src/y.ts", text: 'el.textContent = "No results found";' },
+      ]),
+    ).toEqual([
+      "src/x.ts::Something went wrong",
+      "src/x.ts::File is missing",
+      "src/y.ts::No results found",
+    ]);
+    // Локализованный и нетекстовый литерал не считаются нарушением.
+    expect(
+      findI18nViolations([
+        { path: "src/z.ts", text: 'getDefaultChannel().writeLine(t("cli.done"));' },
+        { path: "src/z.ts", text: 'el.textContent = " ✕ " + t("web.close");' },
+        { path: "src/z.ts", text: 'input.placeholder = "a, b, c";' },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("i18n allowlist has no stale entries", () => {
+    const files = srcFiles.map((f) => ({
+      path: relative(REPO_ROOT, f).replace(/\\/g, "/"),
+      text: readFileSync(f, "utf-8"),
+    }));
+    const found = new Set(findI18nViolations(files));
+    const stale = Object.keys(I18N_LITERAL_ALLOWLIST).filter((key) => !found.has(key));
+    expect(stale, `Allowlist объявляет литерал, которого нет: ${stale.join(", ")}`).toEqual([]);
   });
 });

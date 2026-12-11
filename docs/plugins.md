@@ -58,6 +58,7 @@ interface AgentPlugin {
   provides?: { tools?: string[]; hooks?: string[] }
   priority?: number          // больше = раньше (по умолчанию 0)
   isBuiltin?: boolean
+  onLoad?(ctx): void | Promise<void>   // один раз при загрузке; регистрация заданий
   onBuildPrompt?(): string | null
   onBeforeThink?(ctx): void
   onAfterThink?(ctx, response: LLMResponse | null): void
@@ -84,6 +85,41 @@ interface AgentPlugin {
 ```ts
 import type { AgentPlugin } from "micro-models-agent";
 ```
+
+### Расписание задач
+
+Плагин может зарегистрировать callback, который MMA вызывает по расписанию — без активной
+сессии (работает в `mma web`, `mma serve`, REPL). Задания переживают перезапуск: их спецификации
+лежат в `<MMA_CONFIG_DIR>/scheduler.json`, а callback привязывается заново при загрузке плагина.
+
+```ts
+export default {
+  name: "daily-digest",
+  permissions: ["schedule"],
+  onLoad(ctx) {
+    ctx.scheduler.register({
+      id: "digest",
+      cron: "0 9 * * *",        // или every: "5m" / "1h" / миллисекунды
+      timezone: "UTC",
+      overlap: "skip",          // по умолчанию: не запускать, пока прошлый тик в полёте
+      callback: (tickCtx) => {
+        tickCtx.logger.info("тик задания");
+      },
+    });
+  },
+} satisfies AgentPlugin;
+```
+
+`ctx.scheduler` доступен в `onLoad` и в момент тика; методы `cancel/pause/resume/run/list`
+принимают локальный `id` и скоупируются именем плагина — чужое задание изменить нельзя.
+Задания без живого владельца переходят в состояние `orphan` и **не исполняются**.
+
+Если callback вызывает модель через `tickCtx.hostBridge.submit()`, у задания обязан быть явный
+`sessionId` — иначе вызов отклоняется. Действуют лимиты `plugins.scheduler.maxModelCallsPerRun`
+(3) и `maxModelCallsPerHour` (20). Это guardrail для честного плагина, а не песочница: плагин —
+доверенный in-process код и может импортировать LLM-клиент напрямую.
+
+Подробности контракта — `docs/specs/2026-12-05-plugin-scheduler-design.md`.
 
 ### Метаданные
 
@@ -128,7 +164,7 @@ export default {
   name: "greeter",
   settingsSchema: [
     { key: "greeting", type: "string", title: "Приветствие", default: "hi" },
-    { key: "retries", type: "number", min: 1, max: 9, default: 3 },
+    { key: "retries", type: "number", min: 1, max: 9, default: 3, group: "Лимиты" },
     { key: "mode", type: "enum", enum: ["fast", "slow"], default: "fast" },
     { key: "token", type: "string", secret: true },
   ],
@@ -138,8 +174,11 @@ export default {
 - **Манифест.** Типы: `string` · `number` · `boolean` · `enum` · `list` · `json`;
   границы `min/max` для чисел, `enum: [...]` обязательно непустой, `secret: true`
   прячет значение (как env у MCP). Ключ — `^[A-Za-z][A-Za-z0-9_]{0,63}$`.
-  Битый деф отбрасывается с warning в логе —
-  регистрация плагина не страдает.
+  Необязательный `group` — название вкладки в подстранице (не i18n-ключ): ключи с
+  одинаковым `group` идут вместе в порядке схемы и показываются на своей вкладке;
+  без `group` — вкладка «Общее» (`web.settings.plugin_settings_general`). Плагины
+  вообще без `group` рендерятся плоским списком, как раньше. Битый деф отбрасывается
+  с warning в логе — регистрация плагина не страдает.
 - **Файл.** Папка-плагин → `<dir>/settings.json`; файл-плагин →
   `<имя>.settings.json` рядом. **Встроенные** (`lint-on-write`, `notify`,
   `telegram-notify`) хранят настройки в
@@ -372,6 +411,8 @@ export const plugin: AgentPlugin = {
         required: ["query"],
       },
       boundedOutput: true, // вывод не урежется по бюджету контекста
+      // Обязательно: enforcement читает именно эту декларацию (INV-9/10).
+      security: { caps: [{ net: true }] },
       handler: (ctx, args) => crmLookup(args as { query: string }),
     },
   ],
@@ -386,10 +427,11 @@ export const plugin: AgentPlugin = {
 Как это работает:
 
 - **Имя в реестре** — не то, что вы написали: `plugin__<плагин>__<тул>` (`crm_lookup` → `plugin__crm__crm_lookup`), по образцу `mcp__<server>__<tool>`. Модель видит это имя в схеме тулов и в истории.
-- **Тег** `plugin:<плагин>` добавляется автоматически; `alwaysOn` по умолчанию `true` — иначе `enable_tools` спрятал бы тул под любым сужением набора. Свои `tags` и `alwaysOn: false` из определения сохраняются.
+- **Тег** `plugin:<плагин>` добавляется автоматически; `alwaysOn` по умолчанию `false` — тул достаётся через `enable_tools plugin:<плагин>` (или `alwaysOn: true` в определении). Свои `tags` сохраняются.
+- **`security: { caps, pathArgs?, urlArgs? }` обязательна.** Определение без массива `caps` отклоняется при регистрации (тул не появится в схеме), потому что единственная точка enforcement — `ToolExecutor.execute()` читает эту декларацию. Возможности: `fs: read|write|any`, `net`, `proc`, `interactive`, `mem`, `subagent`; для аргументов-путей/URL добавляйте `pathArgs`/`urlArgs`. Это контракт харнесса, плагин подстраивается под него, а не наоборот.
 - **`provides.tools`** заполняет ядро — оттуда чипсы «добавляет» во вкладке Plugins, `mma plugins list` и `mma plugins show`.
 - **Конфликт имён — отказ целиком.** Если имя уже занято ядром или другим плагином, ядро не вносит **весь** вклад плагина (а не один тул из трёх): половинчатый набор хуже, чем ничего. Хуки плагина при этом остаются живы, а причина видна в `mma plugins show <name>` и в логе.
-- **Мусор в определении** (нет `description`/`parameters`, не массив, исключение в методе) — та же история: вклад отброшен, плагин не уронил харнесс.
+- **Мусор в определении** (нет `description`/`parameters`, нет `security.caps`, не массив, исключение в методе) — та же история: вклад отброшен, плагин не уронил харнесс.
 - **Выключение** снимает тулы из всех реестров (главный + клоны живых сессий веба), **включение** возвращает; deny-list общий для всех клонов, поэтому тумблер в вебе действует везде.
 - **Двойная плата и сброс кеша:** определение тула едет в каждом запросе (`body.tools`) и учитывается в оценке бюджета контекста. Переключение плагина с тулами меняет набор тулов между итерациями — префикс системного промпта рвётся, и кеш промпта у провайдера сбрасывается на следующем ходу. Об этом есть dim-строка в поп-апе вкладки Plugins.
 - **Живой reload долетает до открытых вкладок.** Правка файла + `mma plugins reload` обновляет

@@ -18,6 +18,8 @@ import {
   buildMcpPromptBlock,
   type DiscoveredTool,
 } from "./tool-shape";
+import { mcpToolOutcome } from "./tool-result";
+import { wrapUntrusted } from "../../tools/web-content";
 
 /** Модуль MCP: конфиги при init, коннект лениво, тул-дефиниции из найденного. */
 export class MCPModule implements AgentModule {
@@ -85,6 +87,7 @@ export class MCPModule implements AgentModule {
         url: cfg.url,
         headers: cfg.headers,
         timeout: cfg.timeout,
+        network: this.config.security?.network,
       };
       registry.register(serverConfig);
     }
@@ -205,10 +208,7 @@ export class MCPModule implements AgentModule {
                   ).value
                 : args;
             const result = await client.callTool(d.toolName, callArgs);
-            return {
-              success: true,
-              output: typeof result === "string" ? result : JSON.stringify(result, null, 2),
-            };
+            return mcpToolOutcome(result, `mcp:${d.serverName}/${d.toolName}`);
           } catch (e: unknown) {
             return { success: false, output: `MCP call failed: ${e instanceof Error ? e.message : String(e)}` };
           }
@@ -237,13 +237,12 @@ export class MCPModule implements AgentModule {
           const tools = this.discovered
             .filter((d) => d.serverName === serverName)
             .map((d) => `  - ${sanitizeToolName(serverName, d.toolName)}: ${d.description}`);
-          return {
-            success: true,
-            output:
-              tools.length > 0
-                ? `Connected to "${serverName}". Tools:\n${tools.join("\n")}`
-                : `Connected to "${serverName}" (no tools discovered)`,
-          };
+          const body =
+            tools.length > 0
+              ? `Connected to "${serverName}". Tools:\n${tools.join("\n")}`
+              : `Connected to "${serverName}" (no tools discovered)`;
+          // Описания приходят с сервера — тоже недоверенные данные.
+          return { success: true, output: wrapUntrusted(`mcp:${serverName}`, body) };
         },
       });
     }

@@ -26,3 +26,15 @@ export function reassertStandingDirectives(
   if (missing.length === 0) return undefined;
   return missing.join("\n");
 }
+
+/**
+ * Вычищает директивы эксперимента «агентское редактирование контекста»
+ * (`board:*`, `context_focus`). Вызывается, когда флаг выключен: иначе блокнот
+ * и фокус прошлого включения продолжали бы жить в контексте.
+ */
+export function clearExperimentalDirectives(registry: StandingDirectiveMap | undefined): void {
+  if (!registry || typeof registry.keys !== "function" || typeof registry.delete !== "function") return;
+  for (const key of [...registry.keys()]) {
+    if (key === "context_focus" || key.startsWith("board:")) registry.delete(key);
+  }
+}

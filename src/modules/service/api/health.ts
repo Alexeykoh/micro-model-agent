@@ -9,8 +9,14 @@ import { logServiceDiagnostic } from "../runtime/diagnostics";
 import { problem } from "../runtime/problem";
 import type { AgentServiceState } from "../state";
 
-/** Кэш результата readiness: живой LLM-запрос не на каждый запрос оркестратора. */
+/** Кэш успешного результата readiness: живой LLM-запрос не на каждый запрос. */
 const READY_CACHE_MS = 30_000;
+/**
+ * Таймаут readiness-пробы. Дефолтные 3 с у `preflightProvider` мало для
+ * `opencode-go` на холодном reasoning-запросе: один таймаут давал ложный 503,
+ * хотя chat-задачи в те же минуты выполнялись (telegram-digest, 2026-12-09).
+ */
+const READY_PROBE_TIMEOUT_MS = 8_000;
 /**
  * `/v1/ready` — открытый путь: ограничиваем амфификацию по адресу клиента.
  * Бюджет тратится только на «холодную» пробу (cache miss), иначе мониторинг с
@@ -102,18 +108,25 @@ export async function handleReady(
   }
 }
 
-/** Свежий кэш readiness (или null, если пора спросить провайдера). */
+/** Свежий успешный кэш readiness (или null, если пора спросить провайдера). */
 function cachedReady(s: AgentServiceState): ProbeResult | null {
-  if (!s.readyCache) return null;
+  if (!s.readyCache?.result.ok) return null;
   return Date.now() - s.readyCache.at < READY_CACHE_MS ? s.readyCache.result : null;
 }
 
-/** Провайдер-проба с кэшем на `READY_CACHE_MS` (успех и отказ кэшируются). */
+/**
+ * Провайдер-проба readiness. Кэшируется только успех: отказ не должен
+ * «залипать» на 30 с после одного таймаута — следующий запрос обязан
+ * перепроверить провайдера (rate-limit остаётся прежним).
+ */
 async function probeProvider(s: AgentServiceState): Promise<ProbeResult> {
   const now = Date.now();
-  if (s.readyCache && now - s.readyCache.at < READY_CACHE_MS) return s.readyCache.result;
-  const result = s.deps.preflight ? await s.deps.preflight() : await preflightFromConfig({ config: s.config });
-  s.readyCache = { at: now, result };
+  const cached = cachedReady(s);
+  if (cached) return cached;
+  const result = s.deps.preflight
+    ? await s.deps.preflight()
+    : await preflightFromConfig({ config: s.config, timeoutMs: READY_PROBE_TIMEOUT_MS });
+  s.readyCache = result.ok ? { at: now, result } : undefined;
   return result;
 }
 

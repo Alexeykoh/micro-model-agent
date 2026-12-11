@@ -20,6 +20,8 @@ import {
   createSessionRunnerFactory,
   type SessionRunnerTemplate,
 } from "../src/core/bootstrap/session-runner";
+import { SkillsModule } from "../src/modules/skills/module";
+import { createLoadSkillTool } from "../src/tools/load-skill";
 
 function silentLogger() {
   const l = {
@@ -209,5 +211,46 @@ describe("session runner factory", () => {
     const spawn = createSessionRunnerFactory(template);
     const runner = spawn(template.sessionManager.create("x").id);
     expect(runner.registry.has("dummy_probe")).toBe(true);
+  });
+
+  it("per-session skills: two runners get isolated modules behind the flag", async () => {
+    const { sessionManager, template } = setup();
+    const skills = new SkillsModule([
+      {
+        name: "a-skill",
+        kind: "project",
+        description: "a",
+        keywords: [],
+        content: "a body",
+        sourcePath: "/tmp/a.md",
+      },
+    ], 1000);
+    template.skillsModule = skills;
+    template.configRef.current.skills = { budget: 0.15, perSession: true };
+    const spawn = createSessionRunnerFactory(template);
+    const ra = spawn(sessionManager.create("skills-a").id);
+    const rb = spawn(sessionManager.create("skills-b").id);
+
+    expect(ra.toolCtx.skillsModule).toBeDefined();
+    expect(ra.toolCtx.skillsModule).not.toBe(rb.toolCtx.skillsModule);
+    expect(ra.toolCtx.skillsModule).not.toBe(skills);
+
+    // Один и тот же тул, разные ctx: загрузка в A не видна в B и в шаблоне.
+    const load = createLoadSkillTool(skills);
+    await load.handler(ra.toolCtx, { name: "a-skill" });
+    expect(ra.toolCtx.skillsModule!.getLoaded().map((s) => s.name)).toEqual(["a-skill"]);
+    expect(rb.toolCtx.skillsModule!.getLoaded()).toEqual([]);
+    expect(skills.getLoaded()).toEqual([]);
+  });
+
+  it("legacy flag off: runners share the template skills module", () => {
+    const { sessionManager, template } = setup();
+    const skills = new SkillsModule([], 1000);
+    template.skillsModule = skills;
+    const spawn = createSessionRunnerFactory(template);
+    const ra = spawn(sessionManager.create("legacy-a").id);
+    const rb = spawn(sessionManager.create("legacy-b").id);
+    expect(ra.toolCtx.skillsModule).toBeUndefined();
+    expect(rb.toolCtx.skillsModule).toBeUndefined();
   });
 });

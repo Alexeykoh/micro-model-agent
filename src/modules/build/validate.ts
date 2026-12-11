@@ -8,12 +8,13 @@ import type {
   BuildCatalog,
   BuildIssue,
   BuildManifest,
-  BuildPatchLayer,
   BuildValidationReport,
 } from "./types";
 import { parseBuildYaml, readBuildManifest } from "./schema";
 import { computeRevision, isVersionCompatible } from "./revision";
 import { checkSecretsAndPii } from "./secrets";
+import { findLayerConflicts } from "../../config/layer-conflicts";
+import { ORIGIN_RANK, type ProfileOrigin } from "../../config/profile-types";
 
 function checkReferences(
   manifest: BuildManifest,
@@ -48,8 +49,10 @@ function checkReferences(
       });
     }
   }
+  // Пустой include означает «все модули»: критические включены неявно.
+  const includeAll = manifest.modules.include.length === 0;
   for (const name of critical) {
-    if (!included.has(name) || excluded.has(name)) {
+    if ((!includeAll && !included.has(name)) || excluded.has(name)) {
       issues.push({
         code: "critical-module-excluded",
         path: "modules.include",
@@ -101,34 +104,15 @@ function checkReferences(
 }
 
 function checkLayers(manifest: BuildManifest, issues: BuildIssue[]): void {
-  const byKey = new Map<string, BuildPatchLayer[]>();
-  for (const layer of manifest.patches) {
-    for (const key of Object.keys(layer.values)) {
-      const owners = byKey.get(key) ?? [];
-      owners.push(layer);
-      byKey.set(key, owners);
-    }
-  }
-  for (const [key, owners] of byKey) {
-    if (owners.length < 2) continue;
-    const managed = owners.filter((layer) => layer.origin === "managed");
-    const local = owners.filter((layer) => layer.origin !== "managed");
-    if (managed.length > 0 && local.length > 0) {
-      issues.push({
-        code: "managed-conflict",
-        path: `patches.${key}`,
-        message: `local layer cannot weaken managed key "${key}"`,
-      });
-      continue;
-    }
-    const orders = new Set(owners.map((layer) => layer.order));
-    if (orders.size < owners.length) {
-      issues.push({
-        code: "key-conflict",
-        path: `patches.${key}`,
-        message: `key "${key}" has owners with equal order`,
-      });
-    }
+  const conflicts = findLayerConflicts(manifest.patches, (origin) =>
+    ORIGIN_RANK[origin as ProfileOrigin] ?? 0,
+  );
+  for (const conflict of conflicts) {
+    issues.push({
+      code: conflict.code,
+      path: `patches.${conflict.key}`,
+      message: conflict.message,
+    });
   }
 }
 

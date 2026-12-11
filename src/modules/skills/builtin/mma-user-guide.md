@@ -99,7 +99,11 @@ command surface — when the user asks "how do I… with MMA", answer from it.
 ## Skills
 
 - Skills = task-specific knowledge packs the agent loads lazily via `load_skill`
-  (always available). They share a token budget: `skills.budget` × context window.
+  (always available). The token budget (`skills.budget` × context window) and the
+  loaded set are **per session**: another chat does not see or spend your skills.
+  When the budget is full, call `unload_skill` (no args lists loaded skills,
+  `all=true` frees everything) and load the needed skill again. The catalog and
+  usage statistics are global and shared across sessions.
 - Sources, later wins by name: builtin (shipped) → global `~/.agents/skills/` →
   project `.mma/skills/`. Recursive scan, files `*.md` / `*.skill.md`.
 - Format — frontmatter fence required; `name` required:

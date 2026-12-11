@@ -68,7 +68,7 @@ export interface SessionRunnerTemplate {
   draftHost?: DraftHost;
   /** Живой менеджер сессий (forkPinned поверх общего стора). */
   sessionManager: SessionManager;
-  skillsModule: { getSystemPromptBlock(): PromptBlock | null };
+  skillsModule: import("../../modules/skills/module").SkillsModule;
   indexerModule: { getSystemPromptBlock(): PromptBlock | null };
   /** Шаблон активных тегов (раннер берёт копию — enable_tools per-сессия). */
   activeToolTags: string[];
@@ -192,6 +192,10 @@ export function assembleRunnerAgent(input: AssembleRunnerAgentInput): Agent {
     finalAudit: () => runnerExec.runFinalAudit(),
     prepareFinalAudit: () => runnerExec.prepareFinalAudit(),
     commitFinalAudit: (effects) => runnerExec.commitFinalAudit(effects),
+    goalEvidence: () => {
+      const sid = input.sessionManager.getActiveMeta()?.id;
+      return sid ? runnerExec.goalEvidence(sid) : undefined;
+    },
     lazyPromptBlocks,
     sessionManager,
     memoryStore,
@@ -248,20 +252,18 @@ export function assembleRunnerAgent(input: AssembleRunnerAgentInput): Agent {
   return agent;
 }
 
-/**
- * Подхват истории существующей сессии (зеркало REPL /resume): новый раннер
- * старой сессии стартует не с пустого контекста, а с её истории из стора.
- */
+/** Подхват истории существующей сессии (зеркало REPL /resume), fail-open с warn. */
 export function seedRunnerHistory(
   agent: Agent,
   sessionManager: SessionManager,
   sessionId: string,
+  logger?: Logger,
 ): void {
   try {
     const history = sessionManager.getHistory(sessionId);
     if (history.length > 0) agent.setContext(history);
-  } catch {
-    // fail-open: история не поднялась — ход начнётся с пустого контекста
+  } catch (err) {
+    logger?.warn(`history seed failed for ${sessionId}: ${String((err as Error)?.message ?? err)}`);
   }
 }
 

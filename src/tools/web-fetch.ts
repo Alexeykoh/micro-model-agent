@@ -1,6 +1,7 @@
 /** Тул чтения URL в markdown (plain HTTP, без JS; SSRF-защита, cap вывода). */
 import { createHash } from "node:crypto";
 import { t } from "../i18n/index";
+import type { EvidencePort } from "../core/api/evidence";
 import type { ToolDefinition, ToolResult } from "./types";
 import {
   BlockedRedirectError,
@@ -14,19 +15,12 @@ import { MAX_PREVIEW_LINES } from "./preview";
 import { extractReadableContent } from "./html-content";
 import { httpError, networkError } from "./web-errors";
 import { wrapUntrusted } from "./web-content";
+import { saveWebPage } from "./web-page-store";
+import { buildEvidenceEnvelope } from "./evidence-envelope";
 import type { NetworkSecurityConfig } from "../config/types";
 
-/** Максимум символов до обрезки вывода тула. */
+/** Максимум символов исходного текста, после которого страница считается длинной. */
 const MAX_CHARS = 5000;
-/**
- * Сессия GYM24: модель видела «… (91 more lines)», решала, что страница
- * неполная, и уходила перезапрашивать её и искать цены на агрегаторах.
- * Подсказка даёт детерминированный выход и остаётся внутри капа вывода.
- */
-const PARTIAL_HINT =
-  "\n[PAGE PARTIALLY SHOWN — structured page data, if any, is listed first. " +
-  "Need the rest? Use download_file + read_file(offset/limit) on the saved page; " +
-  "do NOT re-fetch the same URL or hunt aggregators.]";
 
 /** Параметры загрузки URL: конфиг сети, подмена fetch (тесты), сессия для аудита. */
 export interface WebFetchOptions {
@@ -34,6 +28,12 @@ export interface WebFetchOptions {
   /** Точка подмены для тестов; по умолчанию глобальный `fetch`. */
   fetchImpl?: typeof fetch;
   sessionId?: string;
+  /** Каталог сохранения полной страницы (тесты); по умолчанию configDir. */
+  pageStoreDir?: string;
+  /** Рабочая папка: артефакт внутри неё. Только для внутренних гейтов. */
+  baseDir?: string;
+  /** Индекс страницы; модель видит хендл, а не путь к сохранённому файлу. */
+  evidence?: EvidencePort;
 }
 
 /**
@@ -43,7 +43,7 @@ export async function performWebFetch(
   url: string,
   opts: WebFetchOptions = {},
 ): Promise<ToolResult> {
-  const { securityConfig, fetchImpl = fetch, sessionId } = opts;
+  const { securityConfig, fetchImpl = fetch, sessionId, pageStoreDir, baseDir, evidence } = opts;
   // SSRF проверяет ToolExecutor (INV-10) до хендлера; каждый хоп редиректа
   // перевадидируется внутри fetchValidated.
   try {
@@ -85,29 +85,29 @@ export async function performWebFetch(
     // Короткая подпись контента: отличает «другой URL, тот же текст» от
     // реального нового результата и видна в Trace/диагностике.
     const contentHash = createHash("sha256").update(cleaned).digest("hex").slice(0, 8);
-    // Кап — ИНСТРУМЕНТНЫЙ (5000 символов), а не глобальный сетевой: тот
-    // обслуживает download_file, где лимит задаёт max_bytes.
-    const maxChars = MAX_CHARS;
+    // Индекс строится по ПОЛНОМУ тексту до капа: модель запрашивает факты по
+    // хендлу, а не дочитывает файл. Порт может отсутствовать (модуль выключен) —
+    // тогда конверт честно сообщает degraded.
+    const index = evidence?.ingest(finalUrl, cleaned, contentHash, sessionId ?? "") ?? null;
+    // Полный текст сохраняется ДО капа для внутренних гейтов (hallucination/
+    // critic). Путь остаётся в `data` и НЕ попадает в model-facing output.
+    const isTruncated = cleaned.length > MAX_CHARS || fullLines > MAX_PREVIEW_LINES;
+    const fullPath = isTruncated
+      ? saveWebPage(cleaned, { contentHash, sessionId, dir: pageStoreDir, baseDir })
+      : null;
 
-    let content: string;
-    if (cleaned.length > maxChars) {
-      const budget = Math.max(1, maxChars - t("file.truncated").length - PARTIAL_HINT.length);
-      content = cleaned.slice(0, budget);
-    } else {
-      content = cleaned;
+    const content = buildEvidenceEnvelope({
+      url: finalUrl,
+      cleaned,
+      index,
+      fullLines,
+      truncated: isTruncated,
+    });
+    const data: Record<string, unknown> = { contentHash };
+    if (fullPath) {
+      data.fullPath = fullPath;
+      data.fullLines = fullLines;
     }
-    const contentLines = content.split("\n");
-    if (contentLines.length > MAX_PREVIEW_LINES) {
-      content =
-        contentLines.slice(0, MAX_PREVIEW_LINES).join("\n") +
-        `\n... (${contentLines.length - MAX_PREVIEW_LINES} more lines)`;
-    }
-    const isTruncated = cleaned.length > maxChars || fullLines > MAX_PREVIEW_LINES;
-    // Маркер и подсказка добавляются ПОСЛЕ построчного превью: раньше они
-    // попадали в усекаемый хвост и исчезали на многострочных страницах.
-    const truncated = isTruncated ? t("file.truncated").trim() : "";
-    if (isTruncated) content += t("file.truncated") + PARTIAL_HINT;
-
     return {
       success: true,
       // Содержимое страницы — недоверенные данные: рамка отделяет их от
@@ -117,10 +117,10 @@ export async function performWebFetch(
         url: sanitizeUrl(url),
         chars: String(fullChars),
         lines: String(fullLines),
-        truncated,
+        truncated: isTruncated ? t("file.truncated").trim() : "",
         hash: contentHash,
       }),
-      data: { contentHash },
+      data,
     };
   } catch (e: unknown) {
     if (e instanceof BlockedRedirectError) {
@@ -139,7 +139,7 @@ export const webFetchTool: ToolDefinition = {
   security: { caps: [{ net: true }], urlArgs: ["url"] },
   icon: "⬇️",
   description:
-    'Fetch a URL and convert its content to markdown. Use for reading documentation, APIs, web pages. This is a plain HTTP request without a browser engine — it does NOT run JavaScript, so JS-rendered single-page apps (weather sites, dashboards, modern SPAs) return empty or near-empty content; use the "browser" tool for those.',
+    'Fetch a URL and convert its content to markdown. Use for reading documentation, APIs, web pages. This is a plain HTTP request without a browser engine — it does NOT run JavaScript, so JS-rendered single-page apps (weather sites, dashboards, modern SPAs) return empty or near-empty content; use the "browser" tool for those. The result gives an opaque handle and a fact index; ask follow-up questions with evidence_query(handle, question).',
   tags: ["web", "research"],
   parameters: {
     type: "object",
@@ -154,6 +154,11 @@ export const webFetchTool: ToolDefinition = {
     const securityConfig = ctx.sessionContext
       ? getSessionSecurityConfig(config, ctx.sessionContext).network
       : config.security?.network || DEFAULT_SECURITY_CONFIG.network;
-    return performWebFetch(url, { securityConfig, sessionId: ctx.sessionId });
+    return performWebFetch(url, {
+      securityConfig,
+      sessionId: ctx.sessionId,
+      baseDir: ctx.baseDir,
+      evidence: ctx.evidence,
+    });
   },
 };

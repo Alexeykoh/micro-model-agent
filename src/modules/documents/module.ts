@@ -7,6 +7,7 @@
 import type { ModuleDef } from "../../core/module-host";
 import { coreImageResize, type ImageResizePort } from "../../core/api/index";
 import { buildRegistry, DOCUMENTS_ENABLED } from "./registry";
+import { teardownIndexJobs } from "./jobs";
 import { documentFindTool } from "./tools/document-find";
 import { documentIndexTool } from "./tools/document-index";
 import { documentMapTool } from "./tools/document-map";
@@ -25,6 +26,7 @@ export function documentsModuleDef(imageResize: ImageResizePort = coreImageResiz
       status: "ok",
       reason: DOCUMENTS_ENABLED ? undefined : "DOCUMENTS_ENABLED=false",
     }),
+    teardown: () => teardownIndexJobs(),
     tools: () =>
       DOCUMENTS_ENABLED
         ? [

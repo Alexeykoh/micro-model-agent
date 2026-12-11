@@ -415,6 +415,43 @@ describe("LineEditor", () => {
     expect(editor.lines[0]).not.toContain("R");
   });
 
+  it("does not leak the tail of a multi-digit DSR report", async () => {
+    process.env.MMA_DSR = "1";
+    const { editor, input } = makeEditor({ prompt: "You: " });
+    editor.prompt();
+    // Bun's keypress parser splits this into `\x1b[4;12` + `R`.
+    input.pushData("\x1b[4;12R");
+    await tick();
+    expect(editor.lines[0]).toBe("");
+    input.pushData("x");
+    await tick();
+    expect(editor.lines[0]).toBe("x");
+  });
+
+  it("does not leak a three-digit DSR column", async () => {
+    process.env.MMA_DSR = "1";
+    const { editor, input } = makeEditor({ prompt: "You: " });
+    editor.prompt();
+    // Split into `\x1b[24;10` + `6` + `R`.
+    input.pushData("\x1b[24;106R");
+    await tick();
+    expect(editor.lines[0]).toBe("");
+    input.pushData("y");
+    await tick();
+    expect(editor.lines[0]).toBe("y");
+  });
+
+  it("still accepts a real R typed after the DSR report", async () => {
+    process.env.MMA_DSR = "1";
+    const { editor, input } = makeEditor({ prompt: "You: " });
+    editor.prompt();
+    input.pushData("\x1b[4;12R");
+    await tick();
+    input.pushData("R");
+    await tick();
+    expect(editor.lines[0]).toBe("R");
+  });
+
   it("does not query DSR while a question is pending", async () => {
     process.env.MMA_DSR = "1";
     const { editor, output } = makeEditor({ prompt: "You: " });

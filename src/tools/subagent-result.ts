@@ -5,6 +5,7 @@ import type { ToolContext, ToolResult } from "./types";
 import { ArtifactStore } from "../modules/artifacts/store";
 import { resultUsage, type SubagentObserver } from "./subagent-observer";
 import { healthLine, emptyRunFailure } from "./subagent-health";
+import { contextFromResult } from "./subagent-context";
 
 /** Выдаёт результат в выбранном `result_mode` и закрывает observer как `done`. */
 export function finalizeSubagentSuccess(
@@ -50,6 +51,7 @@ export function finalizeSubagentSuccess(
       })}\n${health}`,
       artifactPath: abs,
       usage,
+      context: contextFromResult(result),
     };
   }
 
@@ -61,5 +63,6 @@ export function finalizeSubagentSuccess(
       iterations: String(iterations),
     })}\n${health}`,
     usage,
+    context: contextFromResult(result),
   };
 }

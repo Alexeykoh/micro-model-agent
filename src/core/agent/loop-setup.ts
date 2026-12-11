@@ -95,12 +95,20 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     hallucinationDetector,
     llmSummarizer:
       llmProvider && deps.config.contextBudget?.compactionSummary === "llm"
-        ? (text) =>
+        ? (text, focus) =>
             summarizeOldTurns({
               provider: llmProvider,
               text,
               cacheDir: join(deps.baseDir, ".mma/cache/compaction-summaries"),
               sessionId: deps.sessionManager?.getActiveMeta?.()?.id,
+              ...(focus ? { focus } : {}),
+              onDiagnostic: (cause) =>
+                deps.onDiagnostic?.({
+                  source: "core",
+                  operation: "compaction.llm_summary",
+                  kind: "failed",
+                  cause,
+                }),
             })
         : null,
   });
@@ -148,6 +156,7 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     deps.prepareFinalAudit && deps.commitFinalAudit
       ? { prepare: deps.prepareFinalAudit, commit: deps.commitFinalAudit }
       : undefined,
+    deps.goalEvidence,
   );
   // Частичные/легаси конфиги могут не иметь домена `critic` — считаем выключенным.
   const criticConfig = {

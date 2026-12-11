@@ -98,6 +98,25 @@ export interface SubagentRunToolEnd {
   output?: string;
 }
 
+/**
+ * Заполнение собственного окна субагента. `used`/`limit` того же смысла, что
+ * `contextUsed`/`contextLimit` главного чата (оценка `ContextManager`).
+ */
+export interface SubagentContextState {
+  used: number;
+  limit: number;
+  /** Сколько раз контекст субагента подчищался компакцией. */
+  compactionCount?: number;
+}
+
+/** Заполнение контекста по ходу прогона (троттлится наблюдателем). */
+export interface SubagentRunContext extends SubagentContextState {
+  kind: "context";
+  runId: string;
+  /** Момент замера (мс). */
+  at: number;
+}
+
 /** Завершение прогона (эмитится ровно один раз). */
 export interface SubagentRunEnd {
   kind: "end";
@@ -110,6 +129,8 @@ export interface SubagentRunEnd {
   usage?: SubagentRunUsage;
   /** Здоровье прогона (A7): тулы, чтения, запись, блоки. */
   health?: import("./subagent-health").RunHealth;
+  /** Финальное заполнение контекста субагента. */
+  context?: SubagentContextState;
 }
 
 /** Любое событие прогона. */
@@ -121,6 +142,7 @@ export type SubagentRunEvent =
   | SubagentRunToolStart
   | SubagentRunToolEnd
   | SubagentRunUsageEvent
+  | SubagentRunContext
   | SubagentRunEnd;
 
 /** Приёмник событий прогонов, который ставит поверхность (web-UI). */

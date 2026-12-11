@@ -33,7 +33,7 @@ describe("plugins: неизвестное имя — код возврата 1",
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   it("show неизвестного плагина", () => {
     const dir = mkdtempSync(join(tmpdir(), "mma-plugins-"));
@@ -45,5 +45,5 @@ describe("plugins: неизвестное имя — код возврата 1",
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

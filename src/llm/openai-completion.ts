@@ -23,6 +23,7 @@ interface CompletionPayload {
       content?: string;
       reasoning_content?: string;
       reasoning?: string;
+      reasoning_text?: string;
       tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
     };
   }>;
@@ -32,6 +33,7 @@ export function completionToChunks(
   data: CompletionPayload,
   cacheReport: CacheReportFormat,
   maxTokens: number,
+  reasoningField?: string,
 ): Chunk[] {
   if (data.error && !data.choices) {
     throw new Error(t("error.llm_provider_stream_error", { error: extractProviderErrorText(data.error) }));
@@ -44,7 +46,13 @@ export function completionToChunks(
   const msg: NonNullable<CompletionPayload["choices"]>[number]["message"] = choice.message ?? {};
   const chunks: Chunk[] = [];
 
-  const reasoning = msg.reasoning_content ?? msg.reasoning;
+  const custom = reasoningField
+    ? (msg as Record<string, unknown>)[reasoningField]
+    : undefined;
+  const reasoning = (msg.reasoning_content ??
+    msg.reasoning ??
+    msg.reasoning_text ??
+    custom) as string | undefined;
   if (reasoning) {
     chunks.push({ type: "reasoning", content: reasoning });
   }

@@ -128,6 +128,9 @@ export const DEFAULT_SECURITY_CONFIG: SecurityConfig = {
     deniedDomains: ["localhost", "127.0.0.1", "::1"],
     // Непустой allowedDomains — разрешены только эти домены.
     allowedDomains: [],
+    // Пин-локальных хостов для веб-тулов: только эти имена могут резолвиться
+    // в приватные адреса (спека 2026-11-10).
+    allowedHosts: [],
     // Таймаут сетевых запросов (мс).
     requestTimeout: 15000,
     // Максимум размера ответа (байты).

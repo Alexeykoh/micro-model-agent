@@ -1,6 +1,7 @@
 // Дефолты конфига: единственная точка правды для всех опций AppConfig.
 import type { AppConfig } from "./types";
 import { DEFAULT_SECURITY_CONFIG } from "./security";
+import { DECISION_DEFAULTS } from "./defaults-decision";
 import { DEFAULT_LSP_CONFIG } from "../modules/lsp/config";
 import { LLM_REQUEST_TIMEOUT_MS } from "./timeouts";
 
@@ -50,6 +51,7 @@ export const DEFAULTS: AppConfig = {
     // приходил пустым, и fail-open не отличить от «всё ок» (INV-C5).
     maxTokens: 2048,
   },
+  decision: DECISION_DEFAULTS,
   tools: {
     // Автосужение P5 (2026-09-28): enableOnDemand:true показывает только
     // defaultTags + alwaysOn структурные/интерактивные тулы; теги под тип задачи
@@ -95,10 +97,9 @@ export const DEFAULTS: AppConfig = {
   // Авто-детект окна у провайдера включён: проба на старте/смене модели
   // уточняет настроенное значение (см. contextAuto в types.ts).
   contextAuto: true,
-  // L7: потолочный лимит хода по умолчанию. Ноль (безлимит) на хостед-модели
-  // с maxToolIterations 200 — финансовая дыра: runaway-ход жжёт платные токены
-  // без остановки. Бесплатным моделям не мешает: без цены расход всегда 0,
-  // а 0 < любого положительного cap. Явный 0 — осознанный opt-out.
+  // L7: потолочный лимит хода. Ноль (безлимит) на хостед-модели с
+  // maxToolIterations 200 — финансовая дыра: runaway-ход жжёт платные токены.
+  // Бесплатным моделям не мешает (без цены расход 0), явный 0 — opt-out.
   cost: { maxRunUsd: 5 },
   hitl: { killSwitch: false, autoApproveLow: false },
   changes: { enabled: true, maxFileBytes: 2_097_152, maxTotalBytes: 67_108_864, maxRevisionsPerFile: 20 },
@@ -128,15 +129,13 @@ export const DEFAULTS: AppConfig = {
     calibrationWarmup: 3,
     ratioFloor: 0.5,
   },
-  instructions: {
-    summarize: true,
-    sources: [],
-    fallback: "claude",
-  },
+  experimental: { contextEditing: false },
+  instructions: { summarize: true, sources: [], fallback: "claude" },
   modelLoad: {
     autoLoad: false,
     flashAttention: true,
     offloadKvCacheToGpu: true,
+    evalBatchSize: 512,
   },
   retry: {
     maxRetries: 3,
@@ -198,6 +197,7 @@ export const DEFAULTS: AppConfig = {
     viewportHeight: 720,
     navigationTimeout: 15000,
   },
+  media: { enabled: true, pollMs: 2000, captureEnabled: true, captureDevice: "" },
   webSearch: {
     enabled: true,
     provider: "duckduckgo",
@@ -234,18 +234,17 @@ export const DEFAULTS: AppConfig = {
   },
   mcpServers: {},
   security: DEFAULT_SECURITY_CONFIG,
-  sessionIsolation: {
-    enabled: false,
-    isolateTempFiles: true,
-  },
+  sessionIsolation: { enabled: false, isolateTempFiles: true },
   skills: {
     budget: 0.15,
+    perSession: true,
   },
   plugins: {
     // `telegram-notify` — встроенный плагин, выключен по умолчанию:
     // включается штатным контуром (`mma plugins enable`, `/plugins`, тумблер в вебе).
     disabled: ["telegram-notify"],
     maxDrafts: 10,
+    scheduler: { enabled: true, maxJobs: 50, minIntervalMs: 1000, maxModelCallsPerRun: 3, maxModelCallsPerHour: 20, lockStaleMs: 10_000 },
   },
   hallucination: {
     judge: {

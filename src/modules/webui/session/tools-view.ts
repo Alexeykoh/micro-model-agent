@@ -6,6 +6,8 @@
  */
 import type { SessionRunner } from "../../../core/bootstrap/session-runner";
 import type { ToolOverrideSet, WebToolInfo, WebToolView } from "../state";
+import type { AppConfig } from "../../../config/types";
+import { enabledExperimentalFor, isExperimentalTool } from "../../../tools/experimental";
 
 /** Пустой набор переопределений (общий readonly, не мутируется). */
 export const NO_OVERRIDES: ToolOverrideSet = { enabled: [], disabled: [] };
@@ -50,19 +52,30 @@ export function listTools(
     pool: { getRunner(id: string): SessionRunner | undefined };
     toolOverrides: Map<string, ToolOverrideSet>;
     toolCatalog?: () => WebToolInfo[];
-    config?: { tools?: { defaultTags?: string[] } };
+    config?: {
+      tools?: { defaultTags?: string[] };
+      experimental?: { contextEditing?: boolean };
+    };
   },
   sessionId: string,
 ): WebToolView[] {
   const runner = state.pool.getRunner(sessionId);
-  const catalog: WebToolInfo[] = runner
+  const config = (runner?.toolCtx.config ?? state.config) as AppConfig | undefined;
+  const experimental = new Set(
+    enabledExperimentalFor({
+      config,
+      experimentalToolsEnabled: runner?.toolCtx.experimentalToolsEnabled,
+    }),
+  );
+  const catalog: WebToolInfo[] = (runner
     ? runner.registry.getAll().map((t) => ({
         name: t.name,
         description: t.description,
         tags: t.tags,
         alwaysOn: t.alwaysOn,
       }))
-    : (state.toolCatalog?.() ?? []);
+    : (state.toolCatalog?.() ?? [])
+  ).filter((tool) => !isExperimentalTool(tool.name) || experimental.has(tool.name));
   const tags = runner?.toolCtx.activeToolTags ?? state.config?.tools?.defaultTags ?? [];
   const overrides = overridesFor(state.toolOverrides, sessionId);
   return catalog.map((tool) => {

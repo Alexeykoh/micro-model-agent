@@ -3,8 +3,9 @@
 // Вынесено из `critic-gate.ts` (файл был на пределе правила «≤300 строк»).
 import { visibleFileContent } from "../../modules/security/data-policy/file-content";
 import { clipUntrusted } from "../../tools/web-content";
+import { recallToolResultData } from "../context/tool-result-data";
 
-/** Хвост вывода тула в evidence-событии (ограничен — у критика свой бюджет). */
+/** Начало вывода тула в evidence-событии (ограничен — у критика свой бюджет). */
 const MAX_EVENT_OUTPUT_CHARS = 600;
 
 /** Событие тула, видимое критику. */
@@ -13,6 +14,8 @@ export interface CriticToolEvent {
   args?: Record<string, unknown>;
   ok?: boolean;
   output?: string;
+  /** Относительный путь полной страницы — дочитывается в evidence-пакете. */
+  fullPath?: string;
 }
 
 /**
@@ -21,6 +24,7 @@ export interface CriticToolEvent {
  * @param fromSeq маркер начала захода (`ContextManager.beginTurn()`): берутся сообщения
  *   со штампом `seq >= fromSeq`. Штамп монотонный и переживает компакцию, поэтому
  *   сжатие истории посреди хода больше не «теряет» улики текущего захода.
+ * @param sessionId изолирует in-memory улики web_fetch между сессиями serve.
  * @returns события role:"tool" начиная с маркера.
  */
 export function gatherTurnToolEvents(
@@ -31,11 +35,13 @@ export function gatherTurnToolEvents(
       content?: unknown;
       success?: boolean;
       arguments?: Record<string, unknown>;
+      tool_call_id?: string;
       seq?: number;
     }>;
     seqOf?: (msg: object) => number;
   },
   fromSeq = 0,
+  sessionId?: string,
 ): CriticToolEvent[] {
   const events: CriticToolEvent[] = [];
   const history = contextManager.getActiveHistory();
@@ -47,11 +53,22 @@ export function gatherTurnToolEvents(
     // вывод — пробрасываем оба, чтобы критик видел ЧТО тронуто и ЧТО вернулось.
     // Без аргументов пакет слеп (changedFiles/commands пусты) и критик
     // вынужден вернуть "ok" за отсутствием улик.
+    // Берём НАЧАЛО вывода: цены/JSON-LD лежат вверху страницы, а подвал и
+    // `partialHint` — внизу. Хвост давал критику ложный «grounding gap» по
+    // данным, которые реально были получены (ses_mxc96pcl). Рамка
+    // <untrusted-web-content> при обрезке остаётся валидной.
     const output =
       typeof m.content === "string"
-        ? visibleFileContent(clipUntrusted(m.content, MAX_EVENT_OUTPUT_CHARS, "end"))
+        ? visibleFileContent(clipUntrusted(m.content, MAX_EVENT_OUTPUT_CHARS, "start"))
         : undefined;
-    events.push({ tool: m.name, args: m.arguments, ok: m.success, output });
+    const fullPath = recallToolResultData(m.tool_call_id, sessionId)?.fullPath;
+    events.push({
+      tool: m.name,
+      args: m.arguments,
+      ok: m.success,
+      output,
+      ...(fullPath ? { fullPath } : {}),
+    });
   }
   return events;
 }

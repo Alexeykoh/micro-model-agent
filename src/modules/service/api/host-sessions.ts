@@ -6,9 +6,12 @@
  * Формат — те же `SessionMeta`/`SessionMessage`/`SessionLogEntry`, что у job API.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { isSafeSessionIdPath } from "../../session/id";
+import { safeDecode } from "../../../runtime/decode";
 import { readJsonBodyOrProblem, sendJson, sendProblem } from "../http/respond";
 import { problem } from "../runtime/problem";
 import type { AgentServiceState } from "../state";
+import { cleanupSession } from "../session-cleanup";
 
 /** Кап тела JSON-запроса (имена сессий маленькие). */
 const MAX_JSON_BYTES = 1024 * 1024;
@@ -32,7 +35,18 @@ export function handleHostSessions(
     if (req.method === "POST") return create(req, res, s);
     return false;
   }
-  const id = parts.length >= 4 ? decodeURIComponent(parts[3]) : "";
+  let id = "";
+  if (parts.length >= 4) {
+    const decoded = safeDecode(parts[3]);
+    if (decoded === null || !isSafeSessionIdPath(decoded)) {
+      sendProblem(
+        res,
+        problem({ type: "validation", title: "invalid session id", status: 400, detail: parts[3] }),
+      );
+      return true;
+    }
+    id = decoded;
+  }
   if (parts.length === 4 && req.method === "DELETE") return remove(res, s, id);
   if (parts.length === 5 && req.method === "GET") {
     if (parts[4] === "history") return history(res, s, id);
@@ -72,9 +86,7 @@ function remove(res: ServerResponse, s: AgentServiceState, id: string): boolean 
     );
     return true;
   }
-  s.pool.drop(id);
-  s.envelopes.clear(id);
-  s.deps.execModule?.forgetSession?.(id);
+  cleanupSession(s, id);
   manager.delete(id);
   res.writeHead(204);
   res.end();

@@ -4,56 +4,21 @@
  * запроса и HTTP-обвязка приходят через `OpenAIStreamHost`.
  */
 import type { Message, Chunk, ToolDefinition, ChatOptions } from "./provider";
-import type { CacheReportFormat } from "../config/types";
 import { t } from "../i18n/index";
 import { LlmError } from "./llm-errors";
 import { StreamState } from "./stream-state";
 import { captureRequestSnapshot } from "./request-snapshot";
 import { backoffDelay } from "../utils/retry";
 import { LLM_REQUEST_TIMEOUT_MS as REQUEST_TIMEOUT_MS } from "../config/timeouts";
-import type { RetryConfig } from "./openai-config";
-import type { RequestSetup } from "./openai-request";
 import { parseStreamLine, type ToolCallAcc } from "./openai-sse";
-import { classifyProviderError } from "./openai-errors";
+import type { OpenAIStreamHost } from "./openai-stream-host";
+import { classifyProviderError, isTransientNetworkFailure } from "./openai-errors";
+export { isTransientNetworkFailure } from "./openai-errors";
 import { finalizeStream } from "./openai-stream-final";
+import { sanitizeLogMessageTargeted } from "../modules/security/data-sanitizer";
 
-/** AQC-7: сетевые причины, которые безопасно повторить до первого чанка. */
-export function isTransientNetworkFailure(message: string): boolean {
-  return /unable to connect|socket connection was closed|socket hang up|fetch failed|connection reset|connection refused|econnreset|econnrefused|etimedout|enotfound|network/i.test(
-    message,
-  );
-}
-
-export interface BodyInput {
-  stream: boolean;
-  maxTokens: number;
-  messages: Message[];
-  tools?: ToolDefinition[];
-  options?: ChatOptions;
-}
-
-/** Всё, что стриму нужно от провайдера (без доступа к его приватным полям). */
-export interface OpenAIStreamHost {
-  model: string;
-  baseUrl: string;
-  cacheReport: CacheReportFormat;
-  retryConfig: RetryConfig;
-  idleTimeoutMs: number;
-  debug: ((msg: string, meta?: Record<string, unknown>) => void) | null;
-  maxTokensFor(options?: ChatOptions): number;
-  buildBody(input: BodyInput): Record<string, unknown>;
-  resolveSessionId(override?: string): string | undefined;
-  requestSetup(signal?: AbortSignal, totalTimeoutMs?: number, overrideSessionId?: string): RequestSetup;
-  fetchWithRetry(url: string, init: RequestInit): Promise<Response>;
-  nonStreaming(
-    messages: Message[],
-    tools?: ToolDefinition[],
-    signal?: AbortSignal,
-    options?: ChatOptions,
-    totalTimeoutMs?: number,
-  ): Promise<Chunk[]>;
-  sleep(ms: number, signal?: AbortSignal): Promise<void>;
-}
+// Типы хоста — в отдельном файле; реэкспорт сохраняет прежний импортный путь.
+export type { BodyInput, OpenAIStreamHost } from "./openai-stream-host";
 
 /**
  * Стрим с ретраями: чистый `[DONE]`/частичный контент отдаём, обрыв ДО
@@ -73,8 +38,12 @@ export async function* runStream(
 
   for (let attempt = 0; ; attempt++) {
     let emitted = false;
-    const onEmit = (): void => {
+    // `sawAnswer` отделяет реальный ответ (текст/tool_call) от показанного
+    // reasoning: при обрыве после одного мышления стрим бесполезен.
+    let sawAnswer = false;
+    const onEmit = (chunk: Chunk): void => {
       emitted = true;
+      if (chunk.type === "text" || chunk.type === "tool_call") sawAnswer = true;
     };
     try {
       const sawDone = yield* streamOnce(host, messages, tools, signal, options, onEmit, idleTimeoutMs);
@@ -107,6 +76,21 @@ export async function* runStream(
         return;
       }
 
+      // Reasoning-only обрыв: модель «подумала», но ответа не дала. Повтор
+      // стрима упрётся в тот же stall, а tool_call/text нужен — один раз
+      // добираем non-stream (reasoning-чанки фолбэка дропаем, чтобы не дублировать).
+      if (emitted && !sawAnswer && !usedNonStreamingFallback) {
+        usedNonStreamingFallback = true;
+        host.debug?.("LLM stream ended with reasoning only — falling back to non-streaming");
+        const fallback = await host.nonStreaming(messages, tools, signal, options, idleTimeoutMs);
+        host.debug?.("LLM non-streaming fallback result", { chunks: fallback.length });
+        for (const chunk of fallback) {
+          if (chunk.type === "reasoning") continue;
+          yield chunk;
+        }
+        return;
+      }
+
       // Контент уже отдан — перестрим продублировал бы чанки.
       if (emitted || attempt >= streamRetries) throw err;
       // Обрыв до любого контента — переспрашиваем целиком.
@@ -122,7 +106,7 @@ async function* streamOnce(
   tools: ToolDefinition[] | undefined,
   signal: AbortSignal | undefined,
   options: ChatOptions | undefined,
-  onEmit: () => void,
+  onEmit: (chunk: Chunk) => void,
   idleTimeoutMs: number,
 ): AsyncGenerator<Chunk, boolean> {
   const maxTokens = host.maxTokensFor(options);
@@ -156,6 +140,9 @@ async function* streamOnce(
       signal: abortSignal,
     });
   } catch (err: unknown) {
+    // Снимаем total-таймер: после уже обработанной ошибки fetch он не должен
+    // сработать и дёрнуть abort у чужого запроса.
+    cleanup();
     // Fetch-сбои уже HTTP-ретраятся внутри fetchWithRetry —
     // на уровне стрима повторно не ретраим.
     // Аборт по total-дедлайну до headers — честный llm_timeout, а не голый
@@ -190,7 +177,9 @@ async function* streamOnce(
 
   if (!response.ok) {
     cleanup();
-    const errorText = await response.text();
+    const rawError = await response.text();
+    // Cap + санитайз (тело уходит в текст LLM-ошибки и session-лог).
+    const errorText = sanitizeLogMessageTargeted(rawError.slice(0, 500));
     // context-length 400 → recoverable: агент компактит и повторяет.
     const kind = classifyProviderError(errorText);
     throw new LlmError(
@@ -230,6 +219,7 @@ async function* streamOnce(
   const toolCallAccs = new Map<number, ToolCallAcc>();
   // Единый контейнер состояния стрима (вместо 9 разрозненных флагов).
   const st = new StreamState();
+  st.reasoningField = host.reasoningField;
 
   type ReadResult = Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>["read"]>>;
   // Stall после старта tool_call-дельт обычно значит: провайдер буферизует
@@ -276,14 +266,25 @@ async function* streamOnce(
 
       for (const line of lines) {
         for (const chunk of parseStreamLine(line, st, toolCallAccs, host.cacheReport, host.debug)) {
-          onEmit();
+          onEmit(chunk);
           yield chunk;
         }
       }
     }
+    // Хвост потока: последние байты многобайтового символа из decoder и кадр
+    // без завершающего `\n`. Без этого финальный `[DONE]`/tool_call теряется,
+    // если сервер закрыл поток сразу после записи.
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      for (const chunk of parseStreamLine(buffer, st, toolCallAccs, host.cacheReport, host.debug)) {
+        onEmit(chunk);
+        yield chunk;
+      }
+      buffer = "";
+    }
     // `done`/usage и обрезка по completion-лимиту — единая точка финала.
     for (const chunk of finalizeStream(st, toolCallAccs, maxTokens)) {
-      onEmit();
+      onEmit(chunk);
       yield chunk;
     }
   } finally {

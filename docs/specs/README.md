@@ -24,6 +24,7 @@
 
 - [provider module](./2026-08-20-provider-module-design.md)
 - [reasoning strategy](./2026-10-15-reasoning-strategy-design.md)
+- [declarative reasoning capabilities](./2026-12-08-declarative-reasoning-capabilities-design.md) — заменяет эмпирический гейт пробы (INV-R3/R6); `8OTJEY`
 - [model certification](./2026-08-05-model-certification-design.md)
 - [system prompt v3](./2026-10-31-system-prompt-v3-design.md)
 
@@ -39,11 +40,19 @@
 - [agent service API](./2026-10-08-agent-service-api-design.md)
 - [webui sidebar tabs](./2026-09-30-webui-sidebar-tabs-design.md)
 - [lsp doctor](./2026-10-02-lsp-doctor-design.md)
+- [webui auth: loopback + login form, без токена в URL](./2026-12-11-webui-auth-login-design.md) — `WNS1Z9`: loopback без токена, `POST /api/auth` + HttpOnly cookie, `?token=` отвергнут
 
 ## Активные работы
 
 Спеки за последнюю неделю (2026-10-30 …) — текущий контекст, а не вечный контракт:
 
+- [Аудит тулов W2: SSRF редиректов, MCP caps, scope grep/glob, TOCTOU download](./2026-12-11-audit-tools-w2-design.md) — `PE8KC3`: route-перехват браузера, фильтр grep по scope, MCP fs-cap, scope в мемо, define_capability/attach_image декларации, кламп download
+- [Security P0: grep RCE, plaintext config secrets, plugin tool declarations](./2026-12-11-audit-security-p0-design.md) — `QRLI22`: `-e`/`--` в argv, единый encrypt+atomic+merge writer, `webhookSecret` в redact, plugin `security.caps`, раскрытие `~`/`$HOME`/`%USERPROFILE%`
+- [audit memory](./2026-12-11-audit-memory-design.md) — `96OZ1W`: границы кешей/буферов (documents jobs, list-cache, OTel, MCP, ZIP, per-file cap) и единая очистка сессии в сервисе
+- [audit WebUI/MCP W2](./2026-12-11-audit-webui-mcp-w2-design.md) — `LVD1PY`: единый `command` SSE, TTL вопроса, капы тела + семафор, untrusted MCP, MCP через `fetchOutbound`, рамка и try/catch скиллов, `fileFor` в memory delete
+- [serve interactive prompt profile](./2026-12-08-serve-interactive-prompt-profile-design.md) — компактный честный харнесс для интерактивных задач `mma serve`
+- [service readiness и исход задачи](./2026-12-09-serve-readiness-and-task-outcome-design.md) — `FJQGCB`: `/v1/ready` без залипания на таймауте, терминальный `service_task` в журнале
+- [audit core (2026-12-11)](./2026-12-11-audit-core-design.md) — `3P9K6Q`: hard-drop без пустого сокращения, supersede директив, fingerprint после lazy-блоков, OTel span на throw
 - [audit test-run budget](./2026-10-30-audit-test-run-budget-design.md)
 - [critic latency](./2026-10-30-critic-latency-design.md)
 - [DLP tool identifiers](./2026-10-30-dlp-tool-identifiers-design.md)
@@ -101,3 +110,23 @@
 - [Steering: подмешивание сообщения в текущий ход](./2026-12-03-agent-steering-design.md) — замена `chat` на `steer`, инбокс в `RunPool`, границы инъекции; задача JDGWXM
 - [Поиск по workspace: честная деградация при ошибках чтения](./2026-12-04-search-fs-degradation-design.md) — 8A6313: `readErrors` в результате, `/api/search` → 500 + `module_degraded`, ENOENT — нормальная гонка
 - [Edition-панели настроек: контракт `GET /api/config`](./2026-12-04-edition-panels-contract-design.md) — PF38UL: аддитивное `editionPanels`, без манифеста поле отсутствует, пустой allowlist fail closed
+- [Narration-gate: молчаливый tool-батч не исполняется](./2026-12-05-tool-narration-gate-design.md) — ses_mxa3zq2s: пре-исполнительный гейт, `NARRATION_GATE_RETRIES=2`, fail-safe на 3-м пакете
+- [Destructive scope: delete/move только по именам текущего хода](./2026-12-05-destructive-scope-guard-design.md) — M18W86: named/touched/approve, question не расширяет scope, bash destructive → файловый тул
+- [Кодовые имена релизов](./2026-12-05-release-codenames-design.md) — реестр версия→имя, подпись в CLI/вебе/CHANGELOG; `0.26.6` = `Service way`
+- [Планировщик заданий для плагинов](./2026-12-05-plugin-scheduler-design.md) — `onLoad`, `ctx.scheduler`, jobs-файл, croner + lock, guard на вызовы модели
+- [Процессы между сессиями и выход MMA](./2026-12-05-process-cross-session-design.md) — GWY5ZI: `/api/processes/all`, внутренние табы, killAll на exit
+- [По-сессионные скиллы](./2026-12-05-per-session-skills-design.md) — BAVA45: форк `SkillsModule` на раннер, `ToolContext.skillsModule`, `sessionId` в SSE/REST; отменяет спеку индикатора 2026-11-11
+- [Группы ключей в настройках плагинов](./2026-12-06-plugin-settings-groups-design.md) — опциональный `group` в `settingsSchema`, секции в подстранице, без новых i18n-ключей
+- [Наблюдаемость контекста субагента](./2026-12-07-subagent-context-observability-design.md) — `kind:"context"`, `end.context`, чип/кольцо/суффикс, `subctx` в терминале
+- [Persistent Goal](./2026-12-07-persistent-goal-design.md) — `PZVO4Z` (H05): цель как поставщик улики в `finalAudit`, `goal_verifier_degraded`, INV-22
+- [Evidence Handle](./2026-12-07-evidence-handle-design.md) — `ev:web:<hash>`, якоря `#s:n`/`#e:n`, единый нормализатор, `next: evidence_query`; волна 1 — инфраструктура
+- [MMART: оверлей «играет музыка»](./2026-12-07-mascot-music-overlay-design.md) — один маскот, наушники+нотки поверх всех 25 состояний, SSE `now_playing`
+- [MMART: ритм трека и качание в такт](./2026-12-10-mascot-rhythm-design.md) — `bpm` из метаданных, фаза на клиенте, `tap-sync`, качание свободных состояний
+- [Слой решений (Jev / System One)](./2026-12-10-decision-layer-design.md) — `63CYXX`: отдельный домен `decision.*` (выключен по умолчанию), клиент `/v1/systemone`, проба `POST /api/decision/test`
+- [`jev_decide` — нативный тул решений](./2026-12-10-jev-decide-tool-design.md) — `HP2H89`: компактный typed-ответ, `when`-видимость при `decision.enabled`, бейдж JEV, экспериментально
+- [Аудит-гигиена гейтов: i18n, DEBT, TODO, e2e](./2026-12-11-audit-gates-design.md) — `JG4DQ3`: i18n-скан стоков, DEBT по tests, TODO-гейт, `skipIf(!hasChromium)`, явное исключение e2e
+- [Аудит config/build](./2026-12-11-audit-config-design.md) — `21IYK3`: fail-closed policy, атомарный staging edition, честный реестр и общий helper порядка слоёв
+- [Аудит LLM-стрима](./2026-12-11-audit-llm-stream-design.md) — `HPLL1O`: хвост потока, tool_calls на `stop`, матч модели, ретраи/таймеры, диагностика
+- [Fail-open аудит: тихие catch → диагностика](./2026-12-11-audit-failopen-design.md) — `B3JS65`: webhook DLP-block, MCP `isError`, lock busy/error, corrupt/absent кэши, логи webui/llm
+- [Аудит фронтенда: строгая SSE-маршрутизация и устаревшее состояние](./2026-12-11-audit-frontend-design.md) — MQ2WO9: `feedForEventStrict`, сверка вкладки после `await`, guard/timer/фокус/ARIA
+- [Аудит Session/WebUI: traversal, URIError, Host allowlist, cross-project](./2026-12-11-audit-session-webui-design.md) — `CPVSSF`: валидация id, safe decode, Host allowlist + токен по умолчанию, inWorkspace, favicon-jail, daemon-капы

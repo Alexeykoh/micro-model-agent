@@ -14,6 +14,7 @@ import { newEventId } from "../runtime/ids";
 import { problem, type ProblemDetails } from "../runtime/problem";
 import { installServicePromptIO } from "../runtime/prompt-io";
 import { runTask, type RunTaskResult } from "../runtime/run-task";
+import { logTaskOutcome } from "../runtime/task-audit";
 import { isTerminal, type TaskRecord, type TenantContext } from "../runtime/task-registry";
 import { deliverWebhook } from "../runtime/webhook";
 import type { AgentServiceState } from "../state";
@@ -171,6 +172,7 @@ function settleTask(s: AgentServiceState, task: TaskRecord, result: RunTaskResul
   if (result.success) {
     const resultObj = { text: result.text, ...(result.data !== undefined ? { data: result.data } : {}) };
     s.tasks.finish(task.jobId, { status: "succeeded", result: resultObj, usage: result.usage });
+    logTaskOutcome(s, task, "succeeded");
     emitEvent(s, task, "task.finished", { result: resultObj, usage: result.usage });
     sendWebhook(s, task);
     return;
@@ -205,6 +207,7 @@ function isCancelled(s: AgentServiceState, task: TaskRecord): boolean {
 function finishFailure(s: AgentServiceState, task: TaskRecord, pd: ProblemDetails): void {
   const status = pd.type.endsWith("/timeout") ? "timeout" : "failed";
   s.tasks.finish(task.jobId, { status, error: pd });
+  logTaskOutcome(s, task, status, pd.type);
   emitEvent(s, task, "task.failed", { error: pd });
   sendWebhook(s, task);
 }

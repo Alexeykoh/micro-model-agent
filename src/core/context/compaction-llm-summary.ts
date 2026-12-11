@@ -69,12 +69,17 @@ export async function summarizeOldTurns(opts: {
   text: string;
   cacheDir: string;
   sessionId?: string;
+  /** Фокус из `context compact`: что сохранить в первую очередь. */
+  focus?: string;
+  /** Диагностика fail-open: провайдер/пустой ответ — вызывающий идёт ledger-only. */
+  onDiagnostic?: (cause: string) => void;
 }): Promise<string | null> {
   const { provider, text, cacheDir, sessionId } = opts;
   const input = text.trim();
   if (!input || !provider) return null;
+  const focus = opts.focus?.trim().slice(0, 400) ?? "";
 
-  const key = cacheKey(input);
+  const key = cacheKey(focus ? `${focus}\n${input}` : input);
   const cached = readCache(cacheDir, key);
   if (cached) return cached;
 
@@ -82,6 +87,7 @@ export async function summarizeOldTurns(opts: {
     "Summarize the following past conversation turns as bullet points.",
     `Target length: at most ${LLM_SUMMARY_TARGET_TOKENS} tokens. Be strict.`,
     "Preserve concrete facts: file paths, decisions, what was already tried.",
+    ...(focus ? [`Prioritize keeping: ${focus}`] : []),
     "Output ONLY the bullet points.",
     "",
     "--- TURNS START ---",
@@ -103,10 +109,16 @@ export async function summarizeOldTurns(opts: {
       if (chunk.type === "text" && chunk.content) out += chunk.content;
     }
     const summary = out.trim();
-    if (!summary) return null;
+    if (!summary) {
+      opts.onDiagnostic?.("compaction llm summary: empty response");
+      return null;
+    }
     writeCache(cacheDir, key, summary);
     return summary;
-  } catch {
+  } catch (err) {
+    // Fail-open, но с сигналом: иначе деградация до ledger-only неотличима
+    // от штатной работы (INV-15).
+    opts.onDiagnostic?.(`compaction llm summary failed: ${String((err as Error)?.message ?? err)}`);
     return null;
   } finally {
     clearTimeout(timer);

@@ -3,6 +3,7 @@
 // be indistinguishable from a missing one (same 404), and the list must only
 // carry the caller's session.
 import { describe, it, expect, afterEach } from "vitest";
+import { tmpdir } from "os";
 import { processRegistry } from "../src/modules/processes";
 import { createWebUiState } from "../src/modules/webui/state";
 import { withServer, doFetch, postJson } from "./helpers/webui-server";
@@ -16,8 +17,8 @@ function longCommand(): string {
   return `"${process.execPath}" -e "setTimeout(function(){}, 4000)"`;
 }
 
-function start(command: string, session: string): string {
-  const entry = processRegistry.start(command, process.cwd(), session, { force: true });
+function start(command: string, session: string, cwd: string = process.cwd()): string {
+  const entry = processRegistry.start(command, cwd, session, { force: true });
   started.push(entry.id);
   return entry.id;
 }
@@ -43,6 +44,44 @@ describe("webui process api", () => {
       const res = await doFetch(base + "/api/processes");
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "session_required" });
+    });
+  });
+
+  it("lists processes of the project workspace with their sessionId on /all", async () => {
+    const id = start(longCommand(), SESSION);
+    const otherId = start(longCommand(), OTHER);
+    const outsideId = start(longCommand(), OTHER, tmpdir());
+    const s = createWebUiState();
+    s.workspace = process.cwd();
+    await withServer(s, async (base) => {
+      const res = await doFetch(`${base}/api/processes/all`);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        processes: Array<{ id: string; sessionId?: string; running: boolean }>;
+      };
+      const mine = body.processes.find((p) => p.id === id);
+      const theirs = body.processes.find((p) => p.id === otherId);
+      expect(mine?.sessionId).toBe(SESSION);
+      expect(theirs?.sessionId).toBe(OTHER);
+      expect(mine?.running).toBe(true);
+      expect(theirs?.running).toBe(true);
+      // Процесс с cwd вне workspace проекта в «все» больше не попадает.
+      expect(body.processes.find((p) => p.id === outsideId)).toBeUndefined();
+    });
+  });
+
+  it("scopes /all to one session when ?session= is given", async () => {
+    const id = start(longCommand(), SESSION);
+    const otherId = start(longCommand(), OTHER);
+    const s = createWebUiState();
+    s.workspace = process.cwd();
+    await withServer(s, async (base) => {
+      const res = await doFetch(`${base}/api/processes/all?session=${SESSION}`);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { processes: Array<{ id: string }> };
+      const ids = body.processes.map((p) => p.id);
+      expect(ids).toContain(id);
+      expect(ids).not.toContain(otherId);
     });
   });
 

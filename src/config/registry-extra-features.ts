@@ -13,7 +13,7 @@ function optionalStr(
   get: (c: AppConfig) => unknown,
   set: (c: AppConfig, v: unknown) => void,
 ): ConfigKeyDef {
-  return { ...strOpt(key, "research", get, set), allowEmpty: true };
+  return strOpt(key, "research", get, set);
 }
 
 export const FEATURE_DEFS: ConfigKeyDef[] = [
@@ -79,9 +79,9 @@ export const FEATURE_DEFS: ConfigKeyDef[] = [
       c.modelLoad ??= structuredClone(DEFAULTS.modelLoad);
       c.modelLoad.offloadKvCacheToGpu = v as boolean;
     }),
-  // Дефолта в схеме нет (поле опускается, пока не задано); 512 зеркалит дефолт llama.cpp.
+  // 512 зеркалит дефолт llama.cpp; значение — в DEFAULTS (единый источник правды).
   int("modelLoad.evalBatchSize", "provider", 1, 4096, 1, true,
-    (c) => c.modelLoad?.evalBatchSize ?? 512,
+    (c) => c.modelLoad?.evalBatchSize ?? DEFAULTS.modelLoad.evalBatchSize,
     (c, v) => {
       c.modelLoad ??= structuredClone(DEFAULTS.modelLoad);
       c.modelLoad.evalBatchSize = v as number;
@@ -212,5 +212,13 @@ export const FEATURE_DEFS: ConfigKeyDef[] = [
     (c, v) => {
       c.changes = { ...structuredClone(DEFAULTS.changes!), ...c.changes };
       c.changes.maxRevisionsPerFile = v as number;
+    }),
+
+  // Экспериментальные возможности: один флаг на фичу, по умолчанию выключено.
+  // Эффектов нет — видимость тула проверяется на каждой итерации.
+  bool("experimental.contextEditing", "agent", false,
+    (c) => c.experimental?.contextEditing ?? DEFAULTS.experimental!.contextEditing!,
+    (c, v) => {
+      c.experimental = { ...c.experimental, contextEditing: v as boolean };
     }),
 ];

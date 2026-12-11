@@ -3,6 +3,7 @@
 // истории здесь нет. Контракты коллабораторов и SSE вынесены в `state-*` и
 // реэкспортированы ниже — внешние импорты не меняются.
 import type { Server, ServerResponse } from "node:http";
+import { randomBytes } from "node:crypto";
 import type { Host } from "../../core/host";
 import type { WebDaemonHost } from "./daemon-contracts";
 import type { UsageSnapshot } from "../../core/host-state";
@@ -13,6 +14,7 @@ import { MAX_BODY_BYTES } from "./limits";
 import { readEnv } from "../../config/env";
 import type { ToolOverrideSet, WebUiWiring } from "./state-contracts";
 import type { UiBlock } from "../types";
+import { needsAuthToken } from "./auth";
 
 export type { QueuedMessage, WebSessionManager } from "./state-session";
 export type {
@@ -231,20 +233,46 @@ export type WorkspaceStore = Pick<
 /** Роль: панель Tools (сессионные on/off + каталог тулов). */
 export type ToolStore = Pick<WebUiState, "toolOverrides" | "toolCatalog">;
 
+/**
+ * Случайный веб-токен (256 бит, base64url). Генерируется только для
+ * non-loopback бинда или явного `--token`/env; loopback-запуск токена не
+ * требует (защита — Host allowlist, same-origin, отсутствие CORS).
+ */
+export function generateWebToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
 /** Только положительный int; мусор даёт фолбэк 5. */
 export function parseMaxClients(raw: string | undefined): number {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : 5;
 }
 
-/** Свежее состояние с env-дефолтами (хост, токен, капы). */
+/**
+ * Догенерирует токен, если после выбора хоста он нужен, но не задан. Вызывается
+ * при старте UI/адаптера: `deps.host` может отличаться от env-дефолта.
+ */
+export function ensureWebToken(s: Pick<WebUiState, "host" | "token">): void {
+  if (s.token === "auto" || (!s.token && needsAuthToken(s.host))) s.token = generateWebToken();
+}
+
+/**
+ * Свежее состояние с env-дефолтами (хост, токен, капы).
+ *
+ * Токен: `auto` генерирует случайный (печатается в терминале) даже на loopback;
+ * явный — как есть; иначе нужен только non-loopback. Loopback — без входа.
+ */
 export function createWebUiState(): WebUiState {
+  const host = readEnv("WEBUI_HOST") || "127.0.0.1";
+  const requested = readEnv("WEBUI_TOKEN") || null;
+  const explicitToken = requested && requested !== "auto" ? requested : null;
+  const token = explicitToken ?? (requested === "auto" || needsAuthToken(host) ? generateWebToken() : null);
   return {
     server: null,
     starting: null,
     url: "",
-    host: readEnv("WEBUI_HOST") || "127.0.0.1",
-    token: readEnv("WEBUI_TOKEN") || null,
+    host,
+    token,
     clients: new Set(),
     bridge: null,
     busy: false,

@@ -82,8 +82,8 @@ export const TENANT_HEADERS: SpecParameter[] = [
   { name: "X-Mma-Tenant", in: "header", description: "Id тенанта (аудит/изоляция)", schema: { type: "string" } },
   { name: "X-Mma-Principal", in: "header", description: "Id вызывающего (по умолчанию `anon`)", schema: { type: "string" } },
   { name: "X-Mma-Run", in: "header", description: "Id прогона во внешней системе", schema: { type: "string" } },
-  { name: "X-Mma-Tier", in: "header", description: "Тариф/уровень интегратора", schema: { type: "string" } },
-  { name: "X-Mma-Scopes", in: "header", description: "Scopes через запятую", schema: { type: "string" } },
+  { name: "X-Mma-Tier", in: "header", description: "Игнорируется рантаймом: tier берётся из X-Mma-Principal-Token", schema: { type: "string" } },
+  { name: "X-Mma-Scopes", in: "header", description: "Игнорируется рантаймом: scopes берутся из X-Mma-Principal-Token", schema: { type: "string" } },
 ];
 
 export const IDEMPOTENCY_HEADER: SpecParameter = {

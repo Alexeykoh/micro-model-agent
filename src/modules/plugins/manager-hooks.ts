@@ -14,6 +14,7 @@ import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
 import { PluginDispatcher, type PluginSettingsProvider } from "./dispatch";
 import type { PluginLog } from "./log";
+import { bindScheduler, type SchedulerBindingOptions, type SchedulerEngine } from "./scheduler/binding";
 
 /** Защита от рекурсии при раздаче UI-моста между менеджерами одного гейта. */
 let sharingWebUiBridge = false;
@@ -43,15 +44,35 @@ export abstract class PluginHooks {
 
   /** Текущий активный набор плагинов (реализует наследник). */
   protected abstract active(): AgentPlugin[];
+  /** Каталог реестра (реализует наследник) — нужен для авто-отмены заданий. */
+  protected abstract catalog: { setUnloadHook(fn: (name: string) => void): void };
+
+  /** `ctx.scheduler` в хуках + авто-отмена заданий владельца при выгрузке. */
+  setScheduler(engine: SchedulerEngine, opts: SchedulerBindingOptions): void {
+    bindScheduler((p) => this.setSchedulerProvider(p), (fn) => this.catalog.setUnloadHook(fn), engine, opts);
+  }
+
+  /** Host-мост, дублируется для guard-прокси заданий по расписанию. */
+  private schedulerHostBridge: HostBridge | null = null;
 
   /** Регистрирует host-мост (ставит REPL один раз). */
   setHostBridge(bridge: HostBridge): void {
+    this.schedulerHostBridge = bridge;
     this.dispatcher.setHostBridge(bridge);
+  }
+
+  getHostBridge(): HostBridge | null {
+    return this.schedulerHostBridge;
   }
 
   /** Регистрирует UI-мост (ставит веб-модуль один раз). */
   setWebUiBridge(bridge: WebUiBridgeBinder | null): void {
     this.dispatcher.setWebUiBridge(bridge);
+  }
+
+  /** Регистрирует провайдер API планировщика для `ctx.scheduler`. */
+  setSchedulerProvider(provider: import("./dispatch-scheduler").SchedulerProvider): void {
+    this.dispatcher.schedulerProvider = provider;
   }
 
   /**
@@ -85,6 +106,10 @@ export abstract class PluginHooks {
 
   runOnError(rawCtx: PluginHookContext, error: Error): Promise<void> {
     return this.dispatcher.runOnError(rawCtx, error);
+  }
+
+  runOnLoad(rawCtx: PluginHookContext): void {
+    this.dispatcher.fanout(rawCtx, "onLoad", (p, ctx) => p.onLoad?.(ctx));
   }
 
   runOnSessionStart(rawCtx: PluginHookContext): void {

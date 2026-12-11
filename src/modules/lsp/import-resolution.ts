@@ -57,6 +57,8 @@ export function importsExistingModule(
 }
 
 function tsCandidates(specifier: string, fromFile: string): string[] {
+  // DEBT(lsp-alias-paths-unverified): @/… и ~/… пока не резолвятся через
+  // compilerOptions.paths/baseUrl — они грубо помечаются unverified.
   if (!specifier.startsWith(".")) return [];
   const base = resolvePath(dirname(fromFile), specifier);
   return TS_SUFFIXES.map((suffix) => base + suffix);

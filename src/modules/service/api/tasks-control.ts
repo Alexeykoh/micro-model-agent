@@ -8,6 +8,7 @@ import { emitEvent } from "../runtime/emit";
 import { problem } from "../runtime/problem";
 import { cancelTaskQuestions, resolveAnswer } from "../runtime/prompt-io";
 import { isTerminal, type TaskRecord } from "../runtime/task-registry";
+import { logTaskOutcome } from "../runtime/task-audit";
 import type { AgentServiceState } from "../state";
 import { MAX_JSON_BYTES, toJobObject } from "./tasks-job";
 import { sendWebhook } from "./tasks-runner";
@@ -54,6 +55,7 @@ export function cancelTaskRoute(res: ServerResponse, s: AgentServiceState, jobId
  */
 export function cancelTask(s: AgentServiceState, task: TaskRecord): void {
   s.tasks.finish(task.jobId, { status: "cancelled" });
+  logTaskOutcome(s, task, "cancelled");
   emitEvent(s, task, "task.cancelled", {});
   sendWebhook(s, task);
   cancelTaskQuestions(s, task.jobId);

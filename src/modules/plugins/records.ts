@@ -14,6 +14,7 @@ export const PLUGIN_PERMISSIONS: readonly PluginPermission[] = [
   "process",
   "network",
   "session:write",
+  "schedule",
 ];
 
 /** Плоский вид плагина для UI/CLI. Поля всегда присутствуют (кроме опциональных строк). */

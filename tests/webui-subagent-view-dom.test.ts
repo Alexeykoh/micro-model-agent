@@ -17,6 +17,7 @@ const bufm = await import("../src/modules/webui/assets/js/feed/subagent-buffer.j
 const gridm = await import("../src/modules/webui/assets/js/feed/subagent-grid.js");
 
 function mountTab(id: string): { feed: HTMLElement; row: HTMLElement } {
+  bufm.resetSubagentBuffers();
   const feed = win.document.createElement("div") as HTMLElement;
   feed.className = "feed";
   const row = win.document.createElement("div") as HTMLElement;
@@ -29,6 +30,9 @@ function mountTab(id: string): { feed: HTMLElement; row: HTMLElement } {
   row.appendChild(slot);
   feed.appendChild(row);
   win.document.querySelector("#msgs")!.appendChild(feed);
+  // Каждый тест монтирует свою вкладку: старые из предыдущих файлов не должны
+  // перехватывать поиск строки по id.
+  store.tabs.tabs.length = 0;
   store.tabs.tabs.push({ id, feed, kind: "session" });
   store.tabs.activeTabId = id;
   store.tabs.liveTabId = id;

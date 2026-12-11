@@ -1,5 +1,6 @@
 // Типы конфига AppConfig: провайдеры, бюджет, критик, безопасность, UI.
 import type { ContextBudget } from "./types-budget";
+import type { DecisionConfig } from "./types-decision";
 import type { InstructionsConfig } from "./types-instructions";
 import type { ServiceConfig } from "./types-service";
 import type { ExpertConfig } from "./types-experts";
@@ -80,6 +81,8 @@ export type {
 
 export type { ContextBudget };
 
+export type { DecisionConfig, DecisionProvider } from "./types-decision";
+
 export type { InstructionsConfig } from "./types-instructions";
 
 export type { WebSearchProvider } from "./web-search-provider";
@@ -113,6 +116,14 @@ export interface AppConfig {
    */
   contextAuto?: boolean;
   contextBudget: ContextBudget;
+  /**
+   * Экспериментальные возможности. Каждая — отдельный флаг, по умолчанию
+   * выключена; поведение не гарантировано, контракт может меняться.
+   */
+  experimental?: {
+    /** Тул `context`: агент сам сжимает/чистит/помечает свой контекст. */
+    contextEditing?: boolean;
+  };
   /** Per-run бюджет стоимости в USD (0 = без лимита). Cost/LLM-gateway MVP. */
   cost?: { maxRunUsd?: number };
   /** Глобальный kill-switch (HITL): при true ход стопится на границе итерации. */
@@ -126,7 +137,7 @@ export interface AppConfig {
   };
   /** Compliance (P2): audit-лог, high-risk артефакты, retention ≥6 мес. */
   compliance?: { enabled?: boolean; retentionDays?: number };
-  /** Детерминированный гейт качества записей памяти (TODO §1.6, Phase A). */
+  /** Детерминированный гейт качества записей памяти. */
   memory?: { validator?: Partial<MemoryValidatorConfig>; retentionDays?: number };
   instructions: InstructionsConfig;
   modelLoad: ModelLoadConfig;
@@ -157,6 +168,7 @@ export interface AppConfig {
   indexer: IndexerConfig;
   images?: ImagesConfig;
   browser: BrowserToolConfig;
+  media?: { enabled: boolean; pollMs: number; captureEnabled?: boolean; captureDevice?: string };
   webSearch?: WebSearchConfig;
   errorWebSearch?: ErrorWebSearchConfig;
   pricing?: PricingConfig;
@@ -173,5 +185,7 @@ export interface AppConfig {
   updater: UpdaterConfig;
   reasoning?: ReasoningConfig;
   critic: CriticConfig;
+  /** Опциональный слой решений (Jev): по умолчанию выключен. */
+  decision?: DecisionConfig;
   service: ServiceConfig;
 }

@@ -6,7 +6,6 @@ import { AsyncLock } from "./async-lock";
 import { t } from "../i18n/index";
 import { ToolMemo } from "./executor-memo";
 import {
-  allowedToolNames,
   enforcePathArgs,
   enforceUrlArgs,
   createPathGuard,
@@ -14,8 +13,9 @@ import {
 import { runBeforeToolPlugins, runAfterToolPlugins } from "./executor-hooks";
 import { managedPolicyRejection } from "./executor-policy";
 import { runToolWithTimeout } from "./executor-call";
-import { filterToolsWithOverrides } from "./filter-tools";
+import { toolDefinitionsForLLM, visibleToolTags } from "./tool-selection";
 import { finalizeToolResult, logToolResult } from "./executor-result";
+import { enforceFileOpsBudget, consumeFileOperation } from "./file-ops-budget";
 
 /** Исполнитель: реестр, контекст, плагины, сессионное мемо. */
 export class ToolExecutor {
@@ -39,7 +39,11 @@ export class ToolExecutor {
     this.registry = registry;
     this.ctx = ctx;
     this.pluginManager = pluginManager;
-    this.memo = new ToolMemo(() => this.ctx.sessionId, memo);
+    this.memo = new ToolMemo(
+      () => this.ctx.sessionId,
+      memo,
+      () => JSON.stringify(this.ctx.scope ?? null),
+    );
     this.hookLock = hookLock;
   }
 
@@ -97,7 +101,7 @@ export class ToolExecutor {
           name,
           arguments: args,
         },
-        signal,
+        signal ?? this.ctx.abortSignal,
       );
     } finally {
       this.ctx = prevCtx;
@@ -144,6 +148,11 @@ export class ToolExecutor {
     if (pathBlock) return pathBlock;
     const urlBlock = enforceUrlArgs(this.ctx, tool, call);
     if (urlBlock) return urlBlock;
+
+    // Бюджет файловых операций для fs-write тулов, которые не считают сами
+    // (download_file/restore_file/будущие) — иначе лимит обходится.
+    const budgetBlock = enforceFileOpsBudget(this.ctx, tool, call);
+    if (budgetBlock) return budgetBlock;
 
     // TOCTOU-хук: мутирующий тул повторяет проверку прямо перед операцией.
     this.ctx.pathGuard = createPathGuard(this.ctx, tool, call);
@@ -199,6 +208,7 @@ export class ToolExecutor {
 
       result = finalizeToolResult(this.ctx, tool, call, result);
       committed = true;
+      consumeFileOperation(this.ctx, tool, result.success);
       this.ctx.fileChanges?.captureAfter(call.id, result.success);
       this.memo.update(tool, call, result, memoHit);
 
@@ -219,44 +229,25 @@ export class ToolExecutor {
 
   /** Теги тулов, реально попавших в схему LLM (allowlist + overrides, гейт B12). */
   getVisibleTags(tags?: string[]): Set<string> {
-    const out = new Set<string>();
-    for (const def of this.selectForLLM(tags)) {
-      for (const tag of this.registry.get(def.name)?.tags ?? []) out.add(tag);
-    }
-    return out;
+    return visibleToolTags(this.registry, this.ctx, tags);
   }
 
-  /** Определения тулов с учётом allowlist и per-session overrides (схема LLM). */
-  getToolDefinitions(tags?: string[]): Array<{
-    name: string;
-    description: string;
-    parameters: Record<string, unknown>;
-    boundedOutput?: boolean;
-  }> {
-    return this.selectForLLM(tags).map((t) => ({
-      name: t.name,
-      description: t.description,
-      parameters: t.parameters,
-      boundedOutput: t.boundedOutput,
-    }));
-  }
-
-  /** Allowlist → теги → ручные on/off; allowlist остаётся жёсткой границей. */
-  private selectForLLM(tags?: string[]) {
-    const allow = allowedToolNames(this.ctx);
-    const pool = allow
-      ? this.registry.getAll().filter((t) => allow.has(t.name))
-      : this.registry.getAll();
-    return filterToolsWithOverrides(
-      pool,
-      allow ? [] : (tags ?? this.ctx.activeToolTags ?? []),
-      this.ctx.toolOverrides,
-    );
+  /** Определения тулов с учётом allowlist, per-session overrides и эксперимента. */
+  getToolDefinitions(tags?: string[]): ReturnType<typeof toolDefinitionsForLLM> {
+    return toolDefinitionsForLLM(this.registry, this.ctx, tags);
   }
 
   /** Активные теги и их замена (изоляция субагента: форк делит ctx по ссылке). */
   getActiveToolTags(): string[] { return [...(this.ctx.activeToolTags ?? [])]; }
   setActiveToolTags(tags: string[]): void { this.ctx.activeToolTags = [...tags]; }
+
+  /**
+   * Экспериментальные тулы на этой поверхности. `false` — жёстко выключены
+   * (субагент); иначе решает `experimental.*` из живого конфига.
+   */
+  setExperimentalToolsEnabled(enabled: boolean): void {
+    this.ctx.experimentalToolsEnabled = enabled;
+  }
 
   /** Доступ к реестру. */
   getRegistry(): ToolRegistry {

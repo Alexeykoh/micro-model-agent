@@ -129,6 +129,7 @@ function scriptedAgent(beforeFirstYield?: () => void, finalText = "FINAL", direc
       forSession: vi.fn(),
     },
     baseDir: "/tmp",
+    narrationGate: false,
     promptBlocks: [],
   } as unknown as AgentDeps;
   return { agent: new Agent(deps), provider, callCount: () => chatCalls };

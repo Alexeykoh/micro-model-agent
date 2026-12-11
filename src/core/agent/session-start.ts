@@ -94,7 +94,10 @@ export async function ensureSessionStart(
   if (shouldResolve) {
     await ensureLazyBlocks(deps);
     overflowResolved = true;
-    overflowFingerprint = dry.fingerprint;
+    // Отпечаток — ПОСЛЕ ленивых блоков: они входят в бюджет/сборку, и снятый
+    // до них fingerprint не совпадал на следующем ходе (лишний резолв каждый
+    // раз). Резолв-замены на отпечаток не влияют (см. prompt-overflow-*).
+    overflowFingerprint = input.buildSystemPrompt().fingerprint;
     try {
       await input.resolvePromptOverflowOnce();
     } catch (err) {

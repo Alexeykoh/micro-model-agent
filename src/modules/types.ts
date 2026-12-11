@@ -89,7 +89,8 @@ export type PluginPermission =
   | "fs:write"
   | "process"
   | "network"
-  | "session:write";
+  | "session:write"
+  | "schedule";
 
 /* Что плагин добавляет в харнесс (для UI и `mma plugins list`). */
 export interface PluginProvides {
@@ -117,6 +118,12 @@ export interface PluginSettingDef {
   title?: string;
   /** Пояснение под строкой. */
   description?: string;
+  /**
+   * Заголовок секции в подстранице настроек (своя строка плагина, не i18n-ключ).
+   * Ключи с одинаковым `group` идут вместе в порядке первого появления;
+   * без `group` — в неявную первую секцию без заголовка (как раньше).
+   */
+  group?: string;
   /** Значение по умолчанию (валидируется по type, битое отбрасывается). */
   default?: unknown;
   /** Допустимые значения при `type: "enum"` (обязательно непустое). */
@@ -147,6 +154,12 @@ export interface PluginSettingsAccess {
  * структурные подтипы (напр. `ctx.settings.get(this.name)`).
  */
 export type PluginHookContext = Record<string, unknown>;
+
+export type {
+  PluginJobInfo,
+  PluginJobSpec,
+  PluginScheduler,
+} from "./plugins/scheduler/types";
 
 export interface AgentPlugin {
   name: string;
@@ -189,14 +202,21 @@ export interface AgentPlugin {
    *
    * Имя из определения **не** используется как есть: в реестр тул попадает под
    * `plugin__<плагин>__<тул>` (`pluginToolName`), получает тег `plugin:<плагин>`
-   * и `alwaysOn: true` по умолчанию — иначе `enable_tools` спрятал бы его под
-   * любым `enable_tools`. Коллизия имён с ядром или другим плагином отбрасывает
-   * весь вклад плагина (см. `plugins/tools.ts`).
+   * и `alwaysOn: false` по умолчанию — тул достаётся через `enable_tools`.
+   * `security.caps` обязательна: без неё определение отклоняется при регистрации
+   * (enforcement читает декларацию в `ToolExecutor.execute()`). Коллизия имён с
+   * ядром или другим плагином отбрасывает весь вклад плагина (см. `plugins/tools.ts`).
    *
    * Хуки при этом продолжают работать: тело плагина уже исполняется, а вклад в
    * тулы — самая безобидная часть.
    */
   getToolDefinitions?(): ToolDefinition[];
+  /**
+   * Вызывается один раз при загрузке плагина, до создания сессий. Здесь плагин
+   * регистрирует задания через `ctx.scheduler`. `ctx.hostBridge` на этом этапе
+   * ещё может отсутствовать — callback получает свежий контекст при тике.
+   */
+  onLoad?(ctx: PluginHookContext): void | Promise<void>;
   /** Добавить блок в системный промпт (выполняется один раз при построении). */
   onBuildPrompt?(): string | null;
   /**

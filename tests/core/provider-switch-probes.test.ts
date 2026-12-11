@@ -300,7 +300,9 @@ describe("hosted reasoning off-switch discovery (долг paid)", () => {
   let chatBodies: string[] = [];
   let offStatus = 200;
 
-  function startHostedStub(): string {
+  function startHostedStub(
+    reasoning: Record<string, unknown> = { supported: true, effort: ["low", "high", "max"] },
+  ): string {
     chatHits = 0;
     chatBodies = [];
     server = Bun.serve({
@@ -316,7 +318,7 @@ describe("hosted reasoning off-switch discovery (долг paid)", () => {
                 limit: { context: 1000000 },
                 capabilities: {
                   tools: { supported: true },
-                  reasoning: { supported: true, effort: ["low", "high", "max"] },
+                  reasoning,
                 },
               },
             ],
@@ -370,37 +372,29 @@ describe("hosted reasoning off-switch discovery (долг paid)", () => {
     return { config, deps };
   }
 
-  it("accepting none discovers the off-switch and its levels reach the probe", async () => {
+  it("does not infer an off-switch from a lenient 200 when declared efforts exclude none", async () => {
     const base = startHostedStub();
     offStatus = 200;
     const { deps } = await switchToGo(base);
 
-    // ≥1: после off-пробы фоном стартует и reasoning-проба (её ординалы тоже
-    // идут в /chat/completions) — фиксируем, что выключатель найден, а не число.
-    expect(chatHits).toBeGreaterThanOrEqual(1);
+    // deepseek-v4.1-flash: шлюз принимает любой reasoning_effort, но `none` не
+    // соблюдает. Объявленный список — авторитет, сети для выключателя нет.
+    expect(chatHits).toBe(0);
     expect(deps.capabilitiesProbeRef?.probe).toMatchObject({
       reasoningStrategy: "openai-effort",
-      reasoningOff: true,
+      reasoningOff: false,
       reasoningLevels: ["low", "high", "max"],
     });
     // UI читает тот же резолв, что применён к провайдеру (INV-R8).
     expect(getRememberedReasoningMechanism(base, "deepseek-v4.1-flash")).toMatchObject({
-      reasoningOff: true,
+      reasoningOff: false,
       levels: ["low", "high", "max"],
     });
-
-    // Конец пути: экземпляр провайдера умеет выключать thinking, и фоновая
-    // reasoning-проба реально шлёт `reasoning_effort:"none"` (симптом долга —
-    // «none» не уходил никогда).
-    const deadline = Date.now() + 5000;
-    while (!chatBodies.some((b) => b.includes('"reasoning_effort":"none"')) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    expect(chatBodies.some((b) => b.includes('"reasoning_effort":"none"'))).toBe(true);
   });
 
   it("rejecting none records a strict endpoint (безопасно: none не шлём)", async () => {
-    const base = startHostedStub();
+    // Без объявленных уровней выключатель выясняется эмпирически.
+    const base = startHostedStub({ supported: true });
     offStatus = 400;
     const { deps } = await switchToGo(base);
     expect(chatHits).toBe(1);

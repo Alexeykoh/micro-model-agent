@@ -12,6 +12,8 @@ import { mapInfoOf, formatMapOf, stubMapPromptBlock, type MapViewInput } from ".
 import { findFiles, findText, hasIndexedSymbols, outlineText, symbolsText } from "./queries";
 import { IndexWatch } from "./watch";
 import type { SymbolProvider } from "./provider";
+import type { Logger } from "../../logger/app-logger";
+import { causeOf } from "../../logger/diagnose";
 
 export { LARGE_MAP_TOKEN_BUDGET, effectiveMapTokenBudget } from "./map-info";
 
@@ -45,6 +47,7 @@ export class IndexerModule implements AgentModule {
   private maxFiles: number;
   private mapTokenBudget: number;
   private promptMapMode: "full" | "stub";
+  private logger?: Logger;
   private index: IndexResult | null = null;
   private symbolProvider: SymbolProvider | null = null;
   private mapCache: { index: IndexResult; value: ProjectMapInfo } | null = null;
@@ -57,16 +60,18 @@ export class IndexerModule implements AgentModule {
     this.maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES;
     this.mapTokenBudget = opts.mapTokenBudget ?? MAP_TOKEN_BUDGET;
     this.promptMapMode = opts.promptMapMode ?? "full";
+    this.logger = opts.logger;
     this.indexer = new Indexer(opts.baseDir, {
       maxFiles: this.maxFiles,
       respectGitignore: opts.respectGitignore,
       logger: opts.logger,
     });
-    this.watcher = new IndexWatch(this.indexer, () => this.refresh());
+    this.watcher = new IndexWatch(this.indexer, () => this.refresh(), opts.logger);
     // Кэш по сигнатуре дерева: совпала — без обхода; иначе walk(prev) инкрементально.
     this.cache = new IndexCache(opts.cacheDir, {
       root: opts.baseDir,
       signature: () => this.indexer.scanSignature(),
+      ...(opts.logger ? { logger: opts.logger } : {}),
     });
   }
 
@@ -246,7 +251,13 @@ export class IndexerModule implements AgentModule {
       name: "indexer",
       description: "workspace file index used by search and the project map",
       onSessionStart: () => {
-        this.buildIndex().catch(() => {});
+        this.buildIndex().catch((err: unknown) => {
+          // Стартовая сборка best-effort, но её отказ — не «индекс пуст».
+          this.logger?.warn("index build on session start failed", {
+            operation: "indexer.build.session_start",
+            cause: causeOf(err),
+          });
+        });
         this.watch();
       },
       onSessionEnd: () => {

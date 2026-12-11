@@ -12,6 +12,9 @@ export function isPlainObject(v: unknown): boolean {
  * Глубокий мерж объектов. Массивы, скаляры и не-plain значения (RegExp, Date)
  * из source заменяют target по ссылке: спред RegExp молча ломал бы его в {}.
  */
+/** Ключи, которые не должны переживать merge: prototype pollution. */
+const UNSAFE_MERGE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function deepMerge<T>(target: T, source: Partial<T>): T {
   const result: Record<string, unknown> = {
     ...(target as unknown as Record<string, unknown>),
@@ -19,6 +22,7 @@ export function deepMerge<T>(target: T, source: Partial<T>): T {
   const srcRec = source as unknown as Record<string, unknown>;
   const tgtRec = target as unknown as Record<string, unknown>;
   for (const key of Object.keys(source as object)) {
+    if (UNSAFE_MERGE_KEYS.has(key)) continue;
     const srcVal = srcRec[key];
     const tgtVal = tgtRec[key];
     if (isPlainObject(srcVal) && isPlainObject(tgtVal)) {

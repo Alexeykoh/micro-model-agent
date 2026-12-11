@@ -17,6 +17,7 @@ export interface NonStreamHost {
   model: string;
   baseUrl: string;
   cacheReport: CacheReportFormat;
+  reasoningField?: string;
   maxTokensFor(options?: ChatOptions): number;
   buildBody(input: BodyInput): Record<string, unknown>;
   resolveSessionId(override?: string): string | undefined;
@@ -71,7 +72,7 @@ export async function fetchCompletion(
     }
 
     const data = await response.json();
-    return completionToChunks(data, host.cacheReport, maxTokens);
+    return completionToChunks(data, host.cacheReport, maxTokens, host.reasoningField);
   } catch (err: unknown) {
     if (isTimeout() && err instanceof Error && err.name === "AbortError") {
       throw new Error(t("error.llm_timeout", { timeout: totalTimeoutMs }));

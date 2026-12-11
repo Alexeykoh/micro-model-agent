@@ -12,6 +12,10 @@ import { formatPluginDetails, formatPluginList } from "../modules/plugins/format
 import { reloadSummaryLines } from "../modules/plugins/reload";
 import { mutateConfig } from "./config-mutations";
 import { reportSaved } from "./repl-commands-shared";
+import { errMsg } from "../utils";
+import { GoalStore, type Goal } from "../modules/execution/goal-store";
+import { checkGoalCriterion } from "../modules/execution/goal-check";
+import { collectGoalEvidence } from "../modules/execution/goal-verifier";
 import type { ReplContext } from "./repl-commands";
 
 const version = readMmaVersion();
@@ -67,6 +71,83 @@ export function registerAgentCommands(ctx: ReplContext): void {
     usage: t("repl.plugins_usage"),
     action: (args: string[]) => runPluginsCommand(ctx, args, version),
   });
+  ctx.registerCommand({
+    name: "goal",
+    description: t("repl.goal"),
+    usage: t("repl.goal_usage"),
+    examples: ["/goal", "/goal set ship it -- file-exists:src/app.ts", "/goal clear"],
+    action: (args: string[]) => runGoalCommand(ctx, args),
+  });
+}
+
+/** `/goal [show] | set <text> -- <criterion> ... | clear` — цель сессии (H05). */
+function runGoalCommand(ctx: ReplContext, args: string[]): void {
+  const sid = ctx.sessionManager?.getActive();
+  if (!sid) {
+    ctx.output.writeLine(t("goal.no_session"), "stderr");
+    return;
+  }
+  const store = new GoalStore(ctx.baseDir);
+  const handlers: Record<string, (rest: string[]) => void> = {
+    show: () => showGoal(ctx, store, sid),
+    set: (rest) => setGoal(ctx, store, sid, rest),
+    clear: () => {
+      store.clear(sid);
+      ctx.output.writeLine(t("goal.cleared"));
+    },
+  };
+  const sub = args[0]?.trim().toLowerCase() || "show";
+  const handler = handlers[sub];
+  if (!handler) {
+    ctx.output.writeLine(pc.yellow(t("repl.unknown_sub", { cmd: "goal", sub })));
+    return;
+  }
+  handler(args.slice(1));
+}
+
+/** Текст до `--` — цель, после — машиночитаемые критерии приёмки. */
+function setGoal(ctx: ReplContext, store: GoalStore, sid: string, args: string[]): void {
+  const sep = args.indexOf("--");
+  const text = (sep < 0 ? args : args.slice(0, sep)).join(" ").trim();
+  const criteria = (sep < 0 ? [] : args.slice(sep + 1)).filter(Boolean);
+  if (!text || criteria.length === 0) {
+    ctx.output.writeLine(pc.yellow(t("goal.set_usage")), "stderr");
+    return;
+  }
+  const goal: Goal = {
+    id: `goal_${Date.now()}`,
+    text,
+    criteria,
+    createdAt: new Date().toISOString(),
+    baseDir: ctx.baseDir,
+  };
+  try {
+    store.save(sid, goal);
+  } catch (e) {
+    ctx.output.writeLine(pc.red(t("goal.save_failed", { reason: errMsg(e) })), "stderr");
+    return;
+  }
+  ctx.output.writeLine(t("goal.set", { text }));
+  for (const c of criteria) ctx.output.writeLine(pc.dim(`  · ${c}`));
+}
+
+/** Улика показывается по фактам на диске; свободный критерий остаётся pending. */
+function showGoal(ctx: ReplContext, store: GoalStore, sid: string): void {
+  const goal = store.load(sid);
+  if (!goal) {
+    ctx.output.writeLine(t("goal.none"));
+    return;
+  }
+  ctx.output.writeLine(t("goal.text", { text: goal.text }));
+  const evidence = collectGoalEvidence(goal, (c) => checkGoalCriterion(ctx.baseDir, c));
+  for (const c of goal.criteria) {
+    ctx.output.writeLine(
+      `${evidence.passed.includes(c) ? pc.green("✓") : pc.dim("○")} ${c}`,
+    );
+  }
+  if (evidence.degraded) {
+    ctx.output.writeLine(pc.yellow(t("goal.degraded", { reason: evidence.degraded })));
+  }
 }
 
 /** `/plugins [--all] | show <name> | enable <name> | disable <name>`. */

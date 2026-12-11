@@ -18,6 +18,7 @@ import type {
 import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
 import type { PluginLog } from "./log";
+import { withScheduler, type SchedulerProvider } from "./dispatch-scheduler";
 
 /** Откуда диспетчер берёт текущий активный набор. */
 export type PluginsProvider = () => AgentPlugin[];
@@ -91,6 +92,7 @@ export class PluginDispatcher {
     private bridgeHost: HostBridge | null = null,
     private readonly settingsProvider?: PluginSettingsProvider,
     private bridgeWebUi: WebUiBridgeBinder | null = null,
+    public schedulerProvider?: SchedulerProvider,
   ) {}
 
   /** REPL регистрирует мост один раз (см. `PluginManager.setHostBridge`). */
@@ -139,14 +141,14 @@ export class PluginDispatcher {
     if (this.settingsProvider && raw.settings === undefined) {
       out = { ...(out as object), settings: this.settingsProvider() } as T;
     }
-    return out;
+    return withScheduler(out, raw, plugin, this.schedulerProvider);
   }
 
   /**
    * Рассылка простого хука. Изоляция — `safeInvoke`, поэтому девять однотипных
    * циклов сводятся к одной строке на хук.
    */
-  private fanout(rawCtx: PluginHookContext, hook: string, invoke: (plugin: AgentPlugin, ctx: PluginHookContext) => void): void {
+  fanout(rawCtx: PluginHookContext, hook: string, invoke: (plugin: AgentPlugin, ctx: PluginHookContext) => void): void {
     for (const plugin of this.active()) {
       const ctx = this.withExtras(rawCtx, plugin.name);
       safeInvoke(this.log, plugin, hook, () => invoke(plugin, ctx));

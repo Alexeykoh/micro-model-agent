@@ -3,6 +3,46 @@
 // превращаться в список строковых констант.
 import { classifyGitArgv, gitCommandName, parseGitShellCommand } from "../../tools/git-classes";
 
+/** Прямые destructive-команды: их место — файловые тулы с named-path/approve. */
+const SHELL_DESTRUCTIVE = new Set([
+  "rm",
+  "rmdir",
+  "rd",
+  "del",
+  "erase",
+  "unlink",
+  "mv",
+  "move",
+  "ren",
+  "rename",
+  "remove-item",
+  "move-item",
+  "rename-item",
+  "ri",
+]);
+
+/**
+ * Причина блокировки прямой destructive-команды или `undefined`. Проверяется
+ * независимо от `security.bash.enabled`: удаление файлов — always-on политика,
+ * как protected paths.
+ */
+export function detectShellDestructive(command: string): string | undefined {
+  return hasShellDestructive(command)
+    ? "Destructive file operation is blocked in bash — use delete_file/move_file (named paths / approval)"
+    : undefined;
+}
+
+/** Первый токен каждого сегмента (после env-присваиваний) — destructive? */
+function hasShellDestructive(command: string): boolean {
+  for (const segment of command.split(/\s*(?:&&|\|\||;|\||\r?\n)\s*/)) {
+    const tokens = segment.trim().split(/\s+/).filter(Boolean);
+    let i = 0;
+    while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++;
+    if (SHELL_DESTRUCTIVE.has(tokens[i]?.toLowerCase() ?? "")) return true;
+  }
+  return false;
+}
+
 /**
  * Возвращает причину блокировки или `undefined`, если форма безопасна.
  *
@@ -12,6 +52,8 @@ import { classifyGitArgv, gitCommandName, parseGitShellCommand } from "../../too
  * `git` те же формы проходят через `approve` (спека 2026-08-08-git-workflow §4).
  */
 export function detectDangerousShape(command: string): string | undefined {
+  const destructive = detectShellDestructive(command);
+  if (destructive) return destructive;
   if (/\b(rmdir|rd|del|erase)\b[^|;&]*\/(s|S)\b/.test(command)) {
     return "Recursive delete is blocked";
   }

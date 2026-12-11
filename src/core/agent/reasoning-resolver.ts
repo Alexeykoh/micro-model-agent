@@ -45,16 +45,23 @@ export class ReasoningEffortResolver {
     state: LoopState;
     policyState: PolicyState;
     reasoningConfig: ReasoningConfig | undefined;
-    probePassed: boolean;
     reasoningStrategy: ReasoningStrategy | undefined;
     /** Объявленные эндпоинтом уровни — политика клампится на них (их именами). */
     reasoningLevels?: string[];
+    /** Каталоговый дефолт, когда пользователь не задал baseline (INV-R12). */
+    reasoningDefault?: string;
     reasoningState: ReasoningState;
   }): ReasoningDecision {
     const { state, reasoningConfig, reasoningState } = deps;
     let level: ReasoningLevel | undefined;
     const strategy = deps.reasoningStrategy;
     let source: ReasoningSource = "policy";
+
+    // Декларация — авторитет (INV-R10): стратегия none означает «нет
+    // механизма», всё остальное — поддержано без дополнительной пробы.
+    if (strategy === "none") {
+      return { level: undefined, strategy, source: "none" };
+    }
 
     // Обрыв генерации ДО ответа: бюджета не хватило именно на рассуждения.
     // Повышать effort (как сделала бы политика на recoverableLlmError) — значит
@@ -77,7 +84,7 @@ export class ReasoningEffortResolver {
     } else if (overrideActive) {
       level = reasoningState.level;
       source = "agent_override";
-    } else if (reasoningConfig && reasoningConfig.mode === "auto" && deps.probePassed) {
+    } else if (reasoningConfig && reasoningConfig.mode === "auto") {
       const policyResult = evaluateReasoningPolicy(
         {
           hallucinationRetry: state.iterHallucinationRetry,
@@ -89,7 +96,10 @@ export class ReasoningEffortResolver {
           // Baseline — настроенный минимум (`min`, по умолчанию "low"),
           // чтобы конфиг без явного baseline не жёг "medium" на пустяках.
           // Политика всё равно повышает уровень по сигналам.
-          baseline: reasoningConfig.baseline ?? reasoningConfig.min,
+          baseline:
+            reasoningConfig.baseline ??
+            (deps.reasoningDefault as ReasoningLevel | undefined) ??
+            reasoningConfig.min,
         },
         deps.policyState,
       );
@@ -105,11 +115,9 @@ export class ReasoningEffortResolver {
         level = undefined;
       }
     } else if (reasoningConfig && reasoningConfig.mode !== "auto") {
-      // LM-1: fixed-уровень тоже согласуется с провайдером. Раньше здесь уходил
-      // сырой `minimal` даже при `mechanism IGNORED` — провайдер отклонял запрос.
+      // LM-1: fixed-уровень согласуется с объявленным списком (INV-R12).
       const negotiated = negotiateReasoningLevel(
         reasoningConfig.mode,
-        deps.probePassed,
         deps.reasoningLevels,
       );
       level = negotiated.level;

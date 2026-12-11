@@ -6,6 +6,10 @@ export interface FaceColors {
   eye: string;
   edge: string;
   accent: string;
+  hpCup: string;
+  hpStem: string;
+  hpBand: string;
+  hpNote: string;
   isLight: boolean;
 }
 

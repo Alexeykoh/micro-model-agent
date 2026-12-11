@@ -25,6 +25,7 @@ import type { SessionModule } from "../../modules/session/index";
 import type { MCPModule } from "../../modules/mcp/index";
 import type { MemoryStore } from "../../modules/memory/store";
 import type { LspModule } from "../../modules/lsp/module";
+import type { SchedulerEngine } from "../../modules/plugins/scheduler/scheduler";
 export { agentsMdPaths, loadAgentsMdBlocks, nestedAgentsMdPaths } from "./instructions";
 
 /** Входные опции bootstrap — 1:1 параметры функции `bootstrap()`. */
@@ -51,6 +52,8 @@ export interface BootstrapOptions {
  * гоняют, поэтому чек там пропускается.
  */
 let oneShotMode = false;
+/** Хост планировщика: REPL/web/serve — true; одноразовые команды — false. */
+let schedulerHostMode = true;
 
 /**
  * Создавать ли сессию автоматически на bootstrap. Read-only CLI-команды
@@ -86,6 +89,15 @@ export function setOneShotMode(value: boolean): void {
  */
 export function isOneShotMode(): boolean {
   return oneShotMode;
+}
+
+/** Планировщик тикает только в долгоживущих хостах. */
+export function setSchedulerHostMode(value: boolean): void {
+  schedulerHostMode = value;
+}
+
+export function isSchedulerHostMode(): boolean {
+  return schedulerHostMode;
 }
 
 /** Регистрация встроенного плагина модуля: пометка + регистрация. */
@@ -163,6 +175,8 @@ export interface ModulesPhase {
   moduleRegistry: ModuleRegistry;
   /** Владелец жизненного цикла модулей (setup/dispose, INV-5/7/8). */
   moduleHost: import("../module-host").ModuleHost;
+  /** Планировщик заданий плагинов (модуль, не ядро). */
+  scheduler: SchedulerEngine;
   /** Владелец состояния плана (UI читают активный план отсюда). */
   execModule: ExecutionModule;
   /** Модуль сессий (динамический session-блок). */

@@ -6,6 +6,7 @@
 import type { ToolContext, ToolResult, ToolCall } from "./types";
 import type { RegisteredTool } from "./registry";
 import { checkToolPath } from "./path-enforcement";
+import { checkDestructiveScope } from "./destructive-scope";
 import { isUrlAllowed } from "../modules/security/network-validator";
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
 import { DEFAULT_SECURITY_CONFIG } from "../config/security";
@@ -18,6 +19,14 @@ import { t } from "../i18n/index";
 export function allowedToolNames(ctx: ToolContext): Set<string> | null {
   const allow = ctx.toolAllowlist;
   return allow ? new Set(allow) : null;
+}
+
+/** Похоже на URL (а не на путь/clipboard): схема с `//` или известная сетевая. */
+function looksLikeUrl(value: string): boolean {
+  return (
+    /^(https?|file|data|javascript|chrome|about|view-source):/i.test(value) ||
+    /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
+  );
 }
 
 /**
@@ -33,6 +42,7 @@ export function enforcePathArgs(
 ): ToolResult | null {
   const pathArgs = tool.security?.pathArgs;
   if (!pathArgs || pathArgs.length === 0) return null;
+  const urlArgs = tool.security?.urlArgs ?? [];
   const requiredRaw = tool.parameters.required;
   const required = Array.isArray(requiredRaw)
     ? requiredRaw.filter((v): v is string => typeof v === "string")
@@ -53,11 +63,14 @@ export function enforcePathArgs(
         }
         continue;
       }
+      // Двойной аргумент (attach_image.source: путь ИЛИ URL): URL проверяет
+      // `enforceUrlArgs`, путь — здесь.
+      if (urlArgs.includes(argName) && looksLikeUrl(value)) continue;
       const blocked = checkToolPath(ctx, tool.security, value, call.id);
       if (blocked) return blocked;
     }
   }
-  return null;
+  return checkDestructiveScope(ctx, tool, call);
 }
 
 /**
@@ -80,6 +93,9 @@ export function enforceUrlArgs(
   for (const argName of urlArgs) {
     const raw = call.arguments[argName];
     if (typeof raw !== "string" || raw.trim() === "") continue;
+    // Аргумент-«путь или URL» (attach_image.source): локальный путь проверяет
+    // `enforcePathArgs`, здесь — только URL-значения.
+    if (!looksLikeUrl(raw)) continue;
     const check = isUrlAllowed(raw, netCfg);
     if (!check.allowed) {
       return {

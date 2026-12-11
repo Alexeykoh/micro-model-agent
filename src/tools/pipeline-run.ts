@@ -11,10 +11,22 @@ import { PluginManager } from "../modules/plugins/manager";
 import { HallucinationDetector } from "../core/hallucination/detector";
 import { logSecurityBlock } from "../modules/security/audit-log";
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
+import { randomUUID } from "node:crypto";
+import {
+  finishSubagentRun,
+  registerSubagentRun,
+  setSubagentRunStop,
+} from "./subagent-registry";
 
 /** Максимум параллельных шагов / попыток шага. */
 const MAX_CONCURRENT = 3;
 const MAX_ATTEMPTS = 3;
+
+/** Минимальный контракт шагового агента (реальный Agent и тестовый мок). */
+interface StepAgent {
+  run(task: string): Promise<{ success: boolean; text: string; error?: string }>;
+  shutdown?(sessionId?: string, stopSubagents?: boolean): void;
+}
 
 /** Прогоняет шаг пайплайна субагентом с ретраями (параметры/выходы — в промпт). */
 async function runStep(
@@ -25,47 +37,73 @@ async function runStep(
 ): Promise<{ ok: boolean; output: string; error?: string }> {
   const prompt = TemplateEngine.render(step.prompt, params, outputs);
   let lastError = "";
+  // Шаг пайплайна — такой же субагент: регистрируем в реестре, иначе stop
+  // сессии его не достанет (7RT8E5). agentFactory — тестовый шов, как у subagent.
+  const runId = `pipeline-${randomUUID().slice(0, 12)}`;
+  registerSubagentRun({
+    runId,
+    parentSessionId: ctx.sessionId,
+    task: step.prompt,
+    agent: step.agent,
+    startedAt: Date.now(),
+  });
+  let subAgent: StepAgent | undefined;
+  const stop = (): void => subAgent?.shutdown?.(ctx.sessionId, false);
+  setSubagentRunStop(runId, stop);
+  const onAbort = (): void => stop();
+  ctx.abortSignal?.addEventListener("abort", onAbort, { once: true });
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    try {
-      // Свой контекст шага пайплайна; project-леджер (contextBudget.notesPath)
-      // намеренно НЕ подключается — шаг не делит durable адреса с хост-агентом.
-      const subContextManager = new ContextManager(
-        ctx.config.contextWindow,
-        ctx.config.contextBudget,
-      );
-      const subPluginManager = new PluginManager();
-      const systemPrompt: PromptBlock = {
-        content: `You are a pipeline step agent ("${step.agent}"). Complete the given task using the available tools.`,
-        priority: "critical",
-        essential: true,
-        estimatedTokens: 80,
-      };
-      const subDeps = {
-        config: ctx.config,
-        llmProvider: ctx.llmProvider!,
-        toolExecutor: ctx.toolExecutor!,
-        pluginManager: subPluginManager,
-        contextManager: subContextManager,
-        hallucinationDetector: new HallucinationDetector(ctx.baseDir, ctx.llmProvider!),
-        logger: ctx.logger,
-        baseDir: ctx.baseDir,
-        scope: ctx.scope,
-        recursionDepth: (ctx.recursionDepth ?? 0) + 1,
-        promptBlocks: [systemPrompt],
-      };
-      const subAgent = new Agent(subDeps);
-      const result = await subAgent.run(prompt);
-      if (result.success) {
-        return { ok: true, output: result.text };
+  try {
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        // Свой контекст шага пайплайна; project-леджер (contextBudget.notesPath)
+        // намеренно НЕ подключается — шаг не делит durable адреса с хост-агентом.
+        const subContextManager = new ContextManager(
+          ctx.config.contextWindow,
+          ctx.config.contextBudget,
+        );
+        const subPluginManager = new PluginManager();
+        const systemPrompt: PromptBlock = {
+          content: `You are a pipeline step agent ("${step.agent}"). Complete the given task using the available tools.`,
+          priority: "critical",
+          essential: true,
+          estimatedTokens: 80,
+        };
+        const subDeps = {
+          config: ctx.config,
+          llmProvider: ctx.llmProvider!,
+          toolExecutor: ctx.toolExecutor!,
+          pluginManager: subPluginManager,
+          contextManager: subContextManager,
+          hallucinationDetector: new HallucinationDetector(ctx.baseDir, ctx.llmProvider!),
+          logger: ctx.logger,
+          baseDir: ctx.baseDir,
+          scope: ctx.scope,
+          recursionDepth: (ctx.recursionDepth ?? 0) + 1,
+          promptBlocks: [systemPrompt],
+        };
+        const agent: StepAgent = (ctx.agentFactory ?? ((d: unknown) => new Agent(d as never)))(
+          subDeps,
+        );
+        subAgent = agent;
+        const result = await agent.run(prompt);
+        if (result.success) {
+          return { ok: true, output: result.text };
+        }
+        lastError = result.error || "no output";
+      } catch (e: unknown) {
+        lastError = e instanceof Error ? e.message : String(e);
       }
-      lastError = result.error || "no output";
-    } catch (e: unknown) {
-      lastError = e instanceof Error ? e.message : String(e);
+      await new Promise((r) => setTimeout(r, 500 * attempt));
     }
-    await new Promise((r) => setTimeout(r, 500 * attempt));
+    return { ok: false, output: "", error: lastError };
+  } finally {
+    ctx.abortSignal?.removeEventListener("abort", onAbort);
+    finishSubagentRun(runId, {
+      status: ctx.abortSignal?.aborted ? "interrupted" : lastError ? "failed" : "done",
+      endedAt: Date.now(),
+    });
   }
-  return { ok: false, output: "", error: lastError };
 }
 
 /** Запускает DAG субагентов в порядке зависимостей. Параметры: name, yaml, params. */

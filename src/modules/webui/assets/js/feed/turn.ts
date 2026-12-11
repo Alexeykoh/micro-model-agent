@@ -4,16 +4,17 @@ import { msgs, el, announce } from "../dom.js";
 import { t, pluralCount } from "../i18n.js";
 import { streamStateFor, tabs as tabState, session } from "../store.js";
 import type { Dict } from "../core/store/types.js";
-import { categoryOf, labelOf, argText, formatMs, verbosity } from "../format.js";
+import { categoryOf, labelOf, argText, jevArgText, formatMs, verbosity } from "../format.js";
 import {
   activeFeed,
   feedForEvent,
+  feedForEventStrict,
   clearEmpty,
   appendTo,
   appendActionsRow,
   scrollToBottom,
 } from "./core.js";
-import { clearBusy, flushRun } from "./busy.js";
+import { clearBusy, flushRun, clearScheduledShowBusy } from "./busy.js";
 import { finishMd, finishThink, clearStatusLines } from "./stream.js";
 import { finishToolEnd, appendImageCards } from "./tool-render.js";
 import { egressBadge } from "./egress.js";
@@ -22,7 +23,7 @@ import { flushPendingUiBlocks } from "./ui-block.js";
 import { collapseAnswer } from "./answer-collapse.js";
 
 export function onToolStart(data: Dict): void {
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   clearBusy(feed);
   if (!feed) return;
   clearEmpty(feed);
@@ -30,7 +31,8 @@ export function onToolStart(data: Dict): void {
   finishThink(feed);
   const st = streamStateFor(feed);
   st.pendingArgs.set(data.toolCallId, data.args || {});
-  const args = argText(data.args);
+  const jev = data.name === "jev_decide";
+  const args = jev ? jevArgText(data.args) : argText(data.args);
   let line: HTMLElement;
   let status: HTMLElement;
   if (data.name === "subagent") {
@@ -41,8 +43,9 @@ export function onToolStart(data: Dict): void {
     line = card.root;
     status = card.status;
   } else {
-    line = el("div", "act " + categoryOf(data.name));
+    line = el("div", "act " + categoryOf(data.name) + (jev ? " jev" : ""));
     line.appendChild(el("span", "g", "◇"));
+    if (jev) line.appendChild(el("span", "jev-badge", t("web.feed.jev_badge")));
     line.appendChild(el("span", "lab", labelOf(data.name)));
     if (args) {
       line.appendChild(el("span", "sep", "·"));
@@ -67,7 +70,10 @@ export function onTurnEnd(data: Dict): void {
   // Параллельные сессии: busy снимается, только когда не бежит НИ ОДНА сессия
   // (аудит §6.16) — иначе вкладка другой сессии гасла индикатор.
   session.busy = (session.runningSessionIds || []).length > 0;
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
+  // Быстрый ход: отложенный showBusy ещё не сработал — снимаем его, иначе
+  // «часы» зажгутся уже после turn_end.
+  clearScheduledShowBusy(feed);
   clearBusy(feed);
   finishThink(feed);
   finishMd(feed, true);
@@ -152,7 +158,7 @@ export function resetTurnText(feed?: HTMLElement | null): void {
 
 export function onErrorEvent(data: Dict): void {
   if (!data || !data.error) return;
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   if (feed) appendTo(feed, el("div", "errline", "✗ " + data.error));
   announce(String(data.error));
 }

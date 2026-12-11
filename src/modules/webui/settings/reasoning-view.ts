@@ -8,7 +8,7 @@ import type { AppConfig, ReasoningStrategy } from "../../../config/types";
 import { activeProviderEndpoint } from "../../providers/manager";
 import { BUILTIN_PROVIDERS } from "../../providers/presets";
 import { resolveModelCapabilities } from "../../providers/capabilities";
-import { getCachedProbeResult, cacheKey, getRememberedReasoningMechanism } from "../../reasoning/probe";
+import { getRememberedReasoningMechanism } from "../../reasoning/probe";
 
 /** Поддержка reasoning активной пары провайдер+модель. */
 export interface ReasoningView {
@@ -26,6 +26,8 @@ export interface ReasoningView {
   mode: string;
   /** Уровни, реально доступные у провайдера+модели (INV-R7); null = не объявлены. */
   levels: string[] | null;
+  /** Каталоговый дефолтный уровень (INV-R12), если объявлен. */
+  defaultLevel: string | null;
   /** false — активный эндпоинт не отвечает; undefined — статус неизвестен. */
   reachable?: boolean;
 }
@@ -72,6 +74,7 @@ export function buildReasoningView(
     strategy?: ReasoningStrategy;
     levels?: string[] | null;
     reasoningOff?: boolean;
+    defaultLevel?: string;
   },
 ): ReasoningView {
   const endpoint = activeProviderEndpoint(config.provider);
@@ -107,17 +110,19 @@ export function buildReasoningView(
     : endpointReachable && hasProbeStrategy
       ? (probe?.levels ?? remembered?.levels ?? preset.reasoningLevels)
       : (probe?.reachable === true ? null : (remembered?.levels ?? preset.reasoningLevels));
-  const cached = getCachedProbeResult(
-    cacheKey(endpoint.baseUrl, config.model, strategy, reasoningOff),
-  );
+  const defaultLevel = endpointUnavailable
+    ? null
+    : (probe?.defaultLevel ?? remembered?.defaultLevel ?? preset.reasoningDefault ?? null);
   return {
     strategy,
     reasoningOff,
-    supported: endpointUnavailable ? false : (cached === undefined ? null : cached),
+    // Декларация — авторитет (INV-R10): стратегия != none = поддержано.
+    supported: endpointUnavailable ? false : strategy !== "none",
     mode: config.reasoning?.mode ?? "auto",
     levels: endpointUnavailable || (endpointReachable && !hasProbeStrategy)
       ? null
       : visibleLevels(declaredLevels ?? undefined, strategy, reasoningOff),
+    defaultLevel,
     reachable: probe?.reachable,
   };
 }
