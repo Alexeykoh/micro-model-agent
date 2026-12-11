@@ -46,7 +46,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "agent.critic.tuning", titleKey: "web.settings.sec.agent.critic.tuning", descKey: "web.settings.sec.agent.critic.tuning.desc", keys: ["critic.model", "critic.provider", "critic.tools", "critic.maxCalls", "critic.maxRepairCycles", "critic.timeoutMs", "critic.maxTokens"] },
     { id: "agent.decision", titleKey: "web.settings.sec.agent.decision", descKey: "web.settings.sec.agent.decision.desc", master: true, keys: ["decision.enabled"] },
     { id: "agent.decision.tuning", titleKey: "web.settings.sec.agent.decision.tuning", descKey: "web.settings.sec.agent.decision.tuning.desc", keys: ["decision.provider", "decision.endpoint", "decision.apiKey", "decision.model", "decision.timeoutMs", "decision.minConfidence"] },
-    { id: "agent.tools", titleKey: "web.settings.sec.agent.tools", descKey: "web.settings.sec.agent.tools.desc", keys: ["tools.enableOnDemand", "tools.defaultTags", "tools.grepEngine", "skills.budget", "changes.enabled", "changes.maxFileBytes", "changes.maxTotalBytes", "changes.maxRevisionsPerFile"] },
+    { id: "agent.tools", titleKey: "web.settings.sec.agent.tools", descKey: "web.settings.sec.agent.tools.desc", keys: ["tools.enableOnDemand", "tools.defaultTags", "tools.grepEngine", "skills.budget", "skills.perSession", "changes.enabled", "changes.maxFileBytes", "changes.maxTotalBytes", "changes.maxRevisionsPerFile"] },
     { id: "agent.subagent", titleKey: "web.settings.sec.agent.subagent", descKey: "web.settings.sec.agent.subagent.desc", keys: ["subagent.resultMode", "subagent.maxSummaryChars", "subagent.maxParallelChunkQueries", "subagent.stableSystemPrompt", "subagent.timeoutMs", "subagent.maxDurationMs"] },
     { id: "agent.hallucination", titleKey: "web.settings.sec.agent.hallucination", descKey: "web.settings.sec.agent.hallucination.desc", keys: ["hallucination.judge.enabled"] },
   ],
@@ -91,7 +91,7 @@ export const PANEL_SECTIONS: Record<string, Dict[]> = {
     { id: "advanced.diagnostics", titleKey: "web.settings.sec.advanced.diagnostics", descKey: "web.settings.sec.advanced.diagnostics.desc", keys: ["logLevel"] },
     { id: "advanced.retry", titleKey: "web.settings.sec.advanced.retry", descKey: "web.settings.sec.advanced.retry.desc", keys: ["retry.maxRetries", "retry.baseDelay", "retry.maxDelay", "retry.maxStreamRetries", "retry.noDataTimeoutMs"] },
     { id: "advanced.service", titleKey: "web.settings.sec.advanced.service", descKey: "web.settings.sec.advanced.service.desc", keys: ["pricing.enabled", "pricing.overrides", "otel.enabled", "otel.endpoint", "otel.serviceName"] },
-    { id: "advanced.plugins", titleKey: "web.settings.sec.advanced.plugins", descKey: "web.settings.sec.advanced.plugins.desc", keys: ["plugins.disabled"] },
+    { id: "advanced.plugins", titleKey: "web.settings.sec.advanced.plugins", descKey: "web.settings.sec.advanced.plugins.desc", keys: ["plugins.disabled", "plugins.scheduler.enabled", "plugins.scheduler.maxJobs", "plugins.scheduler.minIntervalMs", "plugins.scheduler.maxModelCallsPerRun", "plugins.scheduler.maxModelCallsPerHour", "plugins.scheduler.lockStaleMs"] },
   ],
   plugins: [
     { id: "plugins.loader", titleKey: "web.settings.sec.plugins.loader", descKey: "web.settings.sec.plugins.loader.desc", keys: ["plugins.maxDrafts"] },

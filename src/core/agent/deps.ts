@@ -78,6 +78,11 @@ export interface AgentDeps {
   /** Per-call usage прогона: субагент отдаёт его в журнал сессии (`subagent`-записи). */
   onUsage?: (usage: import("../../tools/subagent-runs").SubagentUsageRecord) => void;
   baseDir: string;
+  /**
+   * Тестовый шов: `false` отключает пре-исполнительный narration-gate.
+   * В проде не задаётся (гейт всегда включён).
+   */
+  narrationGate?: boolean;
   scope?: ToolScope;
   toolTags?: string[];
   promptBlocks: PromptBlock[];

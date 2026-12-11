@@ -94,6 +94,7 @@ describe("Agent hallucination reactions", () => {
       closeSessionLog: () => {},
     } as any,
     baseDir: "/test",
+    narrationGate: false,
     promptBlocks: [],
     ...overrides,
   });

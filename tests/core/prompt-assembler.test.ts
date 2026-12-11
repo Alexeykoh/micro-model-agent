@@ -102,6 +102,8 @@ describe("PromptAssembler (W1.5, INV-16)", () => {
       registry,
       runnerTags: [],
       pluginManager: pm,
+      getVisibleToolNames: () => [],
+      getExperimentalTools: () => [],
     })();
 
     const expected = assembleDynamicPromptBlocks({
