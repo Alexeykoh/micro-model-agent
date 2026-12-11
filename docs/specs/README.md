@@ -48,6 +48,7 @@
 - [Security P0: grep RCE, plaintext config secrets, plugin tool declarations](./2026-12-11-audit-security-p0-design.md) — `QRLI22`: `-e`/`--` в argv, единый encrypt+atomic+merge writer, `webhookSecret` в redact, plugin `security.caps`, раскрытие `~`/`$HOME`/`%USERPROFILE%`
 - [serve interactive prompt profile](./2026-12-08-serve-interactive-prompt-profile-design.md) — компактный честный харнесс для интерактивных задач `mma serve`
 - [service readiness и исход задачи](./2026-12-09-serve-readiness-and-task-outcome-design.md) — `FJQGCB`: `/v1/ready` без залипания на таймауте, терминальный `service_task` в журнале
+- [audit core (2026-12-11)](./2026-12-11-audit-core-design.md) — `3P9K6Q`: hard-drop без пустого сокращения, supersede директив, fingerprint после lazy-блоков, OTel span на throw
 - [audit test-run budget](./2026-10-30-audit-test-run-budget-design.md)
 - [critic latency](./2026-10-30-critic-latency-design.md)
 - [DLP tool identifiers](./2026-10-30-dlp-tool-identifiers-design.md)
