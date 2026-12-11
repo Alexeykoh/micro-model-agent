@@ -10,6 +10,7 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import type { NetworkSecurityConfig } from "../../../config/types";
 import type { Diagnostic } from "../../../output/types";
+import { causeOf } from "../../../logger/diagnose";
 import { checkCallbackUrl } from "./callback-url";
 
 /** HMAC-SHA256 hex по `timestamp + "." + body`. */
@@ -158,7 +159,10 @@ export async function deliverWebhook(opts: WebhookDeliveryOptions): Promise<Webh
 
   // DLP до политики исходящих вызовов и до подписи: тело и HMAC — по одному
   // (отредактированному) payload'у, иначе получатель не проверит подпись.
-  const prepared = applyEgress(opts);
+  const projected = applyEgress(opts);
+  // Проекция не удалась — отправлять нельзя: сырой payload обошёл бы DLP.
+  if (!projected.ok) return { ok: false, attempts: 0, blocked: true };
+  const prepared = projected.opts;
 
   // Политика исходящих вызовов (W13) + требование https (W10.4): адресат
   // приходит из тела /v1/tasks, то есть из недоверенного источника. Отказ не
@@ -190,13 +194,28 @@ export async function deliverWebhook(opts: WebhookDeliveryOptions): Promise<Webh
   return { ok: false, attempts, ...(lastStatus !== undefined ? { lastStatus } : {}) };
 }
 
-/** Применить egress-проекцию к JSON-телу; не-JSON/ошибка — оставить как есть. */
-function applyEgress(opts: WebhookDeliveryOptions): WebhookDeliveryOptions {
-  if (!opts.egress) return opts;
+type EgressResult =
+  | { ok: true; opts: WebhookDeliveryOptions }
+  | { ok: false };
+
+/**
+ * Применить egress-проекцию к JSON-телу. Сбой редакции (не-JSON тело или
+ * исключение классификатора) блокирует доставку: отправить сырой payload —
+ * значит молча обойти DLP и выдать это за успех (INV-15).
+ */
+function applyEgress(opts: WebhookDeliveryOptions): EgressResult {
+  if (!opts.egress) return { ok: true, opts };
   try {
     const parsed = JSON.parse(opts.body) as unknown;
-    return { ...opts, body: JSON.stringify(opts.egress.filterClient(parsed)) };
-  } catch {
-    return opts;
+    return { ok: true, opts: { ...opts, body: JSON.stringify(opts.egress.filterClient(parsed)) } };
+  } catch (err: unknown) {
+    opts.onDiagnostic?.({
+      source: "module:service",
+      operation: "service.webhook.dlp_projection",
+      kind: "blocked",
+      cause: `DLP projection failed: ${causeOf(err)}`,
+      recoverable: false,
+    });
+    return { ok: false };
   }
 }

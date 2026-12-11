@@ -73,7 +73,7 @@ export function documentFindTool(registry: DocumentRegistry, logger?: Logger): T
         const dir = String(args.dir ?? ".").trim() || ".";
         const log = ctx.logger ?? logger;
         const root = resolve(ctx.baseDir, dir);
-        const cache = new DocumentsCache(join(ctx.baseDir, ".mma"), { root });
+        const cache = new DocumentsCache(join(ctx.baseDir, ".mma"), { root, logger: log });
         const cached = cache.load();
         // Инвентарь каталога: добавленные/изменённые/удалённые видны без разбора.
         const inv = await inventoryDir(ctx.baseDir, dir, { registry, logger: log });
