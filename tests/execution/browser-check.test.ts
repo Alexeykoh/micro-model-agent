@@ -1,4 +1,4 @@
-// Guard: `browser:`-проверка шага (D-15, оплата DEBT(turn-browser-gate)).
+// Guard: `browser:`-проверка шага (D-15; долг `turn-browser-gate` оплачен 2026-10-29).
 //
 // `http:` с 200 не отличает рабочую страницу от пустой: `TypeError` в рантайме
 // (`selectedBikeIds.has is not a function`) даёт пустой экран при зелёной сборке.
