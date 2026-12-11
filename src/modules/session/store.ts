@@ -224,12 +224,10 @@ export class SessionStore {
 
   /** Сохранить чекпоинт хода (атомарно; шифр при включённой опции). */
   saveCheckpoint(id: string, checkpoint: TurnCheckpoint): void { saveCheckpointFile(this.getSessionDir(id), checkpoint, this.encryptor); }
-
   /** Загрузить чекпойнт хода; нет/битая/чужая версия/невалидный id — null (fail-open). */
   loadCheckpoint(id: string): TurnCheckpoint | null { return isSafeSessionIdPath(id) ? loadCheckpointFile(this.getSessionDir(id), this.encryptor) : null; }
   /** Чекпоинт со статусом (`missing` vs `unreadable`) — INV-15. */
   loadCheckpointWithStatus(id: string): SessionRead<TurnCheckpoint> { return isSafeSessionIdPath(id) ? readCheckpointFile(this.getSessionDir(id), this.encryptor) : { status: "missing" }; }
-
   /** Удалить чекпоинт хода (граница хода: состояние хода больше не актуально). */
   deleteCheckpoint(id: string): void { if (isSafeSessionIdPath(id)) deleteCheckpointFile(this.getSessionDir(id)); }
 
