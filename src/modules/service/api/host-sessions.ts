@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { readJsonBodyOrProblem, sendJson, sendProblem } from "../http/respond";
 import { problem } from "../runtime/problem";
 import type { AgentServiceState } from "../state";
+import { cleanupSession } from "../session-cleanup";
 
 /** Кап тела JSON-запроса (имена сессий маленькие). */
 const MAX_JSON_BYTES = 1024 * 1024;
@@ -72,9 +73,7 @@ function remove(res: ServerResponse, s: AgentServiceState, id: string): boolean 
     );
     return true;
   }
-  s.pool.drop(id);
-  s.envelopes.clear(id);
-  s.deps.execModule?.forgetSession?.(id);
+  cleanupSession(s, id);
   manager.delete(id);
   res.writeHead(204);
   res.end();

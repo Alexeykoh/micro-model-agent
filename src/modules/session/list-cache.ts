@@ -9,15 +9,20 @@ import type { SessionMeta } from "./types";
 /** TTL обоих кешей реестра. */
 export const SESSIONS_LIST_TTL_MS = 1_000;
 
+/** Потолок кеша отсутствующих мет: id приходят от клиента, карта не растёт вечно. */
+export const MISSING_CACHE_MAX = 512;
+
 /** TTL-кеш списка сессий плюс кеш отсутствующих мет. */
 export class SessionListCache {
   private items: SessionMeta[] | null = null;
   private at = Number.NEGATIVE_INFINITY;
   private missing = new Map<string, number>();
   private readonly ttlMs: number;
+  private readonly missingMax: number;
 
-  constructor(ttlMs: number = SESSIONS_LIST_TTL_MS) {
+  constructor(ttlMs: number = SESSIONS_LIST_TTL_MS, missingMax: number = MISSING_CACHE_MAX) {
     this.ttlMs = ttlMs;
+    this.missingMax = missingMax;
   }
 
   /** Закешированный список; `null` — окно истекло, пора пересканировать. */
@@ -41,6 +46,19 @@ export class SessionListCache {
   /** Мета отсутствует или битая — проверено в момент `now`. */
   markMissing(id: string, now: number): void {
     this.missing.set(id, now);
+    this.pruneMissing(now);
+    while (this.missing.size > this.missingMax) {
+      const oldest = this.missing.keys().next().value;
+      if (oldest === undefined) break;
+      this.missing.delete(oldest);
+    }
+  }
+
+  /** Вычищает протухшие отрицательные ответы. */
+  private pruneMissing(now: number): void {
+    for (const [id, at] of this.missing) {
+      if (now - at >= this.ttlMs) this.missing.delete(id);
+    }
   }
 
   /** Мета записана через стор — отрицательный ответ устарел. */

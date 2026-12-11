@@ -45,6 +45,7 @@
 
 Спеки за последнюю неделю (2026-10-30 …) — текущий контекст, а не вечный контракт:
 
+- [audit memory](./2026-12-11-audit-memory-design.md) — `96OZ1W`: границы кешей/буферов (documents jobs, list-cache, OTel, MCP, ZIP, per-file cap) и единая очистка сессии в сервисе
 - [serve interactive prompt profile](./2026-12-08-serve-interactive-prompt-profile-design.md) — компактный честный харнесс для интерактивных задач `mma serve`
 - [service readiness и исход задачи](./2026-12-09-serve-readiness-and-task-outcome-design.md) — `FJQGCB`: `/v1/ready` без залипания на таймауте, терминальный `service_task` в журнале
 - [audit test-run budget](./2026-10-30-audit-test-run-budget-design.md)
