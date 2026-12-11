@@ -75,10 +75,54 @@ public static class MmaWasapiLoopback
     private const int LOOPBACK = 0x00020000;
     private const int SILENT = 0x2;
     private const int TARGET_RATE = 22050;
+
+    // Device switch or audio-service restart must not kill the helper: recreate
+    // the stream on the current endpoint. Any other error is fatal - the module
+    // then falls back to ffmpeg/metadata.
+    private const int DEVICE_INVALIDATED = unchecked((int)0x88890004);
+    private const int SERVICE_NOT_RUNNING = unchecked((int)0x88890010);
+    private const int RESOURCES_INVALIDATED = unchecked((int)0x88890026);
+
     private static readonly Guid IID_CLIENT = new Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2");
     private static readonly Guid IID_CAPTURE = new Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317");
 
     public static void Stream()
+    {
+        // everStarted separates "endpoint disappeared mid-stream" (recreate the
+        // stream) from "capture never came up" (fatal: module uses fallback).
+        bool everStarted = false;
+        int delay = 1000;
+        while (true)
+        {
+            bool started = false;
+            try
+            {
+                StreamOnce(ref started);
+                return;
+            }
+            catch (COMException ex)
+            {
+                if (!(everStarted || started) || !Recoverable(ex.HResult))
+                    throw;
+                if (started) delay = 1000;
+                Console.Error.WriteLine(
+                    "wasapi endpoint lost (hr=0x" + ex.HResult.ToString("X8")
+                    + "), reconnecting in " + delay + "ms");
+                Thread.Sleep(delay);
+                if (delay < 10000) delay *= 2;
+            }
+            if (started) everStarted = true;
+        }
+    }
+
+    private static bool Recoverable(int hr)
+    {
+        return hr == DEVICE_INVALIDATED
+            || hr == SERVICE_NOT_RUNNING
+            || hr == RESOURCES_INVALIDATED;
+    }
+
+    private static void StreamOnce(ref bool started)
     {
         var enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumerator());
         IMMDevice device;
@@ -94,12 +138,14 @@ public static class MmaWasapiLoopback
         if (fmt.wBitsPerSample != 32)
             throw new InvalidOperationException("expected 32-bit float mix format, got " + fmt.wBitsPerSample);
         Check(client.Initialize(SHARED, LOOPBACK, 10000000, 0, mix, IntPtr.Zero), "initialize");
+        Marshal.FreeCoTaskMem(mix);
 
         object capObj;
         Guid capIid = IID_CAPTURE;
         Check(client.GetService(ref capIid, out capObj), "service");
         var capture = (IAudioCaptureClient)capObj;
         Check(client.Start(), "start");
+        started = true;
 
         var outs = Console.OpenStandardOutput();
         var outBuf = new byte[8192];
@@ -161,18 +207,29 @@ public static class MmaWasapiLoopback
 
     private static void Check(int hr, string stage)
     {
-        if (hr != 0) throw new COMException("wasapi " + stage + " failed", hr);
+        if (hr != 0)
+            throw new COMException("wasapi " + stage + " failed, hr=0x" + hr.ToString("X8"), hr);
     }
 }
 `;
 
-/** PowerShell-обёртка: компилирует C# и запускает поток в stdout. */
+/**
+ * PowerShell-обёртка: компилирует C# и запускает поток в stdout. Ошибку пишем
+ * в stderr сырыми UTF-8 байтами: на русской Windows хост отдаёт текст в
+ * OEM-кодировке, и Node превращает причину отказа в `??????`.
+ */
 export const WASAPI_SCRIPT = `$ErrorActionPreference = "Stop"
 $src = @'
 ${CS}
 '@
 Add-Type -TypeDefinition $src -ReferencedAssemblies "System.dll"
-[MmaWasapiLoopback]::Stream()
+try { [MmaWasapiLoopback]::Stream() } catch {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($_.Exception.Message + "\`n")
+    $err = [Console]::OpenStandardError()
+    $err.Write($bytes, 0, $bytes.Length)
+    $err.Flush()
+    exit 1
+}
 `;
 
 let cached: string | null = null;
