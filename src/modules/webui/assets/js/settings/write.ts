@@ -252,7 +252,16 @@ export async function loadConfig(): Promise<void> {
   syncThemeFromConfig();
   applyFontSize();
   renderSelectors();
-  writeHooks.renderSettings?.();
+  // Фоновое config-событие не должно сносить открытую панель настроек и
+  // каретку в поле: полная перерисовка — только когда фокуса в ней нет.
+  if (!settingsHasFocus()) writeHooks.renderSettings?.();
+}
+
+/** Настройки открыты и фокус внутри них (пользователь что-то правит). */
+export function settingsHasFocus(): boolean {
+  const overlay = document.getElementById("overlay");
+  const active = document.activeElement;
+  return !!overlay && overlay.classList.contains("open") && !!active && overlay.contains(active);
 }
 
 /** Monotonic guard: a slow boot reply must not repaint over a newer switch. */

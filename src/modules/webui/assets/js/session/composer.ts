@@ -14,7 +14,7 @@ import {
   appendTo,
   scrollToBottom,
   clearFeed,
-  showBusy,
+  scheduleShowBusy,
   userBlock,
 } from "../feed.js";
 import { setBusy } from "../rail.js";
@@ -191,12 +191,15 @@ async function send(): Promise<void> {
   // промпта; без него модель планирует по серверному времени.
   body.clientTz = clientTimeZone();
   const r = await api<Dict>("/api/message", { method: "POST", body });
+  // После await сверяем вкладку: чужой композер не должен получить черновик.
+  const activeAfter = deps.activeTab();
+  const stillActive = !!tab && !!activeAfter && activeAfter.id === tab.id;
   if (!r.ok) {
     const err = (r.data && r.data.error) || r.status;
     const msg = err === "queue_full" ? t("web.input.queue_full") : err;
     // The message was withheld from the feed (own turn was running) and the
     // server did not accept it — restore the draft so the text is not lost.
-    if (postedUser === null) {
+    if (postedUser === null && stillActive) {
       inp.value = text;
       if (images.length) tabState.attachments = images.slice();
       renderAttachments();
@@ -228,9 +231,9 @@ async function send(): Promise<void> {
   // Started immediately. If the block was withheld (the slot looked busy but
   // freed before the POST), render it now, before the stream.
   if (!postedUser) appendUserBlock(feed, text, images);
-  // Delay the spinner so fast first tokens never flash it: `showBusy`
-  // itself skips when a stream/think block already started.
-  window.setTimeout(() => showBusy(feed), 180);
+  // Delay the spinner so fast first tokens never flash it; `onTurnEnd` of the
+  // same feed clears it (fast turn).
+  scheduleShowBusy(feed, 180);
 }
 
 async function interrupt(): Promise<void> {

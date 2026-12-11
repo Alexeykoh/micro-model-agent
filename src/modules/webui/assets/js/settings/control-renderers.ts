@@ -5,6 +5,7 @@
 // `checkboxes`/`table`) live in `./editors.js`. Never uses innerHTML — all user
 // or config data goes through `textContent` (XSS rule).
 import { el, makeToggle } from "../dom.js";
+import { t } from "../i18n.js";
 import { playCue } from "../sounds.js";
 import type { Dict } from "../core/store/types.js";
 import { tagsEditor, checkboxEditor, tableEditor } from "./editors.js";
@@ -152,7 +153,7 @@ export function controlFor(def: Dict, value: unknown, ctx: Dict): HTMLElement {
   if (def.valueType === "list") {
     const shown = Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value);
     const input = textInput(ctx.label, shown);
-    input.placeholder = "a, b, c";
+    input.placeholder = t("web.settings.list_placeholder");
     // The backend splits the raw comma string — post it verbatim.
     input.addEventListener("change", () => ctx.post(input.value));
     return input;

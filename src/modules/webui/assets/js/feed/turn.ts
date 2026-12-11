@@ -8,12 +8,13 @@ import { categoryOf, labelOf, argText, jevArgText, formatMs, verbosity } from ".
 import {
   activeFeed,
   feedForEvent,
+  feedForEventStrict,
   clearEmpty,
   appendTo,
   appendActionsRow,
   scrollToBottom,
 } from "./core.js";
-import { clearBusy, flushRun } from "./busy.js";
+import { clearBusy, flushRun, clearScheduledShowBusy } from "./busy.js";
 import { finishMd, finishThink, clearStatusLines } from "./stream.js";
 import { finishToolEnd, appendImageCards } from "./tool-render.js";
 import { egressBadge } from "./egress.js";
@@ -22,7 +23,7 @@ import { flushPendingUiBlocks } from "./ui-block.js";
 import { collapseAnswer } from "./answer-collapse.js";
 
 export function onToolStart(data: Dict): void {
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   clearBusy(feed);
   if (!feed) return;
   clearEmpty(feed);
@@ -69,7 +70,10 @@ export function onTurnEnd(data: Dict): void {
   // Параллельные сессии: busy снимается, только когда не бежит НИ ОДНА сессия
   // (аудит §6.16) — иначе вкладка другой сессии гасла индикатор.
   session.busy = (session.runningSessionIds || []).length > 0;
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
+  // Быстрый ход: отложенный showBusy ещё не сработал — снимаем его, иначе
+  // «часы» зажгутся уже после turn_end.
+  clearScheduledShowBusy(feed);
   clearBusy(feed);
   finishThink(feed);
   finishMd(feed, true);
@@ -154,7 +158,7 @@ export function resetTurnText(feed?: HTMLElement | null): void {
 
 export function onErrorEvent(data: Dict): void {
   if (!data || !data.error) return;
-  const feed = feedForEvent(data.sessionId);
+  const feed = feedForEventStrict(data.sessionId);
   if (feed) appendTo(feed, el("div", "errline", "✗ " + data.error));
   announce(String(data.error));
 }
