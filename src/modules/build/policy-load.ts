@@ -80,10 +80,15 @@ export function bindPolicyFromManifest(
   return { state, audit: null };
 }
 
-function readManifest(path: string): BuildManifest | null {
+function readManifest(path: string): { manifest: BuildManifest | null; issues: BuildIssue[] } {
   const parsed = parseBuildYaml(readFileSync(path, "utf-8"));
-  const issues: BuildIssue[] = [];
-  return readBuildManifest(parsed.value, issues);
+  const issues: BuildIssue[] = [...parsed.issues];
+  const manifest = readBuildManifest(parsed.value, issues);
+  return { manifest, issues };
+}
+
+function formatIssues(issues: readonly BuildIssue[]): string {
+  return issues.map((issue) => `${issue.path} [${issue.code}] ${issue.message}`).join("; ");
 }
 
 /**
@@ -104,11 +109,14 @@ export function loadManagedPolicyAtBoot(input: {
   }
   let manifest: BuildManifest | null = null;
   try {
-    manifest = readManifest(path);
+    const read = readManifest(path);
+    manifest = read.manifest;
+    if (!manifest) {
+      return failure("invalid-package", `build manifest invalid: ${formatIssues(read.issues)}`);
+    }
   } catch {
     return failure("invalid-package", `build manifest not readable: ${path}`);
   }
-  if (!manifest) return { state: null, audit: null };
   return bindPolicyFromManifest(manifest, {
     projectDir: input.projectDir,
     publicKeyPem: input.publicKeyPem,

@@ -202,7 +202,7 @@ function writeConfigValue(
   // Managed-политика (BC3): read-only запрещает запись, enforce — модель вне
   // `models.allow`. Локальная команда/флаг политику не переопределяет.
   const policyBlock = managedConfigWriteRejection(def.key, String(parsed.value));
-  if (policyBlock) return { ok: false, reason: "read-only", input: name, key: def.key, def };
+  if (policyBlock) return { ok: false, reason: policyBlock, input: name, key: def.key, def };
 
   const extra = def.extraValidate?.(config, parsed.value);
   if (extra) return { ok: false, reason: extra, input: name, key: def.key, def };

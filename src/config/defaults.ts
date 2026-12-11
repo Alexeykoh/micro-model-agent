@@ -135,6 +135,7 @@ export const DEFAULTS: AppConfig = {
     autoLoad: false,
     flashAttention: true,
     offloadKvCacheToGpu: true,
+    evalBatchSize: 512,
   },
   retry: {
     maxRetries: 3,

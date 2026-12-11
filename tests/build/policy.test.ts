@@ -7,6 +7,7 @@ import {
   bindPolicyFromManifest,
   getActiveManagedPolicy,
   managedConfigWriteRejection,
+  loadManagedPolicyAtBoot,
   managedModelAllowed,
   managedToolVerdict,
   resetActiveManagedPolicy,
@@ -172,7 +173,9 @@ describe("policy binding and runtime decisions", () => {
     expect(managedModelAllowed("bad/model")).toBe(false);
 
     const config = structuredClone(DEFAULTS);
-    expect(setConfigValue(config, "model", "bad/model").ok).toBe(false);
+    const blocked = setConfigValue(config, "model", "bad/model");
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.reason).toBe("model-not-allowed");
     expect(setConfigValue(config, "model", "good/model").ok).toBe(true);
   });
 
@@ -243,6 +246,30 @@ describe("boot policy binding", () => {
     } finally {
       delete process.env.MMA_POLICY_PUBLIC_KEY;
     }
+  });
+
+  it("an invalid build manifest fails closed instead of behaving like 'no manifest'", () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, ".mma"), { recursive: true });
+    // Нет обязательного `base`/`tools`/`plugins` — схема не нормализуется.
+    writeFileSync(
+      join(dir, ".mma", "build.yaml"),
+      "edition: broken\nversion: 0.26.3\nsurfaces: [repl]\n",
+    );
+    const result = loadManagedPolicyAtBoot({ configDir: dir, projectDir: dir });
+    expect(result.state?.mode).toBe("read-only");
+    expect(result.audit).toMatchObject({
+      operation: "build.policy_verify",
+      reason: "invalid-package",
+    });
+    expect(getActiveManagedPolicy()?.mode).toBe("read-only");
+  });
+
+  it("a missing manifest still leaves the default path unchanged", () => {
+    const dir = tempDir();
+    const result = loadManagedPolicyAtBoot({ configDir: dir, projectDir: dir });
+    expect(result).toEqual({ state: null, audit: null });
+    expect(getActiveManagedPolicy()).toBeNull();
   });
 
   it("invalid package becomes read-only and leaves an audit entry", () => {

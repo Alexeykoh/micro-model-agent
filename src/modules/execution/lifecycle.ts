@@ -16,7 +16,7 @@ import type { ExecutionModule } from "./module";
  * а не ручная таблица `registry-extra`. Эффекты `REBUILD` — как было в
  * `registry-extra` (сохранение поведения: ранее `reconfigure: true`).
  */
-const autoAdvanceKey: ConfigKeyDef = {
+export const autoAdvanceKey: ConfigKeyDef = {
   key: "execution.autoAdvance",
   aliases: [],
   domain: "agent",
@@ -28,6 +28,9 @@ const autoAdvanceKey: ConfigKeyDef = {
     c.execution.autoAdvance = v as boolean;
   },
 };
+
+/** Статический каталог ключей execution (регистрируется до config profile, INV-21). */
+export const EXECUTION_CONFIG_KEYS: readonly ConfigKeyDef[] = [autoAdvanceKey];
 
 /**
  * Метаданные модуля для статических реестров (build composition, W-BC0).
@@ -41,6 +44,6 @@ export function executionModuleDef(exec: ExecutionModule): ModuleDef {
     ...EXECUTION_MODULE_META,
     tools: () => exec.getToolDefinitions(),
     hooks: () => exec.getPlugin(),
-    configKeys: () => [autoAdvanceKey],
+    configKeys: () => [...EXECUTION_CONFIG_KEYS],
   };
 }
