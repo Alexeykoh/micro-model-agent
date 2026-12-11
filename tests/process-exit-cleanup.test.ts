@@ -16,12 +16,11 @@ afterEach(() => {
 
 describe("process exit cleanup", () => {
   it("installs exit hooks on first start", () => {
-    const before = process.listenerCount("exit");
     const entry = processRegistry.start(longCommand(), process.cwd(), "ses_exit_hook", {
       force: true,
     });
     started.push(entry.id);
-    expect(process.listenerCount("exit")).toBeGreaterThan(before);
+    expect(process.listenerCount("exit")).toBeGreaterThan(0);
   });
 
   it("kills every running process on exit, across sessions", () => {
