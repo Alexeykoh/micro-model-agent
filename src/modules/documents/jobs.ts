@@ -20,6 +20,12 @@ export const BACKGROUND_MIN_DOCS = 50;
 /** Как часто сохранять частичный индекс (в документах). */
 const SAVE_EVERY = 10;
 
+/** Сколько завершённая задача (с chunks) живёт в памяти процесса. */
+export const DOC_JOB_TTL_MS = 10 * 60_000;
+
+/** Потолок реестра задач: сверх него вытесняются самые старые завершённые. */
+export const DOC_JOB_MAX = 8;
+
 export type IndexJobStatus = "running" | "done" | "error" | "cancelled";
 
 /** Публичное состояние задачи (без внутренних полей). */
@@ -42,6 +48,22 @@ interface IndexJob extends IndexJobView {
 }
 
 const jobs = new Map<string, IndexJob>();
+
+/**
+ * Вытесняет завершённые задачи: сначала протухшие по TTL, затем самый старый
+ * (по `finishedAt`) сверх `DOC_JOB_MAX`. Идущие задачи не трогаются.
+ */
+export function sweepIndexJobs(now: number = Date.now()): void {
+  const finished: IndexJob[] = [];
+  for (const [root, job] of jobs) {
+    if (job.status === "running") continue;
+    if (now - (job.finishedAt ?? job.startedAt) >= DOC_JOB_TTL_MS) jobs.delete(root);
+    else finished.push(job);
+  }
+  if (finished.length <= DOC_JOB_MAX) return;
+  finished.sort((a, b) => (a.finishedAt ?? a.startedAt) - (b.finishedAt ?? b.startedAt));
+  for (const job of finished.slice(0, finished.length - DOC_JOB_MAX)) jobs.delete(job.root);
+}
 
 /** Снимок состояния без внутренних полей. */
 function view(job: IndexJob): IndexJobView {
@@ -74,6 +96,7 @@ export interface StartIndexJobOptions {
  * состояние. Ошибка разбора отдельного файла не роняет job — это пропуск.
  */
 export function startIndexJob(opts: StartIndexJobOptions): IndexJobView {
+  sweepIndexJobs();
   const running = jobs.get(opts.root);
   if (running?.status === "running") return view(running);
 
@@ -133,17 +156,20 @@ export function startIndexJob(opts: StartIndexJobOptions): IndexJobView {
 
 /** Текущее состояние задачи для корня (или `undefined`). */
 export function getIndexJob(root: string): IndexJobView | undefined {
+  sweepIndexJobs();
   const job = jobs.get(root);
   return job ? view(job) : undefined;
 }
 
 /** Частично собранные записи идущей/завершённой задачи. */
 export function getIndexJobEntries(root: string): DocEntry[] | undefined {
+  sweepIndexJobs();
   return jobs.get(root)?.entries;
 }
 
 /** Отменяет задачу; `false`, если задачи нет или она уже завершена. */
 export function cancelIndexJob(root: string): boolean {
+  sweepIndexJobs();
   const job = jobs.get(root);
   if (!job || job.status !== "running") return false;
   job.controller.abort();
@@ -153,4 +179,12 @@ export function cancelIndexJob(root: string): boolean {
 /** Ждёт завершения задачи (для тестов и teardown). */
 export function waitIndexJob(root: string): Promise<void> | undefined {
   return jobs.get(root)?.promise;
+}
+
+/** Teardown: отменить идущие задачи и очистить реестр (граница модуля). */
+export function teardownIndexJobs(): void {
+  for (const job of jobs.values()) {
+    if (job.status === "running") job.controller.abort();
+  }
+  jobs.clear();
 }
