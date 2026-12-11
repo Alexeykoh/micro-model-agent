@@ -7,6 +7,7 @@ import {
   WINDOW_SECONDS,
   captureArgs,
   captureCommand,
+  captureExitMessage,
   parseAudioDevices,
   pickCaptureDevice,
 } from "../src/modules/media/capture.js";
@@ -109,5 +110,27 @@ describe("media capture: backend", () => {
     expect(WASAPI_SCRIPT).toContain("GetDefaultAudioEndpoint");
     expect(WASAPI_SCRIPT).toContain("MmaWasapiLoopback");
     expect(WASAPI_SCRIPT).toContain("[MmaWasapiLoopback]::Stream()");
+  });
+
+  it("reconnects when the output device or audio service changes", () => {
+    expect(WASAPI_SCRIPT).toContain("0x88890004"); // AUDCLNT_E_DEVICE_INVALIDATED
+    expect(WASAPI_SCRIPT).toContain("0x88890010"); // AUDCLNT_E_SERVICE_NOT_RUNNING
+    expect(WASAPI_SCRIPT).toContain("0x88890026"); // AUDCLNT_E_RESOURCES_INVALIDATED
+    expect(WASAPI_SCRIPT).toContain("StreamOnce");
+    expect(WASAPI_SCRIPT).toContain("reconnecting");
+  });
+
+  it("reports failures as UTF-8 with the HRESULT in hex", () => {
+    expect(WASAPI_SCRIPT).toContain("[Text.Encoding]::UTF8.GetBytes");
+    expect(WASAPI_SCRIPT).toContain("[Console]::OpenStandardError()");
+    expect(WASAPI_SCRIPT).toContain('hr=0x" + hr.ToString("X8")');
+  });
+
+  it("names the backend that actually exited", () => {
+    const wasapi = captureExitMessage("wasapi", 1, "wasapi initialize failed, hr=0x88890008");
+    expect(wasapi).toContain("wasapi helper exited 1");
+    expect(wasapi).not.toContain("ffmpeg");
+    expect(captureExitMessage("ffmpeg", 1, "boom")).toBe("ffmpeg exited 1: boom");
+    expect(captureExitMessage("ffmpeg", 0, "  ")).toBe("ffmpeg exited 0");
   });
 });
