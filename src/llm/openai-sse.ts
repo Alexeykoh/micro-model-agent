@@ -74,8 +74,11 @@ export function* parseStreamLine(
   const trimmed = line.trim();
   if (!trimmed) return;
   let data: string;
-  if (trimmed.startsWith("data: ")) {
-    data = trimmed.slice(6);
+  // `data:` по спеке SSE — без обязательного пробела после двоеточия.
+  // Раньше `data:{...}` уходил в NDJSON-ветку и терялся как непарсящийся шум.
+  if (trimmed.startsWith("data:")) {
+    data = trimmed.slice(5);
+    if (data.startsWith(" ")) data = data.slice(1);
     if (data === "[DONE]") {
       st.sawDone = true;
       return;
@@ -148,13 +151,21 @@ export function* parseStreamLine(
         yield { type: "text", content: delta.content };
       }
 
-      if (finishReason === "tool_calls" && toolCallAccs.size > 0) {
+      // Вызов отдаём на любом финале, кроме "length": часть бэкендов закрывает
+      // ответ с `finish_reason:"stop"`, хотя внутри уже собран tool_call.
+      // При "length" незаконченный вызов объясняет `truncationError`.
+      if (finishReason && finishReason !== "length" && toolCallAccs.size > 0) {
         for (const chunk of assembledToolCalls(toolCallAccs)) yield chunk;
         toolCallAccs.clear();
       }
     }
-  } catch {
-    // Битые JSON-строки пропускаем
+  } catch (err: unknown) {
+    // Битые JSON-строки пропускаем, но оставляем след: иначе «стрим пуст»
+    // неотличим от «все кадры битые».
+    debug?.("LLM stream line parse failed", {
+      sample: data.slice(0, 200),
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
   if (st.midStreamError) {
     throw new Error(
