@@ -7,6 +7,8 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { SessionMeta } from "../../session/types";
+import { isSafeSessionIdPath } from "../../session/id";
+import { safeDecode } from "../../../runtime/decode";
 import { readJsonBodyOrProblem, sendJson, sendProblem } from "../http/respond";
 import { problem } from "../runtime/problem";
 import type { SessionStatus, SessionSummary } from "../types";
@@ -62,7 +64,16 @@ export async function handleSessionsApi(
     if (req.method === "GET") return listSessions(res, reqUrl, s);
   }
   if (parts.length === 3) {
-    const id = decodeURIComponent(parts[2]);
+    const id = safeDecode(parts[2]);
+    // Id адресует каталог на диске: неканоничная форма/битый escape — 400,
+    // а не попытка `../`. Валидный, но отсутствующий id — 404 ниже.
+    if (id === null || !isSafeSessionIdPath(id)) {
+      sendProblem(
+        res,
+        problem({ type: "validation", title: "invalid session id", status: 400, detail: parts[2] }),
+      );
+      return true;
+    }
     if (req.method === "GET") return getSession(res, s, id);
     if (req.method === "DELETE") return deleteSession(res, s, id);
   }

@@ -22,6 +22,40 @@ function randomSuffix(): string {
   return out;
 }
 
+/**
+ * Каноническая форма id сессии. `ses_` + строчные латинские/цифры/`_`.
+ * Совпадает и со старым форматом (`ses_<time36>_<6 base36>`), поэтому апидейт
+ * не скрывает ранее созданные сессии.
+ */
+export const SESSION_ID_RE = /^ses_[a-z0-9_]{1,80}$/;
+
+/** Каноничная ли форма id (документированный контракт `newSessionId`). */
+export function isValidSessionId(id: string): boolean {
+  return SESSION_ID_RE.test(id);
+}
+
+/**
+ * Безопасен ли id как ОДИН сегмент пути: без `/`, `\`, NUL, `.`/`..` и
+ * буквы-диска. Это enforcement против traversal в хранилище; каноническую
+ * форму (`SESSION_ID_RE`) не требует, потому что легаси-сессии старого формата
+ * и `unknown`-id в API должны оставаться адресуемыми (404, а не отказ).
+ */
+export function isSafeSessionIdPath(id: string): boolean {
+  if (!id || id.length > 200) return false;
+  if (id === "." || id === "..") return false;
+  if (/[\\/\0]/.test(id)) return false;
+  if (/^[A-Za-z]:/.test(id)) return false;
+  return true;
+}
+
+/** Недопустимый id: попытка выйти за каталог хранилища. */
+export class InvalidSessionIdError extends Error {
+  constructor(id: string) {
+    super(`invalid session id: ${id}`);
+    this.name = "InvalidSessionIdError";
+  }
+}
+
 /** Новый непредсказуемый id сессии. */
 export function newSessionId(now = Date.now()): string {
   return `ses_${now.toString(36).padStart(8, "0")}_${randomSuffix()}`;

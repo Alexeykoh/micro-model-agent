@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 
 const face = readFileSync("src/modules/webui/assets/js/sse-face.ts", "utf8");
 const music = readFileSync("src/modules/webui/assets/js/mascot-music.ts", "utf8");
-const server = readFileSync("src/modules/webui/server.ts", "utf8");
+// SSE-поток вынесен из `server.ts` в `events-stream.ts` (бюджет 300 строк).
+const server = readFileSync("src/modules/webui/events-stream.ts", "utf8");
 
 describe("now_playing SSE wiring", () => {
   it("listens for the global event in sse-face", () => {
