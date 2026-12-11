@@ -6,13 +6,10 @@
 // которые меняют один ключ: пишем ТОЛЬКО домен тронутого ключа («merge только
 // изменённого ключа»). Плюс версия конфига, которую поверхность читает вместе
 // со снимком `{version, config}`.
-import { mkdirSync, writeFileSync } from "fs";
-import { dirname } from "path";
 import type { AppConfig } from "./types";
 import { CONFIG_FILE, saveConfig, stripEnvOverrides } from "./config";
-import { domainForKey, extractDomain, getDomainFilePath } from "./domains";
+import { domainForKey, extractDomain, writeDomainSubset } from "./domains";
 import { resolveConfigKey } from "./registry";
-import { regexReplacer } from "./utils";
 
 // Реэкспорт: поверхность вяжет saveConfig-хук через этот фасад (один импорт).
 export { CONFIG_FILE };
@@ -48,9 +45,7 @@ export function persistConfigChange(
     saveConfig(config, configPath, configDir);
     return;
   }
-  const file = getDomainFilePath(configDir, domain);
-  mkdirSync(dirname(file), { recursive: true });
   const subset = extractDomain(stripEnvOverrides(config), domain);
-  writeFileSync(file, JSON.stringify(subset, regexReplacer, 2), "utf-8");
+  writeDomainSubset(configDir, domain, subset);
   VERSIONS.set(config, (VERSIONS.get(config) ?? 0) + 1);
 }

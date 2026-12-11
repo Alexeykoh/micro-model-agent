@@ -17,6 +17,22 @@ function expandConfigVars(value: string): string {
 }
 
 /**
+ * Раскрыть домашние ссылки до containment: `~`, `$HOME`, `%USERPROFILE%`.
+ * Без этого `~/.mma/sessions/...` остаётся относительным путём в workspace и
+ * проверка не видит приватный каталог.
+ */
+function expandHomeVars(value: string): string {
+  const home = homedir();
+  return value
+    .replace(/^~(?=$|[\\/])/, home)
+    .replace(/\$\{HOME\}/gi, home)
+    .replace(/\$HOME\b/gi, home)
+    .replace(/\$\{USERPROFILE\}/gi, home)
+    .replace(/\$USERPROFILE\b/gi, home)
+    .replace(/%USERPROFILE%/gi, home);
+}
+
+/**
  * Весь путь может не существовать (например, сессия ещё не создана), поэтому
  * резолвим самый длинный существующий префикс и приклеиваем хвост. Так symlink
  * в workspace, ведущий в приватный каталог, разворачивается в настоящий путь.
@@ -50,7 +66,7 @@ export function configDirPath(): string {
  */
 export function sensitivePathReason(target: string, baseDir: string): string | undefined {
   const unquoted = target.replace(/^["']+|["']+$/g, "");
-  const base = expandConfigVars(unquoted);
+  const base = expandHomeVars(expandConfigVars(unquoted));
   const leaf = base.split(/[\\/]/).pop() ?? "";
   if (KEY_FILES.has(leaf)) return "encryption key file";
 
