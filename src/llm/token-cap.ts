@@ -36,6 +36,14 @@ export function withTokenCap(
     get maxCompletionTokens(): number | undefined {
       return provider.maxCompletionTokens;
     },
+    // Reasoning-геттеры пробрасываются 1:1: иначе стратегия «теряется» за
+    // декоратором и bootstrap/UI видят провайдера без reasoning.
+    get reasoningStrategy(): string | undefined {
+      return provider.reasoningStrategy;
+    },
+    get reasoningLevels(): string[] | undefined {
+      return provider.reasoningLevels;
+    },
     countTokens: (text: string) => provider.countTokens(text),
     listModels: () => provider.listModels(),
     chat: (

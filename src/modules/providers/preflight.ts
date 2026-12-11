@@ -136,8 +136,9 @@ export async function probeChat(cfg: PreflightConfig, timeoutMs: number): Promis
       let detail = "";
       try {
         detail = (await resp.text()).replace(/\s+/g, " ").trim().slice(0, 300);
-      } catch {
-        /* тело недоступно — остаётся статус */
+      } catch (bodyErr: unknown) {
+        // Тело недоступно — причина не теряется, а идёт в текст ошибки пробы.
+        throw new Error(`HTTP ${resp.status} (body unreadable: ${errMsg(bodyErr)})`);
       }
       throw new Error(detail ? `HTTP ${resp.status}: ${detail}` : `HTTP ${resp.status}`);
     }
