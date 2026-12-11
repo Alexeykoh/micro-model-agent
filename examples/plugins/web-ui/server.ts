@@ -35,15 +35,15 @@ function isLoopback(host: string): boolean {
 
 /**
  * Token auth for /api/* endpoints. When MMA_WEBUI_TOKEN is set it is required
- * (header `x-mma-token` or `?token=`); when unset only loopback bindings are
- * expected — startServer refuses non-loopback binds without a token.
+ * (header `x-mma-token`); `?token=` is deliberately rejected — secrets never
+ * live in URLs (history, logs, referrer). When unset only loopback bindings are
+ * expected - startServer refuses non-loopback binds without a token.
  */
-export function checkAuth(req: IncomingMessage, reqUrl: URL): boolean {
+export function checkAuth(req: IncomingMessage): boolean {
   const token = process.env.MMA_WEBUI_TOKEN;
   if (!token) return true;
   const header = req.headers["x-mma-token"];
-  if (typeof header === "string" && header === token) return true;
-  return reqUrl.searchParams.get("token") === token;
+  return typeof header === "string" && header === token;
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -138,7 +138,7 @@ export function handleRequest(
 
   // ---- API ------------------------------------------------------------------
   if (reqUrl.pathname.startsWith("/api/")) {
-    if (!checkAuth(req, reqUrl)) {
+    if (!checkAuth(req)) {
       sendJson(res, 401, { error: "unauthorized" });
       return;
     }
