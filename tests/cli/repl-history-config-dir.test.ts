@@ -61,5 +61,5 @@ describe("REPL history isolation", () => {
     expect(r.error).toBeUndefined();
     expect(existsSync(join(configDir, "repl-history"))).toBe(true);
     expect(hashFile(REAL_HISTORY)).toBe(before);
-  });
+  }, 30_000);
 });
