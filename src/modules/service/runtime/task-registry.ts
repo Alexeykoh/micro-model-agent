@@ -256,6 +256,21 @@ export class TaskRegistry {
     });
   }
 
+  /** Сессия удалена: её задачи (и их usage) больше не нужны — как и idempotency-ключи. */
+  forgetSession(sessionId: string): void {
+    const jobIds = new Set<string>();
+    for (const [id, rec] of this.tasks) {
+      if (rec.sessionId !== sessionId) continue;
+      jobIds.add(id);
+      this.tasks.delete(id);
+      for (const wake of rec.waiters) wake();
+    }
+    if (jobIds.size === 0) return;
+    for (const [key, entry] of this.idem) {
+      if (jobIds.has(entry.jobId)) this.idem.delete(key);
+    }
+  }
+
   /** Чистит протухшие idempotency-ключи и старые терминальные результаты. */
   prune(): void {
     const now = this.now();

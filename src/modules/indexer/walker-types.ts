@@ -19,11 +19,15 @@ export interface IndexedFile {
 export interface IndexResult {
   files: IndexedFile[];
   totalSize: number;
+  /** Файлы, пропущенные по размеру (`maxFileBytes`), а не по языку/игнору. */
+  skipped?: number;
 }
 
 /** Опции воркера: кап файлов и следование `.gitignore`/`.mmaignore`. */
 export interface IndexerOptions {
   maxFiles?: number;
+  /** Потолок размера одного файла; больше — пропуск со счётчиком. */
+  maxFileBytes?: number;
   respectGitignore?: boolean;
   /** Логгер модуля: без него предупреждения обхода не персистятся. */
   logger?: import("../../logger/app-logger").Logger;
