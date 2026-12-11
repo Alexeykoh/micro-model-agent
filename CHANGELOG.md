@@ -4,6 +4,8 @@ All notable changes to Micro Models Agent (MMA) will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
 ## [0.26.6] - 2026-12-11
 
 ### Added
@@ -38,7 +40,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Security
 
 - Audit 2026-12-11: закрыт RCE в grep (--pre), запись секретов config в plaintext, path traversal по id сессии, DNS rebinding через Host, обход scope в grep, SSRF на редиректах браузера; плагинные тулы без security.caps больше не регистрируются.
-
 ## [0.26.4] - 2026-12-04
 
 Main focus of this update: subagents — delegation, parallel runs, visibility in the feed and reliability.
