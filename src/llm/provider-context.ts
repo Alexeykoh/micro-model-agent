@@ -21,6 +21,7 @@ import {
   probeOpenAICompatCapabilities,
   probeOpenAICompatModels,
   probeModelsDev,
+  type ProbeLog,
 } from "./native-context";
 
 /** Канонические effort-уровни харнесса, которые эндпоинт может объявить. */
@@ -85,6 +86,7 @@ export async function probeModel(
   baseUrl: string,
   model: string,
   timeoutMs = 3000,
+  log?: ProbeLog,
 ): Promise<ModelProbeResult | null> {
   const base = baseUrl.replace(/\/$/, "").replace(/\/v1\/?$/, "");
   try {
@@ -127,7 +129,14 @@ export async function probeModel(
     }
 
     return { model: found.key ?? found.name ?? model, contextLength, capabilities };
-  } catch {
+  } catch (err: unknown) {
+    // Нативный API недоступен — вызывающий останется без данных, но причина
+    // должна быть видна в app.jsonl, а не выглядеть как «модель не загружена».
+    log?.("LM Studio native probe failed", {
+      operation: "provider.probe.lmstudio",
+      model,
+      cause: err instanceof Error ? err.message : String(err),
+    });
     return null;
   }
 }
@@ -157,6 +166,7 @@ export async function probeNativeCapabilities(
   timeoutMs = 3000,
   providerType?: string,
   apiKey?: string,
+  log?: ProbeLog,
 ): Promise<NativeProbeResult | null> {
   const origin = baseUrl.replace(/\/$/, "").replace(/\/v1\/?$/, "");
   // `/props` и Ollama `/api/show` — локальные бэкенды; хостед-типы не опрашиваем
@@ -165,10 +175,10 @@ export async function probeNativeCapabilities(
   const localEligible =
     providerType === undefined || providerType === "openai-compat" || providerType === "lmstudio";
   const [lm, llama, llamaModalities, ollamaCaps, compatProbe] = await Promise.all([
-    probeModel(baseUrl, model, timeoutMs),
-    localEligible ? probeLlamaCppReasoning(origin, timeoutMs, model) : Promise.resolve(null),
-    localEligible ? probeLlamaCppModalities(origin, timeoutMs, model) : Promise.resolve(null),
-    localEligible ? probeOllamaCapabilities(origin, model, timeoutMs) : Promise.resolve(null),
+    probeModel(baseUrl, model, timeoutMs, log),
+    localEligible ? probeLlamaCppReasoning(origin, timeoutMs, model, log) : Promise.resolve(null),
+    localEligible ? probeLlamaCppModalities(origin, timeoutMs, model, log) : Promise.resolve(null),
+    localEligible ? probeOllamaCapabilities(origin, model, timeoutMs, log) : Promise.resolve(null),
     probeOpenAICompatCapabilities(baseUrl, model, apiKey, timeoutMs),
   ]);
   if (!lm && !llama && !llamaModalities && !ollamaCaps && !compatProbe.reachable) return null;
@@ -200,8 +210,9 @@ export async function getLoadedContextLength(
   baseUrl: string,
   model: string,
   timeoutMs = 3000,
+  log?: ProbeLog,
 ): Promise<ContextProbeResult | null> {
-  const probe = await probeModel(baseUrl, model, timeoutMs);
+  const probe = await probeModel(baseUrl, model, timeoutMs, log);
   return probe ? { model: probe.model, actual: probe.contextLength } : null;
 }
 
@@ -212,6 +223,8 @@ export interface ProviderContextOpts {
   timeoutMs?: number;
   /** Тип из реестра (`openai-compat`, `opencode-zen`, …) — гейтит models.dev. */
   providerType?: string;
+  /** Куда писать отказ пробы (app.jsonl); опционально. */
+  log?: ProbeLog;
 }
 
 /**
@@ -222,10 +235,16 @@ async function probeModelsDevSafe(
   baseUrl: string,
   model: string,
   providerType: string | undefined,
+  log?: ProbeLog,
 ): Promise<number | null> {
   try {
     return await probeModelsDev(baseUrl, model, providerType);
-  } catch {
+  } catch (err: unknown) {
+    log?.("models.dev catalog probe failed", {
+      operation: "provider.probe.models_dev",
+      model,
+      cause: err instanceof Error ? err.message : String(err),
+    });
     return null;
   }
 }
@@ -246,21 +265,27 @@ export async function probeProviderContext(
   const origin = baseUrl.replace(/\/$/, "").replace(/\/v1\/?$/, "");
   try {
     const [lm, ollama, llama, compat, catalog] = await Promise.all([
-      probeModel(baseUrl, model, timeoutMs),
-      probeOllama(origin, model, timeoutMs),
-      probeLlamaCpp(origin, timeoutMs, model),
+      probeModel(baseUrl, model, timeoutMs, opts.log),
+      probeOllama(origin, model, timeoutMs, opts.log),
+      probeLlamaCpp(origin, timeoutMs, model, opts.log),
       probeOpenAICompatModels(baseUrl, model, opts.apiKey, timeoutMs),
       // Каталог ловится отдельно: его сбой не должен отменять уже измеренные
       // локальные источники (раньше это была последняя проба цепочки).
-      probeModelsDevSafe(baseUrl, model, opts.providerType),
+      probeModelsDevSafe(baseUrl, model, opts.providerType, opts.log),
     ]);
     if (lm) return { model: lm.model, actual: lm.contextLength };
     if (ollama !== null) return { model, actual: ollama };
     if (llama !== null) return { model, actual: llama };
     if (compat !== null) return { model, actual: compat };
     if (catalog !== null) return { model, actual: catalog };
-  } catch {
-    // Fail-open: любая ошибка пробы оставляет настроенный contextWindow.
+  } catch (err: unknown) {
+    // Fail-open: любая ошибка пробы оставляет настроенный contextWindow, но
+    // причина уходит в лог — иначе «не измерили» выглядит как «окно такое».
+    opts.log?.("provider context probe failed", {
+      operation: "provider.context_probe",
+      model,
+      cause: err instanceof Error ? err.message : String(err),
+    });
   }
   return null;
 }

@@ -203,8 +203,43 @@ describe("IndexCache validation", () => {
   });
 });
 
-describe("IndexCache builtAt", () => {
-  it("persists and reads back builtAt", () => {
+describe("IndexCache read status (INV-15)", () => {
+  function capturingLogger(): {
+    logger: { warn(msg: string, meta?: Record<string, unknown>): void; debug(msg: string, meta?: Record<string, unknown>): void };
+    warns: Array<{ msg: string; meta?: Record<string, unknown> }>;
+  } {
+    const warns: Array<{ msg: string; meta?: Record<string, unknown> }> = [];
+    return {
+      warns,
+      logger: {
+        warn(msg, meta) {
+          warns.push({ msg, ...(meta ? { meta } : {}) });
+        },
+        debug() {},
+      },
+    };
+  }
+
+  it("distinguishes an absent cache from a corrupt one", () => {
+    const dir = makeProject();
+    const cacheDir = join(dir, ".mma");
+    const capture = capturingLogger();
+    const absent = new IndexCache(cacheDir, { root: dir, logger: capture.logger });
+    expect(absent.loadWithStatus()).toEqual({ status: "absent" });
+
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileSync(join(cacheDir, "index-cache.json"), "{not json");
+    const corrupt = new IndexCache(cacheDir, { root: dir, logger: capture.logger });
+    const read = corrupt.loadWithStatus();
+    expect(read.status).toBe("corrupt");
+    expect(capture.warns[0]).toMatchObject({ msg: "index cache read failed — rebuilding" });
+    expect(capture.warns[0].meta?.operation).toBe("indexer.cache.read");
+    // Прежний контракт `load()` не изменился.
+    expect(corrupt.load()).toBeNull();
+  });
+});
+
+describe("IndexCache builtAt", () => {  it("persists and reads back builtAt", () => {
     const dir = makeProject();
     const c = new IndexCache(dir);
     const result = { files: [], totalSize: 0 };

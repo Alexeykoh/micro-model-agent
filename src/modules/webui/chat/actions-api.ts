@@ -9,6 +9,7 @@ import type { SessionStore, RuntimeState, WorkspaceStore, HttpTransport, SseTran
 import { broadcast } from "../state";
 import { readBody, requestError, scrubError, sendJson } from "../util";
 import { appendCommandLog, CLIENT_COMMAND_LINES } from "./command-log";
+import { causeOf, logDegraded } from "../../../logger/diagnose";
 
 /** Достаёт `sessionId` вкладки-отправителя из JSON-тела (нет — null). */
 function extractSessionField(raw: string): string | null {
@@ -209,6 +210,14 @@ export function handleIndexPost(res: ServerResponse, s: SessionStore & RuntimeSt
     sendJson(res, 503, { error: "unavailable" });
     return;
   }
-  Promise.resolve(s.refreshIndex()).catch(() => {});
+  Promise.resolve(s.refreshIndex()).catch((err: unknown) => {
+    // Fire-and-forget не значит «исход неизвестен»: отказ пересбора виден в логе.
+    logDegraded(s.logger, {
+      source: "module:webui",
+      operation: "webui.index.refresh",
+      kind: "degraded",
+      cause: causeOf(err),
+    });
+  });
   sendJson(res, 202, { ok: true });
 }

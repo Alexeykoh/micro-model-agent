@@ -160,6 +160,7 @@ export async function setupProviderPhase(
         (await probeProviderContext(probeEndpoint.baseUrl, config.model, {
           apiKey: probeEndpoint.apiKey,
           providerType: probeEndpoint.type,
+          log: (msg, meta) => logger.logSilent("debug", msg, meta),
         }));
       if (!detected) {
         publishContextProbe(contextProbeRef, null);
