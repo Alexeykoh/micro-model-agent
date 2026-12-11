@@ -13,6 +13,8 @@ import { questionTool } from "../../../tools/question";
 import { approveTool } from "../../../tools/approve";
 import { registerOwnedTools } from "../../../core/module-host";
 import { broadcast, type RuntimeState, type SseTransport } from "../state";
+import { WEBUI_QUESTION_TTL_MS } from "../../../config/timeouts";
+import { logDegraded, type DiagnosticLogger } from "../../../logger/diagnose";
 
 let questionSeq = 0;
 
@@ -49,18 +51,47 @@ export interface PendingQuestion {
   resolve: (value: unknown) => void;
   /** Сессия-владелец; undefined — legacy (main-раннер без фабрики). */
   sessionId?: string;
+  /** Таймер TTL: закрытый таб не держит слот вечно. */
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+/** Состояние вопроса: рантайм + логгер для диагностики истечения. */
+type QuestionState = RuntimeState & SseTransport & { logger?: DiagnosticLogger };
+
+/** Опции браузерного `PromptIO` (TTL подменяется в тестах). */
+export interface WebPromptIOOptions {
+  ttlMs?: number;
 }
 
 /** Регистрирует висящий вопрос, бродкастит его, резолвится приведённым ответом. */
 function ask<T>(
-  state: RuntimeState & SseTransport,
+  state: QuestionState,
   payload: Record<string, unknown>,
   coerce: (value: unknown) => T,
   sessionId?: string,
+  ttlMs: number = WEBUI_QUESTION_TTL_MS,
 ): Promise<T> {
   return new Promise((resolve) => {
     const id = nextQuestionId();
-    state.pendingQuestions.set(id, { resolve: (value) => resolve(coerce(value)), sessionId });
+    const timer = setTimeout(() => {
+      const pending = state.pendingQuestions.get(id);
+      if (!pending) return;
+      state.pendingQuestions.delete(id);
+      // INV-15: «не ответили» не должно выглядеть как «вопрос не задавали».
+      logDegraded(state.logger, {
+        source: "module:webui",
+        operation: "webui.question_timeout",
+        kind: "degraded",
+        cause: `no answer within ${ttlMs} ms`,
+        detail: { id },
+      });
+      broadcast(
+        { type: "question_timeout", ts: Date.now(), id, ...(sessionId ? { sessionId } : {}) },
+        state,
+      );
+      pending.resolve(undefined);
+    }, ttlMs);
+    state.pendingQuestions.set(id, { resolve: (value) => resolve(coerce(value)), sessionId, timer });
     broadcast({ type: "question", ts: Date.now(), id, ...(sessionId ? { sessionId } : {}), ...payload }, state);
   });
 }
@@ -70,10 +101,15 @@ function ask<T>(
  * С `sessionId` вопрос тегируется сессией-владельцем: параллельные ходы
  * кладут карточку в правильную вкладку, interrupt чистит только свои.
  */
-export function createWebPromptIO(state: RuntimeState & SseTransport, sessionId?: string): PromptIO {
+export function createWebPromptIO(
+  state: QuestionState,
+  sessionId?: string,
+  opts: WebPromptIOOptions = {},
+): PromptIO {
+  const ttlMs = opts.ttlMs ?? WEBUI_QUESTION_TTL_MS;
   return {
     askText(question) {
-      return ask(state, { text: question, kind: "text" }, toText, sessionId);
+      return ask(state, { text: question, kind: "text" }, toText, sessionId, ttlMs);
     },
     askChoice(question, options: InputOption[], opts: AskChoiceOptions = {}) {
       return ask(
@@ -87,6 +123,7 @@ export function createWebPromptIO(state: RuntimeState & SseTransport, sessionId?
         },
         toIndexes,
         sessionId,
+        ttlMs,
       );
     },
   };
@@ -96,6 +133,7 @@ export function createWebPromptIO(state: RuntimeState & SseTransport, sessionId?
 export function resolveAnswer(state: RuntimeState & SseTransport, id: string, value: unknown): boolean {
   const pending = state.pendingQuestions.get(id);
   if (!pending) return false;
+  if (pending.timer) clearTimeout(pending.timer);
   state.pendingQuestions.delete(id);
   pending.resolve(value);
   return true;
@@ -110,22 +148,25 @@ export function resolveAnswer(state: RuntimeState & SseTransport, id: string, va
  * только нетегированные (legacy-слот в фабричном режиме не трогает чужие).
  */
 export function cancelPendingQuestions(state: RuntimeState & SseTransport, sessionId?: string | null): void {
-  const pending: Array<(value: unknown) => void> = [];
+  const pending: PendingQuestion[] = [];
   for (const [id, q] of state.pendingQuestions) {
     if (sessionId === undefined) {
-      pending.push(q.resolve);
+      pending.push(q);
       state.pendingQuestions.delete(id);
     } else if (sessionId === null) {
       if (q.sessionId == null) {
-        pending.push(q.resolve);
+        pending.push(q);
         state.pendingQuestions.delete(id);
       }
     } else if (q.sessionId === sessionId || q.sessionId == null) {
-      pending.push(q.resolve);
+      pending.push(q);
       state.pendingQuestions.delete(id);
     }
   }
-  for (const resolve of pending) resolve(undefined);
+  for (const q of pending) {
+    if (q.timer) clearTimeout(q.timer);
+    q.resolve(undefined);
+  }
 }
 
 /** Минимальная поверхность агента для инсталлера (без импорта `Agent`). */

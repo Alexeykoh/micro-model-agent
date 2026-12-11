@@ -167,7 +167,7 @@ export class MemoryStore {
    * тексту). Возвращает число удалённых блоков.
    */
   deleteEntriesMatching(name: string, marker: string): number {
-    const path = join(this.memoryDir, `${name}.md`);
+    const path = this.fileFor(name);
     if (!existsSync(path) || !marker) return 0;
     const lines = readFileSync(path, "utf-8").split(/\r?\n/);
     const starts = lines
@@ -188,7 +188,7 @@ export class MemoryStore {
 
   /** Удаляет n-ю (с 1) append-only запись (весь её блок) из файла категории. */
   deleteEntry(name: string, n: number): boolean {
-    const path = join(this.memoryDir, `${name}.md`);
+    const path = this.fileFor(name);
     if (!existsSync(path)) return false;
     const lines = readFileSync(path, "utf-8").split(/\r?\n/);
     const starts = lines

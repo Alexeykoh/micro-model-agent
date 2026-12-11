@@ -168,6 +168,13 @@ export const BROWSER_DIRECT_LAUNCH_TIMEOUT_MS = 8000;
 /** Интервал флаша буферизованных SSE-чанков (`mma web`). */
 export const WEBUI_FORWARD_FLUSH_MS = 350;
 
+/**
+ * TTL висящего интерактивного вопроса (`question`/`approve`) в `mma web`.
+ * Закрытый таб иначе держал бы промис и слот сессии вечно: по истечении
+ * вопрос резолвится `undefined`, а событие `question_timeout` снимает карточку.
+ */
+export const WEBUI_QUESTION_TTL_MS = 5 * 60 * 1000;
+
 /* ── misc ────────────────────────────────────────────────────────────── */
 
 /** TTL кэша имён файлов факт-чекера галлюцинаций. */

@@ -11,6 +11,7 @@ import { errMsg } from "../../utils/error";
 export {
   checkAuth,
   hostAllowed,
+  isSecureRequest,
   normalizeHostHeader,
   sameOrigin,
   SECURITY_HEADERS,
@@ -22,7 +23,7 @@ import type { SendMode } from "../../core/api/steer";
 import { parseClientTz, type ClientTz } from "../../core/prompt-facts";
 import { MAX_BODY_BYTES, bodyCapFor } from "./limits";
 import { readEnv } from "../../config/env";
-import { BodyTooLargeError, readBody as readBodyRaw } from "../../runtime/http-body";
+import { BodyTooLargeError, BodyOverloadedError, readBody as readBodyRaw } from "../../runtime/http-body";
 
 // Тело и сетевые предикаты живут в нейтральном runtime-слое (их делят web и
 // service); здесь — реэкспорт, чтобы внешние импорты web не менялись.
@@ -138,6 +139,12 @@ export function scrubError(err: unknown): string {
  * сервера (провайдер не ответил, ФС отдала сбой) выглядела как ошибка клиента.
  */
 export function requestError(req: IncomingMessage, res: ServerResponse, err: unknown): void {
+  if (err instanceof BodyOverloadedError) {
+    // Семафор больших тел: не копим буферы, а просим клиента повторить позже.
+    sendJson(res, 429, { error: "too_busy" });
+    req.resume();
+    return;
+  }
   if (err instanceof BodyTooLargeError) {
     // 413 без немедленного `req.destroy()`: пока клиент дописывает тело, destroy
     // уходит как RST и fetch видит «socket closed» вместо статуса (флейк

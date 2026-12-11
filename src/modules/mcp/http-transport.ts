@@ -4,6 +4,7 @@ import type { MCPServerConfig } from "./registry";
 import { MCP_HTTP_TIMEOUT_MS as HTTP_TIMEOUT_MS } from "../../config/timeouts";
 import { MCP_ACCEPT_HEADER, type MCPToolInfo } from "./protocol";
 import { oauthHeaders, refreshToken, resolveTokenFile } from "./oauth";
+import { fetchOutbound } from "../security/outbound-policy";
 
 /** HTTP-транспорт одного MCP-сервера: listTools/callTool через POST. */
 export class HttpTransport {
@@ -40,14 +41,29 @@ export class HttpTransport {
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(this.config.timeout || HTTP_TIMEOUT_MS),
     };
-    const first = await fetch(this.config.url!, init);
+    const first = await this.send(this.config.url!, init);
     if (first.status !== 401 || !this.config.oauth?.tokenUrl) return first;
     const filePath = resolveTokenFile(this.config, process.cwd());
     if (!filePath) return first;
-    const fresh = await refreshToken(filePath, this.config.oauth.tokenUrl, this.config.oauth.clientId ?? "");
+    const fresh = await refreshToken(
+      filePath,
+      this.config.oauth.tokenUrl,
+      this.config.oauth.clientId ?? "",
+      this.config.network,
+    );
     if (!fresh) return first;
     headers.Authorization = `Bearer ${fresh}`;
-    return fetch(this.config.url!, init);
+    return this.send(this.config.url!, init);
+  }
+
+  /** POST через политику исходящих вызовов (SSRF/домены каркаса). */
+  private send(url: string, init: RequestInit): Promise<Response> {
+    return fetchOutbound(
+      url,
+      "module:mcp",
+      { operation: "mcp.http", networkConfig: this.config.network },
+      init,
+    );
   }
 
   /** Список тулов через HTTP POST. */

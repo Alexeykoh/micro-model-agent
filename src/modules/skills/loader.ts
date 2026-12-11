@@ -82,7 +82,13 @@ export class SkillsLoader {
   }
 
   private scanDir(dirPath: string, skills: SkillMeta[], kind: SkillKind): void {
-    const entries = readdirSync(dirPath);
+    // Нечитаемый каталог (права/ENOTDIR) не должен ронять bootstrap целиком.
+    let entries: string[];
+    try {
+      entries = readdirSync(dirPath);
+    } catch {
+      return;
+    }
 
     for (const entry of entries) {
       const fullPath = join(dirPath, entry);
@@ -100,11 +106,23 @@ export class SkillsLoader {
 
       if (!entry.endsWith(".md") && !entry.endsWith(".skill.md")) continue;
 
-      const content = readFileSync(fullPath, "utf-8");
+      // Нечитаемый/исчезнувший файл — пропускаем: один битый скилл не роняет
+      // загрузку остальных (loader.ts: per-entry try/catch).
+      let content: string;
+      try {
+        content = readFileSync(fullPath, "utf-8");
+      } catch {
+        continue;
+      }
       // Целостность supply-chain: skills-manifest.json в каталоге обязан
       // совпасть с sha256 файла, иначе скилл не грузится (fail-closed).
       if (!skillManifestIntegrityOk(dirPath, entry, content)) continue;
-      const parsed = this.parseSkillFile(content, fullPath, kind);
+      let parsed: SkillMeta | null;
+      try {
+        parsed = this.parseSkillFile(content, fullPath, kind);
+      } catch {
+        continue;
+      }
       if (parsed) skills.push(parsed);
     }
   }

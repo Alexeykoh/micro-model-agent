@@ -31,6 +31,7 @@ import { attachEgressTurn } from "./egress-turn";
 import { scrubError } from "../util";
 import type { ClientTz } from "../../../core/prompt-facts";
 import { applyInitContext } from "../../onboarding/init-run";
+import { reprobeProviderIfNeeded } from "./provider-reprobe";
 
 /** Внутренний флаг веб-команды `/init`: ход с ограничениями онбординга. */
 export type WebTurnOptions = HostBridgeSubmitOptions & { init?: boolean; clientId?: string };
@@ -159,7 +160,7 @@ export function finishTurn(
   syncBusy(s);
   pushState(s, id);
   // Ход разбудил модель — повторяем холодную пробу /props (INV-R2/R7).
-  if (s.providerReasoning?.().needsReprobe === true) void s.refreshProviderCapabilities?.();
+  reprobeProviderIfNeeded(s);
   const next = s.pool.shift(id);
   if (!next) return false;
   if (next.sessionId && s.sessionManager && !s.sessionManager.get(next.sessionId)) {

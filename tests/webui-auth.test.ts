@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import type { IncomingMessage } from "node:http";
 import { stopServer } from "../src/modules/webui/server";
 import { createWebUiState } from "../src/modules/webui/state";
-import { checkAuth } from "../src/modules/webui/util";
+import { checkAuth, setAuthCookie } from "../src/modules/webui/util";
 import type { Host } from "../src/core/host";
 import { submitTurnFromHost } from "../src/modules/webui/session/turns";
 import { withServer, doFetch, postJson } from "./helpers/webui-server";
@@ -223,7 +223,28 @@ describe("webui auth + limits", () => {
       expect(cookie).toContain("HttpOnly");
       expect(cookie).toContain("SameSite=Strict");
       expect(cookie).toContain("Path=/");
+      expect(cookie).toContain("Max-Age=");
     });
+  });
+
+  it("adds Secure only for HTTPS requests", () => {
+    const s = createWebUiState();
+    s.token = "s3cret";
+    const plain: string[] = [];
+    setAuthCookie(
+      { setHeader: (_name: string, value: string) => plain.push(value) } as never,
+      s,
+    );
+    expect(plain[0]).toContain("Max-Age=");
+    expect(plain[0]).not.toContain("Secure");
+
+    const secure: string[] = [];
+    setAuthCookie(
+      { setHeader: (_name: string, value: string) => secure.push(value) } as never,
+      s,
+      { secure: true },
+    );
+    expect(secure[0]).toContain("Secure");
   });
 
   it("sets the auth cookie on the /events stream", async () => {
