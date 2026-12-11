@@ -12,6 +12,15 @@ import {
 import { admitFromContext } from "./admission";
 import { markDestructiveTouched } from "./destructive-scope";
 import { fileOpsBudgetNote } from "./file-ops-budget";
+import { wrapUntrusted } from "./web-content";
+
+/** Результат MCP-тула — недоверенные данные: страховочная рамка в одной точке. */
+function frameMcpResult(tool: RegisteredTool, result: ToolResult): ToolResult {
+  if (!tool.tags?.includes("mcp")) return result;
+  if (typeof result.output !== "string" || result.output.length === 0) return result;
+  if (result.output.startsWith("<untrusted-web-content")) return result;
+  return { ...result, output: wrapUntrusted(`mcp:${tool.name}`, result.output) };
+}
 
 /** DLP + taint + admission: то, что видит модель и контекст. */
 export function finalizeToolResult(
@@ -28,6 +37,8 @@ export function finalizeToolResult(
   out = tagShellFileContent(tool, call, out, ctx);
   // Плагин с fs:read без pathArgs: путь неизвестен — метим весь вывод.
   out = tagUndeclaredPluginRead(tool, out, ctx);
+  // MCP: текст произвольного сервера — недоверенные данные (prompt injection).
+  out = frameMcpResult(tool, out);
   // Субагент: его ответ производен от защищённых файлов дочернего контекста.
   if (out.taint) ctx.contextManager?.markNextToolTainted?.();
 

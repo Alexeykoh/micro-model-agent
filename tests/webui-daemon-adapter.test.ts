@@ -6,7 +6,12 @@ import { doFetch, withServer } from "./helpers/webui-server";
 
 /** Минимальный демон: запоминает вызовы, отвечает предсказуемыми данными. */
 function fakeDaemon() {
-  const calls = { submitted: [] as string[], commands: [] as string[], deleted: [] as string[] };
+  const calls = {
+    submitted: [] as string[],
+    commands: [] as string[],
+    deleted: [] as string[],
+    stateSessions: [] as string[],
+  };
   let sessionId = "S1";
   const host: WebDaemonHost = {
     isBusy: () => false,
@@ -22,11 +27,14 @@ function fakeDaemon() {
       sessionId = id;
     },
     dispose: () => {},
-    getState: async (): Promise<HostStateSnapshot> => ({
-      busy: false,
-      sessionId,
-      queuedIds: ["q1"],
-    }),
+    getState: async (requested?: string): Promise<HostStateSnapshot> => {
+      calls.stateSessions.push(requested ?? "");
+      return {
+        busy: false,
+        sessionId: requested ?? sessionId,
+        queuedIds: ["q1"],
+      };
+    },
     subscribeEvents: () => () => {},
     listSessions: async () => [{ id: sessionId, name: "s" } as never],
     createSession: async (name?: string) => ({ id: "S2", name: name ?? "" }) as never,
@@ -344,6 +352,26 @@ describe("web daemon adapter (W4)", () => {
       expect(res.status).toBe(501);
       const body = (await res.json()) as { error: string };
       expect(body.error).toContain("daemon");
+    });
+  });
+
+  it("GET /api/state?session= returns the requested session snapshot", async () => {
+    const { host, calls } = fakeDaemon();
+    const s = createWebUiState();
+    s.daemon = host;
+    s.bridge = host;
+    await withServer(s, async (base) => {
+      const res = await doFetch(`${base}/api/state?session=S2`);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        state: HostStateSnapshot;
+        queued: Record<string, number>;
+        queuedIds: Record<string, string[]>;
+      };
+      expect(body.state.sessionId).toBe("S2");
+      expect(body.queued.S2).toBe(1);
+      expect(body.queuedIds.S2).toEqual(["q1"]);
+      expect(calls.stateSessions).toContain("S2");
     });
   });
 });

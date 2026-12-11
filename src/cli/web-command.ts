@@ -99,7 +99,7 @@ function startWebUpdater(config: AppConfig, state: WebUiState): UpdaterModule | 
   });
 }
 
-/** URL веб-UI с токеном: браузер при первом заходе читает `?token=`. */
+/** URL веб-UI с токеном: одноразовый вход — сервер отдаёт cookie и 302 без токена. */
 export function urlWithToken(url: string, token: string | null): string {
   if (!token) return url;
   const target = new URL(url);
@@ -119,6 +119,7 @@ async function runWebDaemon(opts: WebCommandOptions): Promise<void> {
   });
   const url = urlWithToken(await web.url, web.state.token);
   getDefaultChannel().writeLine(t("cli.web_daemon_started", { url, daemon: opts.daemonUrl! }));
+  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token_once"));
   if (!opts.noOpen) tryOpenBrowser(url);
   await new Promise<void>((resolve) => {
     const shutdown = (): void => {
@@ -230,6 +231,7 @@ export async function runWeb(opts: WebCommandOptions): Promise<void> {
   // хвостовой бэкслэш) может молча указать не туда, и эта строка — единственное
   // место, где веб-режим его репортит (зеркало баннера REPL).
   getDefaultChannel().writeLine(t("cli.web_started", { url, dir: baseDir }));
+  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token_once"));
   if (!opts.noOpen) tryOpenBrowser(url);
 
   await new Promise<void>((resolve) => {

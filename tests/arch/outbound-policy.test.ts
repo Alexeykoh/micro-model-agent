@@ -43,14 +43,9 @@ export const OUTBOUND_FETCH_ALLOWLIST: Record<string, string> = {
   "src/modules/providers/preflight.ts": "provider endpoint from config (baseUrl)",
   "src/modules/decision/client.ts":
     "decision endpoint from config (admin-set); POST /api/decision/test validates it with validateProviderBaseUrl (SSRF) before the call",
-  "src/modules/mcp/http-transport.ts":
-    "MCP server URL from user config; separate allowlist (mcp.allowedServers)",
-  "src/modules/mcp/sse-transport.ts":
-    "MCP server URL from user config; separate allowlist (mcp.allowedServers)",
   "src/modules/updater/checker.ts": "GitHub releases URL, hardcoded",
   "src/modules/updater/archive.ts":
     "GitHub release asset URL from latest.json (manifest-validated)",
-  "src/modules/mcp/oauth.ts": "IdP token URL from user MCP server config (oauth.tokenUrl)",
   "src/modules/daemon/protocol.ts":
     "Thin UI client talks only to the local daemon (127.0.0.1, token file)",
   "src/modules/daemon/remote-host-panels.ts":

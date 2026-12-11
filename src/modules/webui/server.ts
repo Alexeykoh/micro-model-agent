@@ -15,6 +15,7 @@ import {
   checkAuth,
   hostAllowed,
   isLoopback,
+  isSecureRequest,
   sameOrigin,
   sendJson,
   setAuthCookie,
@@ -188,7 +189,7 @@ function routeRequest(
       sendJson(res, 401, { error: "unauthorized" });
       return;
     }
-    setAuthCookie(res, s);
+    setAuthCookie(res, s, { secure: isSecureRequest(req) });
     handleEvents(req, filterResponse(res, apiGuardFor(s, req.socket.remoteAddress), "sse"), s);
     return;
   }
@@ -207,7 +208,7 @@ function routeRequest(
       sendJson(res, 403, { error: "cross-origin requests are not allowed" });
       return;
     }
-    setAuthCookie(res, s);
+    setAuthCookie(res, s, { secure: isSecureRequest(req) });
     handleApi(req, filterResponse(res, apiGuardFor(s, req.socket.remoteAddress), "json"), reqUrl, s);
     return;
   }

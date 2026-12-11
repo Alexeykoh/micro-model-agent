@@ -18,6 +18,19 @@ function safeEqual(a: string, b: string): boolean {
 /** Имя HttpOnly-куки, несущей веб-токен для GET-навигаций. */
 const AUTH_COOKIE = "mma_web_auth";
 
+/** Срок жизни auth-куки (7 дней): персистентный вход, но не вечный. */
+export const AUTH_COOKIE_MAX_AGE_S = 7 * 24 * 60 * 60;
+
+/**
+ * Запрос пришёл по HTTPS. Доверяем только TLS-сокету: `x-forwarded-proto`
+ * без явной настройки reverse-proxy подделывается клиентом и не делает
+ * соединение защищённым.
+ */
+export function isSecureRequest(req: IncomingMessage): boolean {
+  const encrypted = (req.socket as { encrypted?: boolean } | undefined)?.encrypted;
+  return encrypted === true;
+}
+
 /** Читает значение куки из сырого заголовка `Cookie:`; битые кодировки дают null. */
 function cookieValue(header: string | undefined, name: string): string | null {
   if (!header) return null;
@@ -127,12 +140,22 @@ export function checkAuth(req: IncomingMessage, reqUrl: URL, s: AuthState): bool
  * `x-mma-token`) всё равно аутентифицировалась. `SameSite=Strict` — кросс-сайт
  * запрос её никогда не несёт, так что CSRF-поверхности не добавляется.
  */
-export function setAuthCookie(res: ServerResponse, s: AuthState): void {
+export function setAuthCookie(
+  res: ServerResponse,
+  s: AuthState,
+  opts: { secure?: boolean } = {},
+): void {
   if (!s.token) return;
-  res.setHeader(
-    "Set-Cookie",
-    `${AUTH_COOKIE}=${encodeURIComponent(s.token)}; Path=/; HttpOnly; SameSite=Strict`,
-  );
+  const parts = [
+    `${AUTH_COOKIE}=${encodeURIComponent(s.token)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Strict",
+    `Max-Age=${AUTH_COOKIE_MAX_AGE_S}`,
+  ];
+  // Secure только по HTTPS: на plain-loopback браузер отбросил бы такую куку.
+  if (opts.secure) parts.push("Secure");
+  res.setHeader("Set-Cookie", parts.join("; "));
 }
 
 /** Отклоняет кросс-доменные записи из браузера (CSRF-закалка). */
