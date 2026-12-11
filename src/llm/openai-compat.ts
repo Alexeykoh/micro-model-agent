@@ -204,6 +204,7 @@ export class OpenAICompatProvider implements LLMProvider {
         model: this.model,
         baseUrl: this.config.baseUrl,
         sleep: (ms, signal) => this.sleep(ms, signal),
+        debug: this.debug ?? undefined,
       },
       url,
       init,

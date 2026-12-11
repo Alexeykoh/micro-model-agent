@@ -3,6 +3,7 @@
 // (правило 6: ≤300 строк на файл).
 import type { ModelCapabilities } from "../config/types";
 import { declaredReasoningCapabilities } from "./openai-compat-reasoning";
+import { probeDiagnostic, probeErrorText } from "./probe-diagnostics";
 
 /** Числовые context-подобные поля, что может нести запись `/models`. */
 const CONTEXT_KEYS = [
@@ -50,15 +51,49 @@ export function pickContextField(obj: Record<string, unknown>): number | null {
   return null;
 }
 
+/** Ключи записи `/models`, по которым может лежать id модели. */
+const MODEL_ID_KEYS = ["id", "name", "model", "key"] as const;
+
+/**
+ * Совпадение id модели: точное или разделённое границей (`vendor/model`,
+ * `model:tag`) в любую сторону. Подстрока запрещена: раньше `gpt-4` матчил
+ * `gpt-4o`, и проба отдавала чужие метаданные. Пустой запрос — «неизвестно».
+ */
+export function modelNameMatches(value: string, model: string): boolean {
+  if (!value || !model) return false;
+  if (value === model) return true;
+  const delimited = (a: string, b: string): boolean =>
+    a.startsWith(`${b}/`) ||
+    a.startsWith(`${b}:`) ||
+    a.endsWith(`/${b}`) ||
+    a.endsWith(`:${b}`);
+  return delimited(value, model) || delimited(model, value);
+}
+
 /** Совпадает ли запись `/models` с запрошенной моделью (id/name/model/key). */
 export function matchesModel(entry: Record<string, unknown>, model: string): boolean {
-  for (const k of ["id", "name", "model", "key"]) {
+  if (!model) return false;
+  for (const k of MODEL_ID_KEYS) {
     const v = entry[k];
-    if (typeof v === "string" && v && (v === model || model.includes(v) || v.includes(model))) {
-      return true;
-    }
+    if (typeof v === "string" && modelNameMatches(v, model)) return true;
   }
   return false;
+}
+
+/**
+ * Запись `/models` для `model`: точный id выигрывает; иначе — единственный
+ * неоднозначный кандидат. Несколько префиксных совпадений = «неизвестно»
+ * (не угадываем первую запись).
+ */
+export function findModelEntry(
+  list: Record<string, unknown>[] | null | undefined,
+  model: string,
+): Record<string, unknown> | undefined {
+  if (!model || !list || list.length === 0) return undefined;
+  const exact = list.find((entry) => MODEL_ID_KEYS.some((k) => entry[k] === model));
+  if (exact) return exact;
+  const candidates = list.filter((entry) => matchesModel(entry, model));
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 /** Итог `/models`-запроса: список (если пригоден) + факт «сервер ответил». */
@@ -88,8 +123,12 @@ export async function fetchOpenAICompatModelsList(
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     reachable = true;
     if (response.ok) data = (await response.json()) as unknown;
-  } catch {
-    // сети нет / таймаут — ответа не было
+  } catch (err: unknown) {
+    // сети нет / таймаут — ответа не было; причина — в диагностику.
+    probeDiagnostic("LLM /models probe failed", {
+      url,
+      error: probeErrorText(err),
+    });
   }
   const list = (data as { data?: unknown } | null)?.data;
   if (!Array.isArray(list)) return { reachable, list: null };
@@ -110,7 +149,7 @@ export async function probeOpenAICompatModels(
   timeoutMs: number,
 ): Promise<number | null> {
   const { list } = await fetchOpenAICompatModelsList(baseUrl, apiKey, timeoutMs);
-  const found = list?.find((m) => matchesModel(m, model));
+  const found = findModelEntry(list, model);
   if (!found) return null;
   return pickContextField(found);
 }
@@ -247,7 +286,7 @@ export async function probeOpenAICompatCapabilities(
   // capabilities не декларирует; недоступность — только отсутствие ответа.
   if (!reachable) return { reachable: false };
   if (list === null) return { reachable: true };
-  const found = list.find((m) => matchesModel(m, model));
+  const found = findModelEntry(list, model);
   if (!found) return { reachable: true };
   const capabilities: ModelCapabilities = {
     ...declaredMediaCapabilities(found),
