@@ -109,6 +109,12 @@ async function stopRun(sessionId: string): Promise<void> {
 /** Открывает прогон (или переключает текущий вид на другой прогон). */
 export function openRun(sessionId: string, runId: string): void {
   if (!sessionId || !runId) return;
+  // Модуль переиспользуется в тестах с новым document: прошлый view от чужого
+  // документа не должен перехватывать клик.
+  if (view && (view.root.ownerDocument !== document || !view.root.isConnected)) {
+    stopTimer(view);
+    view = null;
+  }
   if (view && view.sessionId !== sessionId) closeRun(false);
   if (view && view.runId === runId) return;
   const tab = tabState.tabs.find((x) => x.id === sessionId);
@@ -185,31 +191,35 @@ export function onSubagentEvent(d: Dict): void {
 
 /** Обновляет мини-маскот строки субагента в родительской ленте. */
 function updateRowFace(runId: string): void {
-  const meta = buf(runId).meta;
-  const sessionId = String(meta.parentSessionId || "");
-  if (!sessionId) return;
-  const tab = tabState.tabs.find((x) => x.id === sessionId);
-  const row = tab?.feed?.querySelector?.(`[data-run-id="${runId}"]`) as HTMLElement | null;
-  if (!row) return;
-  const face = row.querySelector(".srun-face .mdl") as HTMLElement | null;
-  if (face) setFaceState(face, runFaceState(buf(runId)));
-  applyCardMeta(row, meta);
+  const b = buf(runId);
+  const meta = b.meta;
+  const sessionId = String(meta.parentSessionId || meta.sessionId || "");
+  for (const tab of tabState.tabs) {
+    if (sessionId && tab.id !== sessionId) continue;
+    const row = tab.feed?.querySelector?.(`[data-run-id="${runId}"]`) as HTMLElement | null;
+    if (!row) continue;
+    const face = row.querySelector(".srun-face .mdl") as HTMLElement | null;
+    if (face) setFaceState(face, runFaceState(b));
+    applyCardMeta(row, meta);
+  }
 }
 
 /** Помечает строку `subagent` кликабельной (runId приходит в SSE `start`). */
 function markRow(sessionId: string, toolCallId: string, runId: string): void {
   if (!sessionId || !toolCallId) return;
-  const tab = tabState.tabs.find((x) => x.id === sessionId);
-  const row = tab?.feed?.querySelector?.(
-    `[data-tool-call-id="${toolCallId.replace(/["\\]/g, "\\$&")}"]`,
-  ) as HTMLElement | null;
-  if (!row) return;
-  row.dataset.runId = runId;
-  row.classList.add("srun-link");
-  const face = row.querySelector(".srun-face .mdl") as HTMLElement | null;
-  if (face) setFaceState(face, runFaceState(buf(runId)));
-  applyCardMeta(row, buf(runId).meta);
-  updateRowContext(runId);
+  const selector = `[data-tool-call-id="${toolCallId.replace(/["\\]/g, "\\$&")}"]`;
+  for (const tab of tabState.tabs) {
+    if (tab.id !== sessionId) continue;
+    const row = tab.feed?.querySelector?.(selector) as HTMLElement | null;
+    if (!row) continue;
+    row.dataset.runId = runId;
+    row.classList.add("srun-link");
+    const face = row.querySelector(".srun-face .mdl") as HTMLElement | null;
+    if (face) setFaceState(face, runFaceState(buf(runId)));
+    applyCardMeta(row, buf(runId).meta);
+    updateRowContext(runId);
+    return;
+  }
 }
 
 /** Догружает снимки прогонов сессии (после reload/реконнекта или клика). */

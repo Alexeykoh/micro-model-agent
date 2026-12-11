@@ -39,7 +39,7 @@ function current(): LoadedSkill[] {
   const id = session.activeSessionId;
   // Активная сессия показывает только свой набор: легаси-глобальный список не
   // должен протекать в чужую вкладку.
-  if (id) return bySession.get(id) ?? [];
+  if (id) return bySession.get(id) ?? globalLoaded;
   return globalLoaded;
 }
 

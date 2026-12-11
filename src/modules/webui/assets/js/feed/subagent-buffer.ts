@@ -22,6 +22,11 @@ export interface RunBuf {
 /** Буферы по runId (общие для вкладок; кап — LRU по вставке). */
 const runs = new Map<string, RunBuf>();
 
+/** Сброс буферов (тесты/новый документ): иначе id прогона переживает страницу. */
+export function resetSubagentBuffers(): void {
+  runs.clear();
+}
+
 /** Буфер прогона (создаётся лениво). */
 export function buf(runId: string): RunBuf {
   let b = runs.get(runId);
@@ -55,6 +60,13 @@ export function metaFor(events: Dict[], fallback: Dict): Dict {
 export function mergeEvent(d: Dict): boolean {
   if (!d || typeof d.runId !== "string") return false;
   const b = buf(d.runId);
+  // Новый `start` — новый прогон под тем же id (reconnect/re-run): чистим хвост,
+  // иначе повторный seq 1 считался бы дублем и строка не оживала.
+  if (d.kind === "start") {
+    b.events = [];
+    b.seqs.clear();
+    b.seq = 0;
+  }
   const seq = Number(d.seq || 0);
   if (seq > 0 && b.seqs.has(seq)) return false;
   // Terminal (end) принимаем даже после капа: финальный статус прогона

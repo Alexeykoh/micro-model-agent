@@ -264,20 +264,14 @@ describe("bootstrap", () => {
       expect(probeLine).toContain("model=qwen/qwen3.5-9b");
       expect(probeLine).not.toContain("stale/model-name");
 
-      // The reasoning probe is fire-and-forget (not exposed on the result), so
-      // wait until it has logged before asserting and before restoring fetch.
-      await waitFor(() => recorded.some((c) => c.msg.includes("Reasoning probe")));
-
+      // Reasoning probe is now contract-driven (INV-R10) and has no success log;
+      // only the context probe writes a background diagnostic here.
       const contextCalls = recorded.filter((c) => c.msg.includes("Context probe"));
       expect(contextCalls.length).toBeGreaterThan(0);
       expect(contextCalls.every((c) => c.method === "logSilent")).toBe(true);
 
-      const reasoningCalls = recorded.filter((c) => c.msg.includes("Reasoning probe"));
-      expect(reasoningCalls.length).toBeGreaterThan(0);
-      expect(reasoningCalls.every((c) => c.method === "logSilent")).toBe(true);
-
       // Neither probe line may reach the console or the output bus directly.
-      const needles = ["Context probe", "Reasoning probe"];
+      const needles = ["Context probe"];
       expect(consoleCalls.filter((c) => needles.some((n) => c.text.includes(n)))).toEqual([]);
       expect(busEvents.filter((ev) => needles.some((n) => ev.text.includes(n)))).toEqual([]);
     } finally {
