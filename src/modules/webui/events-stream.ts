@@ -7,6 +7,7 @@ import { sessionStatus } from "./session/session-status";
 import { writeSkillsGreeting } from "./skills-events";
 import { writeNowPlayingGreeting } from "./music-greeting";
 import { getMusicState } from "../../core/api/music-state.js";
+import { cancelPendingQuestions } from "./session/prompt-io";
 
 /**
  * Открывает SSE-поток. Backpressure: `res.write() === false` — буфер сокета
@@ -40,9 +41,14 @@ export function handleEvents(req: IncomingMessage, res: ServerResponse, s: WebUi
       dropClient(res, s); // клиент отвалился — heartbeat больше не нужен
     }
   }, 15_000);
+  // Heartbeat не должен удерживать процесс при shutdown (сервер держит цикл сам).
+  hb.unref?.();
   const close = (): void => {
     clearInterval(hb);
     s.clients.delete(res);
+    // Отвечать больше некому: висящий question/approve не должен держать слот
+    // сессии после закрытия последней вкладки (TTL — вторая линия защиты).
+    if (s.clients.size === 0) cancelPendingQuestions(s);
   };
   req.on("close", close);
   res.on("close", close);

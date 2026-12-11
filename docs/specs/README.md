@@ -48,6 +48,7 @@
 - [Аудит тулов W2: SSRF редиректов, MCP caps, scope grep/glob, TOCTOU download](./2026-12-11-audit-tools-w2-design.md) — `PE8KC3`: route-перехват браузера, фильтр grep по scope, MCP fs-cap, scope в мемо, define_capability/attach_image декларации, кламп download
 - [Security P0: grep RCE, plaintext config secrets, plugin tool declarations](./2026-12-11-audit-security-p0-design.md) — `QRLI22`: `-e`/`--` в argv, единый encrypt+atomic+merge writer, `webhookSecret` в redact, plugin `security.caps`, раскрытие `~`/`$HOME`/`%USERPROFILE%`
 - [audit memory](./2026-12-11-audit-memory-design.md) — `96OZ1W`: границы кешей/буферов (documents jobs, list-cache, OTel, MCP, ZIP, per-file cap) и единая очистка сессии в сервисе
+- [audit WebUI/MCP W2](./2026-12-11-audit-webui-mcp-w2-design.md) — `LVD1PY`: единый `command` SSE, TTL вопроса, капы тела + семафор, untrusted MCP, MCP через `fetchOutbound`, рамка и try/catch скиллов, `fileFor` в memory delete
 - [serve interactive prompt profile](./2026-12-08-serve-interactive-prompt-profile-design.md) — компактный честный харнесс для интерактивных задач `mma serve`
 - [service readiness и исход задачи](./2026-12-09-serve-readiness-and-task-outcome-design.md) — `FJQGCB`: `/v1/ready` без залипания на таймауте, терминальный `service_task` в журнале
 - [audit core (2026-12-11)](./2026-12-11-audit-core-design.md) — `3P9K6Q`: hard-drop без пустого сокращения, supersede директив, fingerprint после lazy-блоков, OTel span на throw

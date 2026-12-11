@@ -24,15 +24,19 @@ type Handler = (ctx: Ctx) => Promise<void> | void;
 
 /** Точные маршруты `METHOD /api/...`. */
 export const ROUTES: Record<string, Handler> = {
-  "GET /api/state": async ({ res, host }) => {
-    const state = await host.getState();
+  "GET /api/state": async ({ res, host, reqUrl }) => {
+    // `?session=` переключает снапшот на конкретную сессию: фоновые вкладки
+    // не должны получать очередь активной.
+    const requested = reqUrl.searchParams.get("session") ?? undefined;
+    const state = await host.getState(requested);
+    const key = state.sessionId ?? requested ?? "";
     const ids = state.queuedIds ?? [];
     sendJson(res, 200, {
       busy: state.busy,
       runningSessionIds: state.busy && state.sessionId ? [state.sessionId] : [],
       queueLen: ids.length,
-      queued: ids.length ? { [state.sessionId ?? ""]: ids.length } : {},
-      queuedIds: ids.length ? { [state.sessionId ?? ""]: ids } : {},
+      queued: ids.length ? { [key]: ids.length } : {},
+      queuedIds: ids.length ? { [key]: ids } : {},
       state,
     });
   },
@@ -223,16 +227,13 @@ export const ROUTES: Record<string, Handler> = {
     const body = await readDaemonJson(req);
     if (!body) return sendJson(res, 400, { error: "invalid JSON" });
     const result = await host.executeCommand(String(body.line ?? ""));
-    broadcast(
-      {
-        type: "command",
-        ts: Date.now(),
-        lines: result.output,
-        ok: result.ok,
-        ...(result.error ? { error: result.error } : {}),
-      },
-      s,
-    );
+    // Тот же контракт, что у локального `makeWebCommands`: одна строка —
+    // одно событие `{type:"command", text}`. Раньше daemon слал массив
+    // `lines`, которого клиент не читал, и вывод команд терялся.
+    const lines = result.output.length > 0 ? result.output : result.error ? [result.error] : [];
+    for (const text of lines) {
+      broadcast({ type: "command", ts: Date.now(), text }, s);
+    }
     sendJson(res, 200, result);
   },
 };

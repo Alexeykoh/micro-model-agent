@@ -7,7 +7,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { safeDecode } from "../../runtime/decode";
-import { BodyTooLargeError } from "../../runtime/http-body";
+import { BodyTooLargeError, BodyOverloadedError } from "../../runtime/http-body";
 import type { WebUiState } from "./state";
 import { sendJson } from "./util";
 import type { WebDaemonHost } from "./daemon-contracts";
@@ -176,6 +176,11 @@ export async function handleDaemonApi(
     // Неизвестный путь: честный 501, а не пустой успех.
     sendJson(res, 501, { error: "not supported in daemon mode", path: reqUrl.pathname });
   } catch (err) {
+    // Перегрузка семафора больших тел — клиентская ошибка, не сбой демона.
+    if (err instanceof BodyOverloadedError) {
+      sendJson(res, 429, { error: "too_busy" });
+      return;
+    }
     // Переполнение тела — ошибка клиента (413), а не сбой демона (502).
     if (err instanceof BodyTooLargeError) {
       sendJson(res, 413, { error: "body too large" });

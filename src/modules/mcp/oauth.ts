@@ -7,6 +7,8 @@
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "fs";
 import { dirname, resolve } from "path";
+import { fetchOutbound } from "../security/outbound-policy";
+import type { NetworkSecurityConfig } from "../../config/types-security";
 
 export interface OAuthConfig {
   authorizationUrl?: string;
@@ -53,20 +55,30 @@ function tokenExpired(token: TokenFile): boolean {
 }
 
 /** Refresh access-токена (fail-open: ошибка → токен не трогается). */
-export async function refreshToken(tokenFile: string, tokenUrl: string, clientId = ""): Promise<string | null> {
+export async function refreshToken(
+  tokenFile: string,
+  tokenUrl: string,
+  clientId = "",
+  network?: NetworkSecurityConfig,
+): Promise<string | null> {
   const current = readTokenFile(tokenFile);
   if (!current.refreshToken) return null;
   try {
-    const res = await fetch(tokenUrl, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "refresh_token",
-        refresh_token: current.refreshToken,
-        ...(clientId ? { client_id: clientId } : {}),
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
+    const res = await fetchOutbound(
+      tokenUrl,
+      "module:mcp",
+      { operation: "mcp.oauth.refresh", networkConfig: network },
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          refresh_token: current.refreshToken,
+          ...(clientId ? { client_id: clientId } : {}),
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
     if (!res.ok) return null;
     const data = (await res.json()) as { access_token?: string; expires_in?: number; refresh_token?: string };
     if (!data.access_token) return null;
@@ -86,7 +98,7 @@ export async function refreshToken(tokenFile: string, tokenUrl: string, clientId
  * зовёт `refreshToken`/`forceRefresh` при 401).
  */
 export async function oauthHeaders(
-  config: { oauth?: OAuthConfig },
+  config: { oauth?: OAuthConfig; network?: NetworkSecurityConfig },
   baseDir?: string,
 ): Promise<Record<string, string>> {
   const oauth = config.oauth;
@@ -95,7 +107,7 @@ export async function oauthHeaders(
   if (!path) return {};
   let token = readTokenFile(path);
   if (tokenExpired(token)) {
-    const fresh = await refreshToken(path, oauth.tokenUrl, oauth.clientId ?? "");
+    const fresh = await refreshToken(path, oauth.tokenUrl, oauth.clientId ?? "", config.network);
     if (fresh) token = readTokenFile(path);
   }
   return token.access ? { Authorization: `Bearer ${token.access}` } : {};
