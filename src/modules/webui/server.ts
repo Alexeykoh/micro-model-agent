@@ -14,13 +14,13 @@ import { handleEvents } from "./events-stream";
 import {
   checkAuth,
   hostAllowed,
-  isLoopback,
-  isSecureRequest,
+  isLoopbackBind,
   sameOrigin,
   sendJson,
-  setAuthCookie,
   SECURITY_HEADERS,
 } from "./util";
+import { handleAuthRoute } from "./auth-route";
+import { isDocumentNavigation, sendLoginPage } from "./login-page";
 import { handleMessagePost } from "./session/turn-post";
 import { handleQueueCancel, handleQueueStart, handleQueueEdit, handleQueueGet } from "./session/queue-api";
 import { handleSteerGet } from "./session/steer-events";
@@ -182,33 +182,34 @@ function routeRequest(
   assets: WebUiAssets,
   s: WebUiState,
 ): void {
+  // Login-эндпоинт доступен до auth-гейта: форму шлёт ещё не вошедший браузер.
+  if (reqUrl.pathname === "/api/auth") {
+    if (handleAuthRoute(req, res, reqUrl, s)) return;
+  }
+
+  // Auth-гейт: `?token=` не принимается — только заголовок или cookie.
+  if (!checkAuth(req, s)) {
+    // Document-навигация получает форму входа; API/SSE/статика — 401.
+    if (isDocumentNavigation(req, reqUrl)) sendLoginPage(res);
+    else sendJson(res, 401, { error: "unauthorized" });
+    return;
+  }
+
   if (reqUrl.pathname === "/events") {
-    // Auth и на SSE-поток: не-loopback бинд с токеном не должен светить события.
-    // `?token=` принимаем, т.к. EventSource заголовки ставить не умеет.
-    if (!checkAuth(req, reqUrl, s)) {
-      sendJson(res, 401, { error: "unauthorized" });
-      return;
-    }
-    setAuthCookie(res, s, { secure: isSecureRequest(req) });
     handleEvents(req, filterResponse(res, apiGuardFor(s, req.socket.remoteAddress), "sse"), s);
     return;
   }
 
-  // Статика (документ, стили, скрипты) — под auth и с security-заголовками.
+  // Статика (документ, стили, скрипты) — после auth, с security-заголовками.
   if (serveStatic(req, res, reqUrl, assets, s)) {
     return;
   }
 
   if (reqUrl.pathname.startsWith("/api/")) {
-    if (!checkAuth(req, reqUrl, s)) {
-      sendJson(res, 401, { error: "unauthorized" });
-      return;
-    }
     if (!sameOrigin(req, reqUrl)) {
       sendJson(res, 403, { error: "cross-origin requests are not allowed" });
       return;
     }
-    setAuthCookie(res, s, { secure: isSecureRequest(req) });
     handleApi(req, filterResponse(res, apiGuardFor(s, req.socket.remoteAddress), "json"), reqUrl, s);
     return;
   }
@@ -234,7 +235,7 @@ export function startServer(
 ): Promise<string> {
   if (s.server) return Promise.resolve(s.url);
   if (s.starting) return s.starting;
-  if (!isLoopback(s.host) && !s.token) {
+  if (!isLoopbackBind(s.host) && !s.token) {
     return Promise.reject(new Error(`refusing to bind ${s.host} without a token (non-loopback)`));
   }
   const desired = Number(readEnv("WEBUI_PORT")) || 0;

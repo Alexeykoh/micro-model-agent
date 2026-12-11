@@ -11,11 +11,14 @@ import { errMsg } from "../../utils/error";
 export {
   checkAuth,
   hostAllowed,
+  isLoopbackBind,
   isSecureRequest,
+  needsAuthToken,
   normalizeHostHeader,
   sameOrigin,
   SECURITY_HEADERS,
   setAuthCookie,
+  tokenMatches,
 } from "./auth";
 export type { AuthState } from "./auth";
 import { redactContextSecrets } from "../../core/api";

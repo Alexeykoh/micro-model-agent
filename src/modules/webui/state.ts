@@ -14,6 +14,7 @@ import { MAX_BODY_BYTES } from "./limits";
 import { readEnv } from "../../config/env";
 import type { ToolOverrideSet, WebUiWiring } from "./state-contracts";
 import type { UiBlock } from "../types";
+import { needsAuthToken } from "./auth";
 
 export type { QueuedMessage, WebSessionManager } from "./state-session";
 export type {
@@ -233,9 +234,9 @@ export type WorkspaceStore = Pick<
 export type ToolStore = Pick<WebUiState, "toolOverrides" | "toolCatalog">;
 
 /**
- * Случайный веб-токен по умолчанию (256 бит, base64url). `mma web` больше не
- * остаётся tokenless на loopback: Host allowlist и токен — две независимые
- * преграды от DNS rebinding / локального CSRF.
+ * Случайный веб-токен (256 бит, base64url). Генерируется только для
+ * non-loopback бинда или явного `--token`/env; loopback-запуск токена не
+ * требует (защита — Host allowlist, same-origin, отсутствие CORS).
  */
 export function generateWebToken(): string {
   return randomBytes(32).toString("base64url");
@@ -247,14 +248,30 @@ export function parseMaxClients(raw: string | undefined): number {
   return Number.isInteger(n) && n > 0 ? n : 5;
 }
 
-/** Свежее состояние с env-дефолтами (хост, токен, капы). */
+/**
+ * Догенерирует токен, если после выбора хоста он нужен, но не задан. Вызывается
+ * при старте UI/адаптера: `deps.host` может отличаться от env-дефолта.
+ */
+export function ensureWebToken(s: Pick<WebUiState, "host" | "token">): void {
+  if (!s.token && needsAuthToken(s.host)) s.token = generateWebToken();
+}
+
+/**
+ * Свежее состояние с env-дефолтами (хост, токен, капы).
+ *
+ * Токен: явный `WEBUI_TOKEN` берётся как есть; иначе генерируется только для
+ * non-loopback бинда. Loopback остаётся tokenless — чистый URL без входа.
+ */
 export function createWebUiState(): WebUiState {
+  const host = readEnv("WEBUI_HOST") || "127.0.0.1";
+  const explicitToken = readEnv("WEBUI_TOKEN") || null;
+  const token = explicitToken ?? (needsAuthToken(host) ? generateWebToken() : null);
   return {
     server: null,
     starting: null,
     url: "",
-    host: readEnv("WEBUI_HOST") || "127.0.0.1",
-    token: readEnv("WEBUI_TOKEN") || null,
+    host,
+    token,
     clients: new Set(),
     bridge: null,
     busy: false,

@@ -48,7 +48,7 @@ function withRunner(s: ReturnType<typeof createWebUiState>, ids: string[] = ["A"
 describe("webui auth + limits", () => {
   afterEach(() => stopServer());
 
-  it("401 without a token on /api/state and /api/command; 200/202 via header or ?token=", async () => {
+  it("401 without a token on /api/state and /api/command; 200/202 via header, ?token= rejected", async () => {
     const s = createWebUiState();
     s.token = "s3cret";
     s.bridge = makeBridge(s);
@@ -68,8 +68,9 @@ describe("webui auth + limits", () => {
       });
       expect(stateHeader.status).toBe(200);
 
+      // `?token=` больше не принимается: токен в URL запрещён.
       const stateQuery = await doFetch(`${base}/api/state?token=s3cret`);
-      expect(stateQuery.status).toBe(200);
+      expect(stateQuery.status).toBe(401);
 
       const cmdHeader = await doFetch(`${base}/api/command`, {
         method: "POST",
@@ -184,9 +185,9 @@ describe("webui auth + limits", () => {
     };
     s.bridge = bridge;
     await withServer(s, async (base) => {
-      const res = await doFetch(`${base}/api/command?token=s3cret`, {
+      const res = await doFetch(`${base}/api/command`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-mma-token": "s3cret" },
         body: JSON.stringify({ line: "/status" }),
       });
       expect(res.status).toBe(202);
@@ -201,29 +202,26 @@ describe("webui auth + limits", () => {
     const s = createWebUiState();
     s.token = "s3cret";
     const req = { headers: { cookie: "other=1; mma_web_auth=s3cret" } } as unknown as IncomingMessage;
-    expect(checkAuth(req, new URL("http://127.0.0.1/api/state"), s)).toBe(true);
+    expect(checkAuth(req, s)).toBe(true);
     const bad = { headers: { cookie: "mma_web_auth=nope" } } as unknown as IncomingMessage;
-    expect(checkAuth(bad, new URL("http://127.0.0.1/api/state"), s)).toBe(false);
+    expect(checkAuth(bad, s)).toBe(false);
   });
 
   it("checkAuth tolerates a malformed cookie encoding without throwing", () => {
     const s = createWebUiState();
     s.token = "s3cret";
     const req = { headers: { cookie: "mma_web_auth=%ZZ" } } as unknown as IncomingMessage;
-    expect(checkAuth(req, new URL("http://127.0.0.1/api/state"), s)).toBe(false);
+    expect(checkAuth(req, s)).toBe(false);
   });
 
-  it("sets the auth cookie on an authenticated api response", async () => {
+  it("authenticates API clients by header without minting a cookie", async () => {
     const s = createWebUiState();
     s.token = "s3cret";
     await withServer(s, async (base) => {
       const res = await doFetch(`${base}/api/i18n`, { headers: { "x-mma-token": "s3cret" } });
-      const cookie = res.headers.get("set-cookie") || "";
-      expect(cookie).toContain("mma_web_auth=s3cret");
-      expect(cookie).toContain("HttpOnly");
-      expect(cookie).toContain("SameSite=Strict");
-      expect(cookie).toContain("Path=/");
-      expect(cookie).toContain("Max-Age=");
+      expect(res.status).toBe(200);
+      // Куку ставит только форма логина; API-клиенту она не нужна.
+      expect(res.headers.get("set-cookie")).toBeNull();
     });
   });
 
@@ -252,12 +250,11 @@ describe("webui auth + limits", () => {
     s.token = "s3cret";
     const controller = new AbortController();
     await withServer(s, async (base) => {
-      const res = await doFetch(`${base}/events?token=s3cret`, { signal: controller.signal });
+      const res = await doFetch(`${base}/events`, {
+        signal: controller.signal,
+        headers: { "x-mma-token": "s3cret" },
+      });
       expect(res.status).toBe(200);
-      const cookie = res.headers.get("set-cookie") || "";
-      expect(cookie).toContain("mma_web_auth=s3cret");
-      expect(cookie).toContain("HttpOnly");
-      expect(cookie).toContain("SameSite=Strict");
       // Abort once headers are read; the stream would otherwise stay open.
       controller.abort();
     });
@@ -270,6 +267,6 @@ describe("webui auth + limits", () => {
     const req = {
       headers: { cookie: `mma_web_auth=${encodeURIComponent(s.token)}` },
     } as unknown as IncomingMessage;
-    expect(checkAuth(req, new URL("http://127.0.0.1/api/state"), s)).toBe(true);
+    expect(checkAuth(req, s)).toBe(true);
   });
 });

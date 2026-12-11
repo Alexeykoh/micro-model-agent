@@ -20,28 +20,35 @@ describe("webui: security-заголовки", () => {
     });
   });
 
-  it("static assets require auth on a token-protected bind", async () => {
+  it("static assets require auth on a token-protected bind (?token= rejected)", async () => {
     const s = createWebUiState();
     s.token = "s3cret";
     await withServer(s, async (base) => {
       const denied = await doFetch(`${base}/app.js`);
       expect(denied.status).toBe(401);
 
-      const allowed = await doFetch(`${base}/app.js?token=s3cret`);
+      const queryDenied = await doFetch(`${base}/app.js?token=s3cret`);
+      expect(queryDenied.status).toBe(401);
+
+      const allowed = await doFetch(`${base}/app.js`, { headers: { "x-mma-token": "s3cret" } });
       expect(allowed.status).toBe(200);
     });
   });
 
-  it("the document requires auth too and hands out the auth cookie", async () => {
+  it("the document serves a login form until the cookie is set", async () => {
     const s = createWebUiState();
     s.token = "s3cret";
     await withServer(s, async (base) => {
-      const denied = await doFetch(`${base}/`);
-      expect(denied.status).toBe(401);
+      const denied = await doFetch(`${base}/`, { headers: { Accept: "text/html" } });
+      expect(denied.status).toBe(200);
+      expect(await denied.text()).toContain('action="/api/auth"');
+      expect(denied.headers.get("set-cookie")).toBeNull();
 
-      const allowed = await doFetch(`${base}/?token=s3cret`);
+      const allowed = await doFetch(`${base}/`, {
+        headers: { Accept: "text/html", Cookie: "mma_web_auth=s3cret" },
+      });
       expect(allowed.status).toBe(200);
-      expect(allowed.headers.get("set-cookie") || "").toContain("mma_web_auth=s3cret");
+      expect(await allowed.text()).toContain("<h1>hi</h1>");
     });
   });
 

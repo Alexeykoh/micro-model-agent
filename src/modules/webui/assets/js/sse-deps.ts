@@ -4,7 +4,6 @@ import type { Dict } from "./core/store/types.js";
 
 /** Every surface the stream drives, typed from the real implementations. */
 export interface SseDeps {
-  token: string | null;
   setConnStatus: typeof import("./settings.js").setConnStatus;
   resyncAfterReconnect: () => void;
   onText: typeof import("./feed.js").onText;

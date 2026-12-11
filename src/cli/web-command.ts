@@ -11,7 +11,7 @@ import { getDefaultChannel } from "../output";
 import { t } from "../i18n/index";
 import { pc } from "../ui/colors";
 import { startWebUi } from "../modules/webui/module";
-import { broadcast, generateWebToken, type WebUiState } from "../modules/webui/state";
+import { broadcast, type WebUiState } from "../modules/webui/state";
 import { pushState } from "../modules/webui/session/session-status";
 import { tryOpenBrowser } from "../modules/webui/server";
 import { globalMmaDir } from "../config/paths";
@@ -99,27 +99,19 @@ function startWebUpdater(config: AppConfig, state: WebUiState): UpdaterModule | 
   });
 }
 
-/** URL веб-UI с токеном: одноразовый вход — сервер отдаёт cookie и 302 без токена. */
-export function urlWithToken(url: string, token: string | null): string {
-  if (!token) return url;
-  const target = new URL(url);
-  target.searchParams.set("token", token);
-  return target.toString();
-}
-
 /** Адаптер `web --daemon`: статика + прокси `/api/*`, без локального рантайма. */
 async function runWebDaemon(opts: WebCommandOptions): Promise<void> {
   const host = new RemoteHost({ baseUrl: opts.daemonUrl!, token: opts.token ?? readDaemonToken() });
-  // Веб-токен не путаем с токеном демона: без явного флага — случайный.
-  const webToken = opts.token ?? generateWebToken();
+  // Веб-токен не путаем с токеном демона: без явного флага и на loopback —
+  // токен не нужен; non-loopback генерирует сам `startWebDaemon`.
   const web = await startWebDaemon({
     daemon: host,
     ...(opts.host ? { host: opts.host } : {}),
-    token: webToken,
+    ...(opts.token ? { token: opts.token } : {}),
   });
-  const url = urlWithToken(await web.url, web.state.token);
+  const url = await web.url;
   getDefaultChannel().writeLine(t("cli.web_daemon_started", { url, daemon: opts.daemonUrl! }));
-  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token_once"));
+  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token", { token: web.state.token }));
   if (!opts.noOpen) tryOpenBrowser(url);
   await new Promise<void>((resolve) => {
     const shutdown = (): void => {
@@ -140,9 +132,8 @@ export async function runWeb(opts: WebCommandOptions): Promise<void> {
   if (opts.port !== undefined) process.env[MMA_ENV.WEBUI_PORT] = String(opts.port);
   if (opts.host) process.env[MMA_ENV.WEBUI_HOST] = opts.host;
   if (opts.token) process.env[MMA_ENV.WEBUI_TOKEN] = opts.token;
-  // Без явного токена loopback-биндинг больше не tokenless: генерируем
-  // случайный и отдаём его браузеру в URL (defense-in-depth к Host allowlist).
-  if (!process.env[MMA_ENV.WEBUI_TOKEN]) process.env[MMA_ENV.WEBUI_TOKEN] = generateWebToken();
+  // Токен не генерируем здесь: loopback работает без auth, non-loopback
+  // получает токен в `createWebUiState`/`startWebUi` и печатает его отдельно.
   if (opts.noOpen) process.env[MMA_ENV.WEBUI_OPEN] = "0";
 
   if (opts.daemonUrl) {
@@ -226,12 +217,13 @@ export async function runWeb(opts: WebCommandOptions): Promise<void> {
   // `setInstallEnabled(false)`, поэтому кнопка честно вернёт ошибку).
   if (updater) web.state.updaterInstall = () => updater.installNow();
 
-  const url = urlWithToken(await web.url, web.state.token);
+  const url = await web.url;
   // Всегда показываем резолвленный workspace: shell-нарезка `-d` пути (пробелы,
   // хвостовой бэкслэш) может молча указать не туда, и эта строка — единственное
   // место, где веб-режим его репортит (зеркало баннера REPL).
   getDefaultChannel().writeLine(t("cli.web_started", { url, dir: baseDir }));
-  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token_once"));
+  // Токен — отдельной строкой; в URL его нет (вход через форму логина).
+  if (web.state.token) getDefaultChannel().writeLine(t("cli.web_token", { token: web.state.token }));
   if (!opts.noOpen) tryOpenBrowser(url);
 
   await new Promise<void>((resolve) => {

@@ -554,7 +554,8 @@ describe("webui assets", () => {
 
   it("uses one shared EventSource so all tabs stream live (no per-session reconnect)", () => {
     const a = loadAssets();
-    expect(js(a)).toContain("new EventSource(sseUrl)");
+    // Cookie-auth: SSE URL is constant, no `?token=`; one stream per window.
+    expect(js(a)).toContain('new EventSource("/events")');
     expect(a.js).not.toContain("syncSseSession");
     expect(a.js).not.toContain('params.push("session="');
   });
