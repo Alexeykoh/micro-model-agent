@@ -1,8 +1,16 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { findProjectFavicon, MASCOT_FAVICON } from "../src/modules/webui/favicon";
+import { findProjectFavicon, isWithinRoot, MASCOT_FAVICON } from "../src/modules/webui/favicon";
 import { createWebUiState } from "../src/modules/webui/state";
 import { withServer, doFetch } from "./helpers/webui-server";
 
@@ -43,6 +51,24 @@ describe("mma web favicon", () => {
     // The fallback is a self-contained SVG — no extra asset request.
     expect(MASCOT_FAVICON.startsWith("<svg")).toBe(true);
     expect(MASCOT_FAVICON).toContain("<ellipse");
+  });
+
+  it("refuses an icon reached through a symlink/junction out of the workspace", () => {
+    const root = workspace();
+    const outside = workspace();
+    writeFileSync(join(outside, "favicon.png"), Buffer.from([1, 2, 3]));
+    // junction не требует прав администратора на Windows; на POSIX — обычный
+    // symlink каталога. Если ОС не дала создать ссылку, проверяем containment
+    // напрямую: jail держится на realpath, а не на типе ссылки.
+    try {
+      symlinkSync(outside, join(root, "public"), "junction");
+    } catch {
+      /* нет прав на ссылки — ниже проверяем чистую функцию */
+    }
+    expect(isWithinRoot(realpathSync(root), realpathSync(outside))).toBe(false);
+    const linked = join(root, "public", "favicon.png");
+    // Если ссылку создать удалось — реальный файл существует, но jail его режет.
+    if (existsSync(linked)) expect(findProjectFavicon(root)).toBeNull();
   });
 
   it("serves /api/favicon from the workspace and falls back to the mascot", async () => {

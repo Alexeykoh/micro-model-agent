@@ -3,6 +3,7 @@
 // истории здесь нет. Контракты коллабораторов и SSE вынесены в `state-*` и
 // реэкспортированы ниже — внешние импорты не меняются.
 import type { Server, ServerResponse } from "node:http";
+import { randomBytes } from "node:crypto";
 import type { Host } from "../../core/host";
 import type { WebDaemonHost } from "./daemon-contracts";
 import type { UsageSnapshot } from "../../core/host-state";
@@ -230,6 +231,15 @@ export type WorkspaceStore = Pick<
 
 /** Роль: панель Tools (сессионные on/off + каталог тулов). */
 export type ToolStore = Pick<WebUiState, "toolOverrides" | "toolCatalog">;
+
+/**
+ * Случайный веб-токен по умолчанию (256 бит, base64url). `mma web` больше не
+ * остаётся tokenless на loopback: Host allowlist и токен — две независимые
+ * преграды от DNS rebinding / локального CSRF.
+ */
+export function generateWebToken(): string {
+  return randomBytes(32).toString("base64url");
+}
 
 /** Только положительный int; мусор даёт фолбэк 5. */
 export function parseMaxClients(raw: string | undefined): number {

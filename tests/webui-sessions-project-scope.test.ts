@@ -109,6 +109,35 @@ describe("webui sessions scoped to the workspace", () => {
     });
   });
 
+  it("refuses reading and deleting a foreign session (404, not 403)", async () => {
+    const s = stateWith([
+      { id: "own1", name: "own", projectDir: PROJECT },
+      { id: "foreign", name: "other", projectDir: OTHER },
+    ]);
+    const deleted: string[] = [];
+    const base = s.sessionManager!;
+    s.sessionManager = {
+      ...base,
+      delete: (id: string) => {
+        deleted.push(id);
+        base.delete(id);
+      },
+    };
+    await withServer(s, async (httpBase) => {
+      const history = await doFetch(`${httpBase}/api/sessions/foreign/history`);
+      expect(history.status).toBe(404);
+      expect(await history.json()).toEqual({ error: "not_found" });
+
+      const log = await doFetch(`${httpBase}/api/sessions/foreign/log`);
+      expect(log.status).toBe(404);
+
+      const del = await doFetch(`${httpBase}/api/sessions/foreign`, { method: "DELETE" });
+      expect(del.status).toBe(404);
+    });
+    // Чужой проект не удалён и не «прочитан» как свой.
+    expect(deleted).toEqual([]);
+  });
+
   it("refuses a turn in a foreign session before spawning a runner", async () => {
     const s = stateWith([
       { id: "own1", name: "own", projectDir: PROJECT },

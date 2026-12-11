@@ -10,11 +10,10 @@ import { createWebUiState, type WebUiState, type WebUiAssets } from "./state";
 import { listenError } from "./listen-error";
 import { handleDaemonApi } from "./daemon-api";
 import { sessionStatus } from "./session/session-status";
-import { writeSkillsGreeting } from "./skills-events";
-import { writeNowPlayingGreeting } from "./music-greeting";
-import { getMusicState } from "../../core/api/music-state.js";
+import { handleEvents } from "./events-stream";
 import {
   checkAuth,
+  hostAllowed,
   isLoopback,
   sameOrigin,
   sendJson,
@@ -51,57 +50,6 @@ import { handleFaviconGet } from "./favicon";
 import { readEnv } from "../../config/env";
 export { tryOpenBrowser } from "./util"; // реэкспорт для CLI
 
-/**
- * SSE-хендлер: поток `/events` с капом клиентов и heartbeat.
- *
- * Backpressure: `res.write() === false` — буфер сокета полон (медленный/виснущий
- * читатель). Дропаем клиента сразу, а не копим события безгранично — живой вид
- * не стоит OOM.
- */
-function handleEvents(req: IncomingMessage, res: ServerResponse, s: WebUiState): void {
-  if (s.clients.size >= s.maxClients) {
-    sendJson(res, 503, { error: "too many clients" });
-    return;
-  }
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-cache",
-    Connection: "keep-alive",
-  });
-  const greeted =
-    res.write("retry: 1200\n\n") &&
-    res.write(`event: state\ndata: ${JSON.stringify({ ts: Date.now(), ...sessionStatus(s) })}\n\n`);
-  if (!greeted) {
-    res.end();
-    return;
-  }
-  if (s.skills) writeSkillsGreeting(res, s.skills, s.sessionManager?.list() ?? []);
-  writeNowPlayingGreeting(res, getMusicState());
-  s.clients.add(res);
-  const hb = setInterval(() => {
-    try {
-      if (!res.write(`: hb ${Date.now()}\n\n`)) dropClient(res, s);
-    } catch {
-      dropClient(res, s); // клиент отвалился — heartbeat больше не нужен
-    }
-  }, 15_000);
-  const close = (): void => {
-    clearInterval(hb);
-    s.clients.delete(res);
-  };
-  req.on("close", close);
-  res.on("close", close);
-}
-
-/** Убирает медленного/битого SSE-клиента и закрывает его ответ. */
-function dropClient(res: ServerResponse, s: WebUiState): void {
-  s.clients.delete(res);
-  try {
-    res.end();
-  } catch {
-    /* уже ушёл */
-  }
-}
 /** Точные роуты `METHOD путь` (правило #17: карта хендлеров, без `if`). */
 const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: WebUiState) => void> = {
   "GET /api/state": async (req, res, s) => {
@@ -185,9 +133,15 @@ export function handleRequest(
   assets: WebUiAssets,
   s: WebUiState,
 ): void {
+  const rawHost = req.headers.host || s.host;
+  // `Host` — клиентский ввод: не пускаем имена вне allowlist (DNS rebinding).
+  if (!hostAllowed(rawHost, [s.host, readEnv("WEBUI_HOST")])) {
+    sendJson(res, 400, { error: "bad host" });
+    return;
+  }
   let reqUrl: URL;
   try {
-    reqUrl = new URL(req.url || "/", `http://${req.headers.host || s.host}`);
+    reqUrl = new URL(req.url || "/", `http://${rawHost}`);
   } catch {
     // Битый/враждебный `Host` (или URL абсолютной формы): не роняем листенер —
     // отвергаем запрос.
@@ -200,6 +154,33 @@ export function handleRequest(
     res.setHeader(key, value);
   }
 
+  // Общий предохранитель: кривой `%`-escape в параметрическом пути бросает
+  // `URIError` из `decodeURIComponent`. Раньше это не ловилось и роняло
+  // листенер; теперь это 400, а прочие сбои — 500 (сокет не рвём).
+  try {
+    routeRequest(req, res, reqUrl, assets, s);
+  } catch (err) {
+    if (res.headersSent) {
+      try {
+        res.end();
+      } catch {
+        /* ответ уже закрыт */
+      }
+      return;
+    }
+    if (err instanceof URIError) sendJson(res, 400, { error: "bad request" });
+    else sendJson(res, 500, { error: "internal error" });
+  }
+}
+
+/** Маршрутизация запроса после проверок `Host` и security-заголовков. */
+function routeRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  reqUrl: URL,
+  assets: WebUiAssets,
+  s: WebUiState,
+): void {
   if (reqUrl.pathname === "/events") {
     // Auth и на SSE-поток: не-loopback бинд с токеном не должен светить события.
     // `?token=` принимаем, т.к. EventSource заголовки ставить не умеет.

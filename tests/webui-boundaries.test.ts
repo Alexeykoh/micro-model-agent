@@ -30,6 +30,7 @@ const COMPOSITE_STATE_ALLOWED = new Set([
   "src/modules/webui/state.ts",
   "src/modules/webui/module.ts",
   "src/modules/webui/server.ts",
+  "src/modules/webui/events-stream.ts",
   "src/modules/webui/util.ts",
   "src/modules/webui/daemon-api.ts",
   "src/modules/webui/daemon-api-routes.ts",
