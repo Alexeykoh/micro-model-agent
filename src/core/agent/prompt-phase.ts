@@ -258,7 +258,6 @@ export async function resolvePromptOverflowOnce(host: PromptPhaseHost): Promise<
 }
 
 /** Обновляет системное сообщение в контексте, если промпт изменился. */
-/** Обновляет системное сообщение в контексте, если промпт изменился. */
 export function refreshSystemPrompt(host: PromptPhaseHost): void {
   const { prompt } = buildSystemPrompt(host);
   const current = host.deps.contextManager.getActiveHistory().find((m) => m.role === "system");

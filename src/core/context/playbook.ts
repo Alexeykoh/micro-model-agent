@@ -68,8 +68,18 @@ export class Playbook {
 
   constructor(
     readonly filePath: string,
-    private readonly onDiagnostic?: (cause: string) => void,
+    private onDiagnostic?: (cause: string) => void,
   ) {}
+
+  /**
+   * Обновляет приёмник диагностики у уже созданного синглтона. Первый вызов
+   * `getPlaybook` мог прийти из тула без логгера; последующий bootstrap-вызов
+   * несёт `onDiagnostic`, и без этого сеттера синглтон навсегда терял канал
+   * (INV-15: fail-open обязан оставить сигнал).
+   */
+  setDiagnostic(onDiagnostic?: (cause: string) => void): void {
+    this.onDiagnostic = onDiagnostic;
+  }
 
   private diagnostic(cause: string): void {
     try {
@@ -238,6 +248,9 @@ export function getPlaybook(
   if (!book) {
     book = new Playbook(filePath, onDiagnostic);
     registry.set(filePath, book);
+  } else if (onDiagnostic) {
+    // Синглтон уже создан — не теряем канал диагностики позднего вызывающего.
+    book.setDiagnostic(onDiagnostic);
   }
   return book;
 }

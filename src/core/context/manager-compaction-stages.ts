@@ -115,7 +115,10 @@ function escalateAggressive(
 export function hardDropOldest(s: ContextState, keep: number, llmSummary?: string): CompactResult | null {
   const firstSystem = s.messages.find((m) => m.role === "system");
   const nonSystem = s.messages.filter((m) => m.role !== "system");
-  if (nonSystem.length <= keep) return null;
+  // Дропаем только то, что выходит за `keep * 2`. При len <= keep*2 head пуст,
+  // и раньше всё равно добавлялся `[Compressed: 0 …]`, рос compactionCount и
+  // мутировала история без фактического сокращения — возвращаем null.
+  if (nonSystem.length <= keep * 2) return null;
   const tokensBefore = estimatedTokens(s);
   const qualityBefore = qualityScore(s);
   const messagesBefore = s.messages.length;
