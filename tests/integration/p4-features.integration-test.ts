@@ -56,7 +56,8 @@ function liveProvider(): OpenAICompatProvider {
  * Без этого "none" не уходит в провод, thinking съедает 48 токенов заголовка и
  * generateSessionTitle возвращает null — тест проверял бы путь, которого в
  * проде нет. На эндпоинтах без native discovery (хостед) дискавери пустое и
- * поведение честно совпадает с продом — см. DEBT(hosted-reasoning-discovery).
+ * поведение честно совпадает с продом — долг `hosted-reasoning-discovery`
+ * (оплачен 2026-11-10).
  */
 async function liveProviderWithDiscovery(): Promise<OpenAICompatProvider> {
   let caps: import("../../src/config/types").ModelCapabilities | undefined;

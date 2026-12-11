@@ -343,8 +343,8 @@ scope/protected-путей, SSRF и rate-limit (INV-9/10). Новый тул о�
 - **Глобальный `mma` перехватывает прогоны вне репо.** Из папки без `package.json` запускается
   старый `dist/`, а не `src/`. Запускай из корня с `-d <песочница>` и сверяй `mma <версия>` в
   строке `Environment: …` с `package.json`.
-- **`tests/integration/**` исключён из `bun test`** (`bunfig.toml`). Тест, положенный туда, молча
-  не запустится — либо клади в `tests/`, либо гоняй `bun run test:integration`.
+- **`tests/integration/**` и `tests/e2e/**` исключены из `bun test`** (`bunfig.toml`). Тест,
+  положенный туда, молча не запустится — гоняй `bun run test:integration` / `bun run test:e2e`.
 - **`CHANGELOG.md` — 450 КБ.** Не читай целиком; новая запись — `bun run changelog:add`,
   свежее сверху.
 - **`disable` плагина ≠ sandbox.** Модуль уже `require`-нут; `permissions` — декларация для показа,
