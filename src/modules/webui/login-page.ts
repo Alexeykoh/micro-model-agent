@@ -47,6 +47,33 @@ const PAGE_STYLE = [
 ].join("");
 
 /**
+ * Экран входа не должен зависеть от неявного submit по Enter: в части
+ * окружений (расширения, приватные режимы, автоматизация) он не срабатывает.
+ * Явный обработчик — страховка; CSP `script-src 'self'` разрешает внешний файл.
+ */
+const LOGIN_SCRIPT = [
+  "(() => {",
+  "  const form = document.querySelector('form[action=\"/api/auth\"]');",
+  "  const input = document.getElementById('token');",
+  "  if (!form || !input) return;",
+  "  form.addEventListener('keydown', (e) => {",
+  "    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;",
+  "    e.preventDefault();",
+  "    form.requestSubmit();",
+  "  });",
+  "})();",
+].join("\n");
+
+/** Отдаёт скрипт страницы входа (только в токен-режиме). */
+export function sendLoginScript(res: ServerResponse): void {
+  res.writeHead(200, {
+    "Content-Type": "application/javascript; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(LOGIN_SCRIPT);
+}
+
+/**
  * Отдаёт login-страницу. `error` — показать сообщение о неверном токене и
  * ответить `401`; иначе `200`. Security-заголовки уже выставлены диспетчером.
  */
@@ -65,6 +92,7 @@ export function sendLoginPage(
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(t("cli.web_login_title"))}</title>`,
     `<style>${PAGE_STYLE}</style>`,
+    '<script src="/login.js" defer></script>',
     "</head>",
     "<body>",
     '<div class="shell">',

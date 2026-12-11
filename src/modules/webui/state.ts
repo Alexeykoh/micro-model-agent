@@ -253,19 +253,21 @@ export function parseMaxClients(raw: string | undefined): number {
  * при старте UI/адаптера: `deps.host` может отличаться от env-дефолта.
  */
 export function ensureWebToken(s: Pick<WebUiState, "host" | "token">): void {
-  if (!s.token && needsAuthToken(s.host)) s.token = generateWebToken();
+  if (s.token === "auto" || (!s.token && needsAuthToken(s.host))) s.token = generateWebToken();
 }
 
 /**
  * Свежее состояние с env-дефолтами (хост, токен, капы).
  *
- * Токен: явный `WEBUI_TOKEN` берётся как есть; иначе генерируется только для
- * non-loopback бинда. Loopback остаётся tokenless — чистый URL без входа.
+ * Токен: `WEBUI_TOKEN=auto` генерирует случайный и печатается в терминале
+ * (даже на loopback); явный `WEBUI_TOKEN` берётся как есть; иначе токен нужен
+ * только для non-loopback бинда. Loopback без токена — чистый URL без входа.
  */
 export function createWebUiState(): WebUiState {
   const host = readEnv("WEBUI_HOST") || "127.0.0.1";
-  const explicitToken = readEnv("WEBUI_TOKEN") || null;
-  const token = explicitToken ?? (needsAuthToken(host) ? generateWebToken() : null);
+  const requested = readEnv("WEBUI_TOKEN") || null;
+  const explicitToken = requested && requested !== "auto" ? requested : null;
+  const token = explicitToken ?? (requested === "auto" || needsAuthToken(host) ? generateWebToken() : null);
   return {
     server: null,
     starting: null,

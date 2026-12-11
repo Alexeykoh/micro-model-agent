@@ -3,7 +3,7 @@
  * non-loopback или явный токен — auth. Токен никогда не попадает в URL.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { createWebUiState, generateWebToken } from "../src/modules/webui/state";
+import { createWebUiState, ensureWebToken, generateWebToken } from "../src/modules/webui/state";
 import { isLoopbackBind, needsAuthToken } from "../src/modules/webui/auth";
 
 afterEach(() => {
@@ -42,6 +42,21 @@ describe("web token policy", () => {
   it("createWebUiState uses an explicit token as-is", () => {
     process.env.MMA_WEBUI_TOKEN = "explicit-token";
     expect(createWebUiState().token).toBe("explicit-token");
+  });
+
+  it("createWebUiState generates and prints a token for WEBUI_TOKEN=auto on loopback", () => {
+    process.env.MMA_WEBUI_TOKEN = "auto";
+    delete process.env.MMA_WEBUI_HOST;
+    const token = createWebUiState().token;
+    expect(token).toBeTruthy();
+    expect(token).toMatch(/^[A-Za-z0-9_-]{32,}$/);
+  });
+
+  it("ensureWebToken turns the literal auto into a random token", () => {
+    const s = { host: "127.0.0.1", token: "auto" };
+    ensureWebToken(s);
+    expect(s.token).toMatch(/^[A-Za-z0-9_-]{32,}$/);
+    expect(s.token).not.toBe("auto");
   });
 
   it("createWebUiState generates a token for a non-loopback bind", () => {

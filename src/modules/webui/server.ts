@@ -21,7 +21,7 @@ import {
   SECURITY_HEADERS,
 } from "./util";
 import { handleAuthRoute } from "./auth-route";
-import { isDocumentNavigation, sendLoginPage } from "./login-page";
+import { isDocumentNavigation, sendLoginPage, sendLoginScript } from "./login-page";
 import { handleMessagePost } from "./session/turn-post";
 import { handleQueueCancel, handleQueueStart, handleQueueEdit, handleQueueGet } from "./session/queue-api";
 import { handleSteerGet } from "./session/steer-events";
@@ -186,6 +186,10 @@ function routeRequest(
   // Login-эндпоинт доступен до auth-гейта: форму шлёт ещё не вошедший браузер.
   if (reqUrl.pathname === "/api/auth") {
     if (handleAuthRoute(req, res, reqUrl, s)) return;
+  }
+  if (reqUrl.pathname === "/login.js" && s.token) {
+    sendLoginScript(res);
+    return;
   }
 
   // Auth-гейт: `?token=` не принимается — только заголовок или cookie.

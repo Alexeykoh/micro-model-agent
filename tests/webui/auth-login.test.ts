@@ -62,6 +62,22 @@ describe("webui auth login", () => {
       const html = await doc.text();
       expect(html).toContain('method="post" action="/api/auth"');
       expect(html).toContain('name="token"');
+      expect(html).toContain('src="/login.js"');
+    });
+  });
+
+  it("serves the Enter fallback script only in token mode", async () => {
+    const s = freshState();
+    s.token = "s3cret";
+    await withServer(s, async (base) => {
+      const js = await doFetch(`${base}/login.js`);
+      expect(js.status).toBe(200);
+      expect(js.headers.get("content-type")).toContain("javascript");
+      expect(await js.text()).toContain("requestSubmit");
+    });
+    const open = freshState();
+    await withServer(open, async (base) => {
+      expect((await doFetch(`${base}/login.js`)).status).toBe(404);
     });
   });
 
