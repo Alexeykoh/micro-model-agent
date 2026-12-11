@@ -88,5 +88,9 @@ export function definitionProblem(def: ToolDefinition | undefined): string | nul
     return "needs name, description and parameters";
   }
   if (typeof def.handler !== "function") return "needs a handler(ctx, args) returning {output}";
+  const security = (def as { security?: { caps?: unknown } }).security;
+  if (!security || typeof security !== "object" || !Array.isArray(security.caps)) {
+    return "needs security.caps (enforcement reads this declaration)";
+  }
   return null;
 }

@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { runSearch, classifySearchError, truncateMatchLines } from "../src/tools/grep-tool";
+import {
+  runSearch,
+  classifySearchError,
+  truncateMatchLines,
+  buildSearchArgs,
+  grepTool,
+} from "../src/tools/grep-tool";
 
 /**
  * Platform-independent runner: `grep` and `sleep` do not exist in a default
@@ -40,6 +46,30 @@ describe("grep async runSearch", () => {
     }
     expect(msg).toMatch(/timed out/i);
   }, 10000);
+});
+
+describe("grep argv hardening (security P0)", () => {
+  it("binds the pattern to -e and terminates options before the path", () => {
+    const { rgArgs, grepArgs } = buildSearchArgs("--pre=calc.exe", ".", "*.ts");
+    expect(rgArgs).toEqual([
+      "-n",
+      "--with-filename",
+      "-e",
+      "--pre=calc.exe",
+      "-g",
+      "*.ts",
+      "--",
+      ".",
+    ]);
+    expect(grepArgs).toEqual(["-rn", "-e", "--pre=calc.exe", "--include", "*.ts", "--", "."]);
+  });
+
+  it("rejects a leading-dash pattern before any engine runs", async () => {
+    const ctx = { baseDir: process.cwd(), config: {} } as never;
+    const result = await grepTool.handler(ctx, { pattern: "--pre=echo pwned", path: "." });
+    expect(result.success).toBe(false);
+    expect(result.output).toContain("'-'");
+  });
 });
 
 describe("grep output truncation", () => {
