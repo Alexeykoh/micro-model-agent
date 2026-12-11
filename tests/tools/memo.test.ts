@@ -90,6 +90,21 @@ describe("executor memo: cacheable tools", () => {
     await executor.execute({ id: "c2", name: "flaky_read", arguments: {} });
     expect(calls.n).toBe(2);
   });
+
+  it("does not share a cacheable result across scopes (W2)", async () => {
+    // Родительский листинг под одним scope не должен отдаваться субагенту.
+    const { registry, executor } = setup();
+    const calls = { n: 0 };
+    registry.register(countingTool("pure_read", true, calls));
+    executor.setScope({ allowed_files: ["src"], read_only_files: [] });
+    await executor.execute({ id: "c1", name: "pure_read", arguments: { pattern: "**/*" } });
+    executor.setScope({ allowed_files: ["secrets"], read_only_files: [] });
+    await executor.execute({ id: "c2", name: "pure_read", arguments: { pattern: "**/*" } });
+    expect(calls.n).toBe(2);
+    // Тот же scope снова — мемо работает.
+    await executor.execute({ id: "c3", name: "pure_read", arguments: { pattern: "**/*" } });
+    expect(calls.n).toBe(2);
+  });
 });
 
 describe("isMemoizableCommand", () => {

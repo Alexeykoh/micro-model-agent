@@ -1,5 +1,7 @@
 import { createRequire } from "module";
 import readline from "readline";
+import { lookup } from "dns/promises";
+import { isIP } from "net";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -39,6 +41,125 @@ function drain() {
 function readInt(v, fallback) {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+// --- SSRF-политика запросов (зеркало src/modules/browser/request-policy.ts) ---
+// Мост живёт в отдельном процессе и не может импортировать TS-модуль, поэтому
+// проверка повторена здесь компактно; правила обязаны совпадать.
+const OFFLINE_SCHEME_RE = /^(data|blob|about):/i;
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+
+function normalizeHost(host) {
+  return String(host).toLowerCase().trim().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+}
+
+function isPrivateIp(host) {
+  const h = normalizeHost(host);
+  const v = isIP(h);
+  if (v === 4) {
+    const [a, b] = h.split(".").map(Number);
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    );
+  }
+  if (v === 6) {
+    return h === "::1" || h === "::" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80");
+  }
+  return false;
+}
+
+function isLoopbackHost(host) {
+  const h = normalizeHost(host);
+  return h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "0.0.0.0";
+}
+
+function matchesAllowedHost(host, allowedHosts) {
+  if (!Array.isArray(allowedHosts) || allowedHosts.length === 0) return false;
+  const h = normalizeHost(host);
+  return allowedHosts.some((raw) => {
+    const entry = normalizeHost(raw);
+    if (!entry) return false;
+    if (entry.startsWith("*.")) {
+      const suffix = entry.slice(1);
+      return h.endsWith(suffix) && h.length > suffix.length;
+    }
+    return h === entry;
+  });
+}
+
+async function resolvesPrivate(host) {
+  try {
+    const list = await lookup(host, { all: true });
+    return list.some((entry) => isPrivateIp(entry.address));
+  } catch {
+    return false; // fail-open на ошибке DNS (как isUrlAllowedAsync)
+  }
+}
+
+async function isRequestAllowed(rawUrl, cfg) {
+  if (!cfg?.enabled) return { allowed: true };
+  if (OFFLINE_SCHEME_RE.test(rawUrl)) return { allowed: true };
+  if (!SCHEME_RE.test(rawUrl) && !/^https?:/i.test(rawUrl)) {
+    return { allowed: false, reason: `scheme not allowed: ${rawUrl}` };
+  }
+  let urlObj;
+  try {
+    urlObj = new URL(rawUrl);
+  } catch {
+    return { allowed: false, reason: `invalid URL: ${rawUrl}` };
+  }
+  const scheme = urlObj.protocol.toLowerCase();
+  if (scheme !== "http:" && scheme !== "https:") {
+    return { allowed: false, reason: `scheme not allowed: ${scheme}` };
+  }
+  const domain = urlObj.hostname.toLowerCase();
+  const loopback = cfg.allowLoopback === true && isLoopbackHost(domain);
+  const pinned = matchesAllowedHost(domain, cfg.allowedHosts);
+  if (isPrivateIp(domain) && !loopback && !pinned) {
+    return { allowed: false, reason: `private address blocked: ${domain}` };
+  }
+  if (Array.isArray(cfg.deniedDomains)) {
+    for (const denied of cfg.deniedDomains.map((d) => String(d).toLowerCase())) {
+      if (loopback && isLoopbackHost(denied)) continue;
+      if (domain === denied || domain.endsWith(`.${denied}`)) {
+        return { allowed: false, reason: `domain denied: ${domain}` };
+      }
+    }
+  }
+  if (Array.isArray(cfg.allowedDomains) && cfg.allowedDomains.length > 0) {
+    const ok = cfg.allowedDomains.some(
+      (d) => domain === String(d).toLowerCase() || domain.endsWith(`.${String(d).toLowerCase()}`),
+    );
+    if (!ok) return { allowed: false, reason: `domain not allowed: ${domain}` };
+  }
+  if (!isIP(domain) && domain !== "localhost" && !pinned && (await resolvesPrivate(domain))) {
+    return { allowed: false, reason: `host resolves private: ${domain}` };
+  }
+  return { allowed: true };
+}
+
+async function installRequestGuard(cfg) {
+  if (!cfg?.enabled) return;
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    const check = await isRequestAllowed(request.url(), cfg);
+    if (check.allowed) {
+      await route.continue();
+      return;
+    }
+    pushNetwork({
+      method: request.method(),
+      url: request.url(),
+      error: `blocked by SSRF policy: ${check.reason || "not allowed"}`,
+    });
+    await route.abort("blockedbyclient");
+  });
 }
 
 // System browsers to try when the bundled Chromium revision is absent (CDN
@@ -86,6 +207,7 @@ async function handleLaunch(params) {
   });
   page = await context.newPage();
   page.setDefaultTimeout(readInt(params?.timeoutMs, 30000));
+  await installRequestGuard(params?.networkSecurity);
 
   page.on("console", (msg) => pushConsole(msg.type(), msg.text()));
   page.on("pageerror", (err) => pushConsole("pageerror", `Page error: ${err.message}`));

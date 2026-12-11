@@ -32,6 +32,8 @@ export const EXCLUDED_TOOLS: Record<string, string> = {
   create_dir: "directory creation has no file content to snapshot",
   bash: "no pathArgs; shell mutations cannot be attributed reliably",
   restore_file: "undo writes are journaled as undo markers, not edit revisions",
+  define_capability: "writes generated drafts under .mma/plugins/drafts; not a user file edit",
+  git: "git mutations are porcelain operations, not file snapshots",
 };
 
 interface Pending {
@@ -49,8 +51,17 @@ const message = (err: unknown): string => err instanceof Error ? err.message : S
 /** Model-supplied paths are untrusted: keep diagnostic detail bounded in session.jsonl. */
 const clip = (p: string): string => p.slice(0, 200);
 const maxBytes = (c: AppConfig): number => c.changes?.maxFileBytes ?? DEFAULTS.changes!.maxFileBytes!;
-const shaOf = (store: ChangesStore, sid: string, p: string | null): string | null =>
-  !p || !existsSync(p) ? null : store.putBlob(sid, readFileSync(p));
+/**
+ * Blob-хеш содержимого файла, но только если он в пределах `maxFileBytes`:
+ * `stat` до `readFileSync` не даёт прочитать гигантский файл в память (TOCTOU
+ * между проверкой в `before` и `after` тоже закрыт — размер читается сейчас).
+ */
+const shaOf = (store: ChangesStore, sid: string, p: string | null, max: number): string | null => {
+  if (!p) return null;
+  const stat = statSync(p, { throwIfNoEntry: false });
+  if (!stat || stat.size > max) return null;
+  return store.putBlob(sid, readFileSync(p));
+};
 
 /** Reason a path is unsafe to read, or null when still contained (lstat + realpath). */
 const escapeCause = (base: string, target: string): string | null => {
@@ -134,7 +145,7 @@ export class ChangeCapture {
         this.emit("changes.capture.before", "skipped", "source exceeds changes.maxFileBytes; snapshot skipped", sink, detail);
         return;
       }
-      const before = stat ? shaOf(this.store, ctx.sessionId, pathAbs) : null;
+      const before = stat ? shaOf(this.store, ctx.sessionId, pathAbs, maxBytes(this.getConfig())) : null;
       this.add(call.id, this.forCall(ctx, call, plan, path, pathAbs, base, target, before, undefined), detail, sink);
     } catch (err) {
       this.emit("changes.capture.before", "failed", message(err), sink, detail);
@@ -167,7 +178,7 @@ export class ChangeCapture {
           return;
         }
       }
-      const after = shaOf(this.store, p.sessionId, p.afterPathAbs);
+      const after = shaOf(this.store, p.sessionId, p.afterPathAbs, maxBytes(this.getConfig()));
       const bytes = p.afterPathAbs && existsSync(p.afterPathAbs) ? statSync(p.afterPathAbs).size : 0;
       this.store.append(p.sessionId, { ...p.entry, turn: this.store.loadTurn(p.sessionId) || 1, after, bytes });
     } catch (err) {
@@ -182,7 +193,7 @@ export class ChangeCapture {
   private forCall(ctx: ToolContext, call: ToolCall, plan: Plan, path: string, abs: string, base: string, target: Target | { cause: string } | null, before: string | null, skipped: ChangeEntry["skipped"]): Pending {
     // Skipped sources have no usable pre-image; never stall the journal by
     // hashing an oversized/failing destination just to fill `toBefore`.
-    const toBefore = !skipped && target && "toPathAbs" in target && existsSync(target.toPathAbs) ? shaOf(this.store, ctx.sessionId!, target.toPathAbs) : null;
+    const toBefore = !skipped && target && "toPathAbs" in target && existsSync(target.toPathAbs) ? shaOf(this.store, ctx.sessionId!, target.toPathAbs, maxBytes(this.getConfig())) : null;
     const mode = skipped ? undefined : statSync(abs, { throwIfNoEntry: false })?.mode;
     const toMode = !skipped && target && "toPathAbs" in target ? statSync(target.toPathAbs, { throwIfNoEntry: false })?.mode : undefined;
     const toRaw = plan.toArg ? String(call.arguments[plan.toArg] ?? "") : "";

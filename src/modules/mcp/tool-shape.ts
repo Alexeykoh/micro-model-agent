@@ -1,7 +1,7 @@
 // Форма MCP-тулов: имя, input-схема, security-декларация и промпт-блок —
 // вынесено из `module.ts` (правило ≤300).
 import type { PromptBlock } from "../../core/types";
-import type { ToolSecurityDecl } from "../../tools/types";
+import type { ToolCapability, ToolSecurityDecl } from "../../tools/types";
 
 /**
  * Политика MCP-тулов (INV-9/10): серверы произвольны и могут ходить в сеть или
@@ -32,7 +32,12 @@ export function mcpToolSecurity(inputSchema: Record<string, unknown>): ToolSecur
   const pathArgs = Object.keys(props as Record<string, unknown>).filter((key) =>
     PATH_PROPERTY_RE.test(key),
   );
-  return pathArgs.length > 0 ? { ...MCP_TOOL_SECURITY, pathArgs } : MCP_TOOL_SECURITY;
+  if (pathArgs.length === 0) return MCP_TOOL_SECURITY;
+  // Сервер произволен: по пути он может и писать. `fs:"any"` включает
+  // protected-пути записи, write-scope субагента и отказ managed read-only —
+  // иначе запись проверялась бы как чтение (аудит W2).
+  const caps: ToolCapability[] = [...MCP_TOOL_SECURITY.caps, { fs: "any" }];
+  return { ...MCP_TOOL_SECURITY, caps, pathArgs };
 }
 
 /** Тул, найденный на MCP-сервере. */

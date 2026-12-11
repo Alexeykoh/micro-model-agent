@@ -105,6 +105,7 @@ export class BridgeDriver implements BrowserDriver {
     viewport: { width: number; height: number };
     timeoutMs: number;
     overrides?: { executablePath?: string; channel?: string };
+    networkSecurity?: import("../../config/types").NetworkSecurityConfig;
   }): Promise<void> {
     this.spawnBridge();
     await this.send("launch", {
@@ -114,6 +115,7 @@ export class BridgeDriver implements BrowserDriver {
       executablePath: cfg.overrides?.executablePath,
       channel: cfg.overrides?.channel,
       maxConsoleLineChars: this.maxConsoleLineChars,
+      networkSecurity: cfg.networkSecurity,
     });
   }
 

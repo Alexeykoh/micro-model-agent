@@ -207,4 +207,40 @@ describe("download_file tool", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("clamps a model-supplied max_bytes to the hard download cap (W2)", async () => {
+    // Просим 2× лимита и отдаём content-length лимит+1: без клампа проверка
+    // «content-length > maxBytes» проходит и файл пишется.
+    stubFetch(
+      vi
+        .fn()
+        .mockResolvedValue(
+          mockResponse("", 200, { "content-length": String(MAX_DOWNLOAD_BYTES + 1) }),
+        ),
+    );
+    const ctx = makeCtx();
+    const result = await downloadFileTool.handler(ctx, {
+      url: "https://example.com/huge.bin",
+      path: "huge.bin",
+      max_bytes: MAX_DOWNLOAD_BYTES * 2,
+    });
+    expect(result.success).toBe(false);
+    expect(existsSync(join(TEST_DIR, "huge.bin"))).toBe(false);
+  });
+
+  it("re-checks the write path right before writing (TOCTOU, W2)", async () => {
+    stubFetch(vi.fn().mockResolvedValue(mockResponse("data")));
+    const ctx = makeCtx({
+      pathGuard: {
+        recheck: () => ({ success: false, blocked: true, output: "blocked-by-guard" }),
+      },
+    });
+    const result = await downloadFileTool.handler(ctx, {
+      url: "https://example.com/x.txt",
+      path: "x.txt",
+    });
+    expect(result.success).toBe(false);
+    expect(result.output).toContain("blocked-by-guard");
+    expect(existsSync(join(TEST_DIR, "x.txt"))).toBe(false);
+  });
 });
