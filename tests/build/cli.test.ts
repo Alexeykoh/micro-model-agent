@@ -82,8 +82,8 @@ describe("mma build CLI (W-BC0): exit codes and --json", () => {
     setLocale("en");
   });
 
-  it("registers build commands on the real program", () => {
-    const program = createProgram();
+  it("registers build commands on the real program", async () => {
+    const program = await createProgram();
     const build = program.commands.find((command) => command.name() === "build");
     expect(build).toBeDefined();
     // W-BC1 добавил применение/откат профиля к describe/validate.

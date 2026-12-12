@@ -1,10 +1,8 @@
 // `mma doctor` — сводная диагностика установки: окружение, модули (health),
 // плагины, активный провайдер, LSP и конфиг. Сборка — `core/doctor.ts`.
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
-import { buildDoctorReport, formatDoctorReport } from "../core/doctor";
-import { getDefaultChannel } from "../output";
 import { t } from "../i18n/index";
+import { getDefaultChannel } from "../output";
 
 /** Регистрирует подкоманду `mma doctor`. */
 export function createDoctorCommand(program: Command): void {
@@ -12,6 +10,8 @@ export function createDoctorCommand(program: Command): void {
     .command("doctor")
     .description(t("cli.doctor"))
     .action(async () => {
+      const { bootstrap } = await import("../core/bootstrap");
+      const { buildDoctorReport, formatDoctorReport } = await import("../core/doctor");
       const boot = await bootstrap();
       const report = buildDoctorReport({
         config: boot.config,

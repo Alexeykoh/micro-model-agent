@@ -1,15 +1,11 @@
 // Команды провайдеров: check/list/use/add (мульти-записный конфиг).
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import { saveConfig } from "../config/config";
 import { t } from "../i18n/index";
 import { pc } from "../ui/colors";
 import { dirname } from "path";
 import { getDefaultChannel } from "../output";
 import { globalConfigFile } from "../config/paths";
-import { HOSTED_BASE_URLS } from "../modules/providers/presets";
-import { providerNameTaken } from "../modules/providers/naming";
-import { probeProviders, targetsFromProviders } from "../modules/providers/health";
 import { fail } from "./exit-code";
 import { buildProviderEntry } from "./provider-entry";
 
@@ -20,6 +16,8 @@ export function buildProviderCommands(program: Command): void {
     .description(t("cli.provider_check"))
     .option("--timeout <ms>", t("cli.probe_timeout"))
     .action(async (opts: { timeout?: string }) => {
+      const { bootstrap } = await import("../core/bootstrap");
+      const { probeProviders, targetsFromProviders } = await import("../modules/providers/health");
       const { config, agent, logger } = await bootstrap();
       const providers = agent.listProviders();
       const targets = targetsFromProviders(
@@ -57,6 +55,7 @@ export function buildProviderCommands(program: Command): void {
     .command("list")
     .description(t("cli.list_providers"))
     .action(async () => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config, agent } = await bootstrap();
       const providers = agent.listProviders();
       if (providers.length > 0) {
@@ -79,12 +78,12 @@ export function buildProviderCommands(program: Command): void {
     .description(t("cli.set_provider"))
     .action(async (name: string) => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
+      const { HOSTED_BASE_URLS } = await import("../modules/providers/presets");
       const { config, agent } = await bootstrap();
       if (config.provider.entries && config.provider.entries.length > 0) {
         try {
           await agent.setProvider(name);
-          // Персист: `agent.setProvider` мутит только in-memory конфиг, так что свитч
-          // молча терялся на выходе для мульти-записных конфигов.
           saveConfig(config, configPath, dirname(configPath));
           getDefaultChannel().writeLine(t("cli.provider_set", { name }));
         } catch (e: unknown) {
@@ -127,9 +126,11 @@ export function buildProviderCommands(program: Command): void {
         },
       ) => {
         const configPath = globalConfigFile();
+        const { bootstrap } = await import("../core/bootstrap");
+        const { HOSTED_BASE_URLS } = await import("../modules/providers/presets");
+        const { providerNameTaken } = await import("../modules/providers/naming");
         const { config } = await bootstrap();
         const entries = Array.isArray(config.provider.entries) ? config.provider.entries : [];
-        // Есть legacy-одиночка — сидим список сначала с него.
         if (entries.length === 0) {
           entries.push({
             type: config.provider.type,
@@ -148,8 +149,6 @@ export function buildProviderCommands(program: Command): void {
           getDefaultChannel().writeLine(pc.red(t("cli.provider_name_conflict", { name })));
           return;
         }
-        // Лимиты задаёт пользователь: молчаливые 60/мин означали бы потолок,
-        // которого никто не просил (аудит §7.13).
         const built = buildProviderEntry({
           name,
           baseUrl,

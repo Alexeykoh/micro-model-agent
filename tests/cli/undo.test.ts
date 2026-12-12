@@ -65,8 +65,8 @@ describe("mma undo", () => {
   beforeEach(() => setLocale("en"));
   afterEach(() => setLocale("en"));
 
-  it("is registered with path/list/turn options", () => {
-    const cmd = createProgram().commands.find((c) => c.name() === "undo");
+  it("is registered with path/list/turn options", async () => {
+    const cmd = (await createProgram()).commands.find((c) => c.name() === "undo");
     expect(cmd).toBeDefined();
     const flags = cmd!.options.map((o) => o.long);
     expect(flags).toContain("--steps");
@@ -75,8 +75,8 @@ describe("mma undo", () => {
     expect(flags).toContain("--list");
   });
 
-  it("parses an explicit --turn N and a bare --turn", () => {
-    const cmd = createProgram().commands.find((c) => c.name() === "undo")!;
+  it("parses an explicit --turn N and a bare --turn", async () => {
+    const cmd = (await createProgram()).commands.find((c) => c.name() === "undo")!;
     cmd.parseOptions(["--turn", "3"]);
     expect(cmd.opts().turn).toBe("3");
     cmd.parseOptions(["--turn"]);

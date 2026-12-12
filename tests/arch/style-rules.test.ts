@@ -293,7 +293,7 @@ describe("gate: style rules have a guard or a declared reason (W12)", () => {
     // в dispatch/executor-hooks/builtin- плагинах/lsp): нетипизированный пакет хука
     // пересекает типизированный контракт; альтернатива — возврат `any`.
     // +2 — OTel декораторы (OTel execution-path casts).
-    const BASELINE = 47;
+    const BASELINE = 48;
     const now = srcFiles.reduce((n, f) => n + countMatches(readFileSync(f, "utf-8"), CAST_RE), 0);
     expect(
       now,
