@@ -1906,6 +1906,7 @@
   "web.env.dev_title": "local dev build (running from src/)",
   "web.env.codename_title": "{name} · release {version} — {description}",
   "web.release.0_26_6": "Focus on improving mma serve and introducing new capabilities",
+  "web.release.0_26_7": "Core and tools: REPL stability, DLP protection and honest hotkeys",
   "web.env.dev": "dev",
   "web.env.dev_label": "dev #{id}",
   "web.egress.hidden": "hidden by data policy",

@@ -1906,6 +1906,7 @@
   "web.env.dev_title": "локальная dev-сборка (запуск из src/)",
   "web.env.codename_title": "{name} · релиз {version} — {description}",
   "web.release.0_26_6": "Акцент делается на улучшение mma serve и внедрение новых возможностей",
+  "web.release.0_26_7": "Ядро и инструменты: стабильность REPL, DLP-защита и честные хоткеи",
   "web.env.dev": "dev",
   "web.env.dev_label": "dev #{id}",
   "web.egress.hidden": "скрыто политикой данных",

@@ -19,9 +19,18 @@ describe("release codenames", () => {
     expect(getReleaseDescriptionKey("0.26.6")).toBe("web.release.0_26_6");
   });
 
+  it("names the 0.26.7 release", () => {
+    expect(getReleaseCodename("0.26.7")).toBe("core-ore");
+    expect(getReleaseInfo("0.26.7")).toEqual({
+      codename: "core-ore",
+      descriptionKey: "web.release.0_26_7",
+    });
+    expect(getReleaseDescriptionKey("0.26.7")).toBe("web.release.0_26_7");
+  });
+
   it("returns null for a version without a codename", () => {
     expect(getReleaseCodename("0.26.5")).toBeNull();
-    expect(getReleaseCodename("0.26.7")).toBeNull();
+    expect(getReleaseCodename("0.26.8")).toBeNull();
     expect(getReleaseDescriptionKey("0.26.5")).toBeNull();
   });
 
