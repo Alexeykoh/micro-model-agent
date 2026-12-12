@@ -16,7 +16,7 @@ export type EditOp =
   | "pageup"
   | "pagedown";
 
-export type CtrlOp = "c" | "d" | "a" | "e" | "u" | "k" | "w" | "l";
+export type CtrlOp = "c" | "d" | "a" | "e" | "u" | "k" | "w" | "l" | "r";
 export type MetaOp = "b" | "f" | "d";
 
 /** Действие обычной клавиши (после paste-машины и хостового хука). */
@@ -142,6 +142,7 @@ const CTRL_KEYS: Record<string, CtrlOp> = {
   k: "k",
   w: "w",
   l: "l",
+  r: "r",
 };
 
 const META_KEYS: Record<string, MetaOp> = { b: "b", f: "f", d: "d" };

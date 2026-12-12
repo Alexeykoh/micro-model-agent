@@ -46,6 +46,35 @@ export function cancelCompletion(host: CompletionHost): void {
   host.render();
 }
 
+/**
+ * Клавиша в активной сессии комплита: ↑/↓/Tab крутят кандидатов, Esc
+ * возвращает partial. True — поглощена; остальное роняет сессию и идёт
+ * в обычную обработку.
+ */
+export function handleCompletionKey(host: CompletionHost, key: unknown): boolean {
+  if (!host.buf.completion) return false;
+  const ck = key as { name?: string; ctrl?: boolean; meta?: boolean };
+  const plain = !ck.ctrl && !ck.meta;
+  if (ck?.name === "down" && plain) {
+    cycleCompletion(host, 1);
+    return true;
+  }
+  if (ck?.name === "up" && plain) {
+    cycleCompletion(host, -1);
+    return true;
+  }
+  if (ck?.name === "tab") {
+    cycleCompletion(host, 1);
+    return true;
+  }
+  if (ck?.name === "escape") {
+    cancelCompletion(host);
+    return true;
+  }
+  host.buf.completion = null;
+  return false;
+}
+
 export function tabComplete(host: CompletionHost): void {
   if (!host.completer) return;
   const line = host.buf.lines[host.buf.row];
