@@ -73,6 +73,8 @@ export class LineEditor implements LineInput {
       render: () => this.render(),
       emitLine: (line) => this.emitLine(line),
       close: () => this.close(),
+      getPrompt: () => this.promptStr,
+      setPrompt: (p: string) => { this.promptStr = p; },
       onInterrupt: this.onInterrupt,
     });
 
@@ -106,8 +108,6 @@ export class LineEditor implements LineInput {
     }
   }
 
-  on(event: "line", listener: (line: string) => void): this;
-  on(event: "close", listener: () => void): this;
   on(event: "line" | "close", listener: (line: string) => void): this {
     if (event === "line") {
       this.listeners.line = listener;
