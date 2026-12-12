@@ -33,6 +33,49 @@ export interface ReplListenersHost extends ReplHistoryHost, ReplKeysHost {
 /** Глобальный SIGINT-хендлер, общий на все инстансы REPL (см. registerSigint). */
 let sigintHandler: (() => void) | undefined;
 
+/** Запас на очистку (сессия, MCP, дочерние процессы) после первого Ctrl+C. */
+const FORCE_EXIT_MS = 5000;
+
+/** Модульный таймер принудительного выхода: один на процесс (как и SIGINT). */
+let forceExitTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Снимает взведённый принудительный выход (зовётся при чистом завершении хода). */
+export function clearPendingForceExitTimer(): void {
+  if (forceExitTimer) {
+    clearTimeout(forceExitTimer);
+    forceExitTimer = null;
+  }
+}
+
+/** Поля, нужные общему прерыванию (SIGINT и Ctrl+C через `onInterrupt`). */
+export interface InterruptHost {
+  agentRunning: boolean;
+  agent: Agent;
+  output: OutputChannel;
+}
+
+/**
+ * Общее прерывание: ход идёт — глушим агента и взводим принудительный выход,
+ * idle — выходим сразу. Один путь для реального SIGINT и для Ctrl+C
+ * через `LineEditor.onInterrupt` (прод идёт тем же путём, что и тесты).
+ */
+export function handleInterruptOrExit(host: InterruptHost): void {
+  if (host.agentRunning) {
+    host.output.writeLine(pc.yellow(t("repl.ctrl_c_interrupt")));
+    host.agent.shutdown();
+    host.agentRunning = false;
+    if (forceExitTimer) clearTimeout(forceExitTimer);
+    forceExitTimer = setTimeout(() => {
+      forceExitTimer = null;
+      host.output.writeLine(pc.yellow(t("repl.force_exit")));
+      process.exit(1);
+    }, FORCE_EXIT_MS).unref();
+  } else {
+    clearPendingForceExitTimer();
+    process.exit(0);
+  }
+}
+
 export function setupListeners(host: ReplListenersHost): void {
   // Порядок строк и мультистрочный буфер — в `LineDispatcher` (правило 6).
   host.rl.on("line", (line: string) => host.lineDispatcher.onLine(line));
@@ -72,10 +115,6 @@ export function setupListeners(host: ReplListenersHost): void {
   process.stdout.on("resize", onResize);
   process.on("SIGWINCH", onResize);
 
-  let forceExitTimer: ReturnType<typeof setTimeout> | null = null;
-  // Запас на очистку (сессия, MCP, дочерние процессы) после второго Ctrl+C.
-  const FORCE_EXIT_MS = 5000;
-
   // Идемпотентная регистрация: второй Repl в том же процессе не добавляет
   // ещё один глобальный SIGINT-хендлер. Протёкшие хендлеры инстансов REPL,
   // созданные в тестах, стреляли process.exit(0) на ЛЮБОЙ process.emit("SIGINT")
@@ -83,19 +122,6 @@ export function setupListeners(host: ReplListenersHost): void {
   if (typeof sigintHandler === "function") {
     process.removeListener("SIGINT", sigintHandler);
   }
-  sigintHandler = () => {
-    if (host.agentRunning) {
-      host.output.writeLine(pc.yellow(t("repl.ctrl_c_interrupt")));
-      host.agent.shutdown();
-      host.agentRunning = false;
-      if (forceExitTimer) clearTimeout(forceExitTimer);
-      forceExitTimer = setTimeout(() => {
-        host.output.writeLine(pc.yellow(t("repl.force_exit")));
-        process.exit(1);
-      }, FORCE_EXIT_MS).unref();
-    } else {
-      process.exit(0);
-    }
-  };
+  sigintHandler = () => handleInterruptOrExit(host);
   process.on("SIGINT", sigintHandler);
 }

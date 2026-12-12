@@ -36,7 +36,7 @@ import {
 import { createLineDispatcher, isMultiLineInput } from "./repl-dispatcher";
 import { setupCompleter as setupReplCompleter, refreshModelCache as refreshReplModelCache } from "./repl-completer";
 import { renderPlan, runAgent as runReplAgent } from "./repl-run";
-import { setupListeners as setupReplListeners } from "./repl-listeners";
+import { handleInterruptOrExit, setupListeners as setupReplListeners } from "./repl-listeners";
 import {
   executeCommandResult as executeReplCommandResult,
   registerCommand as registerReplCommand,
@@ -67,8 +67,6 @@ export class Repl implements ReplContext {
   public historyPath: string;
   public history: string[] = [];
   public maxHistory = DEFAULT_MAX_HISTORY;
-  public lastEscTime = 0;
-  public readonly doubleEscDelay = 500;
   public readonly configDir: string;
   public readonly baseDir: string;
   public noAgentsMd: boolean;
@@ -154,6 +152,9 @@ export class Repl implements ReplContext {
       history: this.history,
       maxHistory: this.maxHistory,
       prompt: inputPrompt(this),
+      // Ctrl+C напрямую зовёт общее прерывание: прод идёт тем же путём,
+      // что и тесты через `onInterrupt`, а не кругом через SIGINT-эмит.
+      onInterrupt: () => handleInterruptOrExit(this),
     });
 
     this.output = output ?? getDefaultChannel();

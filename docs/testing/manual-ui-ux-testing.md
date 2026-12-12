@@ -278,7 +278,7 @@ $env:MMA_CONFIG_DIR = "E:\projects\micro-models-agent\_testing\ui-firstrun\.mma"
 
 ## 6. Ввод и клавиатура
 
-- [ ] **Esc Esc** во время прогона — прерывание (`repl.interrupt`), агент глушится; быстрый двойной Esc ловится.
+- [ ] **Esc** во время прогона — прерывание (`repl.interrupt`), агент глушится.
 - [ ] **Ctrl+C** во время прогона — прерывание + таймер форс-выхода (`repl.ctrl_c_interrupt`, затем `repl.force_exit` через ~5с).
 - [ ] **Ctrl+C** в покое — корректный выход (exit 0), сессия сохраняется.
 - [ ] **Ctrl+O** — перепечатывает последнее действие (или `repl.last_action_none`).
@@ -470,7 +470,7 @@ Agent-Level MoE (`moe.enabled`) и тул `subagent` меняют поток, н
 - [ ] Многошаговый промпт: `plan`-чек-лист (`▰▱`) и `todo`-строка.
 - [ ] `--json` one-shot: валидный JSON.
 - [ ] `locale ru` → ключевые строки переведены.
-- [ ] Esc Esc / Ctrl+C / Ctrl+O / Tab-completion.
+- [ ] Esc / Ctrl+C / Ctrl+O / Tab-completion.
 
 ---
 
