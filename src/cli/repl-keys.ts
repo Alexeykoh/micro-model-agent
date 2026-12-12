@@ -1,5 +1,5 @@
 /**
- * Спецклавиши REPL: двойной Esc — аборт прогона, Ctrl+V — вставка картинки,
+ * Спецклавиши REPL: Esc — аборт прогона, Ctrl+V — вставка картинки,
  * Ctrl+O — допечатка деталей последнего действия.
  *
  * Вынесено из `repl.ts` (правило 6). Хост — узкий вид `Repl`: кадр, агент,
@@ -14,8 +14,6 @@ import type { OutputChannel } from "../output";
 
 /** Поля `Repl`, нужные спецклавишам. */
 export interface ReplKeysHost {
-  lastEscTime: number;
-  doubleEscDelay: number;
   agentRunning: boolean;
   pendingClipboardImage: string | null;
   rl: LineInput;
@@ -30,23 +28,17 @@ interface SpecialKey {
   ctrl?: boolean;
 }
 
-/** Спецклавиши: двойной Esc — аборт прогона, Ctrl+V — вставка картинки, Ctrl+O — детали. */
+/** Спецклавиши: Esc — аборт прогона, Ctrl+V — вставка картинки, Ctrl+O — детали. */
 export function handleSpecialKey(host: ReplKeysHost, _str: string, rawKey: unknown): boolean {
   const key = (rawKey ?? {}) as SpecialKey;
   if (key.name === "escape") {
-    // Декодер keypress Bun схлопывает быстрый двойной Esc в один keypress, чей
-    // `sequence` содержит два ESC-байта ("\x1b\x1b"). Подсчёт байтов (не событий)
-    // ловит и схлопнутый случай, и два раздельных Esc в окне.
-    const escBytes = key.sequence ? (key.sequence.match(/\x1b/g) || []).length : 1;
-    const now = Date.now();
-    const withinWindow = now - host.lastEscTime < host.doubleEscDelay;
-    host.lastEscTime = now;
-    if (escBytes >= 2 || withinWindow) {
-      host.lastEscTime = 0;
-      if (host.agentRunning) {
-        host.output.writeLine(pc.yellow(`\n${t("repl.interrupt")}`));
-        host.agent.shutdown();
-      }
+    // Одиночный Esc прерывает ход сразу: двойное окно в 500 мс было
+    // неочевидным и хрупким между терминалами (Bun схлопывает быстрый
+    // двойной Esc в один keypress, тайминги плавают). Двойной Esc тоже
+    // ловится первым нажатием — поведение надмножество старого.
+    if (host.agentRunning) {
+      host.output.writeLine(pc.yellow(`\n${t("repl.interrupt")}`));
+      host.agent.shutdown();
     }
     return true;
   }
