@@ -1,6 +1,7 @@
 # REPL Compact Redesign — spec
 
 Дата: 2026-12-12. Ветка: `feat/repl-compact-redesign`. Макет: `http://127.0.0.1:7340/`.
+Целевая версия: **0.26.7**.
 
 ## 1. Проблема
 
