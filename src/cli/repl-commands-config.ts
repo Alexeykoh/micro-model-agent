@@ -154,7 +154,7 @@ export function registerConfigCommands(ctx: ReplContext): void {
       const providerLabel = active ? active.label : ctx.config.provider.type;
       const parts = [ctx.config.model, providerLabel];
       const meta = ctx.sessionManager?.getActiveMeta();
-      if (meta) parts.push(`${meta.name} (${meta.messageCount} ${t("repl.msgs")})`);
+      if (meta) parts.push(`${meta.name} (${meta.id} · ${meta.messageCount} ${t("repl.msgs")})`);
       parts.push(`${ctx.config.contextWindow} tok`);
       ctx.output.writeLine(parts.join(pc.dim(" · ")));
     },
