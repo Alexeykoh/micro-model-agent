@@ -39,6 +39,8 @@ export interface EvidenceInput {
   baseDir?: string;
   /** Финальный ответ модели для ходов без мутаций (чат-доставка). Обрезается и редактируется здесь. */
   answerText?: string;
+  /** Срез заметок памяти из системного промпта: restate этих записей — grounding, не выдумка. */
+  memoryExcerpt?: string;
 }
 
 const MAX_DIGEST_LINES = 40;
@@ -178,6 +180,7 @@ export function buildEvidencePack(input: EvidenceInput): EvidencePack {
     answerExcerpt: input.answerText
       ? redactContextSecrets(input.answerText).slice(0, MAX_ANSWER_CHARS)
       : undefined,
+    memoryExcerpt: input.memoryExcerpt,
     webGrounding: computeWebGrounding(events, input.answerText),
     webExcerpts: computeWebExcerpts(events, input.answerText),
   };

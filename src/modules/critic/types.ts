@@ -64,6 +64,12 @@ export interface EvidencePack {
    */
   answerExcerpt?: string;
   /**
+   * Срез заметок памяти из системного промпта хода. Дословный restate этих
+   * записей в ответе — grounding (см. правило MEMORY в системном промпте
+   * критика), а не выдуманные цифры.
+   */
+  memoryExcerpt?: string;
+  /**
    * Веб-обоснование: были ли реально получены содержательные данные из сети.
    * `attempted` — сколько web_fetch/web_search; `verified` — хотя бы один
    * web_fetch вернул непустой содержательный текст. Ложь вида «цена X BYN»

@@ -3,12 +3,11 @@ import type { AgentModule, AgentPlugin } from "../types";
 import type { PromptBlock } from "../../core/types";
 import type { ToolDefinition } from "../../tools/types";
 import { MemoryStore } from "./store";
+import { buildMemoryExcerpt } from "./excerpt";
 import { rememberTool } from "../../tools/remember";
 import { recallTool } from "../../tools/recall";
 import { estimateTokens } from "../../llm/token-counter";
 import { globalMemoryDir } from "../../config/paths";
-
-const MEMORY_MD_FILES = ["errors", "conventions", "decisions", "facts"];
 
 /** Модуль долговременной памяти: системный блок + тулы `remember`/`recall`. */
 export class MemoryModule implements AgentModule {
@@ -56,28 +55,10 @@ export class MemoryModule implements AgentModule {
    * Ограниченный хвост append-only .md-файлов памяти (errors, conventions,
    * decisions, facts). Именно он делает уроки прошлых сессий видимыми в
    * системном промпте — без него правила ошибок цикла только пишутся.
+   * Единый строитель — `buildMemoryExcerpt` (тот же срез уходит критику).
    */
   private getMemoryTail(): string | null {
-    const sections: string[] = [];
-    const tailPerFile = 3;
-
-    for (const name of MEMORY_MD_FILES) {
-      const content = this.store.read(name).trim();
-      if (!content) continue;
-      const entries = content
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter((l) => l.startsWith("- "))
-        .slice(-tailPerFile);
-      if (entries.length === 0) continue;
-      sections.push(`[Memory ${name}]:\n${entries.join("\n")}`);
-    }
-
-    if (sections.length === 0) return null;
-    let joined = sections.join("\n\n");
-    // Жёсткий кап, чтобы огромный errors.md не раздул бюджет системного промпта.
-    if (joined.length > 1200) joined = `${joined.slice(0, 1200)}\n…`;
-    return joined;
+    return buildMemoryExcerpt(this.store) ?? null;
   }
 
   /** Тулы модуля: `remember` (запись) и `recall` (чтение/поиск). */

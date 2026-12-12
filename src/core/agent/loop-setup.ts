@@ -232,6 +232,7 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
         toolEvents: d.toolEvents,
         baseDir: deps.baseDir,
         answerText: d.answerText,
+        memoryExcerpt: d.memoryExcerpt,
       }),
     signal: host.getAbortSignal(),
   });
