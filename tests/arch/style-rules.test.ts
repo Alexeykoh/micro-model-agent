@@ -159,6 +159,11 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
     count: 3,
     reason: "fire-and-forget фоновая запись/проба на старте REPL, ошибка не actionable",
   },
+  "src/cli/main.ts": {
+    count: 1,
+    reason:
+      "last-resort в main().catch: output-слой и crash-handler недоступны — сообщать некуда, отказ виден в коде возврата (exit 1)",
+  },
   "src/core/hallucination/llm-judge.ts": {
     count: 1,
     reason: "эталон: consume-канал судьи, причина в комментарии рядом",

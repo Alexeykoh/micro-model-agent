@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { mkdtempSync, readFileSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { formatCrashEntry, writeCrashEntry, CRASH_LOG_FILE } from "../src/core/crash-handler";
+import { formatCrashEntry, writeCrashEntry, CRASH_LOG_FILE, reportFatalFallback } from "../src/core/crash-handler";
 
 describe("crash handler", () => {
   it("formats a crash entry from an Error", () => {
@@ -49,5 +49,40 @@ describe("crash handler", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  describe("reportFatalFallback", () => {
+    function captureStderr(fn: () => void): string {
+      const origWrite = process.stderr.write.bind(process.stderr);
+      let captured = "";
+      process.stderr.write = ((chunk: unknown) => {
+        captured += String(chunk);
+        return true;
+      }) as typeof process.stderr.write;
+      try {
+        fn();
+      } finally {
+        process.stderr.write = origWrite;
+      }
+      return captured;
+    }
+
+    it("writes the error to stderr without throwing", () => {
+      const out = captureStderr(() => reportFatalFallback(new Error("boom")));
+      expect(out).toContain("boom");
+    });
+
+    it("sanitizes secrets out of the fallback message", () => {
+      const out = captureStderr(() =>
+        reportFatalFallback(new Error("boom with sk-abcdefghijklmnopqrstuvwxyz123456")),
+      );
+      expect(out).not.toContain("sk-abcdefghijklmnopqrstuvwxyz123456");
+      expect(out).toContain("sk-[REDACTED]");
+    });
+
+    it("never throws on non-Error reasons", () => {
+      const out = captureStderr(() => reportFatalFallback("some reason"));
+      expect(out).toContain("some reason");
+    });
   });
 });

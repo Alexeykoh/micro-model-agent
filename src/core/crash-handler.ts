@@ -55,6 +55,18 @@ export function writeCrashEntry(dir: string, entry: CrashEntry): void {
 
 let installed = false;
 
+/** Последний шанс сообщить о падении, когда сломан даже output-слой
+ * (как в `main().catch`: импорты `../output` не загрузились). Пишет
+ * напрямую в stderr — этот модуль уже в allowlist гейта именно для
+ * такого случая — и никогда не бросает. */
+export function reportFatalFallback(err: unknown): void {
+  try {
+    process.stderr.write(`${sanitizeLogMessage(errMsg(err))}\n`);
+  } catch {
+    // Сообщать больше некуда — молчим, код выхода ставит вызывающий.
+  }
+}
+
 /**
  * Ставит глобальные обработчики. uncaughtException логируется и завершает
  * процесс (exit 1 — продолжение в битом состоянии недопустимо);

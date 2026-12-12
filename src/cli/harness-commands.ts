@@ -2,6 +2,7 @@
 // харнесса. Спека — docs/specs/2026-12-01-harness-inspect-design.md §2/§5/§6.
 //
 import type { Command } from "commander";
+import type { BootstrapResult } from "../core/bootstrap";
 import type { HarnessValidateInput, HarnessView } from "../modules/harness";
 import { t } from "../i18n/index";
 import { getDefaultChannel, writeMachineJson } from "../output";
@@ -22,8 +23,7 @@ export interface HarnessCommandDeps {
 }
 
 export function defaultHarnessDeps(): HarnessCommandDeps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let boot: any | undefined;
+  let boot: BootstrapResult | undefined;
   const getBoot = async () => {
     if (!boot) {
       const { bootstrap } = await import("../core/bootstrap");

@@ -20,7 +20,8 @@ async function main(): Promise<void> {
       try {
         const { readMmaVersion } = await import("../core/version");
         const { formatReleaseVersion } = await import("../core/release-codenames");
-        console.log(formatReleaseVersion(readMmaVersion()));
+        const { getDefaultChannel } = await import("../output");
+        getDefaultChannel().writeLine(formatReleaseVersion(readMmaVersion()));
         return;
       } catch {
         // fallback to commander path
@@ -287,7 +288,9 @@ main().catch(async (err) => {
       );
     }
   } catch {
-    console.error(err);
+    // Last-resort через crash-handler (в allowlist гейта): output-слой мёртв.
+    const m = await import("../core/crash-handler").catch(() => undefined);
+    m?.reportFatalFallback(err);
   }
   process.exit(1);
 });
