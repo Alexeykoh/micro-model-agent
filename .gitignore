@@ -33,3 +33,6 @@ release-manifest.json
 /*-full.txt
 /dbg-*.txt
 /final-check.txt
+\
+.worktrees/ 
+.worktrees/ 
