@@ -1,6 +1,5 @@
 // Команды конфига и бюджета контекста: config set/show/migrate, context.
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import { saveConfig } from "../config/config";
 import { t } from "../i18n/index";
 import { pc } from "../ui/colors";
@@ -29,6 +28,7 @@ export function buildConfigCommands(program: Command): void {
     .option("--force", t("cli.config_force"))
     .action(async (key: string, value: string, opts: { force?: boolean }) => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       if (opts.force) {
         const keys = key.split(".");
@@ -62,6 +62,7 @@ export function buildConfigCommands(program: Command): void {
     .description(t("cli.show_config"))
     .option("--show-secrets", t("cli.show_secrets"))
     .action(async (opts: { showSecrets?: boolean }) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       writeMachineJson(configForDisplay(config, opts.showSecrets));
     });
@@ -112,6 +113,7 @@ export function buildContextCommand(program: Command): void {
     .option("--system <fraction>", t("cli.context_system_fraction"))
     .option("--reserve <fraction>", t("cli.context_reserve_fraction"))
     .action(async (size: string | undefined, opts: { system?: string; reserve?: string }) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config, configDir } = await bootstrap();
       const configPath = join(configDir, "config.json");
 

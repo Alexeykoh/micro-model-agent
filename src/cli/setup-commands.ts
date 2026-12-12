@@ -1,6 +1,5 @@
 // Команды запуска поверхности: setup/meet/init/web/serve/agents.
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import { saveConfig } from "../config/config";
 import { runSetup } from "./setup";
 import { applyAnswersToConfig } from "./setup-order";
@@ -14,6 +13,7 @@ import { globalConfigFile } from "../config/paths";
 async function runWizardCommand(): Promise<void> {
   const answers = await runSetup();
   const configPath = globalConfigFile();
+  const { bootstrap } = await import("../core/bootstrap");
   const { config } = await bootstrap();
   applyAnswersToConfig(config, answers);
   saveConfig(config, configPath, dirname(configPath));

@@ -1,6 +1,5 @@
 // CLI-группа `mma security`: статус, политики, шифрование, аудит.
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import { saveConfig } from "../config/config";
 import { dirname } from "path";
 import {
@@ -20,11 +19,6 @@ import { t } from "../i18n/index";
 import { getDefaultChannel } from "../output";
 import { globalConfigFile } from "../config/paths";
 
-/**
- * Переключает шифрование файлов сессии на месте: флипает `enabled` (и оба
- * пофайловых флага), СОХРАНЯЯ уже лежащие в конфиге юзер-поля (keyPath и др.).
- * Мутирует переданный объект security.
- */
 export function toggleSessionEncryption(security: SecurityConfig, enabled: boolean): void {
   const enc = security.sessionEncryption;
   enc.enabled = enabled;
@@ -32,25 +26,18 @@ export function toggleSessionEncryption(security: SecurityConfig, enabled: boole
   enc.encryptSessionLog = enabled;
 }
 
-/**
- * Переключает аудит-нотификации на месте: флипает только `enabled`, сохраняя
- * юзерские webhookUrl / filePath / minSeverity / eventTypes.
- */
 export function toggleAuditNotifier(security: SecurityConfig, enabled: boolean): void {
   security.auditNotifier.enabled = enabled;
 }
 
-/**
- * Создаёт субкоманду security.
- */
 export function createSecurityCommand(program: Command): void {
   const securityCmd = program.command("security").description(t("cli.security.description"));
 
-  // security status — текущий конфиг безопасности.
   securityCmd
     .command("status")
     .description(t("cli.security.status"))
     .action(async () => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       const security = config.security ?? DEFAULT_SECURITY_CONFIG;
       const bash = security.bash || {};
@@ -91,7 +78,6 @@ export function createSecurityCommand(program: Command): void {
       );
     });
 
-  // security policies — список политик.
   securityCmd
     .command("policies")
     .description(t("cli.security.policies"))
@@ -112,13 +98,13 @@ export function createSecurityCommand(program: Command): void {
       }
     });
 
-  // security set-policy — применить политику.
   securityCmd
     .command("set-policy")
     .argument("<preset>", t("cli.security.preset"))
     .description(t("cli.security.set_policy"))
     .action(async (preset: string) => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
       const { config: appConfig } = await bootstrap();
 
       const validPresets: SecurityPolicyPreset[] = ["strict", "balanced", "permissive"];
@@ -132,7 +118,6 @@ export function createSecurityCommand(program: Command): void {
       const policy = getSecurityPolicy(preset as SecurityPolicyPreset);
       const newSecurityConfig = applySecurityPolicy(preset as SecurityPolicyPreset);
 
-      // Мерж с существующим конфигом.
       appConfig.security = newSecurityConfig;
       saveConfig(appConfig, configPath, dirname(configPath));
 
@@ -142,12 +127,12 @@ export function createSecurityCommand(program: Command): void {
       );
     });
 
-  // security enable-encryption — включить шифрование файлов сессии.
   securityCmd
     .command("enable-encryption")
     .description(t("cli.security.enable_encryption"))
     .action(async () => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
       const { config: appConfig } = await bootstrap();
 
       if (!appConfig.security) appConfig.security = structuredClone(DEFAULT_SECURITY_CONFIG);
@@ -158,12 +143,12 @@ export function createSecurityCommand(program: Command): void {
       getDefaultChannel().writeLine(t("cli.security.encryption_enabled"));
     });
 
-  // security disable-encryption — выключить шифрование файлов сессии.
   securityCmd
     .command("disable-encryption")
     .description(t("cli.security.disable_encryption"))
     .action(async () => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
       const { config: appConfig } = await bootstrap();
 
       if (!appConfig.security) appConfig.security = structuredClone(DEFAULT_SECURITY_CONFIG);
@@ -174,12 +159,12 @@ export function createSecurityCommand(program: Command): void {
       getDefaultChannel().writeLine(t("cli.security.encryption_disabled"));
     });
 
-  // security enable-audit — включить аудит-нотификации.
   securityCmd
     .command("enable-audit")
     .description(t("cli.security.enable_audit"))
     .action(async () => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
       const { config: appConfig } = await bootstrap();
 
       if (!appConfig.security) appConfig.security = structuredClone(DEFAULT_SECURITY_CONFIG);
@@ -190,12 +175,12 @@ export function createSecurityCommand(program: Command): void {
       getDefaultChannel().writeLine(t("cli.security.audit_enabled"));
     });
 
-  // security disable-audit — выключить аудит-нотификации.
   securityCmd
     .command("disable-audit")
     .description(t("cli.security.disable_audit"))
     .action(async () => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
       const { config: appConfig } = await bootstrap();
 
       if (!appConfig.security) appConfig.security = structuredClone(DEFAULT_SECURITY_CONFIG);
@@ -206,7 +191,6 @@ export function createSecurityCommand(program: Command): void {
       getDefaultChannel().writeLine(t("cli.security.audit_disabled"));
     });
 
-  // security audit-stats — статистика аудит-нотификаций.
   securityCmd
     .command("audit-stats")
     .description(t("cli.security.audit_stats"))
