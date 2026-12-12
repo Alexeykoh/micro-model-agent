@@ -14,6 +14,8 @@ export interface ReplEditorOptions {
   history: string[];
   maxHistory: number;
   prompt: string;
+  /** Прямой обработчик Ctrl+C (прод идёт тем же путём, что и тесты). */
+  onInterrupt?: () => void;
 }
 
 export function createReplEditor(opts: ReplEditorOptions): LineInput {
@@ -36,6 +38,7 @@ export function createReplEditor(opts: ReplEditorOptions): LineInput {
       history: opts.history,
       historySize: opts.maxHistory,
       completer: editorCompleter,
+      onInterrupt: opts.onInterrupt,
     });
   }
   return readline.createInterface({

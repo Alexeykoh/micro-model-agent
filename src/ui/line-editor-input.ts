@@ -87,7 +87,7 @@ export class EditorInput {
     if (this.dsrGuard.swallow(seq)) return;
     if (!d.inputEnabled()) {
       // На стриме уважаются только прерывающие клавиши: Ctrl+C абортит прогон,
-      // Esc форвардится, чтобы хост реализовал двойной-Esc аборт.
+      // Esc форвардится, чтобы хост прервал ход.
       const k = key as { name?: string; ctrl?: boolean };
       if (k?.ctrl && k.name === "c") {
         this.ctrlC();
