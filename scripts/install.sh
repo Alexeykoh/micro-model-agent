@@ -165,6 +165,12 @@ if [ -n "$legacy_mma" ] && ! under "$legacy_mma" "$MMA_HOME/bin"; then
   if under "$legacy_mma" "$npm_prefix"; then legacy_is_npm=1; fi
 fi
 
+# Remember the currently installed version for the update message.
+installed_version=""
+if [ -f "$MMA_HOME/current/VERSION" ]; then
+  installed_version="$(tr -d '[:space:]' < "$MMA_HOME/current/VERSION" 2>/dev/null || true)"
+fi
+
 # --- fetch -----------------------------------------------------------------
 # Одна попытка; если недокачанный файл уже есть, curl продолжит с него.
 # wget докачку с конкретным `-O` не поддерживает — там файл качается заново.
@@ -417,6 +423,9 @@ fi
 if [ "$ANIMATED" = "1" ]; then
   printf '\r  %s[%s]%s %s100%%  ready%s\n' \
     "$C_OK" "##########################" "$C_RESET" "$C_OK" "$C_RESET"
+fi
+if [ -n "$installed_version" ] && [ "$installed_version" != "$version" ]; then
+  say "updating MMA $installed_version -> $version"
 fi
 if "$MMA_HOME/current/runtime/bun" "$MMA_HOME/current/app/main.js" --version >/dev/null 2>&1; then
   say "installed MMA $version"
