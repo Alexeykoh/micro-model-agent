@@ -16,6 +16,12 @@ export function renderPendingSteps(pack: EvidencePack): string {
   return `PLAN PENDING STEPS: ${pack.planPendingSteps.join("; ")}${more}`;
 }
 
+/** Секция памяти: срез заметок, уже видимых агенту в системном промпте. */
+function renderMemory(memoryExcerpt: string | undefined): string {
+  if (!memoryExcerpt) return "";
+  return `MEMORY (dated notes already established in this session — a verbatim restatement in ANSWER is grounded, do not demand a web re-fetch):\n${memoryExcerpt}`;
+}
+
 /** Единый текст пакета, который видит критик. */
 export function renderPack(pack: EvidencePack): string {
   const cmdLines = pack.commands.map((c) => {
@@ -32,6 +38,7 @@ export function renderPack(pack: EvidencePack): string {
     `COMMANDS: ${cmdLines.join("; ") || "(none)"}`,
     renderWebGrounding(pack.webGrounding),
     pack.webExcerpts?.length ? `WEB FETCH EXCERPTS:\n${pack.webExcerpts.join("\n")}` : "",
+    renderMemory(pack.memoryExcerpt),
     "TOOL TRAIL:",
     pack.toolDigest || "(empty)",
     files.length > 0 ? `FILE CONTENTS:\n${files.join("\n")}` : "",

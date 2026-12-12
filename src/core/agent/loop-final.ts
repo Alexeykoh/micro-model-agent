@@ -12,6 +12,7 @@ import type { CriticGate } from "./critic-gate";
 import type { AuditGate } from "./audit-gate";
 import type { DraftSink } from "./draft-buffer";
 import { gatherTurnToolEvents } from "./critic-events";
+import { buildMemoryExcerpt } from "../../modules/memory/excerpt";
 import { recordFinalAnswer } from "./turn-output";
 import { t } from "../../i18n/index";
 
@@ -70,6 +71,8 @@ export async function runForcedFinal(inp: ForcedFinalInput): Promise<boolean> {
     ),
     beforeFinish: true,
     answerText: finalText,
+    // Срез памяти хода: критик сверяет restate с заметками, а не с вебом.
+    memoryExcerpt: buildMemoryExcerpt(deps.memoryStore),
     onMeta: gateMeta,
   });
   const criticMs = Date.now() - criticStarted;
