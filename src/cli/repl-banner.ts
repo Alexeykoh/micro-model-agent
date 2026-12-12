@@ -135,7 +135,7 @@ export function bannerRows(host: ReplBannerHost): string[] {
     const sessionPath = join(host.configDir, "sessions", meta.id);
     row(
       t("repl.session_label"),
-      `${pc.cyan(meta.name)} ${pc.dim(`(${meta.id.slice(0, 12)})`)}  —  ${meta.messageCount} ${t("repl.msgs")}  ${pc.dim(sessionPath)}`,
+      `${pc.cyan(meta.name)} ${pc.dim(`(${meta.id})`)}  —  ${meta.messageCount} ${t("repl.msgs")}  ${pc.dim(sessionPath)}`,
     );
   }
   return info;
@@ -175,8 +175,9 @@ export function compactProvidersLine(names: string[]): string | null {
 }
 
 /**
- * Однострочный баннер: `◇ dev · type/model · 1.0M · 0 сообщ. · ses_xxx… [live]`.
- * Полные детали — только `/status`, варнинги — только `/doctor`.
+ * Однострочный баннер: `◇ dev · type/model · 1.0M · 0 сообщ. · ses_xxx [live]`.
+ * Session id — полный (обрезка до 12 символов скрывала хвост и мешала
+ * копировать id из шапки). Полные детали — только `/status`.
  */
 export function compactBannerRow(host: ReplBannerHost, pills: CompactBannerPills = {}): string {
   const endpoint = activeProviderEndpoint(host.config.provider);
@@ -188,7 +189,7 @@ export function compactBannerRow(host: ReplBannerHost, pills: CompactBannerPills
     formatCompactCtx(host.config.contextWindow),
     `${count} ${t("repl.msgs")}`,
   ];
-  if (meta) segs.push(`${meta.id.slice(0, 12)}… [${t("repl.compact_live")}]`);
+  if (meta) segs.push(`${meta.id} [${t("repl.compact_live")}]`);
   let row = segs.join(pc.dim(" · "));
   if ((pills.offlineCount ?? 0) > 0) {
     row += ` ${pc.yellow(`[${t("repl.compact_offline", { count: String(pills.offlineCount) })}]`)}`;

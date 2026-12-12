@@ -99,7 +99,7 @@ export function pickSession(host: ReplKeysHost): boolean {
   host.output.writeLine(pc.dim(t("session.available")));
   list.forEach((s, i) => {
     const marker = s.id === active ? pc.green("●") : " ";
-    host.output.writeLine(pc.dim(` ${marker} ${i + 1}. ${s.id.slice(0, 12)}  ${s.name}`));
+    host.output.writeLine(pc.dim(` ${marker} ${i + 1}. ${s.id}  ${s.name}`));
   });
   host.rl.question(t("repl.session_pick"), (answer) => {
     const query = answer.trim();

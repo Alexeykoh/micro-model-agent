@@ -30,7 +30,7 @@ describe("webui slash commands", () => {
     expect(h.lines).toHaveLength(1);
     expect(h.lines[0]).toContain("original-model");
     expect(h.lines[0]).toContain("32768 tok");
-    expect(h.lines[0]).toContain("work (3 msgs)");
+    expect(h.lines[0]).toContain("work (ses_1 · 3 msgs)");
     expect(h.lines[0]).toContain(" · ");
   });
 
