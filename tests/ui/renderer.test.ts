@@ -321,10 +321,10 @@ describe("Renderer", () => {
     it("keeps paths outside the workspace as-is", () => {
       const root = join(tmpdir(), `mma-renderer-out-${process.pid}`);
       const abs = join(root, "elsewhere", "b.ts");
-      const { renderer, text } = makeBaseRenderer(join(root, "workspace"));
+      const { renderer, text } = makeBaseRenderer(join(root, "workspace"), 200);
       renderer.toolStart("read_file", { path: abs });
       renderer.flush();
-      expect(text()).toContain(abs.slice(0, 30));
+      expect(text()).toContain(abs.slice(-30));
     });
 
     it("keeps relative paths untouched when no baseDir is set", () => {

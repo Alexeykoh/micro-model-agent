@@ -7,6 +7,7 @@ import { friendlyTool, humanArgs, isPathTool, toDisplayPath } from "./renderer-a
 import { BodyStream, GUTTER } from "./renderer-body";
 import { recordCard, type CardState } from "./renderer-card";
 import { actionHead, footerTail } from "./renderer-format";
+import { formatGroupHead, toolBranch, truncateCompactPath } from "./renderer-compact";
 import { QuietFlow } from "./renderer-quiet";
 import { ThoughtBlock } from "./renderer-thought";
 
@@ -56,6 +57,7 @@ export class Renderer {
   private readonly thought: ThoughtBlock;
   private readonly body = new BodyStream();
   private textStarted = false;
+  private chained = false;
   private readonly quiet: QuietFlow;
 
   constructor(opts: RendererOptions = {}) {
@@ -98,6 +100,7 @@ export class Renderer {
 
   /** Финальный ответ модели стримом (markdown-формат). */
   text(chunk: string): void {
+    this.chained = false;
     this.endCard();
     this.quiet.flushRecon();
     this.thought.finish();
@@ -160,7 +163,7 @@ export class Renderer {
     this.body.reset();
     const displayArgs =
       isPathTool(tool) && typeof args.path === "string"
-        ? { ...args, path: toDisplayPath(this.baseDir, args.path) }
+        ? { ...args, path: truncateCompactPath(toDisplayPath(this.baseDir, args.path)) }
         : args;
     const summary = humanArgs(tool, displayArgs);
     const label = friendlyTool(tool);
@@ -182,13 +185,21 @@ export class Renderer {
       this.channel.writeRaw(`\n${pc.dim(glyph.detail)} ${pc.cyan(stepContext)}\n`);
     }
     if (!deferred) {
-      this.channel.writeRaw(`${actionHead(mark, tool, label, summary)}\n`);
+      this.channel.writeRaw(`${toolBranch(this.chained)} ${actionHead(mark, tool, label, summary)}\n`);
     }
+    this.chained = true;
     // Busy-индикатор на время реального исполнения: read/write/edit/bash могут
     // идти секунды; без него чат выглядит зависшим до футера.
     if (!SPINNERLESS_TOOLS.has(tool)) {
       this.spinner.start(`${label}${summary ? ` ${summary}` : ""}`);
     }
+  }
+
+  /** Шапка пачки шага: `── шаг N · K действий · Tms ──` (compact). */
+  beginStep(step: number, actions: number, elapsedMs = 0): void {
+    this.spinner.stop();
+    this.fmt.flushPartialNow();
+    this.channel.writeRaw(`${formatGroupHead(step, actions, elapsedMs)}\n`);
   }
 
   /** Смена детализации рендера (использует `/verbose`). */
@@ -220,7 +231,7 @@ export class Renderer {
     this.fmt.flushPartialNow();
     if (!this.card) return;
     const { label, summary, deferred } = this.card;
-    const tail = footerTail(error ? failureMark() : successMark(), duration, ctxDelta, costUsd, context);
+    const tail = `${footerTail(error ? failureMark() : successMark(), duration, ctxDelta, costUsd, context)}${error ? `  ${pc.dim(`· ${t("ui.verbose_hint")}`)}` : ""}`;
     if (deferred) {
       this.quiet.finish(this.card, duration, error, tail);
     } else {
@@ -264,6 +275,7 @@ export class Renderer {
 
   /** Сброс всех буферов в конце хода. */
   flush(): void {
+    this.chained = false;
     this.endCard();
     this.quiet.flushRecon();
     this.spinner.stop();

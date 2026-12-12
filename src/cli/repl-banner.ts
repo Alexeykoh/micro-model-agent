@@ -8,6 +8,7 @@
 import { existsSync } from "fs";
 import { join } from "path";
 import { pc } from "../ui/colors";
+import { glyph } from "../ui/theme";
 import { t } from "../i18n/index";
 import { divider } from "../ui/box";
 import { activeProviderEndpoint } from "../modules/providers/manager";
@@ -140,12 +141,62 @@ export function bannerRows(host: ReplBannerHost): string[] {
   return info;
 }
 
-/** Печать баннера и завершающей пустой строки. */
-export function printBanner(host: ReplBannerHost): void {
-  for (const line of bannerRows(host)) {
-    host.output.writeLine(pc.dim(line).trimEnd());
-  }
+/** Печать баннера: одна строка + пустая (полные детали — `/status`). */
+export function printBanner(host: ReplBannerHost, pills: CompactBannerPills = {}): void {
+  host.output.writeLine(compactBannerRow(host, pills));
   host.output.writeLine("");
+}
+
+/** Пилюли баннера: оффлайн-провайдеры и доступный апдейт. */
+export interface CompactBannerPills {
+  offlineCount?: number;
+  updateNote?: string;
+}
+
+/** Интеграционная линия баннера: ветка `dev` (см. AGENTS.md, правило 3). */
+const BANNER_CHANNEL = "dev";
+
+/** Компактный вид окна контекста: 1000000 → `1.0M`, 32000 → `32K`. */
+export function formatCompactCtx(ctx: number): string {
+  if (ctx >= 1_000_000) return `${(ctx / 1_000_000).toFixed(1)}M`;
+  if (ctx >= 1000) return `${Math.round(ctx / 1000)}K`;
+  return String(ctx);
+}
+
+/**
+ * Одна строка про упавшие провайдеры: `[+2 оффлайн] GigaChat4, PolyStrata — /doctor …`.
+ * Детали (ошибка, ms) — только в `logSilent` и `/doctor`, терминал не шумит.
+ */
+export function compactProvidersLine(names: string[]): string | null {
+  if (names.length === 0) return null;
+  const short = names.join(", ");
+  const cut = short.length > 80 ? `${short.slice(0, 79)}…` : short;
+  return t("repl.compact_providers", { count: String(names.length), names: cut });
+}
+
+/**
+ * Однострочный баннер: `◇ dev · type/model · 1.0M · 0 сообщ. · ses_xxx… [live]`.
+ * Полные детали — только `/status`, варнинги — только `/doctor`.
+ */
+export function compactBannerRow(host: ReplBannerHost, pills: CompactBannerPills = {}): string {
+  const endpoint = activeProviderEndpoint(host.config.provider);
+  const meta = host.sessionManager?.getActiveMeta();
+  const count = meta?.messageCount ?? 0;
+  const segs = [
+    `${pc.cyan(glyph.action)} ${BANNER_CHANNEL}`,
+    `${endpoint.type}/${host.config.model}`,
+    formatCompactCtx(host.config.contextWindow),
+    `${count} ${t("repl.msgs")}`,
+  ];
+  if (meta) segs.push(`${meta.id.slice(0, 12)}… [${t("repl.compact_live")}]`);
+  let row = segs.join(pc.dim(" · "));
+  if ((pills.offlineCount ?? 0) > 0) {
+    row += ` ${pc.yellow(`[${t("repl.compact_offline", { count: String(pills.offlineCount) })}]`)}`;
+  }
+  if (pills.updateNote) {
+    row += ` ${pc.yellow(`[${t("repl.compact_update", { note: pills.updateNote })}]`)}`;
+  }
+  return row;
 }
 
 /** Хинт про legacy-конфиг (best-effort: ошибка чтения его просто скипает). */

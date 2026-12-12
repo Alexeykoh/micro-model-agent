@@ -69,7 +69,8 @@ describe("Renderer", () => {
     renderer.toolEnd("bash", 370);
     const out = capture.text;
     expect(out).toContain("370ms");
-    expect(out).not.toContain("─");
+    const footer = out.trimEnd().split("\n").pop() ?? "";
+    expect(footer).not.toContain("─");
   });
 
   it("text() closes the card before streaming", () => {
