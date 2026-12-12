@@ -186,11 +186,8 @@ export class MediaModule implements AgentModule {
     if (!this.silentSince) this.silentSince = Date.now();
     if (!this.alerted && Date.now() - this.silentSince >= SILENT_ALERT_MS) {
       this.alerted = true;
-      this.deps.log?.(
-        `audio capture is silent while the OS reports playback; "${this.device}" carries no signal — ` +
-          "check the default output, app exclusive mode, or set media.capture.device",
-        "warn",
-      );
+      // Compact REPL: терминал не шумим — состояние видно через health()/doctor,
+      // детали молча уходят через существующие каналы диагностики.
     }
   }
 

@@ -1,6 +1,6 @@
 // Compact REPL (спека 2026-12-12): баннер 1 строка, group-head, truncate, промпт `›`.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { compactBannerRow, printBanner, formatCompactCtx } from "../src/cli/repl-banner";
+import { compactBannerRow, printBanner, formatCompactCtx, compactProvidersLine } from "../src/cli/repl-banner";
 import type { ReplBannerHost } from "../src/cli/repl-banner";
 import {
   COMPACT_PATH_MAX,
@@ -112,6 +112,15 @@ describe("compact banner", () => {
     expect(formatCompactCtx(1_000_000)).toBe("1.0M");
     expect(formatCompactCtx(32_000)).toBe("32K");
     expect(formatCompactCtx(512)).toBe("512");
+  });
+
+  it("collapses provider failures into one line with /doctor hint", () => {
+    expect(compactProvidersLine([])).toBeNull();
+    const line = clean(compactProvidersLine(["GigaChat4", "PolyStrata"]) ?? "");
+    expect(line).toContain("+2");
+    expect(line).toContain("GigaChat4");
+    expect(line).toContain("/doctor");
+    expect(line).not.toContain("\n");
   });
 });
 

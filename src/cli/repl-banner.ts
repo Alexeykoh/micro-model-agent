@@ -164,6 +164,17 @@ export function formatCompactCtx(ctx: number): string {
 }
 
 /**
+ * Одна строка про упавшие провайдеры: `[+2 оффлайн] GigaChat4, PolyStrata — /doctor …`.
+ * Детали (ошибка, ms) — только в `logSilent` и `/doctor`, терминал не шумит.
+ */
+export function compactProvidersLine(names: string[]): string | null {
+  if (names.length === 0) return null;
+  const short = names.join(", ");
+  const cut = short.length > 80 ? `${short.slice(0, 79)}…` : short;
+  return t("repl.compact_providers", { count: String(names.length), names: cut });
+}
+
+/**
  * Однострочный баннер: `◇ dev · type/model · 1.0M · 0 сообщ. · ses_xxx… [live]`.
  * Полные детали — только `/status`, варнинги — только `/doctor`.
  */

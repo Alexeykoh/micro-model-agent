@@ -11,8 +11,8 @@ import { readEnv, MMA_ENV } from "../config/env";
 import { setExitCode } from "./exit-code";
 import { DEFAULT_LSP_CONFIG } from "../modules/lsp/config";
 import { probeProviders, targetsFromProviders } from "../modules/providers/health";
-import { formatWarning } from "../ui/md-formatter";
 import {
+  compactProvidersLine,
   contextProbeLine,
   printBanner,
   printLegacyConfigHint,
@@ -145,18 +145,18 @@ export async function start(host: ReplStartHost): Promise<void> {
       { timeoutMs: 5000 },
     )
       .then((results) => {
-        for (const r of results) {
-          if (r.ok) continue;
+        const failed = results.filter((r) => !r.ok);
+        for (const r of failed) {
           // INV-15: отказ health-пробы не должен жить только в терминале —
           // иначе разбор сессии не отличает мёртвый primary от «не пробовали».
           host.logger?.logSilent(
             "warn",
             `Provider health probe failed: ${r.name} (${r.ms}ms): ${r.error ?? "no details"}`,
           );
-          host.output.writeLine(
-            formatWarning(t("repl.provider_down", { name: r.name, error: r.error ?? "" })),
-          );
         }
+        // Compact: одна строка вместо N жёлтых варнингов; детали — в логе и `/doctor`.
+        const line = compactProvidersLine(failed.map((r) => r.name));
+        if (line) host.output.writeLine(pc.yellow(line));
       })
       .catch(() => {});
   }
