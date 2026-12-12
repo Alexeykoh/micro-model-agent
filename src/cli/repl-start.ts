@@ -115,16 +115,12 @@ export async function start(host: ReplStartHost): Promise<void> {
   const isTty = process.stdout.isTTY === true;
   const lspEnabled = isTty && (host.config.lsp ?? DEFAULT_LSP_CONFIG).enabled !== false;
 
+  // Статус LSP пробнится фоном — в терминал НЕ печатаем: внезапная строка
+  // поверх живого промпта рвёт вывод (см. скрин). Результат уже пишется
+  // в сессию внутри probeLspBanner (slog.logSessionStart) — детали по
+  // `/lsp status` и `/doctor`.
   if (lspEnabled) {
-    probeLspBanner(host)
-      .then((lspSummary) => {
-        if (lspSummary) {
-          const line = `${pc.green(t("repl.agent"))}${pc.yellow(t("repl.lsp_label"))} ${lspSummary}`;
-          // Строкой промпта владеет канал: ручной erase + prompt()-хак не нужен.
-          writeBannerLine(host, line);
-        }
-      })
-      .catch(() => {});
+    probeLspBanner(host).catch(() => {});
   }
 
   if ((host.config.provider.entries?.length ?? 0) > 1) {
