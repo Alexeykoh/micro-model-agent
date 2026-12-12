@@ -121,12 +121,12 @@ export function makeWebCommands(deps: WebCommandDeps): (line: string) => Promise
   };
 }
 
-/** Однострочный статус: модель · провайдер · контекст · сессия · verbosity (+ окружение). */
+/** Однострочный статус: модель · провайдер · контекст · сессия (id полный) · verbosity (+ окружение). */
 function status(cfg: AppConfig, state: SessionStore & ConfigStore & WorkspaceStore & SseTransport & RuntimeState, out: Out): void {
   const provider = cfg.provider.active ?? cfg.provider.type;
   const parts = [cfg.model, provider, `${cfg.contextWindow} tok`];
   const meta = activeMeta(state);
-  if (meta) parts.push(`${meta.name} (${t("web.status.msgs", { count: meta.messageCount })})`);
+  if (meta) parts.push(`${meta.name} (${meta.id} · ${t("web.status.msgs", { count: meta.messageCount })})`);
   const verbosity = getConfigValue(cfg, "ui.verbosity");
   parts.push(verbosity.ok ? verbosity.display : "-");
   out(parts.join(" · "));
