@@ -47,10 +47,14 @@ export function reasoningLabel(host: ReplPromptHost): string {
   return "auto";
 }
 
-/** Локализованный промпт ввода со встроенным режимом/уровнем reasoning. */
-export function inputPrompt(host: ReplPromptHost, continuation = false): string {
-  const key = continuation ? "repl.you_reasoning_cont" : "repl.you_reasoning";
-  return pc.cyan(t(key, { level: reasoningLabel(host) }));
+/** Компактный промпт ввода: синий `›` (compact-спека; уровень — в `/status`). */
+export function inputPrompt(_host: ReplPromptHost, _continuation = false): string {
+  return pc.blue("› ");
+}
+
+/** Хинт-строка под промптом: горячие клавиши ввода (печатает старт REPL). */
+export function inputHint(): string {
+  return pc.dim(t("repl.prompt_hint"));
 }
 
 /**

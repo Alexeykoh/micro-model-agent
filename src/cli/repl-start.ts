@@ -19,7 +19,7 @@ import {
   probeLspBanner,
   writeBannerLine,
 } from "./repl-banner";
-import { restoreStartupPrompt } from "./repl-prompt";
+import { inputHint, restoreStartupPrompt } from "./repl-prompt";
 import type { ReplContext } from "./repl-commands";
 import type { ContextProbeResult } from "../llm/model-loader";
 import type { LineInput } from "../ui/line-editor";
@@ -59,6 +59,7 @@ export async function start(host: ReplStartHost): Promise<void> {
 
   printBanner(host);
   await printLegacyConfigHint(host);
+  host.output.writeLine(inputHint());
 
   // Единственный показ промпта на старте: баннер выше печатался plain
   // (promptPresented был false), так что стирать кадр здесь нечего.
