@@ -11,6 +11,12 @@ const SECRET_KEYS = new Set([
   "authorization",
   "webhookUrl",
   "webhookSecret",
+  "clientSecret",
+  "client_secret",
+  "accessToken",
+  "refreshToken",
+  "privateKey",
+  "refresh_token",
 ]);
 
 /** Объектные ключи, где чувствительно КАЖДОЕ значение (карты headers/env). */

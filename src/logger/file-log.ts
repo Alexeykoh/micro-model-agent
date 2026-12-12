@@ -9,6 +9,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { sanitizeLogMessage } from "../modules/security/data-sanitizer";
 
 const MAX_LOG_SIZE = 5 * 1024 * 1024;
 const MAX_LOG_FILES = 30;
@@ -85,7 +86,8 @@ export class FileLogWriter {
     }
 
     this.rotateIfNeeded(fp);
-    const line = `[${new Date().toISOString()}] [${level}] [${tag}] ${message}\n`;
+    const sanitized = sanitizeLogMessage(message);
+    const line = `[${new Date().toISOString()}] [${level}] [${tag}] ${sanitized}\n`;
     try {
       appendFileSync(fp, line, "utf-8");
     } catch {

@@ -18,7 +18,7 @@ const ROOT_FIELDS = new Set(["profile", "version", "layers"]);
 const LAYER_FIELDS = new Set(["id", "source", "origin", "order", "values", "label"]);
 const ID_PATTERN = /^[a-z0-9-]+$/;
 const SECRET_KEY_PATTERN =
-  /(^|\.)(apiKey|api_key|apikey|token|tokens|secret|password|authorization|webhookUrl|webhookSecret)$/i;
+  /(^|\.)(apiKey|api_key|apikey|token|tokens|secret|password|authorization|webhookUrl|webhookSecret|clientSecret|client_secret|accessToken|refreshToken|privateKey|refresh_token)$/i;
 const SECRET_REFERENCE_PATTERN = /^(\$\{(?:env|keychain):[^}]+\}|(?:env|keychain|secret|ref):\/\/\S+)$/;
 
 interface ParsedProfile {

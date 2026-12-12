@@ -1,7 +1,7 @@
 /** Отчёт об окружении: рантайм, ОС, тулы, провайдер, Playwright. */
 import { existsSync, readFileSync, readdirSync, statSync } from "fs";
 import { createRequire } from "module";
-import { join, dirname, delimiter } from "path";
+import { join, dirname, delimiter, basename } from "path";
 import { fileURLToPath } from "url";
 import { arch, homedir, hostname, platform, release } from "os";
 import { env } from "process";
@@ -286,5 +286,14 @@ export function logEnvironment(report: EnvironmentReport, logger: Logger): void 
   logger.info(
     `Environment: ${report.os.platform} ${report.os.arch} | ${report.runtime.runtime} ${report.runtime.runtimeVersion} (node ${report.runtime.nodeVersion}) | mma ${formatReleaseVersion(report.mmaVersion)} | ${report.provider?.model ?? "no provider"}`,
   );
-  logger.logStructured("environment", report as unknown as Record<string, unknown>);
+  const masked: EnvironmentReport = {
+    ...report,
+    os: {
+      ...report.os,
+      hostname: "[HOST]",
+      home: "~",
+      cwd: report.os.cwd ? basename(report.os.cwd) || "[CWD]" : "[CWD]",
+    },
+  };
+  logger.logStructured("environment", masked as unknown as Record<string, unknown>);
 }
