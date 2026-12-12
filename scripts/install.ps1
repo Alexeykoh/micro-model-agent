@@ -177,6 +177,13 @@ if ($legacyIsNpm) {
   Say "another mma is on PATH: $legacyMma"
 }
 
+# Remember the currently installed version for the update message (ASCII-only).
+$installedVersion = ""
+$installedVersionFile = Join-Path $MmaHome "current\VERSION"
+if (Test-Path $installedVersionFile) {
+  try { $installedVersion = (Get-Content $installedVersionFile -Raw -ErrorAction SilentlyContinue).Trim() } catch { $installedVersion = "" }
+}
+
 # --- transport -------------------------------------------------------------
 # The manifest fetch is retried too: a one-second network hiccup should not
 # turn into "run the installer again".
@@ -415,6 +422,9 @@ try {
     try { & $bun $mainJs --version | Out-Null } catch { }
   }
   Show-Mascot "happy"
+  if ($installedVersion -and $installedVersion -ne $version) {
+    Say "updating MMA $installedVersion -> $version"
+  }
   Say "installed MMA $version"
   # The verified tarball is no longer needed; a failed run keeps it for resume.
   Remove-Item $tar -Force -ErrorAction SilentlyContinue
