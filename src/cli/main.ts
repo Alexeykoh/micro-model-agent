@@ -50,7 +50,7 @@ async function main(): Promise<void> {
       // ignore locale errors on light path
     }
     const { createProgram } = await import("./commands");
-    const p = createProgram();
+    const p = await createProgram();
     p.parse(process.argv);
     return;
   }
@@ -95,7 +95,7 @@ async function main(): Promise<void> {
   setLocale(resolveEarlyLocale() ?? "en");
 
   const { createProgram } = await import("./commands");
-  const program = createProgram();
+  const program = await createProgram();
 
   const valueOpts = new Set(["-d", "--dir", "--reasoning", "--daemon"]);
   const argv = process.argv.slice(2);

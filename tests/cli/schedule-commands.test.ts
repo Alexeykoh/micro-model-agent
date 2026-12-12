@@ -24,8 +24,8 @@ function dirWithJobs(jobs: SchedulerJobRecord[]): string {
 }
 
 describe("mma schedule CLI", () => {
-  it("registers schedule with list and pause subcommands", () => {
-    const program = createProgram();
+  it("registers schedule with list and pause subcommands", async () => {
+    const program = await createProgram();
     const schedule = program.commands.find((c) => c.name() === "schedule");
     expect(schedule).toBeDefined();
     expect(schedule!.commands.map((c) => c.name())).toEqual(["list", "pause"]);
