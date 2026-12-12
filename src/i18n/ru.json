@@ -1068,7 +1068,7 @@
   "repl.compact_offline": "+{count} оффлайн",
   "repl.compact_update": "апдейт {note}",
   "repl.compact_providers": "[+{count} оффлайн] {names} — /doctor для деталей",
-  "repl.prompt_hint": "[↵] отправить [Shift+↵] строка [Ctrl+R] поиск [Ctrl+K] сессии [Esc] стоп",
+  "repl.prompt_hint": "[↵] отправить · [Shift+↵] строка · [Ctrl+R] поиск · [Ctrl+K] сессии · [Esc] стоп",
   "repl.api_line": "  API: {prompt} prompt + {completion} completion = {total} всего",
   "repl.compacted": "Контекст сжат ({count})",
   "repl.skills_available": "{count} доступно, бюджет: {budget} токенов",

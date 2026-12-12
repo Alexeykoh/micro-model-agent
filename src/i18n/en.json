@@ -1093,7 +1093,7 @@
   "repl.compact_offline": "+{count} offline",
   "repl.compact_update": "update {note}",
   "repl.compact_providers": "[+{count} offline] {names} — /doctor for details",
-  "repl.prompt_hint": "[↵] send [Shift+↵] newline [Ctrl+R] search [Ctrl+K] sessions [Esc] stop",
+  "repl.prompt_hint": "[↵] send · [Shift+↵] newline · [Ctrl+R] search · [Ctrl+K] sessions · [Esc] stop",
   "repl.api_line": "  API: {prompt} prompt + {completion} completion = {total} total",
   "repl.compacted": "Context compacted ({count})",
   "repl.skills_available": "{count} available, budget: {budget} tokens",
