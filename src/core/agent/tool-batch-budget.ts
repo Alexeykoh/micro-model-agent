@@ -49,6 +49,7 @@ export function softBudgetDue(state: LoopState): boolean {
 export function softBudgetGate(
   state: LoopState,
   progressed: boolean,
+  planIncomplete: boolean,
   sink: DirectiveSink,
   logger: Logger,
 ): boolean {
@@ -62,6 +63,28 @@ export function softBudgetGate(
     logger.diagnostic(
       "info",
       `Soft tool budget extended to ${state.softToolBudget} on progress`,
+    );
+    return false;
+  }
+  // Незавершённый план — это не топтание: один неудачный/заблокированный батч
+  // (упавший тест, LSP-лаг) не должен обрывать длинную задачу на середине.
+  // Даём ещё 8 вызовов, но только пока фейлы не серийные и есть куда расти.
+  if (
+    planIncomplete &&
+    state.consecutiveFailedBatches < 3 &&
+    state.softToolBudget < state.softToolBudgetCeiling
+  ) {
+    state.softToolBudget = Math.min(
+      state.softToolBudgetCeiling,
+      state.toolCallsThisTurn + 8,
+    );
+    if (!state.softBudgetNudged) {
+      state.softBudgetNudged = true;
+      issueDirective(sink, "soft_budget", t("exec.soft_budget_converge"));
+    }
+    logger.diagnostic(
+      "info",
+      `Soft tool budget extended to ${state.softToolBudget} for pending plan`,
     );
     return false;
   }

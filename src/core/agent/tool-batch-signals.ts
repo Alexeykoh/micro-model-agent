@@ -50,6 +50,8 @@ export interface BatchSignalsInput {
   batchHasSuccess: boolean;
   /** Хранилище правил памяти (undefined — модуль памяти выключен). */
   memoryStore: MemoryStore | undefined;
+  /** Незавершённые шаги плана (пусто/undefined — плана нет). */
+  planPendingSteps?: string[];
 }
 
 /** Терминальный сигнал петли, если батч требует финализации. */
@@ -254,7 +256,7 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
   if (batchHasSuccess && toolCalls.some((c) => isFileMutationTool(c.name))) {
     resetSemanticLoop(state);
   }
-  if (softBudgetGate(state, progressed, contextManager, logger)) {
+  if (softBudgetGate(state, progressed, (inp.planPendingSteps?.length ?? 0) > 0, contextManager, logger)) {
     return { finalize: "soft_tool_budget" };
   }
 
