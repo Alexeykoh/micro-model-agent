@@ -158,6 +158,40 @@ const COMPOSE_MUTATIONS = new Set([
 /** Обёртки, чьи опции нужно пропустить перед реальной командой. */
 const WRAPPERS = new Set(["sudo", "doas", "env", "command", "exec", "nohup", "nice", "timeout"]);
 
+/**
+ * Интерпретаторы с inline-кодом. `python -c "print(1)"` — чтение, а не запись;
+ * без этой ветки `mutatesTokens` считает любой незнакомый verb мутацией
+ * (fail-open) и plan-nudge ложно срабатывает (ses_mxmul015).
+ */
+const INTERPRETERS = new Set([
+  "python",
+  "python3",
+  "node",
+  "bun",
+  "deno",
+  "pwsh",
+  "powershell",
+  "ruby",
+  "perl",
+  "php",
+]);
+
+/** Флаги inline-кода; `eval` — для `deno eval`. */
+const INLINE_FLAGS = new Set(["-c", "-e", "--eval", "eval", "-command", "-r"]);
+
+/** Write-примитивы в inline-скрипте. Отсутствие = read-only. */
+const SCRIPT_WRITE_RE =
+  /(open\s*\([^)]*,\s*['"]?[wax]|\.write(?:_text|_bytes)?\s*\(|writeFile|appendFile|createWriteStream|unlink|rmdir|mkdir|rename|copyFile|shutil|os\.remove|os\.rename|Path\([^)]*\)\.write|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Remove-Item|Move-Item|Copy-Item|Rename-Item|>\s*[^=])/i;
+
+/** Тело inline-скрипта после флага, или null если флага нет. */
+function inlineBody(tokens: string[]): string | null {
+  for (let i = 1; i < tokens.length; i++) {
+    const flag = tokens[i].toLowerCase();
+    if (INLINE_FLAGS.has(flag)) return tokens.slice(i + 1).join(" ");
+  }
+  return null;
+}
+
 /** Токены команды с вырезанными кавычками и обёртками. */
 function words(command: string): string[] {
   const tokens = command
@@ -236,6 +270,18 @@ export function bashMutatesFiles(command: string): boolean {
   const noDup = masked.replace(/\d?>&\d/g, "").replace(/&>\d/g, "");
   if (noDup.includes(">")) return true;
   if (/\b(?:sed|perl|ruby)\b[^|;&]*\s(?:-i|--in-place)\b/.test(masked)) return true;
+
+  const tokens = words(command);
+  const verb = (tokens[0] ?? "").replace(/^.*[\\/]/, "").toLowerCase();
+  if (INTERPRETERS.has(verb)) {
+    const body = inlineBody(tokens);
+    if (body !== null) return SCRIPT_WRITE_RE.test(body);
+    // `bun test`/`bun run` — не интерпретатор inline-кода, а read-only
+    // подкоманда; отдаём её обычному классификатору.
+    if (READ_ONLY_SUBS[verb] || SUBCOMMAND_MUTATIONS[verb]) return mutatesTokens(tokens);
+    // Файловый скрипт не инспектируем — остаётся мутацией (fail-open).
+    return true;
+  }
 
   return mutatesTokens(words(masked));
 }
