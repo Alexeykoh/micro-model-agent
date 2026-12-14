@@ -7,6 +7,7 @@
 import type { AgentDeps } from "../agent";
 import type { SessionLogger } from "../session-logger";
 import { createLoopState, type LoopState } from "./loop-state";
+import { resetTurnToolMemory } from "./failure-memory";
 import { effectiveSoftToolBudget, softToolBudgetCeiling } from "./tool-batch-budget";
 import { RecoveryClient } from "../../modules/recovery/client";
 import { createRecoveryGate } from "../../modules/recovery/gate";
@@ -86,6 +87,9 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
       });
     }
   }
+  // disabledTools/счётчики падений — состояние хода, не сессии: после
+  // restore checkpoint или reload новый ход начинает с чистым tool-set.
+  resetTurnToolMemory(state);
 
   const llmProvider = deps.llmProvider;
   const compactionService = new CompactionService({
