@@ -78,8 +78,11 @@ export class StuckTracker {
     if (this.recentToolCalls.length > this.maxRecentCalls) {
       this.recentToolCalls.shift();
     }
-    if (READ_ONLY_TOOLS.has(name)) this.readOnlyStreak++;
-    else this.readOnlyStreak = 0;
+    if (READ_ONLY_TOOLS.has(name)) {
+      // После срабатывания hard-gate повторные заблокированные чтения не
+      // должны бесконечно растить счётчик: он и так уже выше порога.
+      if (this.readOnlyStreak < READ_ONLY_STREAK_THRESHOLD + 1) this.readOnlyStreak++;
+    } else this.readOnlyStreak = 0;
   }
 
   /** True, если чтений/поисков подряд набралось на порог и ход не read-only. */

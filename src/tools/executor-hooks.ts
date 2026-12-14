@@ -43,6 +43,7 @@ export async function runBeforeToolPlugins(
         return {
           success: false,
           blocked: true,
+          data: { pluginBlockedBy: pluginName, reason: reason ?? "" },
           output: reason
             ? t("tool.blocked_reason", { plugin: pluginName, reason })
             : t("tool.blocked", { plugin: pluginName }),

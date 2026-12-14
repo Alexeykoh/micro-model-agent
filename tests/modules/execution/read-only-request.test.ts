@@ -9,6 +9,9 @@ describe("isReadOnlyRequest", () => {
     expect(isReadOnlyRequest("пересмотри описания и условия задач")).toBe(true);
     expect(isReadOnlyRequest("покажи, что сломано в стилистике")).toBe(true);
     expect(isReadOnlyRequest("why does this test fail?")).toBe(true);
+    expect(isReadOnlyRequest("F3TLCZ - задача выполнена?")).toBe(true);
+    expect(isReadOnlyRequest("а по коду как, у нас все реализовано по этой задаче?")).toBe(true);
+    expect(isReadOnlyRequest("покажи статус задачи")).toBe(true);
   });
 
   it("не считает read-only задачу с мутацией", () => {
@@ -17,6 +20,13 @@ describe("isReadOnlyRequest", () => {
     expect(isReadOnlyRequest("update the task descriptions")).toBe(false);
     expect(isReadOnlyRequest("F3TLCZ — задача в Press F Tasks. Найди её и сделай.")).toBe(false);
     expect(isReadOnlyRequest("f3tlc — найди и приступай")).toBe(false);
+    expect(isReadOnlyRequest("поправь роутер и перепиши форму")).toBe(false);
+    expect(isReadOnlyRequest("доработай страницу и пересобери проект")).toBe(false);
+  });
+
+  it("не ловит подстроки вроде preview/checkbox как обзор", () => {
+    expect(isReadOnlyRequest("preview mode settings")).toBe(false);
+    expect(isReadOnlyRequest("checkbox state")).toBe(false);
   });
 });
 

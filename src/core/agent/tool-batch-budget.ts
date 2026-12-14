@@ -71,6 +71,7 @@ export function softBudgetGate(
   // Даём ещё 8 вызовов, но только пока фейлы не серийные и есть куда расти.
   if (
     planIncomplete &&
+    !state.softBudgetNudged &&
     state.consecutiveFailedBatches < 3 &&
     state.softToolBudget < state.softToolBudgetCeiling
   ) {

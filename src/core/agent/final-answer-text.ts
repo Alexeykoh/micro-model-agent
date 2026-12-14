@@ -21,8 +21,13 @@ export function hasToolCallMarkup(text: string): boolean {
  * а не отчёт. Такие ответы появляются в tool-less финале, когда инструментов уже
  * нет: пользователь видит план, который никто не выполнит (ses_mxnazmfq).
  */
-const PROMISE_START_RE =
-  /^\s*(?:[-*•]\s*)?(продолжаю|продолжу|сейчас|сначала|далее|дальше|начну|приступ|соберу|запущу|попробую|проверю|сделаю|буду|i['’]ll|i will|next|now|first|let me|going to)(?![а-яёa-z])/i;
+const PROMISE_ACTION_RE =
+  /^\s*(?:[-*•]\s*)?(продолжаю|продолжу|начну|приступ|соберу|запущу|попробую|проверю|сделаю|буду|i['’]ll|i will|let me|going to)(?![а-яёa-z])/i;
+/** Наречия времени сами по себе — не обещание: «Сейчас в проекте…» это статус. */
+const PROMISE_TEMPORAL_RE =
+  /^\s*(?:[-*•]\s*)?(сейчас|сначала|далее|дальше|next|now|first)(?![а-яёa-z])/i;
+const FUTURE_ACTION_RE =
+  /(?<![а-яёa-z])(включу|соберу|запущу|проверю|сделаю|напишу|исправлю|добавлю|создам|перейду|займусь|покажу|расскажу|начну|приступлю|попробую|продолжу|буду|i['’]ll|i will|will|going to|let me|run|test|check|fix|write|continue)(?![а-яёa-z])/i;
 
 /** Признаки отчёта: сделанное/оставшееся/проверенное. */
 const STATUS_RE =
@@ -33,7 +38,9 @@ export function isPromiseOnly(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 600) return false;
   const firstSentence = trimmed.split(/[.!?\n]/, 1)[0] ?? "";
-  return PROMISE_START_RE.test(firstSentence) && !STATUS_RE.test(trimmed);
+  if (STATUS_RE.test(trimmed)) return false;
+  if (PROMISE_ACTION_RE.test(firstSentence)) return true;
+  return PROMISE_TEMPORAL_RE.test(firstSentence) && FUTURE_ACTION_RE.test(firstSentence);
 }
 
 /** Удаляет разметку вызова; остальной текст (статус) сохраняется. */

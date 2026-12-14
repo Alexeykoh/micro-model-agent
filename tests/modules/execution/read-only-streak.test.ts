@@ -63,7 +63,7 @@ describe("read-only streak", () => {
     expect(sd.isReadOnlyRequest()).toBe(false);
   });
 
-  it("blocks further read tools after the threshold", () => {
+  it("blocks read tools only after the 16-call soft threshold, and capped retries do not grow", () => {
     const sd = new StuckDetector(6, 3, 5);
     const deps = {
       stuckDetector: sd,
@@ -74,9 +74,16 @@ describe("read-only streak", () => {
     } as never;
     streak(sd, 16);
 
-    const read = runBeforeTool(deps, { id: "1", name: "read_file", arguments: {} } as never);
-    expect(read).toBe(t("exec.read_only_blocked", { count: "16" }));
-    expect(runBeforeTool(deps, { id: "2", name: "write_file", arguments: {} } as never)).toBe(true);
+    // 16-й вызов ещё исполняется: порог — это предупреждение, блок с 17-го.
+    expect(runBeforeTool(deps, { id: "1", name: "read_file", arguments: {} } as never)).toBe(true);
+    sd.recordToolCall("read_file", { path: "src/f16.ts" });
+    expect(sd.getReadOnlyStreak()).toBe(17);
+    const read = runBeforeTool(deps, { id: "2", name: "read_file", arguments: {} } as never);
+    expect(read).toBe(t("exec.read_only_blocked", { count: "17" }));
+    expect(runBeforeTool(deps, { id: "3", name: "write_file", arguments: {} } as never)).toBe(true);
+    // Повторные попытки после блокировки не раскачивают счётчик.
+    for (let i = 0; i < 5; i++) sd.recordToolCall("read_file", { path: `src/retry${i}.ts` });
+    expect(sd.getReadOnlyStreak()).toBe(17);
   });
 
   it("does not block reads for an explicitly read-only turn", () => {
