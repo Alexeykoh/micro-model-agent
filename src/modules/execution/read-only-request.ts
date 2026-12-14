@@ -10,7 +10,7 @@ const REVIEW_RE =
   /(расскажи|покажи|объясни|пересмотри|проверь|сравни|найди|что такое|как работает|почему|summary|review|inspect|check|show|tell|what is|how does|why)/i;
 
 const MUTATION_RE =
-  /(исправь|почини|добавь|создай|удали|переименуй|обнови|измени|внедри|реализуй|напиши|отредактируй|fix|add|create|remove|rename|update|edit|implement|refactor|write)/i;
+  /(исправь|почини|добавь|создай|удали|переименуй|обнови|измени|внедри|реализуй|напиши|отредактируй|сделай|сделать|выполни|выполнить|приступай|приступить|займись|реши|fix|add|create|remove|rename|update|edit|implement|refactor|write|\bdo\b|\bmake\b)/i;
 
 /** True, если текст просит только посмотреть/объяснить и не просит менять. */
 export function isReadOnlyRequest(text: string): boolean {

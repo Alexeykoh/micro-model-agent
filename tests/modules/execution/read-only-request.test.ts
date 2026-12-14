@@ -15,6 +15,8 @@ describe("isReadOnlyRequest", () => {
     expect(isReadOnlyRequest("проверь и исправь стилистику")).toBe(false);
     expect(isReadOnlyRequest("добавь блок правил в описания")).toBe(false);
     expect(isReadOnlyRequest("update the task descriptions")).toBe(false);
+    expect(isReadOnlyRequest("F3TLCZ — задача в Press F Tasks. Найди её и сделай.")).toBe(false);
+    expect(isReadOnlyRequest("f3tlc — найди и приступай")).toBe(false);
   });
 });
 
