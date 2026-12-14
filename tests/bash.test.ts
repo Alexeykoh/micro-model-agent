@@ -148,6 +148,34 @@ describe("bash", () => {
     processRegistry.kill(idMatch![0]);
   });
 
+  it("opens the shell tag when a command is promoted to background", async () => {
+    setBashGraceMs(200);
+    const ctx = makeCtx({
+      baseDir: tmpProject,
+      sessionId: "bash-ses-tags",
+      activeToolTags: ["file", "code"],
+    });
+    const result = await bashTool.handler(ctx, { command: "npm run dev" });
+    expect(result.success).toBe(true);
+    expect(ctx.activeToolTags).toContain("shell");
+
+    const idMatch = result.output.match(/proc_[0-9a-z]+_[0-9a-z]+/);
+    expect(idMatch).not.toBeNull();
+    processRegistry.kill(idMatch![0]);
+  });
+
+  it("does not narrow an already-wide tag set", async () => {
+    setBashGraceMs(200);
+    const ctx = makeCtx({ baseDir: tmpProject, sessionId: "bash-ses-wide", activeToolTags: [] });
+    const result = await bashTool.handler(ctx, { command: "npm run dev" });
+    expect(result.success).toBe(true);
+    expect(ctx.activeToolTags).toEqual([]);
+
+    const idMatch = result.output.match(/proc_[0-9a-z]+_[0-9a-z]+/);
+    expect(idMatch).not.toBeNull();
+    processRegistry.kill(idMatch![0]);
+  });
+
   it("should not background one-shot commands, even when they mention long-running words", async () => {
     const ctx = makeCtx({ config: { security: { enabled: false } } });
     const result = await bashTool.handler(ctx, {

@@ -357,7 +357,7 @@
   "tool.interactive_disabled": "Интерактивный инструмент отключён в режиме exit-on-complete. Продолжай без вопроса пользователю.",
   "proc.started": "Фоновый процесс запущен: {id} (PID {pid}).\nКоманда: {command}",
   "proc.promoted_hint": "Команда всё ещё выполняется через {ms} мс — переведена в фоновый режим",
-  "proc.manage_hint": "Проверить вывод: process_log id={id}. Дождаться завершения: process_wait id={id}. Остановить: process_kill id={id}. Список всех: process_list.",
+  "proc.manage_hint": "Проверить вывод: process_log id={id}. Дождаться завершения: process_wait id={id}. Остановить: process_kill id={id}. Список всех: process_list. Если инструменты скрыты — enable_tools [\"shell\"].",
   "proc.output_preview": "Первые строки вывода:\n{lines}",
   "proc.none": "Фоновых процессов нет.",
   "proc.not_found": "Процесс не найден: {id}",

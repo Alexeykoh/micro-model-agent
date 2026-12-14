@@ -378,7 +378,7 @@
   "tool.interactive_disabled": "Interactive tool is disabled in exit-on-complete mode. Proceed without asking the user.",
   "proc.started": "Started background process {id} (PID {pid}).\nCommand: {command}",
   "proc.promoted_hint": "Command still running after {ms} ms — moved to the background",
-  "proc.manage_hint": "Check output: process_log id={id}. Wait for completion: process_wait id={id}. Stop it: process_kill id={id}. List all: process_list.",
+  "proc.manage_hint": "Check output: process_log id={id}. Wait for completion: process_wait id={id}. Stop it: process_kill id={id}. List all: process_list. If the tools are hidden — enable_tools [\"shell\"].",
   "proc.output_preview": "First output:\n{lines}",
   "proc.none": "No background processes running.",
   "proc.not_found": "Process not found: {id}",
