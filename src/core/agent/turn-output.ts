@@ -8,7 +8,7 @@ import type { AgentPhase, OnPhase, ReasoningPhaseInfo } from "../types";
 import type { LoopState } from "./loop-state";
 import type { TokenTracker } from "./token-tracker";
 import type { SessionLogger } from "../session-logger";
-import { hasToolCallMarkup, stripToolCallMarkup } from "./final-answer-text";
+import { hasToolCallMarkup, isPromiseOnly, stripToolCallMarkup } from "./final-answer-text";
 import { repairToolCallPairing } from "./tool-pairing";
 import { contextLogGuard } from "./context-egress";
 import { t } from "../../i18n/index";
@@ -122,7 +122,34 @@ export async function finalizeWithoutTools(
     });
     raw = await runStream();
   }
-  const text = stripToolCallMarkup(raw);
+  let text = stripToolCallMarkup(raw);
+  // Обещание действия вместо отчёта: инструментов больше нет, поэтому такой
+  // финал бесполезен. Один повтор; если модель снова обещает — детерминированный
+  // статус, чтобы ход не заканчивался планом, который никто не выполнит.
+  if (isPromiseOnly(text)) {
+    host.deps.logger.diagnostic(
+      "warn",
+      "Forced final looked like a promise — asking for a status once",
+    );
+    contextManager.addMessage({
+      role: "user",
+      content: `<system-summary>${t("exec.final_status_required")}</system-summary>`,
+    });
+    raw = await runStream();
+    text = stripToolCallMarkup(raw);
+    if (isPromiseOnly(text)) {
+      host.deps.logger.diagnostic(
+        "warn",
+        "Forced final is still a promise — using a deterministic status",
+      );
+      const pending = host.deps.planPendingSteps?.() ?? [];
+      text = t("exec.final_status_fallback", {
+        pending: pending.length
+          ? pending.slice(0, 3).join("; ")
+          : t("exec.final_status_no_pending"),
+      });
+    }
+  }
   if (text) onChunk?.(text);
   if (text.trim()) {
     state.lastText = text;
