@@ -43,6 +43,24 @@ describe("read-only streak", () => {
     expect(sd.hasReadOnlyStreak()).toBe(false);
   });
 
+  it("не срабатывает на read-only ход", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    sd.setReadOnlyRequest(true);
+    streak(sd, 20);
+    expect(sd.hasReadOnlyStreak()).toBe(false);
+    expect(sd.getRecoveryMessage()).toBe("");
+  });
+
+  it("сбрасывается на границе хода", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    streak(sd, 16);
+    expect(sd.hasReadOnlyStreak()).toBe(true);
+    sd.resetTurnScope();
+    expect(sd.getReadOnlyStreak()).toBe(0);
+    expect(sd.hasReadOnlyStreak()).toBe(false);
+    expect(sd.isReadOnlyRequest()).toBe(false);
+  });
+
   it("resets on a new plan step", () => {
     const sd = new StuckDetector(6, 3, 5);
     streak(sd, 16);
