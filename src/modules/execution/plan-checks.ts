@@ -27,10 +27,8 @@ import type { ToolResult } from "../../tools/types";
 import type { StepEvidence } from "./planner";
 import type { NetworkSecurityConfig } from "../../config/types";
 import { runHttpCheck } from "./http-check";
-import {
-  runBrowserCheck,
-  type BrowserProbeLauncher,
-} from "./browser-check";
+import type { BrowserProbeLauncher } from "./browser-check";
+import { checkBrowserContract } from "./plan-checks-browser";
 import { checkWebBuild } from "./web-build-check";
 import { extractFileLikeTokens, stripUrls } from "../../core/hallucination/js-identifiers";
 
@@ -271,27 +269,7 @@ export async function checkDoneEvidence(
     };
   }
   if (parsed.kind === "browser") {
-    const res = await runBrowserCheck(parsed.target, {
-      ...(opts.browserLauncher ? { launcher: opts.browserLauncher } : {}),
-      ...(opts.networkSecurity ? { networkSecurity: opts.networkSecurity } : {}),
-    });
-    if (res.ok) {
-      return {
-        note: `\n${t("plan.browser_ok", { check: target.check || "", detail: res.line })}`,
-        blocked: null,
-      };
-    }
-    return {
-      note: "",
-      blocked: {
-        success: false,
-        output: t("plan.browser_failed", {
-          step: String(stepId),
-          check: target.check || "",
-          detail: `${res.line}; ${res.reason || "failed"}`,
-        }),
-      },
-    };
+    return checkBrowserContract(parsed.target, target.check, stepId, opts);
   }
   // Шаг меняет поведение, а доказательство — статика: сборка зелёная, страница
   // может быть пустой (волна 21). Требуем поведенческий контракт.

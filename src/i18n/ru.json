@@ -395,6 +395,7 @@
   "plan.http_failed": "Нельзя отметить шаг {step} выполненным: http-проверка не прошла — {check} ({detail}). Подними сервер/поправь адрес и повтори.",
   "plan.browser_ok": "browser-проверка пройдена: {check} ({detail}).",
   "plan.browser_failed": "Нельзя отметить шаг {step} выполненным: browser-проверка не прошла — {check} ({detail}). Почини рантайм-ошибку/подними сервер и повтори.",
+  "plan.browser_inconclusive": "Шаг {step}: browser-проверка не видела целевую страницу — headless-проба перенаправлена на {to} (у неё нет вашей сессии). Это не ошибка страницы: подтвердите её инструментом browser под своей сессией и отметьте шаг.",
   "plan.web_build_ok": "web-build-проверка пройдена: {dir} — CSS-утилиты сгенерированы, страница не пустая.",
   "plan.web_build_failed": "Нельзя отметить шаг {step} выполненным: web-build-проверка не прошла для {dir} ({reason}). Почини сборку/CSS или index.html и повтори.",
   "plan.step_done": "Шаг {n}/{total}: {description} ✓",

@@ -416,6 +416,7 @@
   "plan.http_failed": "Cannot mark step {step} done: http check failed — {check} ({detail}). Start the server / fix the URL and retry.",
   "plan.browser_ok": "browser check passed: {check} ({detail}).",
   "plan.browser_failed": "Cannot mark step {step} done: browser check failed — {check} ({detail}). Fix the runtime error / start the server and retry.",
+  "plan.browser_inconclusive": "Step {step}: the browser check could not see the target page — the headless probe was redirected to {to} (it has no access to your session). This is not a page failure: confirm the page with the browser tool under your session and mark the step done.",
   "plan.web_build_ok": "web-build check passed: {dir} — CSS utilities generated, page not empty.",
   "plan.web_build_failed": "Cannot mark step {step} done: web-build check failed for {dir} ({reason}). Fix the build/CSS or the index.html and retry.",
   "plan.step_done": "Step {n}/{total}: {description} ✓",

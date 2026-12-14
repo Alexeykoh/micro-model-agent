@@ -25,6 +25,7 @@ function fakeProbe(overrides: Partial<BrowserProbe> = {}): FakeProbe {
       return closed;
     },
     goto: async () => {},
+    currentUrl: async () => "",
     visibleText: async () => "",
     html: async () => "",
     consoleEntries: () => [],
@@ -189,6 +190,46 @@ describe("browser-проверка шага", () => {
       },
     });
     expect(r.ok).toBe(true);
+  });
+
+  it("редирект на другую страницу — inconclusive, а не поломка страницы", async () => {
+    const probe = fakeProbe({ currentUrl: async () => "http://x/login", visibleText: async () => "" });
+
+    const r = await runBrowserCheck("http://x/exercises~Упражнения", {
+      launcher: launcherReturning(probe),
+    });
+
+    expect(r.ok).toBe(false);
+    expect(r.inconclusive).toBe(true);
+    expect(r.redirectedTo).toBe("http://x/login");
+    expect(String(r.reason)).toContain("redirected to http://x/login");
+    expect(probe.closed).toBe(true);
+  });
+
+  it("тот же путь — редиректа нет, страница проверяется как обычно", async () => {
+    const probe = fakeProbe({
+      currentUrl: async () => "http://x/exercises/",
+      visibleText: async () => "Упражнения",
+      html: async () => "<h1>Упражнения</h1>",
+    });
+
+    const r = await runBrowserCheck("http://x/exercises~Упражнения", {
+      launcher: launcherReturning(probe),
+    });
+
+    expect(r.ok).toBe(true);
+    expect(r.inconclusive).toBeUndefined();
+  });
+
+  it("checkDoneEvidence: редирект без сессии не блокирует шаг, а просит подтвердить вручную", async () => {
+    const target = { description: "Проверить страницу упражнений", check: "browser:http://x/exercises" };
+    const r = await checkDoneEvidence(parseCheck("browser:http://x/exercises")!, target, 4, {
+      browserLauncher: launcherReturning(
+        fakeProbe({ currentUrl: async () => "http://x/login", visibleText: async () => "" }),
+      ),
+    });
+    expect(r?.blocked).toBeNull();
+    expect(String(r?.note)).toContain("redirected to http://x/login");
   });
 
   it("checkDoneEvidence: browser: проходит и блокирует шаг", async () => {
