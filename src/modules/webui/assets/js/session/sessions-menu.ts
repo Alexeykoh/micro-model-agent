@@ -2,12 +2,12 @@
 // Extracted from `tabs.js`. The tab operations it needs (`openTab`/`closeTab`/
 // `loadSessions`/`newChatTab`) arrive via `initSessionsMenu`, so this module
 // never imports the tab hub (no cycle).
-import { el, icon } from "../dom.js";
+import { el } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { session } from "../store.js";
 import type { Dict } from "../core/store/types.js";
-import { relTime, matchesQuery } from "../format.js";
+import { matchesQuery } from "../format.js";
 import { openConfirm } from "../dialog.js";
 import { setSessOpen, setSessionCloseHook } from "../core/menus.js";
 
@@ -42,6 +42,18 @@ let sessSearchWired = false;
 // the list to the open workspace, so a foreign project's session never arrives.
 import { isSessionPinned, pinnedSessionIds, toggleSessionPin as flipPin } from "./pins.js";
 import { renderPruneNotice } from "./prune-notice.js";
+import { sessionRow, type SessionRowActions } from "./session-row.js";
+
+const rowActions: SessionRowActions = {
+  open: (id, name) => {
+    setSessOpen(false);
+    deps.openTab(id, name, "session", true);
+  },
+  togglePin: (id) => {
+    toggleSessionPin(id);
+  },
+  remove: (id, name) => confirmDeleteSession(id, name),
+};
 
 /** Toggles the pin and re-renders the dropdown; returns the new state. */
 export function toggleSessionPin(id: string): boolean {
@@ -123,7 +135,7 @@ export function renderSessionsDropdown(): void {
   let recentPlaced = false;
   sorted.forEach((s: Dict) => {
     const isActive = s.id === activeId;
-    const row = sessionRow(s, isActive);
+    const row = sessionRow(s, isActive, rowActions);
     if (isActive && !activePlaced) {
       activeList.appendChild(row);
       activePlaced = true;
@@ -159,53 +171,6 @@ export function renderSessionsDropdown(): void {
   if (session.sessionsError) {
     recentList.appendChild(el("div", "dd-err", session.sessionsError));
   }
-}
-
-function sessionRow(s: Dict, isActive: boolean): HTMLElement {
-  const row = el("div", "si si-row" + (isActive ? " on" : ""));
-  const id = String(s.id);
-  const isPinned = pinnedSessionIds().has(id);
-  if (isPinned) row.classList.add("pinned");
-  const name = s.name || id;
-  const main = el("button", "dd-row-main");
-  main.type = "button";
-  main.setAttribute("aria-label", name);
-  main.appendChild(el("span", "id", id));
-  main.appendChild(el("span", "name", name));
-  main.appendChild(el("span", "meta", relTime(s.updatedAt)));
-  main.addEventListener("click", () => {
-    setSessOpen(false);
-    deps.openTab(id, name, "session", true);
-  });
-  row.appendChild(main);
-  // U14: pin keeps a session above the always-growing `recent` list.
-  const pin = el("button", "pin-btn" + (isPinned ? " on" : ""), isPinned ? "★" : "☆");
-  pin.type = "button";
-  const pinLabel = t(isPinned ? "web.sessions.unpin" : "web.sessions.pin");
-  pin.title = pinLabel;
-  pin.setAttribute("aria-label", pinLabel + ": " + name);
-  pin.setAttribute("aria-pressed", isPinned ? "true" : "false");
-  pin.addEventListener("click", (e) => {
-    e.stopPropagation();
-    toggleSessionPin(id);
-  });
-  row.appendChild(pin);
-  // The active session can't be removed server-side (409), so it has no
-  // delete control at all.
-  if (!isActive) {
-    const del = el("button", "del-btn");
-    del.type = "button";
-    del.appendChild(icon("trash"));
-    const label = t("web.sessions.delete");
-    del.title = label;
-    del.setAttribute("aria-label", label + ": " + name);
-    del.addEventListener("click", (e) => {
-      e.stopPropagation();
-      confirmDeleteSession(id, name);
-    });
-    row.appendChild(del);
-  }
-  return row;
 }
 
 // --- session delete: confirmation dialog --------------------------------

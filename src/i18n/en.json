@@ -2613,6 +2613,7 @@
   "web.attach.invalid": "invalid image",
   "web.attach.read_failed": "could not read image",
   "web.sessions.active": "active",
+  "web.sessions.running": "running",
   "web.sessions.recent": "recent",
   "web.sessions.pinned": "pinned",
   "web.sessions.pin": "Pin session",

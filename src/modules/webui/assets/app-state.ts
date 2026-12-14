@@ -107,9 +107,15 @@ export function renderActiveState(): void {
 // Applies an SSE `state` payload to the per-tab store; re-renders when it
 // targets the active tab (or is global). Counters always refresh tab badges.
 export function applyState(d: Dict): void {
+  const runningBefore = (session.runningSessionIds || []).join(",");
   const renderActive = routeState(d);
   reflectBusy();
   reconcileTabStatuses();
+  // `runningSessionIds` arrives with every state tick: when the run set
+  // changes, repaint the history dropdown too (not only the tab strip).
+  if ((session.runningSessionIds || []).join(",") !== runningBefore) {
+    renderSessionsDropdown();
+  }
   // A queue we have no text for (first state tick / another tab enqueued):
   // fetch the snapshot once; the event stream keeps it fresh afterwards.
   ensureQueueFor(d);
