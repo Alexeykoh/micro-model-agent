@@ -9,7 +9,7 @@ import type { LspClient } from "./client";
 import { serverKeyFor } from "./client";
 import type { LspClientLogger } from "./client-logger";
 import { getServerForFile } from "./config";
-import type { LspHealth } from "./health";
+import { warmKey, type LspHealth } from "./health";
 import { findProjectRoot } from "./project-root";
 import { collectCheckFiles } from "./check-tool";
 import type { LspConfig } from "./types";
@@ -47,14 +47,14 @@ async function runWarm(deps: WarmProjectDeps): Promise<void> {
     : await scan;
 
   // Один прогрев на (сервер, корень): файлы одного проекта делят соединение.
-  const targets = new Map<string, { key: string; root: string; server: ReturnType<typeof getServerForFile> }>();
+  const targets = new Map<string, { key: string; id: string; root: string; server: ReturnType<typeof getServerForFile> }>();
   for (const file of files) {
     const server = getServerForFile(file, deps.config);
     if (!server) continue;
     const key = serverKeyFor(server);
     const root = findProjectRoot(file, deps.baseDir, server.workspaceMarkers ?? []);
-    const id = `${key}\u0000${root}`;
-    if (!targets.has(id)) targets.set(id, { key, root, server });
+    const id = warmKey(key, root);
+    if (!targets.has(id)) targets.set(id, { key, id, root, server });
   }
   if (targets.size === 0) return;
 
@@ -76,7 +76,7 @@ async function runWarm(deps: WarmProjectDeps): Promise<void> {
       continue;
     }
     if (deps.client.isWarm(server, target.root)) continue;
-    if (deps.health.isWarming(target.key)) continue;
+    if (deps.health.isWarming(target.id)) continue;
 
     const started = Date.now();
     deps.log(`LSP warm start: ${target.key} (${target.root})`, {
@@ -86,8 +86,9 @@ async function runWarm(deps: WarmProjectDeps): Promise<void> {
       trigger: "session",
     });
     await new Promise<void>((resolve) => {
-      deps.health.warmInBackground({
+      const startedWarm = deps.health.warmInBackground({
         key: target.key,
+        id: target.id,
         warm: () => deps.client.warmup(server, target.root),
         onSuccess: () => {
           deps.log(`LSP ready: ${target.key} in ${Date.now() - started}ms`, {
@@ -118,6 +119,7 @@ async function runWarm(deps: WarmProjectDeps): Promise<void> {
           resolve();
         },
       });
+      if (!startedWarm) resolve();
     });
   }
 }

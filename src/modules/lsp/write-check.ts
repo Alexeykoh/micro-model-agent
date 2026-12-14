@@ -4,7 +4,7 @@
 import { existsSync } from "fs";
 import { resolve } from "path";
 import type { ToolCall, ToolContext, ToolResult } from "../../tools/types";
-import type { CheckResult, LspClient } from "./client";
+import type { LspClient } from "./client";
 import { serverKeyFor } from "./client";
 import type { LspClientLogger } from "./client-logger";
 import { getServerForFile } from "./config";
@@ -16,16 +16,21 @@ import { formatOneFileDiagnostics } from "./check-report";
 import { t } from "../../i18n/index";
 import { errMsg } from "../../utils";
 import { classifyErrors } from "./error-classification";
-import { draftContent } from "./draft-content";
+import {
+  draftContent,
+  isCheckableWriteCall,
+  isWriteLikeCall,
+} from "./draft-content";
 import { warmInBackground, type CheckTarget } from "./warm-target";
 import { freshHardErrors } from "./write-check-baseline";
+import { appendDiagnostics } from "./write-check-output";
 
 /**
  * Бюджет пост-проверки записи. Проверка best-effort: 30-секундный таймаут
  * сервера держал `write_file` полминуты, когда файл вне tsconfig проекта
  * (наблюдалось вживую: write 30.0 с). Тёплый сервер отвечает за миллисекунды.
  */
-export const WRITE_CHECK_TIMEOUT_MS = 4000;
+export const WRITE_CHECK_TIMEOUT_MS = 8000;
 
 /** Всё, что нужно пост-проверке (модуль отдаёт свои инстансы). */
 export interface WriteCheckDeps {
@@ -54,13 +59,14 @@ export async function runPreWriteCheck(
   call: ToolCall,
 ): Promise<string | null> {
   if (!deps.config.enabled) return null;
-  if (call.name !== "write_file" && call.name !== "edit_file") return null;
+  if (!isWriteLikeCall(call)) return null;
   const filePath = String(call.arguments.path ?? "");
   if (!filePath) return null;
   const fullPath = resolve(ctx.baseDir, filePath);
   // Снимок до записи: после неё файл уже существует, и Created не отличить
   // от Changed. Нужен для `workspace/didChangeWatchedFiles` в post-check.
   deps.existedBefore?.set(fullPath, existsSync(fullPath));
+  if (!isCheckableWriteCall(call)) return null;
   const serverConfig = getServerForFile(fullPath, deps.config);
   if (!serverConfig) return null;
   const key = serverKeyFor(serverConfig);
@@ -82,14 +88,16 @@ export async function runPreWriteCheck(
       projectRoot,
       WRITE_CHECK_TIMEOUT_MS,
     );
-    deps.health.reset(key);
+    if (!check.inconclusive) deps.health.reset(key);
     const errors = check.diagnostics.filter(isErrorDiagnostic);
     const classified = classifyErrors(errors, fullPath, projectRoot);
     deps.log(
       `LSP pre-write check: ${fullPath} in ${Date.now() - started}ms (${errors.length} error(s)` +
         `${classified.alias.length > 0 ? `, ${classified.alias.length} unverified` : ""}` +
         `${classified.derived.length > 0 ? `, ${classified.derived.length} derived-unverified` : ""}` +
-        `${classified.staleImport.length > 0 ? `, ${classified.staleImport.length} stale-import` : ""})`,
+        `${classified.staleImport.length > 0 ? `, ${classified.staleImport.length} stale-import` : ""}` +
+        `${classified.resolved.length > 0 ? `, ${classified.resolved.length} resolved-alias` : ""}` +
+        `${classified.advisory.length > 0 ? `, ${classified.advisory.length} advisory` : ""})`,
       { op: "pre_write_check", server: key, file: fullPath, durMs: Date.now() - started, errors: errors.length },
     );
     // INV-15: «сервер промолчал» — не «чисто». Fail-open остаётся, но факт
@@ -103,6 +111,8 @@ export async function runPreWriteCheck(
       });
     }
     if (classified.hard.length === 0) return null;
+    const remaining = WRITE_CHECK_TIMEOUT_MS - (Date.now() - started);
+    if (remaining <= 0) return null;
     const fresh = await freshHardErrors(
       deps,
       fullPath,
@@ -110,7 +120,7 @@ export async function runPreWriteCheck(
       serverConfig,
       projectRoot,
       classified.hard,
-      WRITE_CHECK_TIMEOUT_MS,
+      remaining,
     );
     if (fresh === null) return null;
     return t("lsp.draft_blocked", {
@@ -155,7 +165,7 @@ export async function runWriteCheck(
       target.projectRoot,
       WRITE_CHECK_TIMEOUT_MS,
     );
-    deps.health.reset(target.key);
+    if (!check.inconclusive) deps.health.reset(target.key);
     const classified = classifyErrors(
       check.diagnostics.filter(isErrorDiagnostic),
       target.fullPath,
@@ -216,7 +226,7 @@ function notifyWrittenFile(
   call: ToolCall,
   result: ToolResult,
 ): void {
-  if (call.name !== "write_file" && call.name !== "edit_file") return;
+  if (!isWriteLikeCall(call)) return;
   const filePath = String(call.arguments.path ?? "");
   if (!filePath) return;
   const fullPath = resolve(ctx.baseDir, filePath);
@@ -224,8 +234,9 @@ function notifyWrittenFile(
   deps.existedBefore?.delete(fullPath);
   if (!result.success || !deps.config.enabled) return;
   if (typeof deps.client.notifyWatchedFile !== "function") return;
-  // write_file в новый файл — Created, всё остальное — Changed.
-  deps.client.notifyWatchedFile(fullPath, call.name === "write_file" && existed === false ? 1 : 2);
+  // Новый файл (write_file/append_file) — Created, остальное — Changed.
+  const created = existed === false && call.name !== "edit_file" && call.name !== "patch_file";
+  deps.client.notifyWatchedFile(fullPath, created ? 1 : 2);
 }
 
 /** Файл и сервер для пост-проверки; null — проверять нечего. */
@@ -236,7 +247,7 @@ function resolveCheckTarget(
   result: ToolResult,
 ): CheckTarget | null {
   if (!deps.config.enabled || !result.success) return null;
-  if (call.name !== "write_file" && call.name !== "edit_file") return null;
+  if (!isCheckableWriteCall(call)) return null;
   const filePath = String(call.arguments.path ?? "");
   if (!filePath) return null;
   const fullPath = resolve(ctx.baseDir, filePath);
@@ -247,44 +258,4 @@ function resolveCheckTarget(
   if (deps.health.isDisabled(key)) return null;
   const projectRoot = findProjectRoot(fullPath, ctx.baseDir, serverConfig.workspaceMarkers ?? []);
   return { fullPath, serverConfig, key, projectRoot };
-}
-
-/**
- * Дописать диагностики к выводу тула. Достоверные ошибки идут как `[LSP errors]`,
- * ошибки холодного индекса / versionless-пуша — отдельной помеченной секцией:
- * модель видит сигнал, но не принимает его за подтверждённый вердикт.
- */
-function appendDiagnostics(
-  result: ToolResult,
-  check: CheckResult,
-  fullPath: string,
-  projectRoot: string,
-): void {
-  const classified = classifyErrors(
-    check.diagnostics.filter(isErrorDiagnostic),
-    fullPath,
-    projectRoot,
-  );
-  const warnings = check.diagnostics.filter(isWarningDiagnostic);
-  // Versionless-пуш не даёт гарантии полноты набора (issue #983): все его
-  // ошибки, включая «жёсткие», показываем как неподтверждённые.
-  const provisional = check.unverified === true;
-  const hard = provisional ? [] : classified.hard;
-  const unverified = provisional
-    ? [...new Set([...classified.unverified, ...classified.hard])]
-    : classified.unverified;
-  if (hard.length > 0) {
-    result.output += `\n\n[LSP errors]:\n${formatOneFileDiagnostics(hard, fullPath)}`;
-  }
-  if (unverified.length > 0) {
-    result.output +=
-      `\n\n[LSP errors: ${unverified.length} unverified — alias/index lag or provisional push]:\n` +
-      formatOneFileDiagnostics(unverified, fullPath);
-  }
-  if (warnings.length > 0) {
-    result.output += `\n\n[LSP warnings]:\n${formatOneFileDiagnostics(warnings, fullPath)}`;
-  }
-  if (check.inconclusive && hard.length === 0 && unverified.length === 0 && warnings.length === 0) {
-    result.output += t("lsp.check_inconclusive");
-  }
 }

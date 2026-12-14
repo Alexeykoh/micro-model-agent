@@ -85,4 +85,23 @@ describe("LSP write-check honesty", () => {
     expect(await runPreWriteCheck(d, ctx(), writeCall())).toBeNull();
     expect(logs.some((l) => l.meta?.op === "pre_write_check_inconclusive")).toBe(true);
   });
+
+  it("H4: an empty provisional post-write result is not reported as clean", async () => {
+    const d = deps({ diagnostics: [], inconclusive: false, unverified: true });
+    const r = result();
+    await runWriteCheck(d, ctx(), writeCall(), r);
+    expect(r.output).toContain("provisional");
+    expect(r.output).not.toContain("[LSP errors]:");
+  });
+
+  it("H5: unused-declaration diagnostics do not block a write draft", async () => {
+    const unused = {
+      severity: 1,
+      code: 6133,
+      message: "'useMemo' is declared but its value is never read.",
+      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+    };
+    const d = deps({ diagnostics: [unused], inconclusive: false });
+    expect(await runPreWriteCheck(d, ctx(), writeCall())).toBeNull();
+  });
 });
