@@ -18,6 +18,7 @@ import { errMsg } from "../../utils";
 import { classifyErrors } from "./error-classification";
 import { draftContent } from "./draft-content";
 import { warmInBackground, type CheckTarget } from "./warm-target";
+import { freshHardErrors } from "./write-check-baseline";
 
 /**
  * Бюджет пост-проверки записи. Проверка best-effort: 30-секундный таймаут
@@ -102,9 +103,19 @@ export async function runPreWriteCheck(
       });
     }
     if (classified.hard.length === 0) return null;
+    const fresh = await freshHardErrors(
+      deps,
+      fullPath,
+      ctx.baseDir,
+      serverConfig,
+      projectRoot,
+      classified.hard,
+      WRITE_CHECK_TIMEOUT_MS,
+    );
+    if (fresh === null) return null;
     return t("lsp.draft_blocked", {
       path: filePath,
-      problems: formatOneFileDiagnostics(classified.hard, fullPath),
+      problems: formatOneFileDiagnostics(fresh, fullPath),
     });
   } catch (e) {
     deps.health.warn(deps.logger, fullPath, errMsg(e));

@@ -13,18 +13,20 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function deps(errors: number): WriteCheckDeps {
+function diagnostics(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    severity: 1,
+    message: `Type error ${i}`,
+    range: { start: { line: i, character: 0 }, end: { line: i, character: 1 } },
+  }));
+}
+
+function deps(errors: number, baselineErrors = 0): WriteCheckDeps {
   const client = {
     isWarm: () => true,
     warmup: async () => {},
-    checkContent: async () => ({
-      diagnostics: Array.from({ length: errors }, () => ({
-        severity: 1,
-        message: "Type 'string' is not assignable to type 'number'",
-        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
-      })),
-      inconclusive: false,
-    }),
+    checkContent: async () => ({ diagnostics: diagnostics(errors), inconclusive: false }),
+    checkFile: async () => ({ diagnostics: diagnostics(baselineErrors), inconclusive: false }),
   } as unknown as LspClient;
   return {
     config: { enabled: true, timeout: 100, servers: { typescript: { command: "tsc" } } },
@@ -55,6 +57,17 @@ describe("LSP pre-write draft check", () => {
     expect(await runPreWriteCheck(deps(0), ctx(), call("const a = 1;"))).toBeNull();
     const read = { id: "c2", name: "read_file", arguments: { path: "a.ts" } } as ToolCall;
     expect(await runPreWriteCheck(deps(1), ctx(), read)).toBeNull();
+  });
+
+  it("allows an edit that does not add new errors to an already broken file", async () => {
+    expect(await runPreWriteCheck(deps(1, 1), ctx(), call("const a: number = 'x';"))).toBeNull();
+  });
+
+  it("still blocks an edit that adds a new error message", async () => {
+    const msg = await runPreWriteCheck(deps(2, 1), ctx(), call("const a: number = 'x';"));
+    expect(msg).toContain("a.ts");
+    expect(msg).toContain("Type error 1");
+    expect(msg).not.toContain("Type error 0");
   });
 
   it("allows when the server is cold (fail-open)", async () => {
