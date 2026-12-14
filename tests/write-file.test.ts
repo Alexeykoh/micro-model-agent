@@ -45,6 +45,34 @@ describe("write_file", () => {
     expect(existsSync(join(tmpDir, "a/b/c/test.txt"))).toBe(true);
   });
 
+  it("accepts a 14K file in one call", async () => {
+    const content = "x".repeat(14_000);
+    const result = await writeFileTool.handler(ctx, {
+      path: join(tmpDir, "large.txt"),
+      content,
+    });
+    expect(result.success).toBe(true);
+    expect(readFileSync(join(tmpDir, "large.txt"), "utf-8").length).toBe(14_000);
+  });
+
+  it("rejects above the limit and enables file-advanced for append chunks", async () => {
+    ctx.activeToolTags = ["file", "code"];
+    const result = await writeFileTool.handler(ctx, {
+      path: join(tmpDir, "too-large.txt"),
+      content: "x".repeat(16_001),
+    });
+    expect(result.success).toBe(false);
+    expect(result.output).toContain("append_file");
+    expect(ctx.activeToolTags).toContain("file-advanced");
+
+    ctx.activeToolTags = [];
+    await writeFileTool.handler(ctx, {
+      path: join(tmpDir, "too-large-wide.txt"),
+      content: "x".repeat(16_001),
+    });
+    expect(ctx.activeToolTags).toEqual([]);
+  });
+
   it("should overwrite existing file", async () => {
     writeFileSync(join(tmpDir, "test.txt"), "old");
     await writeFileTool.handler(ctx, { path: join(tmpDir, "test.txt"), content: "new" });

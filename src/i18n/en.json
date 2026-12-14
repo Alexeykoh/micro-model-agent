@@ -8,7 +8,7 @@
   "file.patch_anchor_missing": "Anchor not found: {snippet}. Provide the exact text from the file.",
   "file.patch_no_edits": "No edits were provided.",
   "file.patch_bad_edits": "Each edit must contain string old and new fields.",
-  "file.write_too_large": "File content for {path} is too large for one call ({size} > {limit} chars). Write the first part with write_file, then append the rest in chunks with append_file.",
+  "file.write_too_large": "File content for {path} is too large for one call ({size} > {limit} chars). Write the first part with write_file, then append the rest in chunks with append_file (the file-advanced tag was enabled automatically); set final:true on the last chunk.",
   "file.syntax_error": "Syntax error in {path}:\n{error}\n\nFile was NOT written. Fix the syntax error and try again.",
   "file.notfound": "File not found: {path}\nThis does NOT mean the project is missing — the path may be wrong. Run list_dir on the working directory first; create files only after confirming what exists.",
   "file.dir_notfound": "Directory not found: {path}",
