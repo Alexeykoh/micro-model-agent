@@ -1361,6 +1361,8 @@
   "exec.finalize_no_tools": "This turn has reached its limit — tools are disabled. Give a short status: what is done and what remains unverified. The task continues in the next turn; do not claim it is impossible and do not ask the user to proceed.",
   "exec.final_no_tool_markup": "Tools are unavailable in this turn. Reply in plain text only — briefly: what is done and what remains. Do not call tools and do not include tool-call markup (<tool_call>).",
   "exec.final_status_required": "Tools are disabled. Do not describe what you are going to do — give a status: what is done and what remains unverified.",
+  "exec.dlp_mask_in_args": "{tool} was NOT executed: the arguments contain a DLP mask ([REDACTED]/[SECRET]). That is a hidden value, not file content — do not write the mask. Generate the value again (e.g. a random token) or ask the user.",
+  "exec.dlp_mask_notice": "The tool output contains a DLP mask ([REDACTED]/[SECRET]): the value is hidden and is NOT file content. Do not overwrite the file with the mask — use the real value or generate a new one.",
   "exec.final_status_fallback": "The turn stopped before completion: tools are disabled, the task is not finished. Open steps: {pending}.",
   "exec.final_status_no_pending": "work status unknown",
   "exec.plan_warning": "Current plan step {step} is \"{description}\", but {tool} is being called for files outside this step. Complete the current step first, then call plan_step step={step} status=done before moving to the next step.",
