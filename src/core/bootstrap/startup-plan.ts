@@ -67,7 +67,9 @@ export function restoreStartupPlan(
     }
     return;
   }
-  if (session.messageCount > 0 && !hasSessionSlot(execModule, session.id, onDiagnostic)) {
+  // >1, а не >0: у свежего чата к моменту старта уже есть первое сообщение,
+  // но своей истории ещё нет; иначе он усыновляет чужой legacy-план.
+  if (session.messageCount > 1 && !hasSessionSlot(execModule, session.id, onDiagnostic)) {
     try {
       execModule.restorePlan();
     } catch (err) {
