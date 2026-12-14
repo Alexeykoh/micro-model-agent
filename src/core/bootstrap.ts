@@ -20,7 +20,6 @@ import { setupModulesPhase } from "./bootstrap/modules-phase";
 import { DeferredBoot } from "./bootstrap/deferred-boot";
 import { applyLateCapabilities } from "./bootstrap/late-capabilities-apply";
 import { assembleAgent } from "./bootstrap/agent-phase";
-import { seedAgentHistory } from "./bootstrap/session-runner-wiring";
 import {
   createSessionRunnerFactory,
   type SessionRunner,
@@ -222,9 +221,6 @@ export async function bootstrap(
     },
     workspace.toolRegistry,
   );
-  // Reload/reconnect: главный Agent должен видеть историю активной сессии,
-  // иначе модель начинает новый контекст и заново исследует задачу.
-  seedAgentHistory(agent, session.sessionManager, logger);
 
   // Поздний резолв capabilities: deps и провайдер должны использовать живой
   // verdict (INV-R8), а не снимок пресета. Старт ответа это не задерживает.

@@ -18,6 +18,7 @@ import type { ContextManager } from "../../core/context/manager";
 import type { SessionManager } from "../../modules/session/index";
 import type { ToolContext } from "../../tools/types";
 import { admissionDiagnosticSink } from "./tool-context";
+import { seedAgentHistory } from "./session-history-seed";
 import type { PromptBlock } from "../types";
 import type { ContextProbeResult } from "../../llm/model-loader";
 import type { MemoryStore } from "../../modules/memory/store";
@@ -206,6 +207,8 @@ export async function assembleAgent(
   };
 
   const agent = new Agent(agentDeps);
+  // Reload/resume: главный Agent видит историю активной сессии до первого хода.
+  seedAgentHistory(agent, sessionManager, logger);
 
   // Поздний резолв пробы: окно могло попасть в `config` после сборки
   // ContextManager/провайдера — один reconfigure, чтобы бюджеты и провайдер

@@ -1,5 +1,6 @@
 // Классификация bash-команды: меняет ли она файлы/состояние репозитория.
 import { maskQuotedShell } from "../security/command-quotes";
+import { inlineBody, isInterpreter, scriptWrites } from "./bash-inline-script";
 
 /** Глаголы, которые всегда пишут на диск (или меняют состояние каталога). */
 const MUTATING_VERBS = new Set([
@@ -158,40 +159,6 @@ const COMPOSE_MUTATIONS = new Set([
 /** Обёртки, чьи опции нужно пропустить перед реальной командой. */
 const WRAPPERS = new Set(["sudo", "doas", "env", "command", "exec", "nohup", "nice", "timeout"]);
 
-/**
- * Интерпретаторы с inline-кодом. `python -c "print(1)"` — чтение, а не запись;
- * без этой ветки `mutatesTokens` считает любой незнакомый verb мутацией
- * (fail-open) и plan-nudge ложно срабатывает (ses_mxmul015).
- */
-const INTERPRETERS = new Set([
-  "python",
-  "python3",
-  "node",
-  "bun",
-  "deno",
-  "pwsh",
-  "powershell",
-  "ruby",
-  "perl",
-  "php",
-]);
-
-/** Флаги inline-кода; `eval` — для `deno eval`. */
-const INLINE_FLAGS = new Set(["-c", "-e", "--eval", "eval", "-command", "-r"]);
-
-/** Write-примитивы в inline-скрипте. Отсутствие = read-only. */
-const SCRIPT_WRITE_RE =
-  /(open\s*\([^)]*,\s*['"]?[wax]|\.write(?:_text|_bytes)?\s*\(|writeFile|appendFile|createWriteStream|unlink|rmdir|mkdir|rename|copyFile|shutil|os\.remove|os\.rename|Path\([^)]*\)\.write|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Remove-Item|Move-Item|Copy-Item|Rename-Item|>\s*[^=])/i;
-
-/** Тело inline-скрипта после флага, или null если флага нет. */
-function inlineBody(tokens: string[]): string | null {
-  for (let i = 1; i < tokens.length; i++) {
-    const flag = tokens[i].toLowerCase();
-    if (INLINE_FLAGS.has(flag)) return tokens.slice(i + 1).join(" ");
-  }
-  return null;
-}
-
 /** Токены команды с вырезанными кавычками и обёртками. */
 function words(command: string): string[] {
   const tokens = command
@@ -273,9 +240,9 @@ export function bashMutatesFiles(command: string): boolean {
 
   const tokens = words(command);
   const verb = (tokens[0] ?? "").replace(/^.*[\\/]/, "").toLowerCase();
-  if (INTERPRETERS.has(verb)) {
+  if (isInterpreter(verb)) {
     const body = inlineBody(tokens);
-    if (body !== null) return SCRIPT_WRITE_RE.test(body);
+    if (body !== null) return scriptWrites(body);
     // `bun test`/`bun run` — не интерпретатор inline-кода, а read-only
     // подкоманда; отдаём её обычному классификатору.
     if (READ_ONLY_SUBS[verb] || SUBCOMMAND_MUTATIONS[verb]) return mutatesTokens(tokens);
