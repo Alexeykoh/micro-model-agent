@@ -29,6 +29,13 @@ describe("buildTypeScript", () => {
     expect(script).not.toContain('test"quote');
     expect(script).toContain("JSON.parse");
   });
+
+  it("uses the native value setter so React controlled inputs update", () => {
+    const script = buildTypeScript(2, "hello");
+    expect(script).toContain("getOwnPropertyDescriptor");
+    expect(script).toContain("setter.call");
+    expect(script).toContain("isContentEditable");
+  });
 });
 
 describe("buildScrollScript", () => {
