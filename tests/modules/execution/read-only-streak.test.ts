@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { StuckDetector } from "../../../src/modules/execution/stuck-detector";
+import { runBeforeTool } from "../../../src/modules/execution/plugin-tool";
+import { t } from "../../../src/i18n/index";
 
 const READ_ONLY = ["read_file", "grep", "glob"];
 
@@ -59,6 +61,36 @@ describe("read-only streak", () => {
     expect(sd.getReadOnlyStreak()).toBe(0);
     expect(sd.hasReadOnlyStreak()).toBe(false);
     expect(sd.isReadOnlyRequest()).toBe(false);
+  });
+
+  it("blocks further read tools after the threshold", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    const deps = {
+      stuckDetector: sd,
+      checkPlanAlignment: () => null,
+      pendingMessages: [],
+      state: { consecutivePlanWarnings: 0 },
+      trackerRef: { current: null },
+    } as never;
+    streak(sd, 16);
+
+    const read = runBeforeTool(deps, { id: "1", name: "read_file", arguments: {} } as never);
+    expect(read).toBe(t("exec.read_only_blocked", { count: "16" }));
+    expect(runBeforeTool(deps, { id: "2", name: "write_file", arguments: {} } as never)).toBe(true);
+  });
+
+  it("does not block reads for an explicitly read-only turn", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    const deps = {
+      stuckDetector: sd,
+      checkPlanAlignment: () => null,
+      pendingMessages: [],
+      state: { consecutivePlanWarnings: 0 },
+      trackerRef: { current: null },
+    } as never;
+    sd.setReadOnlyRequest(true);
+    streak(sd, 20);
+    expect(runBeforeTool(deps, { id: "1", name: "read_file", arguments: {} } as never)).toBe(true);
   });
 
   it("resets on a new plan step", () => {
