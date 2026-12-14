@@ -168,3 +168,30 @@ EN-вариант — та же мысль; ключи `en`/`ru` симметр�
 - **Duplicate-защита имеет приоритет.** Гейт пропускает пакет, если серия
   одинаковых вызовов уже началась (`repeatedToolCount > 0`), иначе он мог бы
   скрыть жёсткий стоп.
+
+---
+
+## 2026-12-14 calibration
+
+Сессия `ses_mxmturcq_hspgqgziugleabdg`: 11 narration-отказов, из них 10 — на
+второй пакет уже озвученного шага (narration была за 1–2 tool-вызова до пакета).
+Гейт ругался не на «немой поток», а на отсутствие строки непосредственно перед
+каждым пакетом.
+
+- **Narration из предыдущего assistant-сообщения того же хода засчитывается.**
+  `hasTurnNarration(history)` идёт от конца истории до первого не-`system-summary`
+  user-сообщения; найденный assistant-текст ≥ `MIN_NARRATION_CHARS` снимает гейт.
+  Первый пакет «с холода» по-прежнему отклоняется.
+- **Один источник константы.** `NARRATION_DIRECTIVE_AFTER_SILENT_BATCHES`
+  объявлена только в `src/core/agent/constants.ts`; `system-prompt-render.ts`
+  импортирует и реэкспортирует её.
+- **Промпт называет последствие.** `before the FIRST tool batch in a turn write
+  ONE short line`; `A silent first batch is returned unexecuted`; далее
+  `silent batches <=3`. Прежняя формулировка «before tool batches … silent
+  batches <=3» разрешала ровно то, что гейт запрещал.
+- **Инвариант.** Пакет с narration в текущем ходе исполняется сразу; постфактум-
+  директива после 3 молчаливых пакетов не меняется; duplicate-защита и жёсткий
+  стоп не меняются.
+- **Гварды.** `tests/core/narration-gate.test.ts` (новый кейс «narration уже
+  была в ходе»), `tests/core/step-narration.test.ts`,
+  `tests/system-prompt-guidance.test.ts`, `tests/core/silence-streak-scope.test.ts`.

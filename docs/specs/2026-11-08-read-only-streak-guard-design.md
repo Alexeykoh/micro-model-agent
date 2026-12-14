@@ -42,3 +42,27 @@
   сброс на `edit_file`/`bash`/`plan`, порог 16, recovery-сообщение после порога,
   смена шага сбрасывает.
 - Паритет i18n (`en`/`ru`): `exec.read_only_streak`, `exec.read_only_streak_recovery`.
+
+---
+
+## 2026-12-14 calibration
+
+Сессия `ses_mxmturcq_hspgqgziugleabdg`: 17 read-only вызовов в ходе «пересмотри
+описания» → `read-only_streak` → «отредактируйте файл сейчас» → модель запустила
+`npm test` и uvicorn, хотя задача была только на чтение. Стрик при этом переживает
+границу хода: `resetStepProgress()` его не чистит.
+
+- **Read-only ход не получает стрик.** `isReadOnlyRequest(text)` — обзорный
+  глагол без мутационного; `nextReadOnlyIntent(prev, text)` сохраняет намерение
+  на steering без глаголов. `hasReadOnlyStreak()` возвращает `false`, если ход
+  помечен read-only.
+- **Сброс на границе хода.** `StuckTracker.resetTurnScope()` чистит
+  `readOnlyStreak` и `readOnlyRequest`; `plugin-think` вызывает его при смене
+  `turnSeq`.
+- **Recovery-текст даёт две ветки:** «если задача только на чтение/объяснение —
+  ответь сейчас; иначе отредактируй или задай вопрос».
+- **Инвариант.** Порог 16 и набор `READ_ONLY_TOOLS` не меняются; мягкость
+  (не блокируем тулы) сохраняется.
+- **Гварды.** `tests/modules/execution/read-only-request.test.ts`,
+  `tests/modules/execution/read-only-streak.test.ts`,
+  `tests/execution-stuck-detector.test.ts`, `tests/i18n.test.ts`.

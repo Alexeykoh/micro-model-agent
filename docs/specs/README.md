@@ -130,3 +130,4 @@
 - [Fail-open аудит: тихие catch → диагностика](./2026-12-11-audit-failopen-design.md) — `B3JS65`: webhook DLP-block, MCP `isError`, lock busy/error, corrupt/absent кэши, логи webui/llm
 - [Аудит фронтенда: строгая SSE-маршрутизация и устаревшее состояние](./2026-12-11-audit-frontend-design.md) — MQ2WO9: `feedForEventStrict`, сверка вкладки после `await`, guard/timer/фокус/ARIA
 - [Аудит Session/WebUI: traversal, URIError, Host allowlist, cross-project](./2026-12-11-audit-session-webui-design.md) — `CPVSSF`: валидация id, safe decode, Host allowlist + токен по умолчанию, inWorkspace, favicon-jail, daemon-капы
+- [Subagent health и формат tasks.list](./2026-12-14-subagent-health-and-task-list-design.md) — `1KL6ZS`: API-only сабагент не провал, компактные строки задач с абсолютным `total`/`nextSkip`
