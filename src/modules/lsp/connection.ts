@@ -120,6 +120,7 @@ export class LspConnection {
     this.store = new DocumentStore({
       isOpen: () => this.lifecycle.isOpen,
       supportsPull: () => this.lifecycle.supportsDiagnosticsPull,
+      supportsTsRequest: () => this.lifecycle.supportsTsServerRequest,
       request: (method, params, timeoutMs) => this.rpc.request(method, params, timeoutMs),
       notify: (method, params) => this.rpc.notify(method, params),
       touch: () => this.touch(),
@@ -230,6 +231,7 @@ export class LspConnection {
     this.rpc.notify("workspace/didChangeWatchedFiles", {
       changes: [{ uri: pathToUri(filePath), type }],
     });
+    this.store.invalidateExternal();
     this.touch();
   }
 

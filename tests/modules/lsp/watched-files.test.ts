@@ -42,6 +42,42 @@ describe("workspace/didChangeWatchedFiles", () => {
     expect(parseWire(server.written)).toEqual([]);
   });
 
+  it("watched-file notification invalidates cached diagnostics of open documents", async () => {
+    const server = new FakeLspServer();
+    const conn = new LspConnection("typescript", "/repo", SERVER, {
+      spawn: spawnOf(server),
+      resolveLaunch: (config) => ({ command: config.command, args: config.args ?? [] }),
+    });
+    await conn.open();
+    const uri = conn.syncDocument("/repo/src/a.ts", "const a = 1;");
+    server.writeToClient({
+      jsonrpc: "2.0",
+      method: "textDocument/publishDiagnostics",
+      params: {
+        uri,
+        diagnostics: [
+          {
+            range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+            severity: 1,
+            message: "Cannot find module '@/lib/foo'",
+          },
+        ],
+      },
+    });
+    expect((await conn.diagnosticsFor(uri, 500))?.length).toBe(1);
+
+    conn.notifyWatchedFile("/repo/src/new.ts", 1);
+    const pending = conn.diagnosticsFor(uri, 500);
+    await new Promise((r) => setTimeout(r, 40));
+    server.writeToClient({
+      jsonrpc: "2.0",
+      method: "textDocument/publishDiagnostics",
+      params: { uri, diagnostics: [] },
+    });
+    expect(await pending).toEqual([]);
+    await conn.shutdown();
+  });
+
   it("pool notifies only connections whose root contains the file", async () => {
     const server = new FakeLspServer();
     const pool = new LspConnectionPool({

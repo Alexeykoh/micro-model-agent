@@ -12,6 +12,22 @@ import { errMsg } from "../../utils";
 /** Подряд идущих протокольных ошибок до закрытия соединения (как в DefaultErrorHandler). */
 export const MAX_CONSECUTIVE_PROTOCOL_ERRORS = 3;
 
+/**
+ * Валидный по LSP-спеке `result` ответа на server->client запрос.
+ * `workspace/configuration` обязан вернуть массив той же длины, что `items`;
+ * `workspace/applyEdit` — объект `{applied}`. Для остальных методов null —
+ * легальный результат (notifications/refresh без содержательного ответа).
+ */
+export function serverRequestResult(method: string, params: unknown): unknown {
+  if (method === "workspace/configuration") {
+    const items = (params as { items?: unknown } | null | undefined)?.items;
+    return Array.isArray(items) ? items.map(() => null) : [];
+  }
+  if (method === "workspace/applyEdit") return { applied: false };
+  if (method === "window/showDocument") return { success: false };
+  return null;
+}
+
 export interface RpcChannelDeps {
   /** Текущий процесс (null — соединение не поднято). */
   getProcess: () => ServerProcess | null;
@@ -127,7 +143,7 @@ export class RpcChannel {
     }
     // Запрос от сервера к нам.
     if (id !== null) {
-      this.replyToServerRequest(method, id);
+      this.replyToServerRequest(method, id, message.params);
       return;
     }
     this.deps.onNotification(method, message.params);
@@ -149,12 +165,13 @@ export class RpcChannel {
 
   /**
    * Ответить на запрос сервера: молчание подвешивает его
-   * (`workspace/configuration`, `client/registerCapability`). `initialize`
-   * пропускаем — это не server->client запрос на этом этапе.
+   * (`workspace/configuration`, `client/registerCapability`). Форма ответа
+   * зависит от метода по LSP-спеке: `workspace/configuration` ждёт массив
+   * длины `items`, а не null. `initialize` пропускаем.
    */
-  private replyToServerRequest(method: string, id: number | string): void {
+  private replyToServerRequest(method: string, id: number | string, params: unknown): void {
     if (method === "initialize") return;
-    this.write(JSON.stringify({ jsonrpc: "2.0", id, result: null }));
+    this.write(JSON.stringify({ jsonrpc: "2.0", id, result: serverRequestResult(method, params) }));
     this.deps.logger?.debug(`LSP answered server->client request: ${method}`, {
       key: this.deps.key,
     });

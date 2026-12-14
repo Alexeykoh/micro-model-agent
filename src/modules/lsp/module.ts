@@ -121,6 +121,7 @@ export class LspModule implements AgentModule {
    * переживают ход: пул живёт до закрытия процесса.
    */
   async close(): Promise<void> {
+    this.warmStarted = false;
     await this.client.close();
   }
 
@@ -201,7 +202,7 @@ export class LspModule implements AgentModule {
       // старт и не упирается в бюджет ожидания.
       onSessionStart: () => this.warmProject(),
       onSessionEnd: () => {
-        void this.client.close();
+        void this.close();
       },
       onBeforeTool: (ctx, call) => this.checkBeforeWrite(ctx as unknown as ToolContext, call),
       onAfterTool: (ctx, call, result) => this.checkAfterWrite(ctx as unknown as ToolContext, call, result),
