@@ -4,21 +4,24 @@
  * Не трогают длинные URL/слаги/хеши — их ложная редакция ломала историю.
  */
 const TARGETED_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
-  // Ключи и токены в формате key=value
+  // Ключи и токены в формате key=value.
+  //
+  // Разделитель — только `=`/`:`: пробел как разделитель резал обычную речь
+  // («pass it as projectId» → «pass=[REDACTED] as projectId», ses_mxnazmfq).
   {
-    pattern: /(api[_-]?key|apikey|api_key)\s*[=:\s]\s*["']?([a-zA-Z0-9_-]{10,})["']?/gi,
+    pattern: /(api[_-]?key|apikey|api_key)\s*[=:]\s*["']?([a-zA-Z0-9_-]{10,})["']?/gi,
     replacement: "$1=[REDACTED]",
   },
   {
-    pattern: /(token|access[_-]?token|auth[_-]?token)\s*[=:\s]\s*["']?([a-zA-Z0-9_-]{10,})["']?/gi,
+    pattern: /(token|access[_-]?token|auth[_-]?token)\s*[=:]\s*["']?([a-zA-Z0-9_-]{10,})["']?/gi,
     replacement: "$1=[REDACTED]",
   },
   {
-    pattern: /(password|passwd|pwd|pass)\s*[=:\s]\s*["']?([^\s"'&]+)["']?/gi,
+    pattern: /(password|passwd|pwd|pass)\s*[=:]\s*["']?([^\s"'&]+)["']?/gi,
     replacement: "$1=[REDACTED]",
   },
   {
-    pattern: /(secret|private[_-]?key|secret[_-]?key)\s*[=:\s]\s*["']?([^\s"'&]+)["']?/gi,
+    pattern: /(secret|private[_-]?key|secret[_-]?key)\s*[=:]\s*["']?([^\s"'&]+)["']?/gi,
     replacement: "$1=[REDACTED]",
   },
   // Отдельные ключи (не key=value)

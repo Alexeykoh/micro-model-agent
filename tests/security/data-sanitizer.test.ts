@@ -13,6 +13,18 @@ describe("Data Sanitizer", () => {
       expect(sanitizeLogMessageTargeted("Bearer abcdefghij0123456789xyz")).toContain("[REDACTED]");
     });
 
+    it("does not redact ordinary prose that contains key words", () => {
+      // ses_mxnazmfq: DLP cut "it" out of a plugin error → "pass=[REDACTED]".
+      const msg = "Missing projectId for tasks.get - pass it as projectId";
+      expect(sanitizeLogMessageTargeted(msg)).toBe(msg);
+      expect(sanitizeLogMessageTargeted("Token expires in 15 minutes")).toBe(
+        "Token expires in 15 minutes",
+      );
+      expect(sanitizeLogMessageTargeted("secret rotation is scheduled")).toBe(
+        "secret rotation is scheduled",
+      );
+    });
+
     it("keeps long non-secret tokens (URLs, slugs) intact", () => {
       const longPath = "https://catalog.example.com/bike/specialized/rockhopper-27.5-m-2023-gloss";
       expect(sanitizeLogMessageTargeted(longPath)).toBe(longPath);
