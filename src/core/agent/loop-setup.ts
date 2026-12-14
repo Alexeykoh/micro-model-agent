@@ -149,6 +149,7 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     memoryStore: deps.memoryStore,
     costTracker: host.costTracker,
     planSummary: deps.planSummary,
+    planPendingSteps: deps.planPendingSteps,
     getAbortSignal: () => host.getAbortSignal(),
     isShutdownRequested: () => host.isShutdownRequested(),
     setScope: () => host.setScope(),
