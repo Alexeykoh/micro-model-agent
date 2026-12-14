@@ -232,7 +232,14 @@ export async function runLlmPhase(
   // Молчаливый пакет возвращается модели до детекции повторов и исполнения.
   if (
     host.deps.narrationGate !== false &&
-    gateSilentToolBatch(stream.sawToolCall, stream.textContent, state, contextManager, logger)
+    gateSilentToolBatch(
+      stream.sawToolCall,
+      stream.textContent,
+      state,
+      contextManager,
+      logger,
+      history,
+    )
   )
     return { kind: "continue" };
 
