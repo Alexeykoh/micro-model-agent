@@ -53,10 +53,7 @@ export class StuckTracker {
   readonly fileRewriteThreshold = 3;
   /** Подряд read-only вызовов без правки/выполнения/вопроса (ses_mw7z4mav). */
   readOnlyStreak = 0;
-  /**
-   * Ход классифицирован как «только чтение/объяснение»: стрик не должен
-   * подталкивать к правке (ses_mxmturcq: 17 чтений в обзоре задач).
-   */
+  /** Ход «только чтение/объяснение»: стрик не подталкивает к правке. */
   readOnlyRequest = false;
   readonly observations: StuckObservations;
 
@@ -91,28 +88,12 @@ export class StuckTracker {
   }
 
   /** Число подряд read-only вызовов. */
-  getReadOnlyStreak(): number {
-    return this.readOnlyStreak;
-  }
+  getReadOnlyStreak(): number { return this.readOnlyStreak; }
 
-  /** Помечает ход как «только чтение/объяснение» (или снимает пометку). */
-  setReadOnlyRequest(value: boolean): void {
-    this.readOnlyRequest = value;
-  }
-
-  /** Read-only намерение текущего хода. */
-  isReadOnlyRequest(): boolean {
-    return this.readOnlyRequest;
-  }
-
-  /**
-   * Сброс на границе хода: стрик и намерение не должны переживать новый запрос.
-   * Шаг плана и историю вызовов не трогает — это делает `resetStepProgress`.
-   */
-  resetTurnScope(): void {
-    this.readOnlyStreak = 0;
-    this.readOnlyRequest = false;
-  }
+  /** Ход «только чтение/объяснение»; сброс — на границе хода. */
+  setReadOnlyRequest(value: boolean): void { this.readOnlyRequest = value; }
+  isReadOnlyRequest(): boolean { return this.readOnlyRequest; }
+  resetTurnScope(): void { this.readOnlyStreak = 0; this.readOnlyRequest = false; }
 
   /** Отмечает ошибку тула (счётчики + сигнатура для автопоиска). */
   recordToolError(toolName: string, output?: string): void {

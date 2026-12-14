@@ -232,16 +232,10 @@ export async function runLlmPhase(
   // Молчаливый пакет возвращается модели до детекции повторов и исполнения.
   if (
     host.deps.narrationGate !== false &&
-    gateSilentToolBatch(
-      stream.sawToolCall,
-      stream.textContent,
-      state,
-      contextManager,
-      logger,
-      history,
-    )
-  )
+    gateSilentToolBatch(stream.sawToolCall, stream.textContent, state, contextManager, logger, history)
+  ) {
     return { kind: "continue" };
+  }
 
   // Сообщаем модели, что аргументы тула были невалидным JSON: иначе она видит
   // лишь «пустой» вызов и не знает, что нужно повторить корректно.
