@@ -2666,6 +2666,13 @@ button.stab-x:hover { color: var(--red-strong); }
 }
 .dd-menu .dd-row-main:hover { color: var(--fg); }
 .dd-menu .si.on .dd-row-main { color: var(--accent); }
+/* Run marker: a turn is in progress here (not necessarily the active tab). */
+.dd-menu .run-dot {
+  flex: 0 0 auto; align-self: center; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--accent);
+  animation: tabpulse 1.2s ease-in-out infinite;
+}
+.dd-menu .si-row.running .dd-row-main { color: var(--fg); }
 .dd-menu .del-btn {
   flex: 0 0 auto; width: 28px; height: 28px; padding: 0; margin: 0 4px;
   color: var(--dim-b); cursor: pointer; justify-content: center;

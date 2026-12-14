@@ -2579,6 +2579,7 @@
   "web.attach.invalid": "некорректное изображение",
   "web.attach.read_failed": "не удалось прочитать изображение",
   "web.sessions.active": "активные",
+  "web.sessions.running": "работает",
   "web.sessions.recent": "недавние",
   "web.sessions.pinned": "закреплённые",
   "web.sessions.pin": "Закрепить сессию",
