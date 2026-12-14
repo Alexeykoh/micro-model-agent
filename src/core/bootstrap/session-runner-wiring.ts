@@ -252,20 +252,10 @@ export function assembleRunnerAgent(input: AssembleRunnerAgentInput): Agent {
   return agent;
 }
 
-/** Подхват истории существующей сессии (зеркало REPL /resume), fail-open с warn. */
-export function seedRunnerHistory(
-  agent: Agent,
-  sessionManager: SessionManager,
-  sessionId: string,
-  logger?: Logger,
-): void {
-  try {
-    const history = sessionManager.getHistory(sessionId);
-    if (history.length > 0) agent.setContext(history);
-  } catch (err) {
-    logger?.warn(`history seed failed for ${sessionId}: ${String((err as Error)?.message ?? err)}`);
-  }
-}
+export {
+  seedAgentHistory,
+  seedRunnerHistory,
+} from "./session-history-seed";
 
 /** Входы создания context.diff раннера. */
 interface RunnerContextLogInput {
