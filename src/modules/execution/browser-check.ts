@@ -33,6 +33,8 @@ const NOISE_PATTERNS = [
 /** Минимальный контракт страницы для пробы (Playwright-драйвер его реализует). */
 export interface BrowserProbe {
   goto(url: string, timeoutMs: number): Promise<void>;
+  /** URL после навигации: по нему видно редирект (напр. на /login без сессии). */
+  currentUrl(): Promise<string>;
   /** Видимый текст (`document.body.innerText`). */
   visibleText(): Promise<string>;
   /** HTML документа (маркер может быть в разметке, а не только в тексте). */
@@ -51,10 +53,31 @@ export interface BrowserCheckResult {
   consoleErrors: number;
   /** Найден ли маркер (undefined — маркер не задан). */
   markerFound?: boolean;
+  /**
+   * Проба не смогла проверить целевую страницу: её перенаправили (например,
+   * на /login, потому что у headless-пробы нет сессии пользователя). Такой
+   * исход — не доказательство поломки страницы.
+   */
+  inconclusive?: boolean;
+  redirectedTo?: string;
   /** Одна строка для модели: `ok · 0 console errors · marker found`. */
   line: string;
   /** Причина отказа (для сообщения об ошибке). */
   reason?: string;
+}
+
+/** Если после навигации путь сменился — возвращает итоговый URL, иначе null. */
+export function redirectTarget(requested: string, landed: string): string | null {
+  if (!landed || landed === "about:blank") return null;
+  try {
+    const from = new URL(requested);
+    const to = new URL(landed);
+    const norm = (p: string) => p.replace(/\/+$/, "") || "/";
+    if (from.origin !== to.origin) return to.href;
+    return norm(from.pathname) === norm(to.pathname) ? null : to.href;
+  } catch {
+    return null;
+  }
 }
 
 /** Разбирает цель после `browser:` на url и необязательный маркер. */
@@ -149,6 +172,7 @@ async function defaultLauncher(): Promise<BrowserProbe> {
   });
   return {
     goto: (url, ms) => driver.goto(url, ms),
+    currentUrl: async () => driver.url(),
     visibleText: async () => {
       const value = await driver.evaluate("document.body ? document.body.innerText : ''");
       return typeof value === "string" ? value : "";
@@ -203,6 +227,19 @@ export async function runBrowserCheck(
     probe = await withTimeout(launch(), timeoutMs);
     await withTimeout(probe.goto(parsed.url, timeoutMs), timeoutMs);
     await sleep(Math.min(BROWSER_SETTLE_MS, remaining()));
+    const landed = await withTimeout(probe.currentUrl(), remaining()).catch(() => "");
+    const redirected = redirectTarget(parsed.url, landed);
+    if (redirected) {
+      return {
+        ok: false,
+        consoleErrors: 0,
+        ...(parsed.marker === undefined ? {} : { markerFound: false }),
+        inconclusive: true,
+        redirectedTo: redirected,
+        line: line(false, 0, parsed.marker, false),
+        reason: `redirected to ${redirected}`,
+      };
+    }
     const [text, html] = await withTimeout(
       Promise.all([probe.visibleText(), probe.html()]),
       remaining(),
