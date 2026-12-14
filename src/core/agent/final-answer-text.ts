@@ -16,6 +16,26 @@ export function hasToolCallMarkup(text: string): boolean {
   return MARKER_RE.test(text);
 }
 
+/**
+ * Начало ответа — обещание будущего действия («Продолжаю…», «Сначала соберу…»),
+ * а не отчёт. Такие ответы появляются в tool-less финале, когда инструментов уже
+ * нет: пользователь видит план, который никто не выполнит (ses_mxnazmfq).
+ */
+const PROMISE_START_RE =
+  /^\s*(?:[-*•]\s*)?(продолжаю|продолжу|сейчас|сначала|далее|дальше|начну|приступ|соберу|запущу|попробую|проверю|сделаю|буду|i['’]ll|i will|next|now|first|let me|going to)(?![а-яёa-z])/i;
+
+/** Признаки отчёта: сделанное/оставшееся/проверенное. */
+const STATUS_RE =
+  /(сделано|готово|выполнен|завершен|проверен|пройден|зелён|зелен|осталось|не сделано|не проверено|провал|ошибк|passed|failed|done|remaining|completed|verified)/i;
+
+/** True, если ответ — только обещание действия и в нём нет ни одного статуса. */
+export function isPromiseOnly(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 600) return false;
+  const firstSentence = trimmed.split(/[.!?\n]/, 1)[0] ?? "";
+  return PROMISE_START_RE.test(firstSentence) && !STATUS_RE.test(trimmed);
+}
+
 /** Удаляет разметку вызова; остальной текст (статус) сохраняется. */
 export function stripToolCallMarkup(text: string): string {
   return text
