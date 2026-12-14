@@ -19,6 +19,7 @@ import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
 import type { PluginLog } from "./log";
 import { withScheduler, type SchedulerProvider } from "./dispatch-scheduler";
+import { runBeforeFinal } from "./dispatch-final";
 
 /** Откуда диспетчер берёт текущий активный набор. */
 export type PluginsProvider = () => AgentPlugin[];
@@ -46,8 +47,6 @@ export function bindWebUiForHook(
   if (!binder || !sessionId) return undefined;
   return binder.bind(pluginName, sessionId);
 }
-
-
 
 /** Откуда диспетчер берёт доступ к эффективным настройкам плагинов. */
 export type PluginSettingsProvider = () => PluginSettingsAccess;
@@ -229,6 +228,12 @@ export class PluginDispatcher {
     this.fanout(rawCtx, "onAfterThink", (p, ctx) => p.onAfterThink?.(ctx, response));
   }
 
+  /** Первая причина, по которой плагин отклоняет финал; иначе null. */
+  runOnBeforeFinal(rawCtx: PluginHookContext, text: string): Promise<string | null> {
+    return runBeforeFinal(this.active(), this.log, rawCtx, text, (plugin) =>
+      this.withExtras(rawCtx, plugin.name),
+    );
+  }
   runOnSessionEnd(rawCtx: PluginHookContext): void {
     this.fanout(rawCtx, "onSessionEnd", (p, ctx) => p.onSessionEnd?.(ctx));
   }
@@ -236,7 +241,6 @@ export class PluginDispatcher {
   runOnToolCall(rawCtx: PluginHookContext): void {
     this.fanout(rawCtx, "onToolCall", (p, ctx) => p.onToolCall?.(ctx));
   }
-
   runOnPhase(rawCtx: PluginHookContext, phase: AgentPhase): void {
     this.fanout(rawCtx, "onPhase", (p, ctx) => p.onPhase?.(ctx, phase));
   }
@@ -261,7 +265,6 @@ export class PluginDispatcher {
     }
     return out;
   }
-
   /** Прогоняет мета-чанк через трансформы; возвращает (возможно заменённый) чанк. */
   runOnMeta(rawCtx: PluginHookContext, chunk: string): string {
     let out = chunk;
