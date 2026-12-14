@@ -25,6 +25,21 @@ export interface FailureMemoryDeps {
   logger: Logger;
 }
 
+/**
+ * Состояние tool-памяти принадлежит ходу, а не сессии. После restore checkpoint
+ * (reload/краш) disabledTools и счётчики падений не должны переезжать в новый
+ * ход: иначе один раз упавший bash остаётся мёртвым навсегда, и агент не может
+ * прогнать проверки (ses_mxmul015).
+ */
+export function resetTurnToolMemory(state: LoopState): void {
+  state.disabledTools.clear();
+  state.toolDisabledNudged.clear();
+  state.succeededToolsThisTurn.clear();
+  state.toolFailureCounts.clear();
+  state.memoryRuleRecorded.clear();
+  state.wastefulToolCalls = 0;
+}
+
 /** Сколько разных тулов падало в этом ходе (для порога systemic). */
 export function countDistinctFailingTools(state: LoopState): number {
   let count = 0;
