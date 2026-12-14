@@ -16,7 +16,7 @@ import {
 } from "./plugin-state";
 import { autoMarkDeletedStep, recordPlanMutation, recordTypecheckOutcome } from "./plugin-plan";
 import { bashMutatesFiles } from "./bash-mutation";
-import { READ_ONLY_TOOLS } from "./stuck-tracker";
+import { READ_ONLY_STREAK_THRESHOLD, READ_ONLY_TOOLS } from "./stuck-tracker";
 import { hasEmbeddedExitFailure, isBashNonProgress } from "./tool-progress";
 
 /**
@@ -35,7 +35,8 @@ export function runBeforeTool(deps: ExecutionPluginDeps, call: ToolCall): true |
   // сбрасывают стрик, а read-only задача сюда не попадает (flag).
   if (
     READ_ONLY_TOOLS.has(call.name) &&
-    deps.stuckDetector.hasReadOnlyStreak()
+    deps.stuckDetector.hasReadOnlyStreak() &&
+    deps.stuckDetector.getReadOnlyStreak() > READ_ONLY_STREAK_THRESHOLD
   ) {
     return t("exec.read_only_blocked", {
       count: String(deps.stuckDetector.getReadOnlyStreak()),

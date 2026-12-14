@@ -76,6 +76,10 @@ describe("tool-call markup in a forced final", () => {
     expect(isPromiseOnly("Next I’ll run the tests.")).toBe(true);
     expect(isPromiseOnly("Сделано: схемы. Осталось: проверка в браузере.")).toBe(false);
     expect(isPromiseOnly("Продолжаю: 6/8 шагов, тесты зелёные.")).toBe(false);
+    expect(isPromiseOnly("Сейчас в проекте четыре файла.")).toBe(false);
+    expect(isPromiseOnly("Далее показано, как устроен роутер.")).toBe(false);
+    expect(isPromiseOnly("Next, the function returns a list.")).toBe(false);
+    expect(isPromiseOnly("Сейчас проверю логи сервера.")).toBe(true);
   });
 
   it("retries when the tool-less answer only promises future work", async () => {
@@ -98,13 +102,14 @@ describe("tool-call markup in a forced final", () => {
     expect(text).toContain("work status unknown");
   });
 
-  it("treats a repeated markup-only answer as empty", async () => {
+  it("uses a deterministic status instead of an empty final when markup repeats", async () => {
     const chat = { chat: vi.fn() };
     chat.chat.mockImplementation(markupOnly('<tool_call><function=x>{}</function></tool_call>'));
     const state = createLoopState();
     const text = await finalizeWithoutTools(makeFinalAnswerHost(chat), state, tokenTrackerStub);
     expect(chat.chat).toHaveBeenCalledTimes(2);
-    expect(text).toBe("");
-    expect(state.finalAnswerAccepted).toBe(false);
+    expect(text).toContain("The turn stopped before completion");
+    expect(state.finalAnswerAccepted).toBe(true);
+    expect(state.lastFinishReason).toBe("stop");
   });
 });

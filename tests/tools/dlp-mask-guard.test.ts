@@ -32,6 +32,30 @@ describe("DLP mask guard", () => {
     ).toBeNull();
   });
 
+  it("does not reject edit_file when only the old anchor carries a mask but the new text is real", () => {
+    expect(
+      enforceNoDlpMaskInArgs(
+        tool("edit_file"),
+        call({ path: "a.ts", old: "password: '[SECRET]'", new: "password: 'secret123'" }),
+      ),
+    ).toBeNull();
+    expect(
+      enforceNoDlpMaskInArgs(tool("edit_file"), call({ path: "a.ts", old: "x", new: "y" })),
+    ).toBeNull();
+    expect(
+      enforceNoDlpMaskInArgs(
+        tool("patch_file"),
+        call({ path: "a.ts", edits: [{ old: "[SECRET]", new: "real" }] }),
+      ),
+    ).toBeNull();
+    expect(
+      enforceNoDlpMaskInArgs(
+        tool("patch_file"),
+        call({ path: "a.ts", edits: [{ old: "real", new: "[SECRET]" }] }),
+      ),
+    ).not.toBeNull();
+  });
+
   it("recognises the mask formats used by DLP and logs", () => {
     expect(containsDlpMask("[REDACTED]")).toBe(true);
     expect(containsDlpMask("[SECRET]")).toBe(true);

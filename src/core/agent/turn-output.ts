@@ -123,6 +123,14 @@ export async function finalizeWithoutTools(
     raw = await runStream();
   }
   let text = stripToolCallMarkup(raw);
+  const deterministicStatus = (): string => {
+    const pending = host.deps.planPendingSteps?.() ?? [];
+    return t("exec.final_status_fallback", {
+      pending: pending.length
+        ? pending.slice(0, 3).join("; ")
+        : t("exec.final_status_no_pending"),
+    });
+  };
   // Обещание действия вместо отчёта: инструментов больше нет, поэтому такой
   // финал бесполезен. Один повтор; если модель снова обещает — детерминированный
   // статус, чтобы ход не заканчивался планом, который никто не выполнит.
@@ -142,26 +150,25 @@ export async function finalizeWithoutTools(
         "warn",
         "Forced final is still a promise — using a deterministic status",
       );
-      const pending = host.deps.planPendingSteps?.() ?? [];
-      text = t("exec.final_status_fallback", {
-        pending: pending.length
-          ? pending.slice(0, 3).join("; ")
-          : t("exec.final_status_no_pending"),
-      });
+      text = deterministicStatus();
     }
   }
-  if (text) onChunk?.(text);
-  if (text.trim()) {
-    state.lastText = text;
-    // In-memory context keeps the candidate for a repair retry; the accepted
-    // one is logged/saved by `recordFinalAnswer` only.
-    contextManager.addMessage({ role: "assistant", content: text });
-    if (record) recordFinalAnswer(host.deps, state, text, slog);
-  } else {
-    // Пустой форс-финал: ход не получил ответа. Без записи это выглядит как
-    // «ассистент промолчал» без причины (INV-15).
-    reportEmptyFinalize(slog, state.finalizeReason);
+  if (!text.trim()) {
+    host.deps.logger.diagnostic(
+      "warn",
+      "Forced final was empty — using a deterministic status",
+    );
+    text = deterministicStatus();
   }
+  if (text) onChunk?.(text);
+  state.lastText = text;
+  // Tool-less final has no tool calls: never inherit the previous iteration's
+  // `tool_calls` finish reason in the session log.
+  state.lastFinishReason = "stop";
+  // In-memory context keeps the candidate for a repair retry; the accepted
+  // one is logged/saved by `recordFinalAnswer` only.
+  contextManager.addMessage({ role: "assistant", content: text });
+  if (record) recordFinalAnswer(host.deps, state, text, slog);
   return text;
 }
 
@@ -219,6 +226,9 @@ export async function streamFinalAnswer(
           chunk.content,
         );
         onChunk?.(out);
+      }
+      if (chunk.type === "done" && chunk.finishReason) {
+        state.lastFinishReason = chunk.finishReason;
       }
       if (chunk.type === "done" && chunk.usage) {
         tokenTracker.recordApiUsage(state, baseline, chunk.usage);

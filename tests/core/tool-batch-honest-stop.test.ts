@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { ToolBatchExecutor } from "../../src/core/agent/tool-batch";
 import { createLoopState } from "../../src/core/agent/loop-state";
 import { makeToolBatchDeps } from "../helpers/tool-batch-deps";
+import { t } from "../../src/i18n/index";
 
 // Honest-stop for retry loops (ses_mul5pepu_9mdq90): consecutive fully-failed
 // batches (incl. tool-level [SECURITY BLOCKED]) must trigger a stop-and-answer
@@ -126,6 +127,33 @@ describe("ToolBatchExecutor honest-stop", () => {
     await runSingleBatch(ex, state);
     await runSingleBatch(ex, state);
     expect(state.consecutiveFailedBatches).toBe(4);
+  });
+
+  it("read-only guard blocks are order nudges, not failed batches", async () => {
+    const reason = t("exec.read_only_blocked", { count: "17" });
+    const blocked = {
+      success: false,
+      blocked: true,
+      data: { pluginBlockedBy: "execution", reason },
+      output: `Заблокировано плагином: execution. Причина: ${reason}`,
+    };
+    const added: string[] = [];
+    const ex = new ToolBatchExecutor(stubDeps(() => blocked, added));
+    const state = createLoopState();
+    state.toolCallsThisTurn = -100;
+    for (let i = 0; i < 6; i++) {
+      const res = await ex.execute(
+        state,
+        [{ id: `r${i}`, name: "read_file", arguments: { path: `src/f${i}.ts` } }],
+        new Set(),
+        "проверяю файлы",
+        "",
+        "task",
+      );
+      expect(res.finalize).toBeUndefined();
+    }
+    expect(state.consecutiveFailedBatches).toBe(0);
+    expect(state.failedBatchesTotal).toBe(0);
   });
 
   it("a blocked batch does not count as success and does not reset the streak", async () => {
