@@ -39,13 +39,13 @@ const READ_TOOLS = new Set([
 const WRITE_TOOLS = new Set(["write_file", "edit_file", "append_file"]);
 
 /**
- * Аналитическая задача — та, где модель обязана была что-то прочитать.
- * Эвристика по глаголам задачи (en/ru): точность здесь не критична — проверка
- * срабатывает только при НУЛЕ прочитанных файлов, то есть когда прогон ничего
- * не смотрел вообще.
+ * Требует ли задача именно файловых доказательств. Голый глагол «проверь» —
+ * ещё не повод требовать чтения: API-only прогон («обнови 3 описания через API
+ * и проверь») делает работу без файлов. Требуем чтение только когда в задаче
+ * есть путь или файловое слово.
  */
-export function isAnalyticalTask(task: string): boolean {
-  return /\b(read|analy[sz]e|inspect|review|check|find|search|look|examine|explore)\b|прочит|проанализ|провер|найд|поиск|изуч|посмотр|рассмотр/i.test(
+export function requiresFileEvidence(task: string): boolean {
+  return /(readme|файл|file|repo|репозитор|проект|project|код|codebase|src\b|tests?\b|директор|папк|[\w.-]+[\\/][\w./-]+)/i.test(
     task,
   );
 }
@@ -71,10 +71,18 @@ export function recordToolOutcome(
 }
 
 /**
- * Причина отказа для «аналитической задачи без единого чтения» (A7).
- * `undefined` — успех допустим.
+ * Причина отказа для пустого или недоделанного прогона (A7).
+ * `undefined` — успех допустим:
+ * - файл прочитан или записан;
+ * - задача не файловая и есть хотя бы один успешный тул (API/shell/exec).
  */
 export function emptyRunFailure(task: string, health: RunHealth): string | undefined {
-  if (!isAnalyticalTask(task) || health.filesRead > 0) return undefined;
-  return t("tool.subagent_no_reads", { tools: String(health.toolsOk + health.toolsFailed) });
+  if (health.filesRead > 0 || health.filesWritten > 0) return undefined;
+  if (requiresFileEvidence(task)) {
+    return t("tool.subagent_no_reads", { tools: String(health.toolsOk + health.toolsFailed) });
+  }
+  if (health.toolsOk === 0) {
+    return t("tool.subagent_no_work", { tools: String(health.toolsFailed) });
+  }
+  return undefined;
 }

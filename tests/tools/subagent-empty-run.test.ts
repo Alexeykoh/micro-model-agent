@@ -42,6 +42,26 @@ describe("subagent run health in the result (A7)", () => {
     expect(String(error)).toContain("without reading a single file");
   });
 
+  it("accepts an API-only run that did real work", () => {
+    const health: RunHealth = { ...EMPTY_HEALTH, toolsOk: 3 };
+    const o: SubagentObserver = {
+      runId: "srun_test",
+      callbacks: {} as SubagentObserver["callbacks"],
+      health: () => health,
+      start: vi.fn(),
+      finish: vi.fn(),
+    };
+    const res = finalizeSubagentSuccess(
+      result,
+      { result_mode: "text" },
+      ctx,
+      o,
+      "Обнови 3 описания через API и проверь результат",
+    );
+    expect(res.success).toBe(true);
+    expect(String(res.output)).toContain("run health");
+  });
+
   it("accepts a read run and appends the health line", () => {
     const o = observer(1);
     const res = finalizeSubagentSuccess(result, { result_mode: "text" }, ctx, o, "read README");

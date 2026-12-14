@@ -13,6 +13,8 @@ import type { ToolCall, ToolContext } from "../../tools/types";
 export interface ExecutionThinkContext {
   turnSeq?: unknown;
   iteration?: unknown;
+  /** Текст последнего пользовательского сообщения (для read-only классификации). */
+  lastUserMessage?: unknown;
   contextManager?: { addMessage(message: { role: "user"; content: string }): void };
   logger?: {
     warn(message: string): void;

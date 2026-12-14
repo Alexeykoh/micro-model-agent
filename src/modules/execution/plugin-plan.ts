@@ -68,6 +68,9 @@ export function recordPlanMutation(
   args: Record<string, unknown>,
 ): void {
   if (deps.trackerRef.current) return;
+  // Фоновый сервер (uvicorn/vite/watcher) — не файловая мутация: иначе два
+  // запуска без плана дают ложный «создай план» в read-only разборе.
+  if (toolName === "bash" && args.background === true) return;
   const isFileTool =
     toolName === "write_file" ||
     toolName === "edit_file" ||

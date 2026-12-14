@@ -11,7 +11,11 @@ import {
   MIN_NARRATION_CHARS,
   NARRATION_GATE_RETRIES,
 } from "../../src/core/agent/constants";
-import { shouldGateNarration } from "../../src/core/agent/narration-gate";
+import {
+  hasTurnNarration,
+  shouldGateNarration,
+  type NarrationHistoryMessage,
+} from "../../src/core/agent/narration-gate";
 import { t } from "../../src/i18n/index";
 
 interface Chunk {
@@ -66,12 +70,16 @@ function makeHost(chunks: Chunk[], added: string[]): LlmPhaseHost {
   };
 }
 
-async function run(host: LlmPhaseHost, state: LoopState) {
+async function run(
+  host: LlmPhaseHost,
+  state: LoopState,
+  history: NarrationHistoryMessage[] = [],
+) {
   return runLlmPhase(host, {
     state,
     slog: { logReasoningControl: () => {}, logError: () => {} } as never,
     input: "read package.json",
-    history: [],
+    history: history as never,
     allToolsForBudget: [],
     tokenTracker: {
       beginIteration: () => ({}),
@@ -97,6 +105,41 @@ describe("shouldGateNarration", () => {
   it("не гейтит пакет с narration", () => {
     expect(shouldGateNarration("проверяю файлы", 0)).toBe(false);
     expect(shouldGateNarration("x".repeat(MIN_NARRATION_CHARS), 0)).toBe(false);
+  });
+});
+
+describe("narration в том же ходе", () => {
+  it("засчитывает строку из предыдущего assistant-сообщения", () => {
+    const history = [
+      { role: "user", content: "пересмотри задачи" } satisfies NarrationHistoryMessage,
+      { role: "assistant", content: "Смотрю задачи и код." } satisfies NarrationHistoryMessage,
+      { role: "tool", content: "..." } satisfies NarrationHistoryMessage,
+    ];
+    expect(hasTurnNarration(history)).toBe(true);
+    expect(shouldGateNarration("", 0, history)).toBe(false);
+  });
+
+  it("гейтит первый пакет, если narration в ходе ещё не было", () => {
+    const history = [{ role: "user", content: "пересмотри задачи" }];
+    expect(shouldGateNarration("", 0, history)).toBe(true);
+  });
+
+  it("не путает системную директиву с narration пользователя", () => {
+    const history = [
+      { role: "user", content: "пересмотри задачи" },
+      { role: "user", content: "<system-summary>STUCK: ...</system-summary>" },
+    ];
+    expect(hasTurnNarration(history)).toBe(false);
+  });
+
+  it("не засчитывает narration из прошлого хода", () => {
+    const history = [
+      { role: "user", content: "прошлый ход" },
+      { role: "assistant", content: "Прошлая строка narration." },
+      { role: "user", content: "новый ход" },
+      { role: "tool", content: "..." },
+    ];
+    expect(hasTurnNarration(history)).toBe(false);
   });
 });
 
@@ -146,6 +189,27 @@ describe("narration-gate в фазе LLM", () => {
     expect(third.kind === "ok" ? third.toolCalls.length : 0).toBe(1);
     // Инкремент серии на исполненном пакете делает applyBatchSignals, не фаза.
     expect(state.consecutiveSilentBatches).toBe(NARRATION_GATE_RETRIES);
+  });
+
+  it("молчаливый пакет после narration в ходе исполняется сразу", async () => {
+    const added: string[] = [];
+    const host = makeHost([toolCallChunk()], added);
+    const state = createLoopState();
+    state.iteration = 1;
+    const history: NarrationHistoryMessage[] = [
+      { role: "user", content: "пересмотри package.json" },
+      { role: "assistant", content: "Смотрю package.json." },
+      { role: "tool", content: "..." },
+    ];
+
+    const outcome = await run(host, state, history);
+
+    expect(outcome.kind).toBe("ok");
+    expect(outcome.kind === "ok" ? outcome.toolCalls.length : 0).toBe(1);
+    expect(state.consecutiveSilentBatches).toBe(0);
+    expect(added).not.toContain(
+      `<system-summary>${t("exec.narration_required", { count: "1" })}</system-summary>`,
+    );
   });
 
   it("narration перед вызовом исполняется сразу и сбрасывает серию", async () => {
