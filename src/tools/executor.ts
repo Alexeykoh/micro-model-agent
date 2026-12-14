@@ -16,6 +16,7 @@ import { runToolWithTimeout } from "./executor-call";
 import { toolDefinitionsForLLM, visibleToolTags } from "./tool-selection";
 import { finalizeToolResult, logToolResult } from "./executor-result";
 import { enforceFileOpsBudget, consumeFileOperation } from "./file-ops-budget";
+import { enforceNoDlpMaskInArgs } from "./executor-dlp-mask";
 
 /** Исполнитель: реестр, контекст, плагины, сессионное мемо. */
 export class ToolExecutor {
@@ -153,6 +154,11 @@ export class ToolExecutor {
     // (download_file/restore_file/будущие) — иначе лимит обходится.
     const budgetBlock = enforceFileOpsBudget(this.ctx, tool, call);
     if (budgetBlock) return budgetBlock;
+
+    // Маска DLP в аргументах записи — не данные: иначе агент «исправляет» файл
+    // и записывает [REDACTED] вместо токена (ses_mxnd03w6).
+    const maskBlock = enforceNoDlpMaskInArgs(tool, call);
+    if (maskBlock) return maskBlock;
 
     // TOCTOU-хук: мутирующий тул повторяет проверку прямо перед операцией.
     this.ctx.pathGuard = createPathGuard(this.ctx, tool, call);
