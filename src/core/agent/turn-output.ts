@@ -8,6 +8,7 @@ import type { AgentPhase, OnPhase, ReasoningPhaseInfo } from "../types";
 import type { LoopState } from "./loop-state";
 import type { TokenTracker } from "./token-tracker";
 import type { SessionLogger } from "../session-logger";
+import { hasToolCallMarkup, stripToolCallMarkup } from "./final-answer-text";
 import { repairToolCallPairing } from "./tool-pairing";
 import { contextLogGuard } from "./context-egress";
 import { t } from "../../i18n/index";
@@ -83,25 +84,46 @@ export async function finalizeWithoutTools(
     }</system-summary>`,
   });
   // Форс-вызов тоже тратит токены и время — учитываем в метриках и стоимости.
-  const llmStart = Date.now();
-  const baseline = tokenTracker.beginIteration(state, contextManager.getEstimatedTokens());
-  const final = await streamFinalAnswer(host, state, tokenTracker, baseline, onChunk);
-  const text = final.text;
-  const durationMs = Date.now() - llmStart;
-  state.totalLlmDuration += durationMs;
-  tokenTracker.addCompletionChars(state, text.length);
-  if (slog) {
-    tokenTracker.logUsage(
-      state,
-      baseline,
-      text,
-      contextManager.getEstimatedTokens(),
-      state.iteration,
-      durationMs,
-      final.decodeMs,
-      slog,
+  const runStream = async (sink?: (chunk: string) => void) => {
+    const llmStart = Date.now();
+    const baseline = tokenTracker.beginIteration(state, contextManager.getEstimatedTokens());
+    const final = await streamFinalAnswer(host, state, tokenTracker, baseline, sink);
+    const durationMs = Date.now() - llmStart;
+    state.totalLlmDuration += durationMs;
+    tokenTracker.addCompletionChars(state, final.text.length);
+    if (slog) {
+      tokenTracker.logUsage(
+        state,
+        baseline,
+        final.text,
+        contextManager.getEstimatedTokens(),
+        state.iteration,
+        durationMs,
+        final.decodeMs,
+        slog,
+      );
+    }
+    return final.text;
+  };
+  // Стрим обоих проходов буферизуем: если модель напечатает разметку вызова
+  // вместо статуса, черновик нельзя откатить, поэтому отдаём UI только
+  // проверенный текст.
+  let raw = await runStream();
+  // Повтор нужен, когда кроме разметки не осталось ничего: это попытка вызвать
+  // тул, а не статус. Если текст статуса уже есть — просто снимаем разметку.
+  if (hasToolCallMarkup(raw) && !stripToolCallMarkup(raw)) {
+    host.deps.logger.diagnostic(
+      "warn",
+      "Forced final contained tool-call markup — asking for a plain-text status once",
     );
+    contextManager.addMessage({
+      role: "user",
+      content: `<system-summary>${t("exec.final_no_tool_markup")}</system-summary>`,
+    });
+    raw = await runStream();
   }
+  const text = stripToolCallMarkup(raw);
+  if (text) onChunk?.(text);
   if (text.trim()) {
     state.lastText = text;
     // In-memory context keeps the candidate for a repair retry; the accepted
