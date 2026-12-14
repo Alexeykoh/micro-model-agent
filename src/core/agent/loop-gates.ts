@@ -24,6 +24,7 @@ const MAX_CRITIC_DEGRADED_RETRIES = 1;
 import { t } from "../../i18n/index";
 import { checkBlockedClaim, collectBlockedResults } from "./blocked-claim-gate";
 import { steerTaskOf } from "./steer-inject";
+import { applyPluginFinalVeto } from "./final-plugin-gate";
 
 /** Итог гейтов: сигнал для петли. */
 export type GatesOutcome =
@@ -264,6 +265,8 @@ export async function runFinalGates(host: AgentDeps, inp: GatesInput): Promise<G
       return { kind: "continue" };
     }
   }
+
+  if (await applyPluginFinalVeto(host, inp, textContent)) return { kind: "continue" };
 
   const auditStarted = Date.now();
   const auditVerdict = await inp.auditGate.evaluate({

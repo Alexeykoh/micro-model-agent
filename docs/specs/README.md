@@ -132,3 +132,4 @@
 - [Аудит Session/WebUI: traversal, URIError, Host allowlist, cross-project](./2026-12-11-audit-session-webui-design.md) — `CPVSSF`: валидация id, safe decode, Host allowlist + токен по умолчанию, inWorkspace, favicon-jail, daemon-капы
 - [Subagent health и формат tasks.list](./2026-12-14-subagent-health-and-task-list-design.md) — `1KL6ZS`: API-only сабагент не провал, компактные строки задач с абсолютным `total`/`nextSkip`
 - [Resume-контекст и tool-output](./2026-12-14-resume-context-and-tool-output-design.md) — `FDJG0A`: seed истории на bootstrap, компактный `tasks.get`, inline-скрипты, лимит `write_file`
+- [Плагинный финальный гейт](./2026-12-14-plugin-final-gate-design.md) — `B5XLXF`: `onBeforeFinal` и PFT DoD, финал не принимается при незакрытом чеклисте
