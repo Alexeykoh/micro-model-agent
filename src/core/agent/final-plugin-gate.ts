@@ -2,7 +2,11 @@
 import type { AgentDeps } from "../agent";
 import type { GatesInput } from "./loop-gates";
 
-export async function pluginFinalVeto(host: AgentDeps, text: string): Promise<string | null> {
+export async function pluginFinalVeto(
+  host: AgentDeps,
+  text: string,
+  task?: string,
+): Promise<string | null> {
   return (
     (await host.pluginManager.runOnBeforeFinal?.(
       {
@@ -11,6 +15,9 @@ export async function pluginFinalVeto(host: AgentDeps, text: string): Promise<st
         logger: host.logger,
         baseDir: host.baseDir,
         config: host.config,
+        // Запрос пользователя: плагин должен отличать «сделай» от «выполнена?»
+        // и не разворачивать status-вопрос в реализацию (ses_mxnazmfq).
+        ...(task ? { task } : {}),
       },
       text,
     )) ?? null
@@ -23,7 +30,7 @@ export async function applyPluginFinalVeto(
   inp: GatesInput,
   text: string,
 ): Promise<boolean> {
-  const reason = await pluginFinalVeto(host, text);
+  const reason = await pluginFinalVeto(host, text, inp.input);
   if (!reason) return false;
   host.contextManager.addMessage({
     role: "user",
