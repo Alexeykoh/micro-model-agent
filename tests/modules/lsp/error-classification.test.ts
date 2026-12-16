@@ -49,6 +49,52 @@ describe("classifyErrors", () => {
     expect(result.unverified).toEqual([]);
   });
 
+  it("suppresses resolved baseUrl and custom path-alias imports like @/", () => {
+    mkdirSync(join(dir, "src", "lib"), { recursive: true });
+    writeFileSync(join(dir, "src", "lib", "foo.ts"), "export const foo = 1;\n");
+    writeFileSync(
+      join(dir, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: ".",
+          paths: { "@components/*": ["./src/lib/*"], "~@/*": ["./src/*"] },
+        },
+      }),
+    );
+    const from = join(dir, "src", "a.ts");
+    const result = classifyErrors(
+      [
+        diag('Cannot find module "src/lib/foo" or its corresponding type declarations.'),
+        diag('Cannot find module "@components/foo" or its corresponding type declarations.'),
+        diag('Cannot find module "~@/lib/foo" or its corresponding type declarations.'),
+      ],
+      from,
+      dir,
+    );
+    expect(result.hard).toEqual([]);
+    expect(result.unverified).toEqual([]);
+    expect(result.resolved).toHaveLength(3);
+  });
+
+  it("suppresses path aliases inherited through tsconfig extends", () => {
+    mkdirSync(join(dir, "src", "lib"), { recursive: true });
+    writeFileSync(join(dir, "src", "lib", "foo.ts"), "export const foo = 1;\n");
+    writeFileSync(
+      join(dir, "tsconfig.base.json"),
+      JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }),
+    );
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ extends: "./tsconfig.base.json" }));
+    const from = join(dir, "src", "a.ts");
+    const result = classifyErrors(
+      [diag('Cannot find module "@/lib/foo" or its corresponding type declarations.')],
+      from,
+      dir,
+    );
+    expect(result.hard).toEqual([]);
+    expect(result.unverified).toEqual([]);
+    expect(result.resolved).toHaveLength(1);
+  });
+
   it("treats TS unused declarations as non-blocking advisory", () => {
     const result = classifyErrors(
       [

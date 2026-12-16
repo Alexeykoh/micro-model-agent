@@ -92,6 +92,31 @@ describe("importsExistingModule", () => {
     expect(importsExistingModule('Cannot find module "@/lib/bar"', from, join(dir, "frontend"))).toBe(true);
   });
 
+  it("follows tsconfig extends for paths (relative and node_modules)", () => {
+    mkdirSync(join(dir, "src", "lib"), { recursive: true });
+    writeFileSync(join(dir, "src", "lib", "foo.ts"), "export const foo = 1;\n");
+    writeFileSync(
+      join(dir, "tsconfig.base.json"),
+      JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"], "#lib/*": ["./src/lib/*"] } } }),
+    );
+    mkdirSync(join(dir, "node_modules", "shared-config"), { recursive: true });
+    writeFileSync(
+      join(dir, "node_modules", "shared-config", "base.json"),
+      JSON.stringify({
+        compilerOptions: { baseUrl: "../..", paths: { "@components/*": ["./src/lib/*"] } },
+      }),
+    );
+    writeFileSync(
+      join(dir, "tsconfig.json"),
+      JSON.stringify({ extends: ["./tsconfig.base.json", "shared-config/base"], compilerOptions: {} }),
+    );
+    const from = join(dir, "src", "main.ts");
+    expect(moduleResolutionOutcome('Cannot find module "@/lib/foo"', from, dir)).toBe("existing");
+    expect(moduleResolutionOutcome('Cannot find module "@components/foo"', from, dir)).toBe(
+      "existing",
+    );
+  });
+
   it("resolves ~/ alias via baseUrl and leaves unmapped bare aliases unknown", () => {
     mkdirSync(join(dir, "src"), { recursive: true });
     writeFileSync(join(dir, "src", "util.ts"), "export const u = 1;\n");

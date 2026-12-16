@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import {
@@ -103,5 +103,30 @@ describe("LSP write-check honesty", () => {
     };
     const d = deps({ diagnostics: [unused], inconclusive: false });
     expect(await runPreWriteCheck(d, ctx(), writeCall())).toBeNull();
+  });
+
+  it("H6: resolved baseUrl and custom path-alias imports are not shown as unverified", async () => {
+    mkdirSync(join(dir, "src", "lib"), { recursive: true });
+    writeFileSync(join(dir, "src", "lib", "foo.ts"), "export const foo = 1;\n", "utf-8");
+    writeFileSync(
+      join(dir, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: ".",
+          paths: { "@components/*": ["./src/lib/*"] },
+        },
+      }),
+      "utf-8",
+    );
+    const d = deps({
+      diagnostics: [
+        diag('Cannot find module "src/lib/foo" or its corresponding type declarations.'),
+        diag('Cannot find module "@components/foo" or its corresponding type declarations.'),
+      ],
+      inconclusive: false,
+    });
+    const r = result();
+    await runWriteCheck(d, ctx(), writeCall(), r);
+    expect(r.output).toBe("written");
   });
 });

@@ -17,6 +17,7 @@ interface ParsedTsconfig {
   paths: Record<string, string[]>;
   baseUrl?: string;
   references: string[];
+  extends: string[];
 }
 
 interface CacheEntry {
@@ -102,7 +103,28 @@ function parseTsconfigFile(path: string): ParsedTsconfig | null {
       }
     }
   }
-  return { baseDir, paths, baseUrl, references };
+  const extendsList: string[] = [];
+  if (typeof obj.extends === "string") extendsList.push(obj.extends);
+  else if (Array.isArray(obj.extends)) {
+    for (const value of obj.extends) if (typeof value === "string") extendsList.push(value);
+  }
+  return { baseDir, paths, baseUrl, references, extends: extendsList };
+}
+
+/** Путь к extended-конфигу: относительный от файла или пакет из node_modules. */
+function resolveExtendsPath(spec: string, baseDir: string): string | null {
+  if (spec.startsWith(".") || isAbsolute(spec)) return resolve(baseDir, spec);
+  let dir = baseDir;
+  for (let i = 0; i < 16; i++) {
+    const base = join(dir, "node_modules", spec);
+    for (const candidate of [base, `${base}.json`, join(base, "tsconfig.json")]) {
+      if (existsSync(candidate)) return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
 }
 
 function readConfig(path: string, seen: Set<string>, out: ParsedTsconfig[]): void {
@@ -120,6 +142,10 @@ function readConfig(path: string, seen: Set<string>, out: ParsedTsconfig[]): voi
   const parsed = parseTsconfigFile(target);
   if (!parsed) return;
   out.push(parsed);
+  for (const ext of parsed.extends) {
+    const extPath = resolveExtendsPath(ext, parsed.baseDir);
+    if (extPath) readConfig(extPath, seen, out);
+  }
   for (const ref of parsed.references) {
     readConfig(resolve(parsed.baseDir, ref), seen, out);
   }
