@@ -9,10 +9,10 @@
 export interface ConfigEditorSpec {
   /**
    * `tags` — чипсы строк; `checkboxes` — мультивыбор; `table` — строки записей;
-   * `select` — выпадающий список, наполняемый из живого источника
-   * (`optionsSource`), а не из статического `enumValues`.
+   * `rules` — карточки regex-правил (customRules); `select` — выпадающий список,
+   * наполняемый из живого источника (`optionsSource`), а не из `enumValues`.
    */
-  kind: "tags" | "checkboxes" | "table" | "select";
+  kind: "tags" | "checkboxes" | "table" | "rules" | "select";
   /** Живой источник опций для `select` (модели/провайдеры из `/api`). */
   optionsSource?: "models" | "providers";
   /** Допустимые значения для `checkboxes`. */

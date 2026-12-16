@@ -79,6 +79,7 @@ function dpJson(
   pick: (d: DataPolicyConfig) => unknown,
   put: (d: DataPolicyConfig, v: unknown) => void,
   validate: (v: unknown) => boolean,
+  editor?: ConfigKeyDef["editor"],
 ): ConfigKeyDef {
   return {
     key: `security.dataPolicy.${key}`,
@@ -86,6 +87,7 @@ function dpJson(
     domain: "security",
     valueType: "json",
     effects: REBUILD,
+    ...(editor ? { editor } : {}),
     extraValidate: (_c, v) => (validate(v) ? null : ("invalid" as const)),
     get: (c) => pick(dpView(c)),
     set: (c, v) => put(dp(c), v),
@@ -166,6 +168,7 @@ export const DATA_POLICY_DEFS: ConfigKeyDef[] = [
     (d) => d.customRules,
     (d, v) => { d.customRules = v as DataPolicyConfig["customRules"]; },
     validCustomRules,
+    { kind: "rules" },
   ),
   dpBool("responseScan", (d) => d.responseScan, (d, v) => { d.responseScan = v; }),
   dpList(
