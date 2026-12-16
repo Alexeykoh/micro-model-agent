@@ -2,7 +2,7 @@
 // (unused/advisory). Одна реализация на оба гейта: pre-write и post-write
 // (правило 6 AGENTS — отдельный шов).
 import type { LspDiagnostic } from "./types";
-import { importsExistingModule, moduleResolutionOutcome } from "./import-resolution";
+import { moduleResolutionOutcome } from "./import-resolution";
 
 /** Ошибки вида «модуль не найден» по alias-путям (@/, ~/, ./) на холодном индексе. */
 const ALIAS_MODULE_NOT_FOUND_PATTERN =
@@ -66,9 +66,9 @@ export function classifyErrors(
 ): ErrorClassification {
   const aliasCandidates = errors.filter((d) => isAliasModuleError(d.message));
   const outcome = new Map(
-    aliasCandidates.map((d) => [d, moduleResolutionOutcome(d.message, fullPath, projectRoot)]),
+    errors.map((d) => [d, moduleResolutionOutcome(d.message, fullPath, projectRoot)]),
   );
-  const resolved = aliasCandidates.filter((d) => outcome.get(d) === "existing");
+  const resolved = errors.filter((d) => outcome.get(d) === "existing");
   const alias = aliasCandidates.filter((d) => outcome.get(d) === "unknown");
   const derived =
     aliasCandidates.length > 0
@@ -78,13 +78,12 @@ export function classifyErrors(
             DERIVED_ALIAS_PATTERNS.some((p) => p.test(d.message)),
         )
       : [];
-  const staleImport = errors.filter(
-    (d) => !aliasCandidates.includes(d) && importsExistingModule(d.message, fullPath, projectRoot),
-  );
-  const unverified = [...new Set([...alias, ...derived, ...staleImport])];
+  // Существующий файл на диске — лаг индекса, а не шум для модели (любой
+  // алиас/baseUrl/относительный импорт, а не только @/). Неизвестный алиас
+  // по-прежнему unverified, реально отсутствующий paths-таргет — hard.
+  const staleImport = resolved.filter((d) => !aliasCandidates.includes(d));
+  const unverified = [...new Set([...alias, ...derived])];
   const advisory = errors.filter((d) => isUnusedDiagnostic(d) && !unverified.includes(d));
-  // resolved/advisory не блокируют и не шумят как ошибки; aliasInvalid
-  // (явный paths-паттерн без цели) остаётся в hard.
   const suppressed = new Set([...unverified, ...resolved, ...advisory]);
   const hard = errors.filter((d) => !suppressed.has(d));
   return { hard, unverified, advisory, resolved, alias, derived, staleImport };
