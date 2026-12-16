@@ -9,6 +9,7 @@ import { t } from "../i18n.js";
 import { playCue } from "../sounds.js";
 import type { Dict } from "../core/store/types.js";
 import { tagsEditor, checkboxEditor, tableEditor } from "./editors.js";
+import { customRulesEditor } from "./rules-editor.js";
 
 export interface JsonValidation {
   ok: boolean;
@@ -146,6 +147,9 @@ export function controlFor(def: Dict, value: unknown, ctx: Dict): HTMLElement {
   }
   if (editor && editor.kind === "checkboxes") {
     return checkboxEditor(value, ctx, editor);
+  }
+  if (editor && editor.kind === "rules") {
+    return customRulesEditor(value, ctx);
   }
   if (editor && editor.kind === "table") {
     return tableEditor(value, ctx, editor);
