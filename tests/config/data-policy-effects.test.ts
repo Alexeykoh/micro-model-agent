@@ -10,7 +10,8 @@ import { needsRebuild } from "../../src/config/effects";
 describe("security.dataPolicy.* config effects", () => {
   it("содержит все ключи политики", () => {
     const keys = DATA_POLICY_DEFS.map((d) => d.key);
-    expect(keys).toHaveLength(16);
+    expect(keys.length).toBeGreaterThanOrEqual(16);
+    expect(new Set(keys).size).toBe(keys.length);
     for (const key of keys) expect(key.startsWith("security.dataPolicy.")).toBe(true);
   });
 

@@ -39,6 +39,30 @@ export function egressDiagnosticSink(
 ): (diag: GuardDiagnostic) => void {
   return (diag: GuardDiagnostic) => {
     recordEgressTurn(diag);
+    if (diag.outcome === "audited") {
+      const label = statsLabel(diag.stats);
+      logAudit({
+        timestamp: new Date().toISOString(),
+        ...(diag.sessionId ? { sessionId: diag.sessionId } : {}),
+        action: "dlp_audit",
+        tool: diag.operation,
+        success: true,
+        details: `${label || "findings"}${egressTargetSuffix(diag.target)}`,
+        reason: "audit mode: payload unchanged",
+      });
+      emitSecurityEvent({
+        ts: new Date().toISOString(),
+        class: "dlp",
+        severity: "low",
+        summary: "DLP: аудит (без блокировки)",
+        action: "dlp_audit",
+        success: true,
+        ...(diag.sessionId ? { sessionId: diag.sessionId } : {}),
+        tool: diag.operation,
+        ...(label ? { reason: label } : {}),
+      });
+      return;
+    }
     if (diag.outcome === "redacted") {
       // INV-S4: необратимая редакция видна в `session.jsonl` — только метаданные
       // (счётчик и вид цели), без оригиналов и без token id (INV-DLP-1).

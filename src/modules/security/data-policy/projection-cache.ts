@@ -16,7 +16,7 @@ import type { TokenMap } from "./tokens";
 const cache = new WeakMap<TokenMap, Map<string, TextProjection>>();
 const MAX_ENTRIES = 2048;
 
-function keyOf(text: string, policy: ProjectPolicy): string {
+function keyOf(text: string, policy: ProjectPolicy, extraKey?: string): string {
   const c = policy.config;
   return `${JSON.stringify([
     policy.target.kind,
@@ -27,6 +27,14 @@ function keyOf(text: string, policy: ProjectPolicy): string {
     c.apiHiddenGlobs,
     c.providerBlockGlobs,
     c.minConfidence,
+    c.mode,
+    c.classActions,
+    c.confidenceOverrides,
+    c.sensitiveFields,
+    c.secretFields,
+    c.sensitiveTerms,
+    c.customRules,
+    extraKey ?? "",
   ])}\0${text}`;
 }
 
@@ -35,8 +43,9 @@ export function cachedProjection(
   map: TokenMap,
   policy: ProjectPolicy,
   text: string,
+  extraKey?: string,
 ): TextProjection | undefined {
-  return cache.get(map)?.get(keyOf(text, policy));
+  return cache.get(map)?.get(keyOf(text, policy, extraKey));
 }
 
 /** Запомнить проекцию (с вытеснением самого старого ключа). */
@@ -45,13 +54,14 @@ export function rememberProjection(
   policy: ProjectPolicy,
   text: string,
   result: TextProjection,
+  extraKey?: string,
 ): void {
   let bucket = cache.get(map);
   if (!bucket) {
     bucket = new Map();
     cache.set(map, bucket);
   }
-  bucket.set(keyOf(text, policy), result);
+  bucket.set(keyOf(text, policy, extraKey), result);
   if (bucket.size > MAX_ENTRIES) {
     const oldest = bucket.keys().next().value;
     if (oldest !== undefined) bucket.delete(oldest);

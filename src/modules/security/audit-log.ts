@@ -17,7 +17,8 @@ export interface AuditLogEntry {
     | "network_request"
     | "security_block"
     | "security_approval"
-    | "dlp_redaction";
+    | "dlp_redaction"
+    | "dlp_audit";
   tool?: string;
   path?: string;
   command?: string;

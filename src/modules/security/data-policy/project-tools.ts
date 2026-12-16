@@ -15,6 +15,7 @@ import type { DataClass, EgressHit, EgressTokenRef } from "./types";
 /** Накопитель редакции. */
 interface Acc {
   changed: boolean;
+  audited: boolean;
   stats: Partial<Record<DataClass, number>>;
   tokens: EgressTokenRef[];
   /** Приёмник позиционных находок; отсутствует — хит-трекинг не нужен. */
@@ -72,6 +73,7 @@ function projectString(
 ): string {
   const r = projectText(text, policy);
   if (r.changed) acc.changed = true;
+  if (r.audited) acc.audited = true;
   for (const [k, n] of Object.entries(r.stats)) {
     acc.stats[k as DataClass] = (acc.stats[k as DataClass] ?? 0) + (n ?? 0);
   }
@@ -176,6 +178,7 @@ function projectToolNode(def: unknown, policy: ProjectPolicy, acc: Acc, path: st
 export interface ToolProjection<T> {
   tools: T[];
   changed: boolean;
+  audited: boolean;
   stats: Partial<Record<DataClass, number>>;
   tokens: EgressTokenRef[];
 }
@@ -192,7 +195,7 @@ export function projectToolDefs<T>(
   policy: ProjectPolicy,
   sink?: (hit: EgressHit) => void,
 ): ToolProjection<T> {
-  const acc: Acc = { changed: false, stats: {}, tokens: [], sink, rawHits: [] };
+  const acc: Acc = { changed: false, audited: false, stats: {}, tokens: [], sink, rawHits: [] };
   const out = tools.map((tool) => {
     const projected = projectToolNode(tool, policy, acc, "");
     const name = projectedName(projected);
@@ -204,7 +207,7 @@ export function projectToolDefs<T>(
     }
     return projected as T;
   });
-  return { tools: out, changed: acc.changed, stats: acc.stats, tokens: acc.tokens };
+  return { tools: out, changed: acc.changed, audited: acc.audited, stats: acc.stats, tokens: acc.tokens };
 }
 
 /**
