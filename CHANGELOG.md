@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- **DLP hardening.** Field-aware классификация по именам полей (объекты, JSON, код; `sensitiveFields`/`secretFields`), JSON-секреты в кавычках, свои regex-правила (`customRules`, карточный редактор в Settings → Security → DLP) и exact-match словарь (`sensitiveTerms`), response-side сканирование ответа провайдера с hold-back стримом (включая `reasoning` и аргументы тулов), действия политики `mode: audit` / `classActions` (`allow|audit|redact|block`) и пороги `confidenceOverrides`. Расширено покрытие: вложенные MCP-аргументы, bash `$(...)`/backticks, symlink/junction, canary-корпус (21 кейс). Спека: `docs/specs/2026-12-16-dlp-hardening-design.md`.
+
+### Fixed
+
+- **Config: `classActions` не превращается в `***` в `/api/config`.** Wire-redaction сохраняет значения карт `classActions`/`confidenceOverrides`, даже если ключ класса называется `secret`.
+- **DLP: joined-детектор больше не захватывает слова после секрета.** `api_key=sk-… phone` маскирует только секрет, а не соседний текст.
+
 ## [0.26.6] - 2026-12-11
 
 ### Added
