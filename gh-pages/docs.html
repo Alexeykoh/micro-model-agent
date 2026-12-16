@@ -1141,12 +1141,51 @@ mma security enable-audit</code></pre>
 
           <p>
             <b>ФИО и адреса — только уверенные формы.</b> ФИО распознаётся, если есть отчество
-            («Иванов Иван Иванович»); имя без отчества («Иван Иванов») не ловится. Адрес — только
-            при маркере улицы и номере дома либо паре «дом + квартира». Это осознанный выбор:
-            ложная маска ломает ответ модели. Остальное (произвольные имена, реквизиты без
-            контрольных сумм, свои форматы) — residual risk; для таких данных надёжнее закрывать
-            папку целиком через glob-ы ниже.
+            («Иванов Иван Иванович»); имя без отчества («Иван Иванов») вне структурированных
+            полей не ловится. Адрес — только при маркере улицы и номере дома либо паре «дом +
+            квартира». Это осознанный выбор: ложная маска ломает ответ модели. Для своих имён,
+            внутренних id и форматов есть field-aware, <code>sensitiveTerms</code> и
+            <code>customRules</code>; остальное (ML/NER, OCR) — residual risk.
           </p>
+
+          <h3>Структурированные данные, свои правила и ответ модели</h3>
+          <ul class="feat">
+            <li>
+              <b>Field-aware.</b> Значения в объектах/массивах и в JSON/коде маскируются по имени
+              поля/переменной: <code>password</code>, <code>token</code>, <code>api_key</code>,
+              <code>secret</code>, <code>credentials</code>, <code>cookie</code> — секреты;
+              <code>fullName</code>/<code>fio</code>, <code>lastName</code>, <code>firstName</code>,
+              <code>userName</code>/<code>login</code>, <code>email</code>, <code>phone</code>,
+              <code>passport</code>, <code>snils</code>, <code>inn</code>, <code>iban</code>,
+              <code>cardNumber</code>, <code>address</code>, <code>birthDate</code> — PII. Ключи
+              объектов, имена полей, имена тулов и JSON-схемы не редактируются. JSON-секрет
+              <code>{"password":"…"}</code> тоже ловится. Свои поля — <code>sensitiveFields</code>
+              и <code>secretFields</code> (glob <code>*</code>/<code>?</code>).
+            </li>
+            <li>
+              <b>Свои детекторы и EDM-lite.</b> <code>sensitiveTerms</code> — точные совпадения
+              (имена, внутренние id) по границам слова без учёта регистра.
+              <code>customRules</code> — JSON-массив <code>{name, pattern, flags, dataClass,
+              confidence}</code>; битое regex-правило пропускается, не роняя классификацию.
+            </li>
+            <li>
+              <b>Response-side.</b> Ответ провайдера очищается до контекста/UI: по умолчанию
+              секреты (<code>responseClasses: ["secret"]</code>), плюс можно включить
+              <code>pii</code>/<code>path</code>/<code>machine</code>/<code>env</code>;
+              <code>sensitiveTerms</code> и скрытые <code>providerBlockGlobs</code>-пути
+              маскируются всегда. Поток режется с hold-back-буфером: секрет, разрезанный между
+              чанками, не проскакивает; <code>reasoning</code> и аргументы тулов проверяются так
+              же. Внешние markdown-картинки в web UI не загружаются (CSP + ссылка).
+            </li>
+            <li>
+              <b>Действия политики.</b> <code>mode: audit</code> — сухой прогон: находки
+              считаются, пишутся в аудит/журнал, но payload не меняется и не блокируется.
+              <code>classActions</code> задаёт действие по классу: <code>allow</code>,
+              <code>audit</code>, <code>redact</code>, <code>block</code> (блокировка прерывает
+              вызов до сети). <code>confidenceOverrides</code> — порог уверенности по классу.
+              В <code>audit</code> ошибка классификатора не блокирует, но оставляет запись.
+            </li>
+          </ul>
 
           <h3>Где DLP применяется, а где нет</h3>
           <ul class="feat">
@@ -1196,8 +1235,9 @@ mma security enable-audit</code></pre>
 **/AppData/Roaming/**  # профили приложений Windows</code></pre>
           <p>
             Настройка в web UI: <b>Settings → Security → DLP</b> — вкладки «Провайдеру»
-            (<code>providerBlockGlobs</code>) и «API-клиенты» (<code>apiHiddenGlobs</code>,
-            <code>trustLocalClients</code>). Через CLI или REPL:
+            (<code>providerBlockGlobs</code>), «API-клиенты» (<code>apiHiddenGlobs</code>,
+            <code>trustLocalClients</code>) и «Правила и действия» (field-aware, свои детекторы,
+            response-scan, действия по классам). Через CLI или REPL:
           </p>
           <pre><code>mma config set security.dataPolicy.apiHiddenGlobs "settings/**,**/settings/**"
 mma config set security.dataPolicy.providerBlockGlobs "settings/**,**/settings/**,.git/,.env,.env.*,*.key,*.pem,*.p12,*.pfx,*.crt,*.cer,*.secret,*.token"
@@ -1238,6 +1278,15 @@ mma config set security.dataPolicy.providerBlockGlobs "settings/**,**/settings/*
               <tr><td><code>apiHiddenGlobs</code></td><td><code>[]</code></td><td>glob-пути, скрытые от API (404)</td></tr>
               <tr><td><code>providerBlockGlobs</code></td><td><code>[]</code></td><td>glob-пути, не отправляемые недоверенному провайдеру (пусто = дефолтный защищённый список)</td></tr>
               <tr><td><code>allowImagesToExternal</code></td><td><code>false</code></td><td>разрешить отправку изображений недоверенному провайдеру</td></tr>
+              <tr><td><code>mode</code></td><td><code>enforce</code></td><td><code>enforce</code> применяет действия; <code>audit</code> — только фиксирует находки, не меняя payload</td></tr>
+              <tr><td><code>classActions</code></td><td><code>{}</code></td><td>действие по классу: <code>allow</code>, <code>audit</code>, <code>redact</code>, <code>block</code></td></tr>
+              <tr><td><code>confidenceOverrides</code></td><td><code>{}</code></td><td>порог уверенности по классу (0.05–0.9) поверх <code>minConfidence</code></td></tr>
+              <tr><td><code>sensitiveFields</code></td><td><code>[]</code></td><td>доп. имена полей, значения которых считаются PII (glob <code>*</code>/<code>?</code>)</td></tr>
+              <tr><td><code>secretFields</code></td><td><code>[]</code></td><td>доп. имена полей, значения которых считаются секретами</td></tr>
+              <tr><td><code>sensitiveTerms</code></td><td><code>[]</code></td><td>точные термины (имена, id), маскируемые как PII по границам слова</td></tr>
+              <tr><td><code>customRules</code></td><td><code>[]</code></td><td>свои regex-детекторы <code>{name, pattern, flags, dataClass, confidence}</code></td></tr>
+              <tr><td><code>responseScan</code></td><td><code>true</code></td><td>сканировать ответ провайдера перед контекстом/UI</td></tr>
+              <tr><td><code>responseClasses</code></td><td><code>["secret"]</code></td><td>классы данных, вырезаемые из ответа провайдера</td></tr>
             </tbody>
           </table>
 
