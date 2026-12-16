@@ -51,15 +51,11 @@ describe("канонический путь и относительность", 
       writeFileSync(join(base, "private", "secret.txt"), "s");
       // Прямой путь.
       expect(hiddenReason("private/secret.txt", base, ["private/**"])).toBe("private/**");
-      // Симлинк-«дверь» (если ОС позволяет создать symlink).
-      try {
-        symlinkSync(join(base, "private", "secret.txt"), join(base, "link.txt"));
-        // Канонизация уводит на private/... → всё равно скрыто.
-        const c = canonicalize("link.txt", base);
-        expect(c).toContain("private");
-      } catch {
-        /* symlink недоступен на платформе — пропускаем */
-      }
+      // Ссылка-«дверь»: junction на Windows работает без прав symlink.
+      symlinkSync(join(base, "private"), join(base, "linkdir"), "junction");
+      expect(canonicalize("linkdir/secret.txt", base)).toContain("private");
+      // Канонизация уводит на private/... → hiddenReason обязан скрыть.
+      expect(hiddenReason("linkdir/secret.txt", base, ["private/**"])).toBe("private/**");
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

@@ -13,20 +13,14 @@ import type {
   EgressTarget,
   GuardDiagnostic,
 } from "./types";
-import { projectDeep, projectText, type HitLocator, type ProjectPolicy } from "./project";
+import { projectText, type ProjectPolicy } from "./project";
+import { projectDeep, type HitLocator } from "./project-deep";
 import { projectToolDefs, restoreToolNames } from "./project-tools";
 import { rehydrate, TokenMap } from "./tokens";
+import { EgressBlockedError } from "./errors";
+import { projectResponseText } from "./response";
 
-/** Типизированная ошибка пресечения (recoverable-диагностика, INV-D4). */
-export class EgressBlockedError extends Error {
-  readonly module = "security.data-policy";
-  readonly operation = "egress.sanitize";
-  readonly kind = "egress_blocked";
-  constructor(reason: string) {
-    super(`Egress blocked: ${reason}`);
-    this.name = "EgressBlockedError";
-  }
-}
+export { EgressBlockedError } from "./errors";
 
 export interface CreateGuardOptions {
   config: DataPolicyConfig;
@@ -162,6 +156,7 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
         const tokens = [...msgProj.tokens];
         let toolsOut = tools;
         let changed = msgProj.changed || stripped.removed;
+        let audited = msgProj.audited;
         if (tools) {
           // Идентификаторы тулов неприкосновенны (INV-DLP-9): отдельная
           // проекция, а не слепой `projectDeep` по всей структуре (A11).
@@ -171,6 +166,7 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
           sumStats(stats, toolProj.stats);
           tokens.push(...toolProj.tokens);
           changed = changed || toolProj.changed;
+          audited = audited || toolProj.audited;
           // Защитный барьер: если имя всё же изменилось — оно уже восстановлено,
           // но факт обязан попасть в диагностику (не молча, INV-15).
           for (const issue of repaired.issues) {
@@ -183,11 +179,11 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
             });
           }
         }
-        if (changed) {
+        if (changed || audited) {
           diag({
             operation: "sanitizeChat",
             kind: "egress",
-            outcome: "redacted",
+            outcome: changed ? "redacted" : "audited",
             count: Object.values(stats).reduce((a, b) => a + b, 0),
             stats,
             tokens,
@@ -197,7 +193,11 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
         return { messages: msgProj.messages, tools: toolsOut, changed, stats };
       } catch (e) {
         const cause = e instanceof Error ? e.message : String(e);
-        if (config.failClosed) {
+        if (e instanceof EgressBlockedError) {
+          diag({ operation: "sanitizeChat", kind: "egress", outcome: "aborted", cause });
+          throw e;
+        }
+        if (config.failClosed && config.mode !== "audit") {
           diag({ operation: "sanitizeChat", kind: "egress", outcome: "aborted", cause });
           throw new EgressBlockedError(cause);
         }
@@ -228,12 +228,41 @@ export function createGuard(opts: CreateGuardOptions): EgressGuard<unknown, unkn
         return projectDeep(payload, policyFor()).messages;
       } catch (e) {
         const cause = e instanceof Error ? e.message : String(e);
-        if (config.failClosed) {
+        if (e instanceof EgressBlockedError) {
+          diag({ operation: "filterClient", kind: "egress", outcome: "aborted", cause });
+          throw e;
+        }
+        if (config.failClosed && config.mode !== "audit") {
           diag({ operation: "filterClient", kind: "egress", outcome: "aborted", cause });
           throw new EgressBlockedError(cause);
         }
         diag({ operation: "filterClient", kind: "egress", outcome: "passed", cause });
         return payload;
+      }
+    },
+    filterOutput(text) {
+      if (!config.enabled || !config.responseScan || !text) return text;
+      try {
+        const projected = projectResponseText(text, policyFor());
+        if (projected.changed || projected.audited) {
+          diag({
+            operation: "filterOutput",
+            kind: "egress",
+            outcome: projected.changed ? "redacted" : "audited",
+            count: Object.values(projected.stats).reduce((a, b) => a + b, 0),
+            stats: projected.stats,
+            tokens: projected.tokens,
+          });
+        }
+        return projected.text;
+      } catch (e) {
+        const cause = e instanceof Error ? e.message : String(e);
+        if (e instanceof EgressBlockedError || (config.failClosed && config.mode !== "audit")) {
+          diag({ operation: "filterOutput", kind: "egress", outcome: "aborted", cause });
+          throw e instanceof EgressBlockedError ? e : new EgressBlockedError(cause);
+        }
+        diag({ operation: "filterOutput", kind: "egress", outcome: "passed", cause });
+        return text;
       }
     },
     onDiagnostic: opts.onDiagnostic,

@@ -10,7 +10,8 @@
  * признака.
  */
 import type { PolicyContext } from "./context";
-import { projectDeep, projectText } from "./project";
+import { projectText } from "./project";
+import { projectDeep } from "./project-deep";
 import { isTrustedHost } from "./egress-provider";
 import type { DataClass, DataPolicyConfig, EgressTarget } from "./types";
 import { TokenMap } from "./tokens";

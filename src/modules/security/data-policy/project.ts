@@ -3,10 +3,13 @@
  * классифицирует, выбирает маску/токен по классу и режиму, собирает результат.
  * Единственная точка редакции — второй путь запрещён (INV-D3/D7).
  */
-import { classify } from "./classify";
+import { classify, dedupe } from "./classify";
 import type { PolicyContext } from "./context";
-import type { DataClass, EgressHit, EgressSurface, EgressTarget, EgressTokenRef, Finding } from "./types";
+import type { DataClass, EgressTarget, EgressTokenRef, Finding } from "./types";
 import type { DataPolicyConfig } from "./types";
+import { enabledClasses, actionForClass, thresholdFor } from "./policy-actions";
+import { isPolicyMask } from "./field-rules";
+import { EgressBlockedError } from "./errors";
 import { isTaggedFileContent, untagFileContent } from "./file-content";
 import { secretPreview } from "./detectors/secrets";
 import { pathEnd, pathHiddenByPolicy, relativeToBase } from "./path-projection";
@@ -22,33 +25,21 @@ const MASK: Record<DataClass, string> = {
   "file-content": "[FILE]",
 };
 
-/** Классы, редактируемые для данной цели (secret — по флагу; INV-D4/D2). */
-export function enabledClasses(config: DataPolicyConfig, target: EgressTarget): Set<DataClass> {
-  const set = new Set<DataClass>();
-  // Секреты — по отдельному флагу: политика «не отдаём секреты даже доверенному»
-  // (§6 спеки 2026-10-19) держится дефолтом `true`, но оператор с полностью
-  // локальным стеком может её выключить (INV-S5 спеки 2026-10-20).
-  // `undefined` (конфиг без нового ключа) = прежнее поведение — секреты прячем.
-  if (config.egress.secrets !== false) set.add("secret");
-  // `trusted` покрывает оба вида цели: доверенный провайдер (loopback/allowlist)
-  // и loopback-клиент webui (E2). `kind` сам по себе больше не форсирует редакцию.
-  if (!target.trusted) {
-    const e = config.egress;
-    if (e.paths) set.add("path");
-    if (e.machine) {
-      set.add("machine");
-      set.add("env");
-    }
-    if (e.pii) set.add("pii");
-    if (e.fileContent) set.add("file-content");
-  }
-  return set;
+export { enabledClasses } from "./policy-actions";
+
+/** Полевая подсказка для значения объекта (field-aware). */
+export interface FieldHint {
+  name: string;
+  cls: "secret" | "pii";
+  kind: string;
 }
 
 /** Метаданные проекции одного текста. */
 export interface TextProjection {
   text: string;
   changed: boolean;
+  /** Найдены значения, но действие `audit` — payload не менялся. */
+  audited: boolean;
   stats: Partial<Record<DataClass, number>>;
   findings: Finding[];
   /** Псевдонимы находок — для дедупликации в журнале хода. */
@@ -74,22 +65,47 @@ export interface ProjectPolicy {
   map: TokenMap;
 }
 
+/** Доп. фильтр для response-side/специальных поверхностей. */
+export interface ProjectOptions {
+  classFilter?: ReadonlySet<DataClass>;
+  forceMask?: boolean;
+  onlyHiddenPaths?: boolean;
+  onlyKinds?: ReadonlySet<string>;
+}
+
 /**
  * Спроецировать одну строку (с кешем на карту токенов, `projection-cache.ts`).
  */
-export function projectText(text: string, policy: ProjectPolicy): TextProjection {
+export function projectText(
+  text: string,
+  policy: ProjectPolicy,
+  field?: FieldHint,
+  opts?: ProjectOptions,
+): TextProjection {
   if (!text || !policy.config.enabled) {
-    return { text, changed: false, stats: {}, findings: [], tokens: [], redactions: [] };
+    return { text, changed: false, audited: false, stats: {}, findings: [], tokens: [], redactions: [] };
   }
-  const cached = cachedProjection(policy.map, policy, text);
+  const extraKey = `${field ? `${field.cls}:${field.kind}` : ""}|${
+    opts
+      ? `${[...(opts.classFilter ?? [])].join(",")}|${opts.forceMask ? 1 : 0}|${
+          opts.onlyHiddenPaths ? 1 : 0
+        }|${[...(opts.onlyKinds ?? [])].join(",")}`
+      : ""
+  }`;
+  const cached = cachedProjection(policy.map, policy, text, extraKey);
   if (cached) return cached;
-  const result = computeProjection(text, policy);
-  rememberProjection(policy.map, policy, text, result);
+  const result = computeProjection(text, policy, field, opts);
+  rememberProjection(policy.map, policy, text, result, extraKey);
   return result;
 }
 
 /** Чистая проекция без кеша. */
-function computeProjection(text: string, policy: ProjectPolicy): TextProjection {
+function computeProjection(
+  text: string,
+  policy: ProjectPolicy,
+  field?: FieldHint,
+  opts?: ProjectOptions,
+): TextProjection {
   const { config, target, ctx, map } = policy;
   // §4.8: содержимое из-block пути режется по пути, а не по PII-паттернам.
   // Доверенный (локальный) egress получает оригинал без служебного тега.
@@ -98,6 +114,7 @@ function computeProjection(text: string, policy: ProjectPolicy): TextProjection 
       return {
         text: untagFileContent(text),
         changed: true,
+        audited: false,
         stats: {},
         findings: [],
         tokens: [],
@@ -107,6 +124,7 @@ function computeProjection(text: string, policy: ProjectPolicy): TextProjection 
     return {
       text: MASK["file-content"],
       changed: true,
+      audited: false,
       stats: { "file-content": 1 },
       findings: [],
       tokens: [{ dataClass: "file-content", kind: "file-content", token: MASK["file-content"] }],
@@ -122,64 +140,96 @@ function computeProjection(text: string, policy: ProjectPolicy): TextProjection 
     };
   }
   const classes = enabledClasses(config, target);
-  const findings = classify(text, ctx).filter(
-    (f) => classes.has(f.dataClass) && f.confidence >= config.minConfidence,
+  if (opts?.classFilter) {
+    for (const cls of [...classes]) if (!opts.classFilter.has(cls)) classes.delete(cls);
+  }
+  const fieldFindings: Finding[] = [];
+  if (field && text.trim() && !isPolicyMask(text)) {
+    fieldFindings.push({
+      dataClass: field.cls === "secret" ? "secret" : "pii",
+      kind: field.kind,
+      start: 0,
+      end: text.length,
+      confidence: field.cls === "secret" ? 1 : 0.9,
+      redact: true,
+    });
+  }
+  let findings = dedupe([...classify(text, ctx, config), ...fieldFindings]).filter(
+    (f) => classes.has(f.dataClass) && f.confidence >= thresholdFor(config, f.dataClass),
   );
+  if (opts?.onlyHiddenPaths) {
+    findings = findings.filter(
+      (f) =>
+        f.dataClass !== "path" ||
+        pathHiddenByPolicy(text.slice(f.start, pathEnd(text, f.end)), config, target, ctx),
+    );
+  }
+  if (opts?.onlyKinds) {
+    findings = findings.filter((f) => opts.onlyKinds?.has(f.kind));
+  }
   if (findings.length === 0) {
-    return { text, changed: false, stats: {}, findings, tokens: [], redactions: [] };
+    return { text, changed: false, audited: false, stats: {}, findings, tokens: [], redactions: [] };
+  }
+  const actions = findings.map((f) => actionForClass(config, target, f.dataClass));
+  const blockedClasses = [...new Set(findings.filter((_, i) => actions[i] === "block").map((f) => f.dataClass))];
+  if (blockedClasses.length > 0) {
+    throw new EgressBlockedError(`policy block: ${blockedClasses.join(", ")}`);
   }
 
   let out = "";
   let cursor = 0;
+  let audited = false;
   const stats: Partial<Record<DataClass, number>> = {};
   const tokens: EgressTokenRef[] = [];
   const redactions: TextRedaction[] = [];
-  for (const f of findings) {
+  for (let i = 0; i < findings.length; i++) {
+    const f = findings[i];
     if (f.start < cursor) continue;
+    const action = actions[i];
+    if (action === "allow") continue;
     let end = f.end;
-    const pseudonym = config.pseudonymize && f.dataClass !== "secret";
-    const pathFinding = f.dataClass === "path";
-    let hiddenPath = false;
+    const pseudonym = config.pseudonymize && !opts?.forceMask && f.dataClass !== "secret";
     let replacementText = "";
     let tokenRef = "";
     let redactionLabel = "";
 
-    if (pathFinding) {
+    if (f.dataClass === "path") {
       // Классификатор отдаёт префикс корня; решение (hidden/full/relative)
       // принимается по целому пути, поэтому тянем его до границы.
       const fullEnd = pathEnd(text, f.end);
       const fullPath = text.slice(f.start, fullEnd);
-      hiddenPath = pathHiddenByPolicy(fullPath, config, target, ctx);
+      const hiddenPath = pathHiddenByPolicy(fullPath, config, target, ctx);
       end = fullEnd;
-
-      // Для провайдера prefix-режим отдаёт workspace-относительный путь:
-      // его можно сразу передать тулу. API-клиент сохраняет префиксный токен:
-      // токены разделяют workspace разных тенантов и не раскрывают структуру.
-      const relative =
-        target.kind === "provider" &&
-        !hiddenPath &&
-        config.pseudonymize &&
-        config.pathMode === "prefix"
-          ? relativeToBase(fullPath, ctx.baseDir)
-          : null;
-
-      if (relative !== null) {
-        // `.` + точка конца предложения дали бы `..`; пунктуация уже
-        // отделяет путь, поэтому для корня её достаточно.
-        replacementText = relative === "." && text[end] === "." ? "" : relative;
-        tokenRef = MASK.path;
-        redactionLabel = "‹PATH›";
+      if (action === "audit") {
+        tokenRef = pseudonym && !hiddenPath ? "‹PATH›" : MASK.path;
+        redactionLabel = tokenRef;
       } else {
-        const fullPathToken =
-          target.kind === "provider" ||
-          hiddenPath ||
-          config.pathMode === "full" ||
-          !config.pseudonymize;
-        if (!fullPathToken) end = f.end;
-        replacementText = pseudonym && !hiddenPath ? map.tokenFor(text.slice(f.start, end), "path") : MASK.path;
-        tokenRef = replacementText;
-        redactionLabel = pseudonym && !hiddenPath ? "‹PATH›" : MASK.path;
+        const relative =
+          target.kind === "provider" &&
+          !hiddenPath &&
+          pseudonym &&
+          config.pathMode === "prefix"
+            ? relativeToBase(fullPath, ctx.baseDir)
+            : null;
+        if (relative !== null) {
+          replacementText = relative === "." && text[end] === "." ? "" : relative;
+          tokenRef = MASK.path;
+          redactionLabel = "‹PATH›";
+        } else {
+          const fullPathToken =
+            target.kind === "provider" ||
+            hiddenPath ||
+            config.pathMode === "full" ||
+            !pseudonym;
+          if (!fullPathToken) end = f.end;
+          replacementText = pseudonym && !hiddenPath ? map.tokenFor(text.slice(f.start, end), "path") : MASK.path;
+          tokenRef = replacementText;
+          redactionLabel = pseudonym && !hiddenPath ? "‹PATH›" : MASK.path;
+        }
       }
+    } else if (action === "audit") {
+      tokenRef = pseudonym ? `‹${f.dataClass.toUpperCase()}›` : MASK[f.dataClass];
+      redactionLabel = tokenRef;
     } else {
       replacementText = pseudonym
         ? map.tokenFor(text.slice(f.start, end), f.dataClass)
@@ -188,8 +238,6 @@ function computeProjection(text: string, policy: ProjectPolicy): TextProjection 
       redactionLabel = pseudonym ? `‹${f.dataClass.toUpperCase()}›` : MASK[f.dataClass];
     }
 
-    out += text.slice(cursor, f.start);
-    out += replacementText;
     const preview = f.dataClass === "secret" ? secretPreview(text.slice(f.start, end)) : undefined;
     tokens.push({
       dataClass: f.dataClass,
@@ -202,92 +250,20 @@ function computeProjection(text: string, policy: ProjectPolicy): TextProjection 
       kind: f.kind,
       start: f.start,
       end,
-      // token id (`<PATH:abc>`) наружу не уходит (INV-DLP-1): показываем метку.
       replacement: redactionLabel,
       ...(preview ? { preview } : {}),
     });
-    cursor = end;
     stats[f.dataClass] = (stats[f.dataClass] ?? 0) + 1;
+    if (action === "audit") {
+      audited = true;
+      continue;
+    }
+    out += text.slice(cursor, f.start);
+    out += replacementText;
+    cursor = end;
   }
   out += text.slice(cursor);
-  return { text: out, changed: out !== text, stats, findings, tokens, redactions };
+  return { text: out, changed: out !== text, audited, stats, findings, tokens, redactions };
 }
 
-/** Результат глубокой проекции произвольной структуры. */
-export interface Projected<T> {
-  messages: T;
-  changed: boolean;
-  stats: Partial<Record<DataClass, number>>;
-  tokens: EgressTokenRef[];
-}
 
-/** Где лежит спроецированная строка (U21). */
-export interface HitLocator {
-  surface: EgressSurface;
-  messageIdx?: number;
-  role?: string;
-  tool?: string;
-}
-
-/** Параметры глубокой проекции: приёмник позиций и локатор строки. */
-export interface ProjectDeepOptions {
-  sink?: (hit: EgressHit) => void;
-  locator?: (path: ReadonlyArray<string | number>) => HitLocator;
-}
-
-/** Путь строки в структуре → короткое поле (`content.0.text`). */
-function fieldOf(path: ReadonlyArray<string | number>): string | undefined {
-  if (path.length === 0) return undefined;
-  // `projectDeep` часто получает сам массив сообщений: [idx, "content", …].
-  const skip =
-    (path[0] === "messages" && typeof path[1] === "number") || typeof path[0] === "number"
-      ? path[0] === "messages"
-        ? 2
-        : 1
-      : 0;
-  const rest = path.slice(skip).join(".");
-  return rest || undefined;
-}
-
-/** Рекурсивно спроецировать структуру (строки внутри объектов/массивов). */
-export function projectDeep<T>(value: T, policy: ProjectPolicy, opts?: ProjectDeepOptions): Projected<T> {
-  const stats: Partial<Record<DataClass, number>> = {};
-  const tokens: EgressTokenRef[] = [];
-  let changed = false;
-  const walk = (v: unknown, path: Array<string | number>): unknown => {
-    if (typeof v === "string") {
-      const r = projectText(v, policy);
-      if (r.changed) changed = true;
-      for (const [k, n] of Object.entries(r.stats)) {
-        stats[k as DataClass] = (stats[k as DataClass] ?? 0) + (n ?? 0);
-      }
-      tokens.push(...r.tokens);
-      if (opts?.sink && r.redactions.length) {
-        const loc = opts.locator?.(path) ?? { surface: "message" as EgressSurface };
-        const field = fieldOf(path);
-        for (const red of r.redactions) {
-          opts.sink({
-            ...loc,
-            dataClass: red.dataClass,
-            kind: red.kind,
-            start: red.start,
-            end: red.end,
-            replacement: red.replacement,
-            ...(red.preview ? { preview: red.preview } : {}),
-            ...(field ? { field } : {}),
-          });
-        }
-      }
-      return r.text;
-    }
-    if (Array.isArray(v)) return v.map((item, i) => walk(item, [...path, i]));
-    if (v && typeof v === "object") {
-      const obj = v as Record<string, unknown>;
-      const out: Record<string, unknown> = {};
-      for (const [k, val] of Object.entries(obj)) out[k] = walk(val, [...path, k]);
-      return out;
-    }
-    return v;
-  };
-  return { messages: walk(value, []) as T, changed, stats, tokens };
-}

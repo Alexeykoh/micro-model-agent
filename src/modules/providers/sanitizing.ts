@@ -13,6 +13,7 @@
  * `tests/llm/split-token-stream.test.ts`).
  */
 import type { ChatOptions, Chunk, LLMProvider, Message, ToolDefinition } from "../../llm/provider";
+import { StreamingRedactor } from "./sanitizing-output";
 
 /** Структурный контракт guard'а (реализация — `modules/security/data-policy`). */
 export interface ProviderEgressGuard {
@@ -23,6 +24,8 @@ export interface ProviderEgressGuard {
   ): { messages: unknown[]; tools?: unknown[]; changed: boolean };
   /** Ре-гидратировать плейсхолдеры в аргументах тула (INV-D5). */
   rehydrateArgs(rawArgs: string): string;
+  /** Response-side DLP: очистить ответ провайдера (опционально для совместимости). */
+  filterOutput?(text: string): string;
 }
 
 /** Запись провайдера, по которой выносится вердикт доверия. */
@@ -139,18 +142,48 @@ export class SanitizingProvider implements LLMProvider {
     const sanitized = this.guard.sanitizeChat(messages, tools);
     const safeMessages = sanitized.messages as Message[];
     const safeTools = (sanitized.tools ?? tools) as ToolDefinition[] | undefined;
+    const redact = (text: string): string =>
+      this.guard.filterOutput ? this.guard.filterOutput(text) : text;
+    const textRedactor = new StreamingRedactor(redact);
+    const reasoningRedactor = new StreamingRedactor(redact);
+    const flushText = function* (type: "text" | "reasoning"): Generator<Chunk> {
+      const rest = type === "text" ? textRedactor.flush() : reasoningRedactor.flush();
+      if (rest) yield { type, content: rest };
+    };
+    let activeType: "text" | "reasoning" | null = null;
     for await (const chunk of this.inner.chat(safeMessages, safeTools, signal, options)) {
+      if (chunk.type === "text" || chunk.type === "reasoning") {
+        if (activeType && activeType !== chunk.type) yield* flushText(activeType);
+        activeType = chunk.type;
+        const redactor = chunk.type === "text" ? textRedactor : reasoningRedactor;
+        const out = redactor.push(chunk.content ?? "");
+        if (out) yield { ...chunk, content: out };
+        continue;
+      }
+      if (chunk.type === "done") {
+        if (activeType) yield* flushText(activeType);
+        activeType = null;
+        yield* flushText("text");
+        yield* flushText("reasoning");
+        yield chunk;
+        continue;
+      }
       if (chunk.type === "tool_call" && chunk.toolCall) {
+        let args = chunk.toolCall.arguments;
+        if (this.guard.filterOutput) args = this.guard.filterOutput(args);
         yield {
           ...chunk,
           toolCall: {
             ...chunk.toolCall,
-            arguments: rehydrateToolArguments(chunk.toolCall.arguments, this.guard),
+            arguments: rehydrateToolArguments(args, this.guard),
           },
         };
         continue;
       }
       yield chunk;
     }
+    // Провайдер без `done`: отдаём удержанный хвост, чтобы текст не потерялся.
+    yield* flushText("text");
+    yield* flushText("reasoning");
   }
 }

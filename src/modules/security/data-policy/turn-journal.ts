@@ -30,6 +30,8 @@ interface Bucket {
   hitKeys: Set<string>;
   /** Сколько находок не поместилось в кап. */
   hitsDropped: number;
+  /** Были находки в режиме аудита (payload не менялся). */
+  audited: boolean;
 }
 
 /** Публичные виды секретов: внутренние id паттернов наружу не выходят. */
@@ -87,6 +89,7 @@ function freshBucket(sessionId: string): Bucket {
     hits: [],
     hitKeys: new Set(),
     hitsDropped: 0,
+    audited: false,
   };
   const known = knownTargets.get(sessionId);
   if (known) bucket.targets.set(targetKey(known), known);
@@ -108,9 +111,9 @@ export function noteEgressTarget(sessionId: string | undefined, target: EgressTa
   if (bucket) bucket.targets.set(targetKey(value), value);
 }
 
-/** Учесть диагностику; всё, кроме `redacted`/провайдера/активной сессии, — мимо. */
+/** Учесть диагностику; всё, кроме `redacted`/`audited`/провайдера/активной сессии, — мимо. */
 export function recordEgressTurn(diag: GuardDiagnostic): void {
-  if (diag.outcome !== "redacted") return;
+  if (diag.outcome !== "redacted" && diag.outcome !== "audited") return;
   if (diag.target?.kind !== "provider") return;
   const sessionId = diag.sessionId;
   if (!sessionId) return;
@@ -128,6 +131,7 @@ export function recordEgressTurn(diag: GuardDiagnostic): void {
 
 /** Сложить одну диагностику в бакет (общая часть хода и пассивного режима). */
 function accumulate(bucket: Bucket, diag: GuardDiagnostic): void {
+  if (diag.outcome === "audited") bucket.audited = true;
   if (diag.target) addTarget(bucket, diag.target);
   const perCall = new Map<string, number>();
   for (const ref of diag.tokens ?? []) {
@@ -224,6 +228,7 @@ function summaryOf(bucket: Bucket): EgressTurnSummary {
     ...(secrets.length ? { secrets } : {}),
     ...(bucket.hits.length ? { hits: bucket.hits } : {}),
     ...(bucket.hitsDropped ? { hitsTruncated: bucket.hitsDropped } : {}),
+    ...(bucket.audited ? { audit: true } : {}),
     targets: [...bucket.targets.values()],
   };
 }

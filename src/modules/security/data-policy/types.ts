@@ -9,6 +9,28 @@
 /** Класс обнаруженных данных (одна ось политики на класс). */
 export type DataClass = "path" | "machine" | "env" | "secret" | "pii" | "file-content";
 
+/** Все допустимые классы данных (порядок — для валидации/UI). */
+export const DATA_CLASSES: readonly DataClass[] = [
+  "path",
+  "machine",
+  "env",
+  "secret",
+  "pii",
+  "file-content",
+];
+
+/** Действие политики для класса данных. */
+export type PolicyAction = "allow" | "audit" | "redact" | "block";
+
+/** Пользовательское regex-правило детектора. */
+export interface CustomRule {
+  name: string;
+  pattern: string;
+  flags?: string;
+  dataClass?: DataClass;
+  confidence?: number;
+}
+
 /** Целевое измерение egress: наружу к провайдеру или клиенту API. */
 export type EgressKind = "provider" | "api";
 
@@ -85,8 +107,8 @@ export interface GuardDiagnostic {
   module: "security.data-policy";
   operation: string;
   kind: string;
-  /** `redacted` — замаскировано; `aborted` — fail-closed; `passed` — чисто. */
-  outcome: "redacted" | "aborted" | "passed";
+  /** `redacted` — замаскировано; `audited` — только зафиксировано; `aborted` — fail-closed; `passed` — чисто. */
+  outcome: "redacted" | "audited" | "aborted" | "passed";
   count?: number;
   /** Причина отказа классификатора (для `aborted`/`passed`; без значений). */
   cause?: string;
@@ -132,6 +154,8 @@ export interface EgressTurnSummary {
   hits?: EgressHit[];
   /** Сколько находок не поместилось в кап `hits`. */
   hitsTruncated?: number;
+  /** Ход содержал находки только в режиме аудита (payload не менялся). */
+  audit?: boolean;
   /** Назначение: внешний/локальный провайдер + хост. */
   targets: Array<{ kind: "provider"; trusted: boolean; host?: string }>;
 }
@@ -176,6 +200,24 @@ export interface DataPolicyConfig {
   failClosed: boolean;
   /** Порог уверенности для контекстных PII (0..1). */
   minConfidence: number;
+  /** Режим слоя: `enforce` применяет действия, `audit` — только фиксирует находки. */
+  mode: "enforce" | "audit";
+  /** Явное действие политики по классу (перекрывает egress-флаги). */
+  classActions: Partial<Record<DataClass, PolicyAction>>;
+  /** Порог уверенности по классу (0.05..0.9), перекрывает minConfidence. */
+  confidenceOverrides: Partial<Record<DataClass, number>>;
+  /** Доп. имена полей, значения которых считаются PII. */
+  sensitiveFields: string[];
+  /** Доп. имена полей, значения которых считаются секретами. */
+  secretFields: string[];
+  /** Exact-match словарь: термины, маскируемые как PII. */
+  sensitiveTerms: string[];
+  /** Пользовательские regex-правила. */
+  customRules: CustomRule[];
+  /** Сканировать ответ провайдера перед отдачей в контекст/UI. */
+  responseScan: boolean;
+  /** Классы, вырезаемые из ответа провайдера. */
+  responseClasses: DataClass[];
 }
 
 /** Итог санитизации LLM-вызова. */
@@ -200,6 +242,8 @@ export interface EgressGuard<M = unknown, T = unknown> {
   rehydrateArgs(rawArgs: string): string;
   /** Редактировать произвольный текст/структуру для API-клиента (E2). */
   filterClient<P>(payload: P): P;
+  /** Response-side: отредактировать ответ провайдера (секреты/заданные классы). */
+  filterOutput?(text: string): string;
   /** Диагностика: только метаданные, без оригинала (§9). */
   readonly onDiagnostic?: (d: GuardDiagnostic) => void;
 }

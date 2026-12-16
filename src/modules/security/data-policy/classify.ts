@@ -7,13 +7,17 @@
  * детектор по каноническим блокам.
  */
 import type { PolicyContext } from "./context";
-import type { DataClass, Finding } from "./types";
+import type { DataClass, DataPolicyConfig, Finding } from "./types";
+import { DEFAULT_DATA_POLICY } from "./defaults";
 import { detectPaths } from "./detectors/paths";
 import { detectMachine } from "./detectors/machine";
 import { detectSecrets } from "./detectors/secrets";
 import { detectPii } from "./detectors/pii";
 import { detectEncoded } from "./detectors/encoded";
 import { detectJoined } from "./detectors/joined";
+import { detectFieldText } from "./detectors/fields";
+import { detectCustomRules } from "./detectors/custom";
+import { detectTerms } from "./detectors/terms";
 
 const PRIORITY: Record<DataClass, number> = {
   secret: 5,
@@ -46,10 +50,17 @@ export function dedupe(findings: readonly Finding[]): Finding[] {
 }
 
 /** Классифицировать текст: все находки, неперекрывающиеся, по возрастанию позиции. */
-export function classify(text: string, ctx: PolicyContext): Finding[] {
+export function classify(
+  text: string,
+  ctx: PolicyContext,
+  config: DataPolicyConfig = DEFAULT_DATA_POLICY,
+): Finding[] {
   if (!text) return [];
   const all: Finding[] = [
+    ...detectCustomRules(text, config.customRules),
+    ...detectTerms(text, config.sensitiveTerms),
     ...detectSecrets(text),
+    ...detectFieldText(text, config),
     ...detectPaths(text, ctx),
     ...detectMachine(text, ctx),
     ...detectPii(text),
