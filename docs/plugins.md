@@ -62,6 +62,7 @@ interface AgentPlugin {
   onBuildPrompt?(): string | null
   onBeforeThink?(ctx): void
   onAfterThink?(ctx, response: LLMResponse | null): void
+  onBeforeFinal?(ctx, text: string): string | null | Promise<string | null> // veto финала; непустая строка — причина
   onBeforeTool?(ctx, call: ToolCall): boolean | Promise<boolean>
   onAfterTool?(ctx, call, result: ToolResult): void | Promise<void>
   onToolCall?(ctx): void
@@ -365,6 +366,7 @@ Node кэширует transpile `.ts` отдельно, и `delete require.cache
 | `onBuildPrompt` | один раз при сборке системного промпта | — (без ctx) |
 | `onBeforeThink` | перед каждым вызовом LLM | `iteration`, `logger`, `lastUserMessage`, `contextManager`, `onMeta` |
 | `onAfterThink` | после ответа LLM (см. `response`) | `iteration`, `logger` |
+| `onBeforeFinal` | перед принятием финального ответа | `task` (запрос пользователя), `contextManager`, `logger`; вернуть причину (`string`) — отклонить финал и продолжить ход, `null`/пусто — пропустить |
 | `onPhase` | смена фазы спиннера: `thinking` / `done` | `iteration`, `logger` |
 | `onToolCall` | LLM вернул тул-вызов | `toolName`, `args` |
 | `onToolStart` | тул-карточка открыта (до выполнения) | `iteration`, `logger` |
@@ -452,7 +454,7 @@ export const plugin: AgentPlugin = {
 
 - **Изоляция ошибок:** исключение в любом хуке логируется и не прерывает ни агент, ни остальные плагины.
 - **Приоритет:** `priority` сортирует плагины по убыванию (10 раньше 1). Плагины модулей и builtin помечаются `isBuiltin`.
-- **`onBeforeTool`** — единственный короткозамыкающий хук.
+- **`onBeforeTool`** — блокирует вызов тула до выполнения; **`onBeforeFinal`** — отклоняет финальный ответ до коммита и возвращает причину модели (ход продолжается).
 
 ## Host Bridge — управление агентом из плагина
 
