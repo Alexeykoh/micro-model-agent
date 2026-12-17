@@ -45,7 +45,7 @@ Most agents (Devin, Cursor, Copilot) are glued to cloud models or pricey APIs �
 - **Context budget management** — per-model budgets with sliding-window compaction that preserves facts, decisions, and errors, keeps a `[Tool ledger]` of what was already read, and calibrates its token estimate against the provider's real `prompt_tokens`
 - **Honest-stop guards** — failed tool batches and duplicate-tool loops stop the loop with a truthful status instead of letting a small model grind (honest stop, duplicate-tool budget, forced tool-less final answer)
 - **Hallucination detection** — fact checks (file paths), consistency checks (decision rollbacks), confidence checks, plus claim verification: "created file X" / "output says Y" / "the price is Z" are checked against real tool output
-- **Execution guarantees** — LLM-driven auto-planning (no keyword heuristics), stuck detection, off-track warnings, automatic plan advancement
+- **Execution guarantees** — LLM-driven auto-planning (no keyword heuristics), validated plan/step contracts, stuck detection, off-track warnings, automatic plan advancement, and pending plans that survive a soft tool budget
 
 **Orchestration & scale**
 
@@ -59,11 +59,12 @@ Most agents (Devin, Cursor, Copilot) are glued to cloud models or pricey APIs �
 - **26 modules** — skills, plugins, MCP, pipelines, indexer, memory, context, sessions, browser, execution, critic, hallucination detection, updater, user profile, LSP, model certification, security, artifacts, processes, pricing, onboarding, providers, reasoning, setup, webui, service
 - **MCP client** — connect to any MCP server (stdio or SSE)
 - **LSP diagnostics** — TypeScript/CSS/HTML servers: type checks after every edit, on demand, and `/lsp doctor` explains why a server isn't working
-- **Plugin registry** — plugins can ship their own tools; the agent can draft its own capability with `define_capability` (written to a file, inert until you approve it)
+- **Plugin registry** — plugins can ship their own tools and lifecycle hooks, including `onBeforeFinal` (a plugin can reject the final answer before it commits, with the user request in context); the agent can draft its own capability with `define_capability` (written to a file, inert until you approve it)
 
 **Experience**
 
-- **Web mode `mma web`** — a browser chat (SSE + REST) on the same core and sessions, no TTY needed; first run opens the setup wizard right in the browser. Sidebar tabs: Session, Files (workspace tree + viewer), LSP, Trace (live per-session event stream), Plugins, Map. Parallel turns per session, tab persistence, activity rail, MMART the loader face
+- **Web mode `mma web`** — a browser chat (SSE + REST) on the same core and sessions, no TTY needed; first run opens the setup wizard right in the browser. Sidebar tabs: Session, Files (tree + search + chat-style file preview), Changes (A/B and unified diff, preview, `@path` attach, git actions), Subagents, Processes (live output), LSP, Trace (live per-session event stream), Plugins, Map. Parallel turns per session, tab persistence, activity rail, manual skill toggle in Settings → Skills, compact subagent cards with expandable details, running-session marker in history, MMART the loader face
+- **REPL** — compact banner and grouped tool cards, `Ctrl+R` history search, `Ctrl+K` session picker, interactive `/resume`, single-`Esc` run interrupt, robust `Ctrl+C`, reasoning hidden by default (show with `/reasoning show`)
 - **Service mode `mma serve`** — the same agent as a headless HTTP service with a versioned contract (Agent Service API v1): sessions, tasks, SSE, webhooks, and a live OpenAPI 3.1 spec at `/v1/openapi.json`
 - **Onboarding** — `mma setup` (provider wizard), `mma meet` ("Let's get acquainted": an interview written to global memory), `mma agents init` (generate/improve `AGENTS.md`)
 - **Unified `/config`** — a validated settings registry (~110 keys) plus sugar commands `/model`, `/provider`, `/context`, `/reasoning`, `/verbose`, `/security`
@@ -78,7 +79,7 @@ Most agents (Devin, Cursor, Copilot) are glued to cloud models or pricey APIs �
 
 **Safety**
 
-- **Security module** — on by default (balanced policy): bash validation, path/network policies (SSRF), content scanning, session encryption, audit log, plus always-on protected paths (`.git/`, `.env*`, keys)
+- **Security module** — on by default (balanced policy): bash validation, path/network policies (SSRF), content scanning, session encryption, audit log, plus always-on protected paths (`.git/`, `.env*`, keys); egress DLP adds field-aware detection (`sensitiveFields`/`secretFields`), custom regex rules and exact terms, response-side scanning with hold-back, audit mode and per-class actions (`allow|audit|redact|block`)
 
 ---
 
