@@ -123,6 +123,7 @@ hooks.openFileAtLine = (p) => openFilePreview(p);
 hooks.showFilesTab = () => {
   void openFilesTabFor("");
 };
+hooks.attachPath = (p) => insertIntoDraft("@" + p + " ");
 hooks.askAgent = (text) => submitPrompt(text);
 
 // One live EventSource for the whole browser window (`js/sse.ts` owns the

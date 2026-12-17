@@ -12,6 +12,9 @@ import { t } from "../i18n.js";
 import { performGitAction, gitActionBusy, type GitActionName } from "./git-actions.js";
 import { mqNarrow } from "./state.js";
 import { sidebarDrawerOpen, setSidebarDrawer } from "./drawer.js";
+import { buildGitDiffNode, type DiffMode } from "./git-diff-view.js";
+import { openFilePreview } from "../file-view.js";
+import { hooks } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 
 interface GitRow {
@@ -27,6 +30,7 @@ let loaded = false;
 let failed = false;
 /** Открытый diff (стек внутри панели): null — список. */
 let diffView: { path: string; staged: boolean; text: string | null; note: string } | null = null;
+let diffMode: DiffMode = "split";
 let loadingDiff = false;
 /** Черновик commit-message переживает перерисовку списка. */
 let commitDraft = "";
@@ -54,6 +58,24 @@ function actionButton(label: string, action: GitActionName, paths: string[]): HT
   return btn;
 }
 
+function rowIconBtn(cls: string, iconName: string, labelKey: string, act: () => void): HTMLButtonElement {
+  const btn = el("button", "git-act git-row-icon " + cls);
+  btn.type = "button";
+  const label = t(labelKey);
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  btn.appendChild(icon(iconName));
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    act();
+  });
+  return btn;
+}
+
+function attachPath(path: string): void {
+  hooks.attachPath?.(path);
+}
+
 function confirmDiscard(path: string): void {
   openConfirm({
     title: t("web.git.discard_title"),
@@ -78,6 +100,8 @@ function rowNode(r: GitRow, staged: boolean): HTMLElement {
   open.addEventListener("click", () => void openDiff(r.path, staged));
   row.appendChild(open);
   const acts = el("span", "git-row-acts");
+  acts.appendChild(rowIconBtn("git-row-preview", "eye", "web.git.preview", () => openFilePreview(r.path)));
+  acts.appendChild(rowIconBtn("git-row-attach", "paperclip", "web.git.attach", () => attachPath(r.path)));
   if (staged) {
     acts.appendChild(actionButton(t("web.git.unstage"), "unstage", [r.path]));
   } else {
@@ -153,33 +177,23 @@ function listNode(): HTMLElement {
 }
 
 function diffNode(): HTMLElement {
-  const wrap = el("div", "git-diff-view");
-  const head = el("div", "git-diff-head");
-  const back = el("button", "linkbtn git-back");
-  back.type = "button";
-  back.appendChild(icon("arrow-left"));
-  back.appendChild(document.createTextNode(" " + t("web.git.back")));
-  back.addEventListener("click", () => {
-    diffView = null;
-    renderGit();
-  });
-  head.appendChild(back);
-  const name = el("span", "git-diff-path", diffView ? diffView.path : "");
-  name.title = name.textContent || "";
-  head.appendChild(name);
-  wrap.appendChild(head);
   const v = diffView;
-  if (!v || v.text === null) {
-    wrap.appendChild(el("div", "fdim", t("web.git.loading")));
-    return wrap;
-  }
-  if (v.note) {
-    wrap.appendChild(el("div", "fdim", v.note));
-    return wrap;
-  }
-  const pre = el("pre", "git-diff-pre", v.text);
-  wrap.appendChild(pre);
-  return wrap;
+  return buildGitDiffNode({
+    path: v ? v.path : "",
+    text: v ? v.text : null,
+    note: v ? v.note : "",
+    mode: diffMode,
+    onBack: () => {
+      diffView = null;
+      renderGit();
+    },
+    onPreview: (path) => openFilePreview(path),
+    onAttach: (path) => attachPath(path),
+    onMode: (mode) => {
+      diffMode = mode;
+      renderGit();
+    },
+  });
 }
 
 export function renderGit(): void {
