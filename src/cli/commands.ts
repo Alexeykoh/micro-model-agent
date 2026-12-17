@@ -2,37 +2,62 @@
 // в per-domain builder-модулях `cli/*-commands.ts`.
 import { Command } from "commander";
 import { t } from "../i18n/index";
-import { buildSessionCommands } from "./session-commands";
-import { buildScheduleCommands } from "./schedule-commands";
-import { buildHarnessCommands } from "./harness-commands";
-import { buildUndoCommand } from "./undo-command";
-import { createSecurityCommand } from "./security-commands";
-import { createPluginCommand } from "./plugin-commands";
-import { createDoctorCommand } from "./doctor-command";
 import { readMmaVersion } from "../core/version";
 import { formatReleaseVersion } from "../core/release-codenames";
 import { currentExitCode } from "./exit-code";
-import {
-  buildAgentsCommand,
-  buildInitCommand,
-  buildMeetCommand,
-  buildServeCommand,
-  buildSetupCommand,
-  buildWebCommand,
-} from "./setup-commands";
-import { buildConfigCommands, buildContextCommand } from "./config-commands";
-import { buildModelCommands } from "./model-commands";
-import { buildReasoningCommands } from "./reasoning-commands";
-import { buildProviderCommands } from "./provider-commands";
-import { buildChangelogCommand, buildMapCommand, buildUsageCommand } from "./info-commands";
-import { buildBuildCommands } from "./build-commands";
 
 export { configForDisplay } from "./config-commands";
 
 const version = readMmaVersion();
 
-/** Тонкий оркестратор: собирает CLI из per-domain builder-функций. */
-export function createProgram(): Command {
+/** Тонкий оркестратор: собирает CLI из per-domain builder-функций (ленивая загрузка). */
+export async function createProgram(): Promise<Command> {
+  const [
+    { buildSessionCommands },
+    { buildScheduleCommands },
+    { buildHarnessCommands },
+    { buildUndoCommand },
+    { createSecurityCommand },
+    { createPluginCommand },
+    { createDoctorCommand },
+    setupMods,
+    configMods,
+    modelMods,
+    reasoningMods,
+    providerMods,
+    infoMods,
+    { buildBuildCommands },
+  ] = await Promise.all([
+    import("./session-commands"),
+    import("./schedule-commands"),
+    import("./harness-commands"),
+    import("./undo-command"),
+    import("./security-commands"),
+    import("./plugin-commands"),
+    import("./doctor-command"),
+    import("./setup-commands"),
+    import("./config-commands"),
+    import("./model-commands"),
+    import("./reasoning-commands"),
+    import("./provider-commands"),
+    import("./info-commands"),
+    import("./build-commands"),
+  ]);
+
+  const {
+    buildAgentsCommand,
+    buildInitCommand,
+    buildMeetCommand,
+    buildServeCommand,
+    buildSetupCommand,
+    buildWebCommand,
+  } = setupMods;
+  const { buildConfigCommands, buildContextCommand } = configMods;
+  const { buildModelCommands } = modelMods;
+  const { buildReasoningCommands } = reasoningMods;
+  const { buildProviderCommands } = providerMods;
+  const { buildChangelogCommand, buildMapCommand, buildUsageCommand } = infoMods;
+
   const program = new Command()
     .name("mma")
     .description(t("cli.description"))

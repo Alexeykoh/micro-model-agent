@@ -32,12 +32,13 @@ export function tagBlockedFileContent(
     return result;
   }
   const pathArgs = tool.security?.pathArgs;
-  if (!pathArgs || pathArgs.length === 0) return result;
+  const isMcp = tool.tags?.includes("mcp") === true;
+  if ((!pathArgs || pathArgs.length === 0) && !isMcp) return result;
   const dp = ctx.config.security?.dataPolicy;
   if (dp?.enabled === false) return result;
   const globs = effectiveProviderBlockGlobs(dp ?? DEFAULT_DATA_POLICY);
   if (globs.length === 0) return result;
-  for (const argName of pathArgs) {
+  for (const argName of pathArgs ?? []) {
     const raw = call.arguments[argName];
     const values = Array.isArray(raw) ? raw : [raw];
     for (const value of values) {
@@ -47,7 +48,36 @@ export function tagBlockedFileContent(
       }
     }
   }
+  // MCP-тулы могут прятать путь во вложенных аргументах (`mcp_call.args.path`);
+  // без рекурсивного обхода такой вызов обходил бы file-content-тег.
+  if (isMcp) {
+    for (const value of collectStringValues(call.arguments)) {
+      if (value.trim() === "") continue;
+      if (hiddenReason(value, ctx.baseDir, globs)) {
+        return { ...result, output: tagFileContent(result.output) };
+      }
+    }
+  }
   return result;
+}
+
+/** Все строковые значения аргументов (рекурсивно, с капом глубины). */
+function collectStringValues(value: unknown, depth = 0, out: string[] = []): string[] {
+  if (depth > 8 || out.length > 500) return out;
+  if (typeof value === "string") {
+    out.push(value);
+    return out;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectStringValues(item, depth + 1, out);
+    return out;
+  }
+  if (value && typeof value === "object") {
+    for (const item of Object.values(value as Record<string, unknown>)) {
+      collectStringValues(item, depth + 1, out);
+    }
+  }
+  return out;
 }
 
 /**
@@ -80,6 +110,21 @@ function commandPathTokens(command: string): string[] {
     .split(/[\s"'`;|&<>()]+/)
     .map((token) => token.replace(/^[=@]+/, "").replace(/[=,]+$/, ""))
     .filter((token) => token.length > 1 && !token.startsWith("-") && /[\\/.]/.test(token));
+}
+
+/** Содержимое подстановок `$(...)` и backticks (включая вложенные, до 2 уровней). */
+function substitutionBodies(command: string, depth = 0): string[] {
+  if (depth > 2) return [];
+  const out: string[] = [];
+  const re = /\$\(([^()]*(?:\([^()]*\)[^()]*)*)\)|`([^`]*)`/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(command)) !== null) {
+    const body = m[1] ?? m[2] ?? "";
+    if (!body) continue;
+    out.push(body);
+    out.push(...substitutionBodies(body, depth + 1));
+  }
+  return out;
 }
 
 /** Раскрыть переменные окружения и `~` в токене (только для проверки пути). */
@@ -120,7 +165,11 @@ export function tagShellFileContent(
   if (globs.length === 0) return result;
   const command = call.arguments.command;
   if (typeof command !== "string" || command.trim() === "") return result;
-  for (const token of commandPathTokens(command)) {
+  const tokens = [
+    ...commandPathTokens(command),
+    ...substitutionBodies(command).flatMap((body) => commandPathTokens(body)),
+  ];
+  for (const token of tokens) {
     for (const candidate of expandToken(token)) {
       if (hiddenReason(candidate, ctx.baseDir, globs)) {
         return { ...result, output: tagFileContent(result.output) };

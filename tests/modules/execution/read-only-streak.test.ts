@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { StuckDetector } from "../../../src/modules/execution/stuck-detector";
+import { runBeforeTool } from "../../../src/modules/execution/plugin-tool";
+import { t } from "../../../src/i18n/index";
 
 const READ_ONLY = ["read_file", "grep", "glob"];
 
@@ -41,6 +43,61 @@ describe("read-only streak", () => {
     streak(sd, 16);
     sd.recordToolCall("question", { q: "?" });
     expect(sd.hasReadOnlyStreak()).toBe(false);
+  });
+
+  it("не срабатывает на read-only ход", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    sd.setReadOnlyRequest(true);
+    streak(sd, 20);
+    expect(sd.hasReadOnlyStreak()).toBe(false);
+    expect(sd.getRecoveryMessage()).toBe("");
+  });
+
+  it("сбрасывается на границе хода", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    streak(sd, 16);
+    expect(sd.hasReadOnlyStreak()).toBe(true);
+    sd.resetTurnScope();
+    expect(sd.getReadOnlyStreak()).toBe(0);
+    expect(sd.hasReadOnlyStreak()).toBe(false);
+    expect(sd.isReadOnlyRequest()).toBe(false);
+  });
+
+  it("blocks read tools only after the 16-call soft threshold, and capped retries do not grow", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    const deps = {
+      stuckDetector: sd,
+      checkPlanAlignment: () => null,
+      pendingMessages: [],
+      state: { consecutivePlanWarnings: 0 },
+      trackerRef: { current: null },
+    } as never;
+    streak(sd, 16);
+
+    // 16-й вызов ещё исполняется: порог — это предупреждение, блок с 17-го.
+    expect(runBeforeTool(deps, { id: "1", name: "read_file", arguments: {} } as never)).toBe(true);
+    sd.recordToolCall("read_file", { path: "src/f16.ts" });
+    expect(sd.getReadOnlyStreak()).toBe(17);
+    const read = runBeforeTool(deps, { id: "2", name: "read_file", arguments: {} } as never);
+    expect(read).toBe(t("exec.read_only_blocked", { count: "17" }));
+    expect(runBeforeTool(deps, { id: "3", name: "write_file", arguments: {} } as never)).toBe(true);
+    // Повторные попытки после блокировки не раскачивают счётчик.
+    for (let i = 0; i < 5; i++) sd.recordToolCall("read_file", { path: `src/retry${i}.ts` });
+    expect(sd.getReadOnlyStreak()).toBe(17);
+  });
+
+  it("does not block reads for an explicitly read-only turn", () => {
+    const sd = new StuckDetector(6, 3, 5);
+    const deps = {
+      stuckDetector: sd,
+      checkPlanAlignment: () => null,
+      pendingMessages: [],
+      state: { consecutivePlanWarnings: 0 },
+      trackerRef: { current: null },
+    } as never;
+    sd.setReadOnlyRequest(true);
+    streak(sd, 20);
+    expect(runBeforeTool(deps, { id: "1", name: "read_file", arguments: {} } as never)).toBe(true);
   });
 
   it("resets on a new plan step", () => {

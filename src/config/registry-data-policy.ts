@@ -6,6 +6,12 @@ import { REBUILD } from "./effects";
 import { DEFAULT_SECURITY_CONFIG } from "./security";
 import { DEFAULT_DATA_POLICY } from "../modules/security/data-policy/defaults";
 import type { DataPolicyConfig } from "../modules/security/data-policy/types";
+import {
+  validClassActions,
+  validConfidenceOverrides,
+  validCustomRules,
+  validResponseClasses,
+} from "../modules/security/data-policy/policy-actions";
 
 /** Лениво создаёт гнездо security и возвращает его. */
 function sec(c: AppConfig) {
@@ -52,6 +58,7 @@ function dpList(
   pick: (d: DataPolicyConfig) => string[],
   put: (d: DataPolicyConfig, v: string[]) => void,
   placeholder: string,
+  validate?: (v: unknown) => boolean,
 ): ConfigKeyDef {
   return {
     key: `security.dataPolicy.${key}`,
@@ -60,8 +67,30 @@ function dpList(
     valueType: "list",
     effects: REBUILD,
     editor: { kind: "tags", placeholder },
+    ...(validate ? { extraValidate: (_c, v) => (validate(v) ? null : ("invalid" as const)) } : {}),
     get: (c) => pick(dpView(c)),
     set: (c, v) => put(dp(c), v as string[]),
+  };
+}
+
+/** json-деф `security.dataPolicy.<key>` с валидатором и эффектом пересборки. */
+function dpJson(
+  key: string,
+  pick: (d: DataPolicyConfig) => unknown,
+  put: (d: DataPolicyConfig, v: unknown) => void,
+  validate: (v: unknown) => boolean,
+  editor?: ConfigKeyDef["editor"],
+): ConfigKeyDef {
+  return {
+    key: `security.dataPolicy.${key}`,
+    aliases: [],
+    domain: "security",
+    valueType: "json",
+    effects: REBUILD,
+    ...(editor ? { editor } : {}),
+    extraValidate: (_c, v) => (validate(v) ? null : ("invalid" as const)),
+    get: (c) => pick(dpView(c)),
+    set: (c, v) => put(dp(c), v),
   };
 }
 
@@ -109,4 +138,44 @@ export const DATA_POLICY_DEFS: ConfigKeyDef[] = [
   dpList("trustedHosts", (d) => d.trustedHosts, (d, v) => { d.trustedHosts = v; }, "ollama.corp"),
   dpList("apiHiddenGlobs", (d) => d.apiHiddenGlobs, (d, v) => { d.apiHiddenGlobs = v; }, "private/**"),
   dpList("providerBlockGlobs", (d) => d.providerBlockGlobs, (d, v) => { d.providerBlockGlobs = v; }, "*.key"),
+  {
+    key: "security.dataPolicy.mode",
+    aliases: [],
+    domain: "security",
+    valueType: "enum",
+    enumValues: ["enforce", "audit"],
+    effects: REBUILD,
+    get: (c) => c.security?.dataPolicy?.mode ?? DEFAULT_DATA_POLICY.mode,
+    set: (c, v) => { dp(c).mode = v as "enforce" | "audit"; },
+  },
+  dpJson(
+    "classActions",
+    (d) => d.classActions,
+    (d, v) => { d.classActions = v as DataPolicyConfig["classActions"]; },
+    validClassActions,
+  ),
+  dpJson(
+    "confidenceOverrides",
+    (d) => d.confidenceOverrides,
+    (d, v) => { d.confidenceOverrides = v as DataPolicyConfig["confidenceOverrides"]; },
+    validConfidenceOverrides,
+  ),
+  dpList("sensitiveFields", (d) => d.sensitiveFields, (d, v) => { d.sensitiveFields = v; }, "employeeId"),
+  dpList("secretFields", (d) => d.secretFields, (d, v) => { d.secretFields = v; }, "signingKey"),
+  dpList("sensitiveTerms", (d) => d.sensitiveTerms, (d, v) => { d.sensitiveTerms = v; }, "ACME Corp"),
+  dpJson(
+    "customRules",
+    (d) => d.customRules,
+    (d, v) => { d.customRules = v as DataPolicyConfig["customRules"]; },
+    validCustomRules,
+    { kind: "rules" },
+  ),
+  dpBool("responseScan", (d) => d.responseScan, (d, v) => { d.responseScan = v; }),
+  dpList(
+    "responseClasses",
+    (d) => d.responseClasses ?? [],
+    (d, v) => { d.responseClasses = v as DataPolicyConfig["responseClasses"]; },
+    "secret",
+    validResponseClasses,
+  ),
 ];

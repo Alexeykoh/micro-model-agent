@@ -37,8 +37,6 @@ async function runWithConcurrency<T, R>(
   await Promise.all(Array.from({ length: effective }, () => worker()));
   return results;
 }
-
-/** Зависимости исполнителя пакетов: конфиг, тулы, контекст, логгеры, хуки. */
 export interface ToolBatchDeps {
   config: AppConfig;
   toolExecutor: ToolExecutor;
@@ -52,6 +50,7 @@ export interface ToolBatchDeps {
   memoryStore: MemoryStore | undefined;
   costTracker: CostTracker;
   planSummary: (() => string | null) | undefined;
+  planPendingSteps?: () => string[];
   /** Текущий AbortSignal (для прерывания тула). */
   getAbortSignal: () => AbortSignal | undefined;
   /** Идёт ли сейчас shutdown (Esc/Ctrl+C). */
@@ -235,6 +234,7 @@ export class ToolBatchExecutor {
       anyToolFailed: runner.hadFailure,
       batchHasSuccess: runner.hadSuccess,
       memoryStore: this.deps.memoryStore,
+      planPendingSteps: this.deps.planPendingSteps?.(),
     });
     if (signals.finalize) {
       // RCV-9: «застрял» ≠ «задача закончена». Маленькие модели путаются в

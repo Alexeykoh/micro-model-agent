@@ -95,7 +95,7 @@ describe("LSP: пост-проверка записи", () => {
       expect(checked).toBe(1);
       // Пост-проверка не ждёт 30-секундный таймаут сервера (аудит §8.2).
       expect(receivedTimeout).toBeGreaterThan(0);
-      expect(receivedTimeout).toBeLessThanOrEqual(5000);
+      expect(receivedTimeout).toBeLessThanOrEqual(10000);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

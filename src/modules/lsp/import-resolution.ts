@@ -4,6 +4,7 @@
 // (аналог INV-H4 для JS-alias, но для Python и относительных путей).
 import { existsSync } from "fs";
 import { dirname, join, resolve as resolvePath } from "path";
+import { tsconfigPathCandidates } from "./tsconfig-paths";
 
 /** Сообщения серверов о неразрешённом импорте (pyright/tsserver/mypy). */
 const SPECIFIER_PATTERNS = [
@@ -38,31 +39,56 @@ export function moduleSpecifierOf(message: string): string | null {
   return null;
 }
 
+/** Итог проверки импорта по диску: есть файл / точно нет / нечем проверить. */
+export type ImportResolution = "existing" | "missing" | "unknown";
+
 /**
  * Диагностика «импорт не найден», хотя цель существует на диске: запись не
  * блокируется. Python: абсолютный путь от корня проекта, относительный — от
- * файла. TS: только относительный спецификатор.
+ * файла. TS: относительный путь + `compilerOptions.paths`/`baseUrl` из tsconfig.
  */
 export function importsExistingModule(
   message: string,
   fromFile: string,
   projectRoot: string,
 ): boolean {
-  const specifier = moduleSpecifierOf(message);
-  if (!specifier) return false;
-  const candidates = TS_FILE.test(fromFile)
-    ? tsCandidates(specifier, fromFile)
-    : pyCandidates(specifier, fromFile, projectRoot);
-  return candidates.some((candidate) => existsSync(candidate));
+  return moduleResolutionOutcome(message, fromFile, projectRoot) === "existing";
 }
 
-function tsCandidates(specifier: string, fromFile: string): string[] {
-  // DEBT(lsp-alias-paths-unverified): @/… и ~/… пока не резолвятся через
-  // compilerOptions.paths/baseUrl — они грубо помечаются unverified.
+/**
+ * Классифицировать «модуль не найден»: файл существует (лаг индекса), файл
+ * точно отсутствует по явному mapping (реальная ошибка) или проверить нечем.
+ */
+export function moduleResolutionOutcome(
+  message: string,
+  fromFile: string,
+  projectRoot: string,
+): ImportResolution {
+  const specifier = moduleSpecifierOf(message);
+  if (!specifier) return "unknown";
+  if (!TS_FILE.test(fromFile)) {
+    const candidates = pyCandidates(specifier, fromFile, projectRoot);
+    return candidates.some((candidate) => existsSync(candidate)) ? "existing" : "missing";
+  }
+  const candidates = tsCandidates(specifier, fromFile, projectRoot);
+  if (candidates.some((candidate) => existsSync(candidate))) return "existing";
+  if (specifier.startsWith(".")) return "unknown";
+  // Явный `paths`-паттерн без файла — реально битый алиас; без tsconfig
+  // или без mapping (например Vite alias) судить нельзя.
+  return tsconfigPathCandidates(specifier, fromFile, projectRoot).mapped ? "missing" : "unknown";
+}
+
+function tsRelativeCandidates(specifier: string, fromFile: string): string[] {
   if (!specifier.startsWith(".")) return [];
   const base = resolvePath(dirname(fromFile), specifier);
   return TS_SUFFIXES.map((suffix) => base + suffix);
 }
+
+function tsCandidates(specifier: string, fromFile: string, projectRoot: string): string[] {
+  if (specifier.startsWith(".")) return tsRelativeCandidates(specifier, fromFile);
+  return tsconfigPathCandidates(specifier, fromFile, projectRoot).candidates;
+}
+
 
 function pyCandidates(specifier: string, fromFile: string, projectRoot: string): string[] {
   const dots = /^\.+/.exec(specifier)?.[0].length ?? 0;

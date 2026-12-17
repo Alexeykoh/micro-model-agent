@@ -44,6 +44,7 @@ export class ServerLifecycle {
   private process: ServerProcess | null = null;
   private initialized = false;
   private supportsPull = false;
+  private supportsTsRequest = false;
   private closing = false;
   /** Как завершился процесс (код/сигнал) — по спеке 0 = чистый, 1 = крах. */
   private exitInfo: LspExitInfo | null = null;
@@ -57,6 +58,11 @@ export class ServerLifecycle {
   /** Сервер объявил pull-модель диагностик. */
   get supportsDiagnosticsPull(): boolean {
     return this.supportsPull;
+  }
+
+  /** TLS зарегистрировал команду `typescript.tsserverRequest`. */
+  get supportsTsServerRequest(): boolean {
+    return this.supportsTsRequest;
   }
 
   get processPid(): number | undefined {
@@ -145,6 +151,9 @@ export class ServerLifecycle {
   private noteInitializeResult(result: unknown): void {
     const capabilities = (result as { capabilities?: Record<string, unknown> } | null)?.capabilities;
     this.supportsPull = Boolean(capabilities?.diagnosticProvider);
+    const execute = capabilities?.executeCommandProvider as { commands?: unknown } | undefined;
+    const commands = Array.isArray(execute?.commands) ? execute.commands : [];
+    this.supportsTsRequest = commands.includes("typescript.tsserverRequest");
   }
 
   private onServerExit(exited?: ServerProcess, code?: number | null, signal?: string | null): void {
@@ -170,6 +179,7 @@ export class ServerLifecycle {
     this.process = null;
     this.initialized = false;
     this.supportsPull = false;
+    this.supportsTsRequest = false;
     this.deps.clearState();
     this.deps.rpc.rejectAll(fatalError(exitReason(this.exitInfo)));
     if (!proc) return;

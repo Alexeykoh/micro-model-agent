@@ -242,13 +242,36 @@ describe("LspConnection requests", () => {
     expect(conn.isOpen).toBe(true);
   });
 
-  it("answers a server->client request instead of leaving it dangling", async () => {
+  it("answers workspace/configuration with one result per requested item", async () => {
     const server = new FakeLspServer();
     const conn = makeConnection(server);
     await conn.open();
-    server.emit("data", Buffer.from(frame({ jsonrpc: "2.0", id: 501, method: "workspace/configuration", params: { items: [] } })));
+    server.emit(
+      "data",
+      Buffer.from(
+        frame({
+          jsonrpc: "2.0",
+          id: 501,
+          method: "workspace/configuration",
+          params: { items: [{ section: "typescript" }, { section: "javascript" }] },
+        }),
+      ),
+    );
     await new Promise((r) => setTimeout(r, 30));
-    expect(server.written.join("")).toContain('"id":501');
+    const reply = parseWire(server.written).find((m) => m.id === 501);
+    expect(reply?.result).toEqual([null, null]);
+  });
+
+  it("answers client/registerCapability and applyEdit with valid result shapes", async () => {
+    const server = new FakeLspServer();
+    const conn = makeConnection(server);
+    await conn.open();
+    server.emit("data", Buffer.from(frame({ jsonrpc: "2.0", id: 601, method: "client/registerCapability", params: { registrations: [] } })));
+    server.emit("data", Buffer.from(frame({ jsonrpc: "2.0", id: 602, method: "workspace/applyEdit", params: { edit: {} } })));
+    await new Promise((r) => setTimeout(r, 30));
+    const replies = parseWire(server.written);
+    expect(replies.find((m) => m.id === 601)?.result).toBeNull();
+    expect(replies.find((m) => m.id === 602)?.result).toEqual({ applied: false });
   });
 
   it("accepts LF-separated frames", async () => {

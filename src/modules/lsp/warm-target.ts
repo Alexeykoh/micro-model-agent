@@ -4,7 +4,7 @@
 // о новых файлах.
 import type { LspClient } from "./client";
 import type { LspClientLogger } from "./client-logger";
-import type { LspHealth } from "./health";
+import { warmKey, type LspHealth } from "./health";
 import type { LspServerConfig } from "./types";
 
 /** Что проверяем: файл, сервер, ключ пула и корень проекта. */
@@ -25,6 +25,8 @@ export interface WarmDeps {
 
 /** Поднять соединение в фоне; cold start не блокирует запись (fail-open). */
 export function warmInBackground(deps: WarmDeps, target: CheckTarget): void {
+  const id = warmKey(target.key, target.projectRoot);
+  if (deps.health.isWarming?.(id)) return;
   const started = Date.now();
   deps.log(`LSP warm start: ${target.key} (${target.projectRoot})`, {
     op: "warm_start",
@@ -34,6 +36,7 @@ export function warmInBackground(deps: WarmDeps, target: CheckTarget): void {
   });
   deps.health.warmInBackground({
     key: target.key,
+    id,
     warm: () => deps.client.warmup(target.serverConfig, target.projectRoot),
     onSuccess: () =>
       deps.log(`LSP ready: ${target.key} in ${Date.now() - started}ms`, {

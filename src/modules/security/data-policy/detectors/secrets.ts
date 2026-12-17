@@ -45,6 +45,13 @@ interface SecretPattern {
  * `key = value` перехватит `Bearer …`.
  */
 const PATTERNS: SecretPattern[] = [
+  // JSON: `"api_key": "…"` — ключ тоже в кавычках (иначе `key=value` не видит).
+  {
+    re: new RegExp(`(["'])${KEY_PREFIX}${KEY_ID}\\1\\s*:\\s*(["'])([^"'\\n]{6,200})\\2`, "gi"),
+    valueGroup: 3,
+    quoted: true,
+    kind: "secret:key",
+  },
   // `api_key = "…"` — значение в кавычках.
   {
     re: new RegExp(`\\b${KEY_PREFIX}${KEY_ID}\\s*[:=]\\s*(["'])([${VALUE_CHARS}]{6,})\\1`, "gi"),

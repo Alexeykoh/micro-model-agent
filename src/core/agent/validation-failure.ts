@@ -19,3 +19,11 @@ export function isValidationFailure(result: ToolResult): boolean {
   const output = String(result.output ?? "");
   return VALIDATION_MARKERS.some((marker) => output.includes(marker));
 }
+
+/** Hard read-only guard — порядковый nudge, а не проваленное действие. */
+export function isReadOnlyGuardBlock(_callName: string, result: ToolResult): boolean {
+  const reason = String(result.data?.reason ?? "");
+  return result.blocked === true &&
+    result.data?.pluginBlockedBy === "execution" &&
+    /read-only/i.test(reason);
+}

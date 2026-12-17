@@ -194,8 +194,8 @@ describe("mma harness: CLI-контракт §5.4/§6 (H18.3)", () => {
     expect(currentExitCode()).toBe(2);
   });
 
-  it("mma harness — не сессионная команда: сессия не создаётся", () => {
-    const program = createProgram();
+  it("mma harness — не сессионная команда: сессия не создаётся", async () => {
+    const program = await createProgram();
     const names = new Set(program.commands.map((command) => command.name()));
     expect(names.has("harness")).toBe(true);
     expect(sessionNeededFor("harness", names)).toBe(false);

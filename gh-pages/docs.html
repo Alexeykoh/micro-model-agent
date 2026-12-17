@@ -134,7 +134,7 @@
           <h4 class="side-head">Разное</h4>
           <a href="#mascot">MMART — 25 состояний</a>
         </nav>
-        <p class="side-meta">MMA <span id="docsVer">v0.25.1</span> · beta · MIT</p>
+        <p class="side-meta">MMA <span id="docsVer">v0.26.7</span> · beta · MIT</p>
         <div class="side-actions">
           <button class="iconbtn" id="themeBtn" type="button" aria-label="Сменить тему" aria-pressed="false">
             <svg
@@ -413,6 +413,10 @@ rm -rf ~/.mma
           <h2 id="cli">CLI: однократный запуск</h2>
           <pre><code>mma [options] [prompt...]
 mma "задача" --json</code></pre>
+          <p>
+            Старт CLI ленивый: <code>--help</code> и однократный запуск не поднимают весь
+            bootstrap и builder-действия целиком (<code>mma --help</code> — меньше 400 мс).
+          </p>
           <table>
             <thead>
               <tr>
@@ -522,8 +526,10 @@ mma "задача" --json</code></pre>
           <p>
             Запуск — просто <code>mma</code>. Ввод отправляется Enter, перенос строки —
             <code>Shift+Enter</code>/<code>Alt+Enter</code>/<code>Ctrl+J</code>.
-            <code>Esc Esc</code> прерывает текущий ход, <code>Ctrl+C</code> — выход,
-            <code>Ctrl+V</code> вставляет картинку из буфера.
+            <code>Esc</code> прерывает текущий ход, <code>Ctrl+C</code> — interrupt/выход,
+            <code>Ctrl+V</code> вставляет картинку из буфера. <code>Ctrl+R</code> ищет по истории
+            ввода, <code>Ctrl+K</code> открывает список сессий; <code>/resume</code> без
+            аргумента показывает интерактивный выбор.
           </p>
           <table>
             <thead>
@@ -632,7 +638,25 @@ mma web --token auto    # то же на loopback: токен + форма вх�
               </tr>
               <tr>
                 <td>Files</td>
-                <td>дерево workspace и просмотр файлов</td>
+                <td>
+                  дерево workspace, поиск по именам/содержимому и чат-стиль превью файла (Escape
+                  или фон закрывают)
+                </td>
+              </tr>
+              <tr>
+                <td>Changes</td>
+                <td>
+                  A/B side-by-side и unified diff, превью файла, прикрепление пути в чат
+                  (<code>@path</code>) и git-действия с подтверждением
+                </td>
+              </tr>
+              <tr>
+                <td>Subagents</td>
+                <td>активные прогоны, компактные карточки с раскрываемыми деталями</td>
+              </tr>
+              <tr>
+                <td>Processes</td>
+                <td>фоновые процессы с временем работы и живым выводом</td>
               </tr>
               <tr>
                 <td>LSP</td>
@@ -669,7 +693,21 @@ mma web --token auto    # то же на loopback: токен + форма вх�
               открывает прогон).
             </li>
             <li>
-              <b>Reasoning</b>: ступень показывается бейджем с лампочкой в шапке блока «думаю».
+              <b>Reasoning</b>: ступень показывается бейджем с лампочкой в шапке блока «думаю»;
+              по умолчанию reasoning скрыт (включить — <code>/reasoning show</code>).
+            </li>
+            <li>
+              <b>Превью и diff</b>: файлы из ленты и вкладки Files открываются в чат-стиле поверх
+              диалога; во вкладке Changes — unified и A/B diff, кнопка «к чату» добавляет
+              <code>@path</code> в композер.
+            </li>
+            <li>
+              <b>Скиллы</b>: в <b>Settings → Skills</b> каждый скилл можно загрузить или выгрузить
+              вручную (<code>POST /api/skills/:name</code>), не дожидаясь автотриггера.
+            </li>
+            <li>
+              <b>Субагенты</b>: компактная карточка раскрывается в детали; в истории сессий виден
+              маркер выполняющегося прогона.
             </li>
             <li>
               ML: длинный вывод тулов сворачивается, в quiet-режиме тела тулов скрыты; ошибки видны
@@ -751,6 +789,16 @@ mma context --system 0.2 --reserve 0.15</code></pre>
             </li>
             <li><b>Final audit</b> — финальная проверка перед ответом.</li>
             <li><b>Auto-advance</b> — шаг плана двигается по факту изменения файлов/команд.</li>
+            <li>
+              <b>Надёжное исполнение плана</b>: валидация плана и шагов до старта, контракт
+              перехода шагов, защита от раннего «готово» и от потери отложенного плана после
+              мягкого бюджета тулов.
+            </li>
+            <li>
+              <b>Калибровка малых моделей</b>: narration-gate, read-only streak, лимит файловых
+              операций и память отключённых тулов сбрасываются на границе хода; resume подсевает
+              историю активной сессии.
+            </li>
           </ul>
           <h3>Три гейта перед «готово»</h3>
           <div class="pipe">
@@ -963,6 +1011,11 @@ mma plugins drafts approve &lt;id&gt;</code></pre>
             Агент может написать собственный плагин через <code>define_capability</code>: файл
             создаётся, но остаётся инертным, пока вы не разрешите черновик.
           </p>
+          <p>
+            Хук <code>onBeforeFinal(ctx, answerText)</code> позволяет плагину отклонить финальный
+            ответ до коммита: хук получает запрос пользователя и возвращает причину, после чего
+            агент продолжает работу; <code>null</code>/пустая строка — не мешать.
+          </p>
 
           <h2 id="pipelines">Пайплайны</h2>
           <p>
@@ -1084,18 +1137,214 @@ mma security enable-audit</code></pre>
           <h2 id="data-policy">DLP и данные</h2>
           <p>
             Корпоративная политика данных (<code>security.dataPolicy</code>) фильтрует egress к
-            провайдеру, скрывает пути от API, маскирует секреты и может требовать локального
-            провайдера. При <code>failClosed</code> сомнительный запрос не уходит наружу.
+            недоверенному провайдеру, скрывает пути от API, маскирует секреты и персональные
+            данные. Слой включён по умолчанию и работает только на выходе за пределы доверенного
+            контура: локальные тулы, REPL и сохранённая история видят оригиналы (исключение —
+            секреты: в журнале инструментов они маскируются при записи). При
+            <code>failClosed</code> сомнительный запрос не уходит наружу.
           </p>
+
+          <h3>Что распознаётся</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Класс</th>
+                <th>Что маскируется или блокируется</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>pii</code></td>
+                <td>
+                  ПДн РФ и РБ: e-mail, телефоны РФ (<code>+7</code>/<code>8</code>) и РБ
+                  (<code>+375</code>), СНИЛС, ИНН, ОГРН, УНП, банковские карты (проверка Луна),
+                  IBAN, паспорт РФ, паспорт и личный номер РБ, дата рождения рядом с контекстом
+                  («дата рождения», «д.р.», <code>born</code> и т.п.), ФИО и адреса.
+                </td>
+              </tr>
+              <tr>
+                <td><code>secret</code></td>
+                <td>
+                  Ключи и токены: <code>api_key</code>, <code>token</code>, <code>password</code>,
+                  <code>secret</code> в <code>key=value</code>/<code>key: value</code>,
+                  <code>Bearer …</code>, JWT, префиксы <code>sk-…</code>, <code>ghp_…</code>,
+                  <code>github_pat_…</code>, <code>AKIA…</code>, <code>xox…</code> и др.
+                </td>
+              </tr>
+              <tr>
+                <td><code>path</code></td>
+                <td>
+                  Абсолютные пути Windows/POSIX/UNC, домашний каталог, workspace и другие
+                  известные корни; подменяются относительным путём или токеном.
+                </td>
+              </tr>
+              <tr>
+                <td><code>machine</code>, <code>env</code></td>
+                <td>Имя машины, имя пользователя, значения переменных окружения.</td>
+              </tr>
+              <tr>
+                <td><code>file-content</code></td>
+                <td>
+                  Содержимое файлов, путь которых совпал с <code>providerBlockGlobs</code>:
+                  внешний провайдер получает <code>[FILE]</code> независимо от PII-паттернов.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p>
+            <b>ФИО и адреса — только уверенные формы.</b> ФИО распознаётся, если есть отчество
+            («Иванов Иван Иванович»); имя без отчества («Иван Иванов») вне структурированных
+            полей не ловится. Адрес — только при маркере улицы и номере дома либо паре «дом +
+            квартира». Это осознанный выбор: ложная маска ломает ответ модели. Для своих имён,
+            внутренних id и форматов есть field-aware, <code>sensitiveTerms</code> и
+            <code>customRules</code>; остальное (ML/NER, OCR) — residual risk.
+          </p>
+
+          <h3>Структурированные данные, свои правила и ответ модели</h3>
           <ul class="feat">
             <li>
-              <code>apiHiddenGlobs</code> — 404 на скрытые пути в web/serve; в SSE-событиях и
-              истории такой путь маскируется целиком, а не только корень.
+              <b>Field-aware.</b> Значения в объектах/массивах и в JSON/коде маскируются по имени
+              поля/переменной: <code>password</code>, <code>token</code>, <code>api_key</code>,
+              <code>secret</code>, <code>credentials</code>, <code>cookie</code> — секреты;
+              <code>fullName</code>/<code>fio</code>, <code>lastName</code>, <code>firstName</code>,
+              <code>userName</code>/<code>login</code>, <code>email</code>, <code>phone</code>,
+              <code>passport</code>, <code>snils</code>, <code>inn</code>, <code>iban</code>,
+              <code>cardNumber</code>, <code>address</code>, <code>birthDate</code> — PII. Ключи
+              объектов, имена полей, имена тулов и JSON-схемы не редактируются. JSON-секрет
+              <code>{"password":"…"}</code> тоже ловится. Свои поля — <code>sensitiveFields</code>
+              и <code>secretFields</code> (glob <code>*</code>/<code>?</code>).
             </li>
             <li>
-              <code>providerBlockGlobs</code> — что нельзя отправлять внешней модели (включая вывод
-              <code>bash</code> и MCP-тулов с объявленными путями).
+              <b>Свои детекторы и EDM-lite.</b> <code>sensitiveTerms</code> — точные совпадения
+              (имена, внутренние id) по границам слова без учёта регистра.
+              <code>customRules</code> — JSON-массив <code>{name, pattern, flags, dataClass,
+              confidence}</code>; битое regex-правило пропускается, не роняя классификацию.
             </li>
+            <li>
+              <b>Response-side.</b> Ответ провайдера очищается до контекста/UI: по умолчанию
+              секреты (<code>responseClasses: ["secret"]</code>), плюс можно включить
+              <code>pii</code>/<code>path</code>/<code>machine</code>/<code>env</code>;
+              <code>sensitiveTerms</code> и скрытые <code>providerBlockGlobs</code>-пути
+              маскируются всегда. Поток режется с hold-back-буфером: секрет, разрезанный между
+              чанками, не проскакивает; <code>reasoning</code> и аргументы тулов проверяются так
+              же. Внешние markdown-картинки в web UI не загружаются (CSP + ссылка).
+            </li>
+            <li>
+              <b>Действия политики.</b> <code>mode: audit</code> — сухой прогон: находки
+              считаются, пишутся в аудит/журнал, но payload не меняется и не блокируется.
+              <code>classActions</code> задаёт действие по классу: <code>allow</code>,
+              <code>audit</code>, <code>redact</code>, <code>block</code> (блокировка прерывает
+              вызов до сети). <code>confidenceOverrides</code> — порог уверенности по классу.
+              В <code>audit</code> ошибка классификатора не блокирует, но оставляет запись.
+            </li>
+          </ul>
+
+          <h3>Где DLP применяется, а где нет</h3>
+          <ul class="feat">
+            <li>
+              <b>Провайдер.</b> Недоверенный внешний провайдер получает маскированные пути/PII и
+              без секретов. Доверенные хосты (<code>trustedHosts</code>, loopback и локальная
+              сеть/VPN) видят реальные пути и PII, но секреты маскируются всегда (если не выключен
+              <code>egress.secrets</code>).
+            </li>
+            <li>
+              <b>API (web/serve).</b> <code>apiHiddenGlobs</code> даёт 404 на скрытые пути, в
+              SSE-событиях и истории такой путь маскируется целиком. При
+              <code>trustLocalClients: true</code> (по умолчанию) loopback-клиент считается
+              доверенным и видит реальные пути/PII; для проброса портов или общего терминала
+              выключайте этот флаг.
+            </li>
+            <li>
+              <b>Почему «не срабатывает».</b> Если вы проверяете на локальной модели, в REPL или в
+              локальном web UI, маски может не быть: это доверенный контур. Для проверки нужен
+              недоверенный внешний провайдер либо <code>trustLocalClients: false</code> и запрос не
+              с loopback-адреса.
+            </li>
+          </ul>
+
+          <h3 id="dlp-globs">Как закрыть папку (например, <code>settings/</code> для Python)</h3>
+          <ul class="feat">
+            <li>
+              <code>providerBlockGlobs</code> — файлы под этими путями нельзя отправлять
+              недоверенному провайдеру (включая вывод <code>bash</code> и MCP-тулов с
+              объявленными путями): содержимое заменяется на <code>[FILE]</code>, путь — на
+              <code>[PATH]</code>.
+            </li>
+            <li>
+              <code>apiHiddenGlobs</code> — пути скрыты от API/web-клиентов (404). Этот список
+              также автоматически добавляется к <code>providerBlockGlobs</code>.
+            </li>
+            <li>
+              Glob-ы матчатся по <b>каноническому пути относительно workspace</b>, без учёта
+              регистра. Поддерживаются <code>**</code> (любая глубина), <code>*</code> (в пределах
+              сегмента) и <code>?</code> (один символ).
+            </li>
+          </ul>
+          <pre><code>settings/**            # файлы под settings/ на любой глубине
+**/settings/**         # то же явно, для вложенных проектов
+**/settings            # сама папка и всё под ней
+**/.config/**          # конфиги вне workspace (домашний каталог)
+**/AppData/Roaming/**  # профили приложений Windows</code></pre>
+          <p>
+            Настройка в web UI: <b>Settings → Security → DLP</b> — вкладки «Провайдеру»
+            (<code>providerBlockGlobs</code>), «API-клиенты» (<code>apiHiddenGlobs</code>,
+            <code>trustLocalClients</code>) и «Правила и действия» (field-aware, свои детекторы,
+            response-scan, действия по классам). Через CLI или REPL:
+          </p>
+          <pre><code>mma config set security.dataPolicy.apiHiddenGlobs "settings/**,**/settings/**"
+mma config set security.dataPolicy.providerBlockGlobs "settings/**,**/settings/**,.git/,.env,.env.*,*.key,*.pem,*.p12,*.pfx,*.crt,*.cer,*.secret,*.token"
+# в REPL вместо mma config set — /config security.dataPolicy.apiHiddenGlobs "settings/**"</code></pre>
+          <p>
+            <b>Важно:</b> непустой <code>providerBlockGlobs</code> <em>заменяет</em> дефолтный
+            защищённый список (<code>.git/</code>, <code>.env*</code>, <code>*.key</code>,
+            <code>*.pem</code>, <code>*.p12</code>, <code>*.pfx</code>, <code>*.crt</code>,
+            <code>*.cer</code>, <code>*.secret</code>, <code>*.token</code>), а не дополняет его —
+            перечислите дефолты вместе со своими путями, как в примере выше. Либо добавляйте
+            папку в <code>apiHiddenGlobs</code>: она попадёт в оба механизма, но будет скрыта и
+            от API.
+          </p>
+          <p>
+            Чтобы агент <b>вообще не читал</b> папку локально (а не только не отправлял её
+            наружу), это отдельная настройка: <code>security.paths.enabled: true</code> и паттерн в
+            <code>security.paths.denied</code>, например <code>**/settings/**</code>.
+          </p>
+
+          <h3>Ключи <code>security.dataPolicy</code></h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Ключ</th>
+                <th>По умолчанию</th>
+                <th>Смысл</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>enabled</code></td><td><code>true</code></td><td>мастер-выключатель DLP-слоя</td></tr>
+              <tr><td><code>egress.paths</code>, <code>egress.machine</code>, <code>egress.env</code>, <code>egress.pii</code>, <code>egress.fileContent</code>, <code>egress.secrets</code></td><td><code>true</code></td><td>какие классы редактировать (секреты — даже для доверенных хостов)</td></tr>
+              <tr><td><code>minConfidence</code></td><td><code>0.4</code></td><td>порог уверенности детектора (0.05–0.9): выше — меньше ложных срабатываний, больше пропусков</td></tr>
+              <tr><td><code>pathMode</code></td><td><code>prefix</code></td><td><code>prefix</code> оставляет относительный остаток пути, <code>full</code> прячет путь целиком</td></tr>
+              <tr><td><code>pseudonymize</code></td><td><code>true</code></td><td>обратимые токены вместо простых масок</td></tr>
+              <tr><td><code>failClosed</code></td><td><code>true</code></td><td>при ошибке классификатора внешний вызов прерывается, а не пропускается</td></tr>
+              <tr><td><code>trustedHosts</code></td><td><code>[]</code></td><td>хосты провайдера, получающие реальные пути/PII (имя, маска <code>*.corp</code>, IP или CIDR)</td></tr>
+              <tr><td><code>trustLocalClients</code></td><td><code>true</code></td><td>доверять loopback-клиентам API (локальный web UI видит реальные пути/PII)</td></tr>
+              <tr><td><code>apiHiddenGlobs</code></td><td><code>[]</code></td><td>glob-пути, скрытые от API (404)</td></tr>
+              <tr><td><code>providerBlockGlobs</code></td><td><code>[]</code></td><td>glob-пути, не отправляемые недоверенному провайдеру (пусто = дефолтный защищённый список)</td></tr>
+              <tr><td><code>allowImagesToExternal</code></td><td><code>false</code></td><td>разрешить отправку изображений недоверенному провайдеру</td></tr>
+              <tr><td><code>mode</code></td><td><code>enforce</code></td><td><code>enforce</code> применяет действия; <code>audit</code> — только фиксирует находки, не меняя payload</td></tr>
+              <tr><td><code>classActions</code></td><td><code>{}</code></td><td>действие по классу: <code>allow</code>, <code>audit</code>, <code>redact</code>, <code>block</code></td></tr>
+              <tr><td><code>confidenceOverrides</code></td><td><code>{}</code></td><td>порог уверенности по классу (0.05–0.9) поверх <code>minConfidence</code></td></tr>
+              <tr><td><code>sensitiveFields</code></td><td><code>[]</code></td><td>доп. имена полей, значения которых считаются PII (glob <code>*</code>/<code>?</code>)</td></tr>
+              <tr><td><code>secretFields</code></td><td><code>[]</code></td><td>доп. имена полей, значения которых считаются секретами</td></tr>
+              <tr><td><code>sensitiveTerms</code></td><td><code>[]</code></td><td>точные термины (имена, id), маскируемые как PII по границам слова</td></tr>
+              <tr><td><code>customRules</code></td><td><code>[]</code></td><td>свои regex-детекторы <code>{name, pattern, flags, dataClass, confidence}</code></td></tr>
+              <tr><td><code>responseScan</code></td><td><code>true</code></td><td>сканировать ответ провайдера перед контекстом/UI</td></tr>
+              <tr><td><code>responseClasses</code></td><td><code>["secret"]</code></td><td>классы данных, вырезаемые из ответа провайдера</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Видимость и защита рядом с DLP</h3>
+          <ul class="feat">
             <li>
               <b>Видимость:</b> бейдж DLP под ответом показывает <em>где именно</em> вычищено
               (сообщение/тул, поле, диапазон), Trace — поп-ап «Запрос провайдеру» (system → messages
@@ -1111,10 +1360,6 @@ mma security enable-audit</code></pre>
               <b>Обфускация:</b> base64/base64url, hex, percent (в т.ч. двойной), split по
               пробелам и кавычкам, zero-width, fullwidth и кириллические гомоглифы распознаются до
               отправки.
-            </li>
-            <li>
-              <b>NER без модели:</b> ФИО только с отчеством, адрес — только с маркером
-              улицы и номером дома (ложные срабатывания важнее пропусков).
             </li>
             <li>
               Шифрование сессий (opt-in): <code>mma security enable-encryption</code>; журнал, tail
@@ -1773,7 +2018,7 @@ bun run test:e2e         # Playwright (по явной команде)</code></p
           <h2 id="pre-release">Предварительная версия (pre-канал)</h2>
           <p>
             Pre-канал нужен, чтобы потестировать сборку до стабильного релиза. Для версии
-            <code>0.26.6</code> pre-тег имеет вид <code>v0.26.6-pre.1</code>; обёртки установщика
+            <code>0.26.7</code> pre-тег имеет вид <code>v0.26.7-pre.1</code>; обёртки установщика
             в ветке <code>pre</code> рассчитаны на такой тег. Pre-сборка публикуется отдельным
             Pre-Release и не попадает в стабильный канал — последний релиз по-прежнему доступен
             командой из раздела <a href="#install">«Установка»</a>.

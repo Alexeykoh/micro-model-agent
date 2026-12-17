@@ -43,6 +43,8 @@ export interface StoreHooks {
   openFileAtLine?: ((path: string, line: number) => void) | null;
   /** Переключить сайдбар на вкладку «Файлы» (из пустого состояния LSP). */
   showFilesTab?: (() => void) | null;
+  /** Добавить путь файла в черновик активной вкладки (Changes/Files → чат). */
+  attachPath?: ((path: string) => void) | null;
   /**
    * Отправить готовый промпт агенту от имени пользователя (кнопка «исправить»
    * в LSP: диагностика превращается в задачу). Регистрирует `app.js`.

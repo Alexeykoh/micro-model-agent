@@ -174,11 +174,15 @@ export function detectJoined(text: string, ctx: PolicyContext): Finding[] {
 
   // Секрет, разорванный разделителями (`sk-abcd` + `efgh`) или спрятанный за
   // percent-encoding: ищем его форму в склеенном тексте и переводим позиции
-  // обратно. Непрерывные совпадения дедуп отсеет сам (тот же диапазон).
+  // обратно. Непрерывные совпадения уже найдены обычным детектором: иначе
+  // склейка `api_key=sk-… phone` даёт ложный «длинный» секрет, съедающий
+  // следующие слова (проверяем пересечение с находками по оригиналу).
+  const originalSecrets = detectSecrets(text);
   for (const found of detectSecrets(compact.text)) {
     const start = compact.map[found.start];
     const end = compact.map[found.end - 1] + 1;
     if (start === undefined || end === undefined) continue;
+    if (originalSecrets.some((o) => o.start < end && start < o.end)) continue;
     out.push({ ...found, start, end });
   }
   return out;

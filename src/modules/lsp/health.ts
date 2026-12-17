@@ -166,12 +166,15 @@ export class LspHealth {
    */
   warmInBackground(opts: {
     key: string;
+    /** Ключ дедупликации (по умолчанию key); для пула — serverKey + root. */
+    id?: string;
     warm: () => Promise<void>;
     onSuccess?: () => void;
     onError: (message: string) => void;
-  }): void {
-    if (this.warming.has(opts.key)) return;
-    this.warming.add(opts.key);
+  }): boolean {
+    const id = opts.id ?? opts.key;
+    if (this.warming.has(id)) return false;
+    this.warming.add(id);
     void opts
       .warm()
       .then(() => {
@@ -182,12 +185,18 @@ export class LspHealth {
         opts.onError(errMsg(e));
       })
       .finally(() => {
-        this.warming.delete(opts.key);
+        this.warming.delete(id);
       });
+    return true;
   }
 
   /** Идёт ли прогрев этого ключа (для дедупа внешних вызовов). */
   isWarming(key: string): boolean {
     return this.warming.has(key);
   }
+}
+
+/** Ключ прогрева: тот же составной id, что у записи в пуле. */
+export function warmKey(serverKey: string, projectRoot: string): string {
+  return `${serverKey}\u0000${projectRoot}`;
 }

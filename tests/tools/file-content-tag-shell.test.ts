@@ -66,6 +66,14 @@ describe("bash как источник file-content", () => {
     expect(run("cat secret/.env", other).tagged).toBe(false);
   });
 
+  it("раскрывает подстановки $(...) и backticks", () => {
+    expect(run("cat $(echo secret/.env)").tagged).toBe(true);
+    expect(run("cat $(printf '%s' secret/.env)").tagged).toBe(true);
+    expect(run("cat `echo secret/.env`").tagged).toBe(true);
+    expect(run('cat "$(echo "secret/.env")"').tagged).toBe(true);
+    expect(run("echo $(date)").tagged).toBe(false);
+  });
+
   it("выключенная политика ничего не тегирует", () => {
     expect(run("cat secret/.env", bash, { ...policy, enabled: false }).tagged).toBe(false);
   });

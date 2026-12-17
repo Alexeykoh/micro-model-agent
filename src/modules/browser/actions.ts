@@ -8,7 +8,15 @@ export function buildClickScript(elementIndex: number): string {
   `;
 }
 
-/** JS для ввода текста в поле: фокус, установка значения, события input/change. */
+/**
+ * JS для ввода текста в поле: фокус, установка значения, события input/change.
+ *
+ * `el.value = text` не работает на React-контролируемых полях: React ставит
+ * свой сеттер на прототипе и по трекеру значения считает, что ничего не
+ * изменилось → `onChange` не срабатывает, форма остаётся пустой (наблюдалось
+ * на signup GymRat). Поэтому пишем через нативный сеттер прототипа — он
+ * обходит трекер и даёт React увидеть разницу.
+ */
 export function buildTypeScript(elementIndex: number, text: string): string {
   const escaped = JSON.stringify(text);
   return `
@@ -16,7 +24,14 @@ export function buildTypeScript(elementIndex: number, text: string): string {
     if (!el) throw new Error('Element not found: ${elementIndex}');
     const text = JSON.parse(${JSON.stringify(escaped)});
     el.focus();
-    el.value = text;
+    if (el.isContentEditable && !('value' in el)) {
+      el.textContent = text;
+    } else {
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+      if (setter) setter.call(el, text);
+      else el.value = text;
+    }
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   `;

@@ -3,8 +3,6 @@
 import { lstatSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
-import { createChangesPort } from "../core/bootstrap/tool-context";
 import { t } from "../i18n/index";
 import { matchProtectedPath } from "../modules/security/protected-paths";
 import { getDefaultChannel } from "../output";
@@ -38,13 +36,12 @@ function parseUndoArgs(args: string[]): Parsed {
   return out;
 }
 
-/** Тестовый шов: тот же рантайм, что у `bootstrap()`, без его побочных эффектов. */
-export type UndoRuntime = Pick<
-  Awaited<ReturnType<typeof bootstrap>>,
-  "sessionManager" | "config" | "baseDir"
->;
+export type UndoRuntime = {
+  sessionManager: { getActive(): string | null; [k: string]: unknown };
+  config: unknown;
+  baseDir: string;
+};
 
-/** Откат правок: только явная цель (path или turn), список — `--list`. */
 export async function runUndo(
   args: string[],
   write: (line: string, stream?: "stderr") => void,
@@ -55,7 +52,6 @@ export async function runUndo(
     write(t("changes.invalid_steps"), "stderr");
     return;
   }
-  // `--turn` без числа — ошибка: неявного текущего хода нет (как и в туле).
   const turn = typeof parsed.turn === "string" ? Number(parsed.turn) : undefined;
   if (
     (parsed.turn !== undefined && turn === undefined) ||
@@ -73,17 +69,23 @@ export async function runUndo(
     return;
   }
 
-  const boot = runtime ?? (await bootstrap());
-  const sessionId = parsed.session ?? boot.sessionManager.getActive();
+  let boot: UndoRuntime;
+  if (runtime) boot = runtime;
+  else {
+    const { bootstrap } = await import("../core/bootstrap");
+    const b = await bootstrap();
+    boot = { sessionManager: b.sessionManager as unknown as UndoRuntime["sessionManager"], config: b.config, baseDir: b.baseDir };
+  }
+  const sessionId = parsed.session ?? (boot.sessionManager.getActive() as string | null);
   if (!sessionId) {
     write(t("changes.no_session"), "stderr");
     return;
   }
   const baseDir = boot.baseDir;
-  // Общий порт с тулом: он пишет типизированное событие `change` в сессию.
+  const { createChangesPort } = await import("../core/bootstrap/tool-context");
   const port = createChangesPort(
-    boot.sessionManager,
-    () => boot.config,
+    boot.sessionManager as never,
+    () => boot.config as never,
     undefined,
     sessionId,
   );
@@ -115,7 +117,6 @@ export async function runUndo(
     force: parsed.force,
     authorize,
   });
-  // Один и тот же локализованный вывод для CLI и тула restore_file.
   write(localizeOutput(result), result.ok ? undefined : "stderr");
 }
 

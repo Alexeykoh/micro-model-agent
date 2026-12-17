@@ -39,6 +39,48 @@ export function handleSkillsGet(
 }
 
 /**
+ * `POST /api/skills/:name {enabled, sessionId?}` — ручной тумблер скилла
+ * (загрузить/выгрузить в сессии или у главного агента).
+ */
+export function handleSkillToggle(
+  req: IncomingMessage,
+  res: ServerResponse,
+  name: string,
+  s: SettingsState,
+): void {
+  if (!s.skills || typeof s.skills.setSkillLoaded !== "function") {
+    sendJson(res, 503, { ok: false, error: "skills_unavailable" });
+    return;
+  }
+  if (!name) {
+    sendJson(res, 400, { ok: false, error: "invalid_name" });
+    return;
+  }
+  readJsonBody(req, s.maxBodyBytes)
+    .then((rec) => {
+      if (!rec) {
+        sendJson(res, 400, { ok: false, error: "invalid JSON" });
+        return;
+      }
+      if (typeof rec.enabled !== "boolean") {
+        sendJson(res, 400, { ok: false, error: "invalid-enabled" });
+        return;
+      }
+      const sessionId = typeof rec.sessionId === "string" && rec.sessionId ? rec.sessionId : null;
+      const result = s.skills!.setSkillLoaded!(sessionId, name, rec.enabled);
+      if (!result.ok) {
+        const status = result.error === "not_found" ? 404 : 400;
+        sendJson(res, status, { ok: false, error: result.error || "failed" });
+        return;
+      }
+      sendJson(res, 200, { ok: true, name, enabled: rec.enabled, sessionId });
+    })
+    .catch((err: unknown) => {
+      requestError(req, res, err);
+    });
+}
+
+/**
  * `GET /api/plugins` — плагины (полные записи) + отказы загрузки + MCP-серверы.
  *
  * Ответ аддитивно расширен: `plugins` теперь `PluginRecord[]` вместо узкого

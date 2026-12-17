@@ -99,6 +99,35 @@ describe("webui settings REST", () => {
     });
   });
 
+  it("POST /api/skills/:name toggles a skill for the session (200/404/400/503)", async () => {
+    const calls: Array<[string | null, string, boolean]> = [];
+    const s = createWebUiState();
+    s.skills = {
+      getAvailable: () => [{ name: "alpha", kind: "builtin" }],
+      getLoaded: () => [],
+      setSkillLoaded: (sessionId, name, enabled) => {
+        calls.push([sessionId, name, enabled]);
+        return name === "alpha" ? { ok: true } : { ok: false, error: "not_found" };
+      },
+    };
+    await withServer(s, async (base) => {
+      const ok = await postJson(base, "/api/skills/alpha", { enabled: true, sessionId: "ses_1" });
+      expect(ok.status).toBe(200);
+      expect(ok.json).toMatchObject({ ok: true, name: "alpha", enabled: true, sessionId: "ses_1" });
+      expect(calls).toEqual([["ses_1", "alpha", true]]);
+
+      expect((await postJson(base, "/api/skills/missing", { enabled: false })).status).toBe(404);
+      expect((await postJson(base, "/api/skills/alpha", { enabled: "yes" })).status).toBe(400);
+      expect((await postJson(base, "/api/skills/alpha", { enabled: true, sessionId: null })).status).toBe(200);
+      expect(calls[1]).toEqual([null, "missing", false]);
+    });
+
+    const noSkills = createWebUiState();
+    await withServer(noSkills, async (base) => {
+      expect((await postJson(base, "/api/skills/alpha", { enabled: true })).status).toBe(503);
+    });
+  });
+
   it("GET /api/skills lists skills with a loaded/enabled indicator", async () => {
     const s = createWebUiState();
     s.skills = {

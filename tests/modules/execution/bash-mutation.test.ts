@@ -32,6 +32,11 @@ const READ_ONLY = [
   "netstat -ano | findstr \":8092 :8093 :8080\"",
   "ipconfig /all",
   "findstr /i \"port host api_key\" polystrata\\terminal\\strata-inkling-abl.json",
+  // Read-only inline-скрипты из ses_mxmul015: plan-nudge не должен считать их мутацией.
+  "python -c \"import json;print(json.load(open('task.json')))\"",
+  "python -c \"print(open('README.md').read())\"",
+  "node -e \"console.log(require('fs').readFileSync('a','utf8'))\"",
+  "pwsh -Command \"Get-Content build.log\"",
 ];
 
 const MUTATING = [
@@ -53,6 +58,11 @@ const MUTATING = [
   "unzip a.zip",
   "python3 build.py",
   "node scripts/gen.js",
+  // Inline-скрипты с write-примитивами — мутация.
+  "python -c \"open('out.txt','w').write('x')\"",
+  "python -c \"import os;os.remove('x')\"",
+  "node -e \"require('fs').writeFileSync('x','y')\"",
+  "pwsh -Command \"Set-Content out.txt x\"",
 ];
 
 describe("bash-мутации", () => {

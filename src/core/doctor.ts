@@ -10,6 +10,7 @@ import type { AppConfig } from "../config/types";
 import { globalMmaDir } from "../config/paths";
 import type { EnvironmentReport } from "./environment";
 import { formatReleaseVersion } from "./release-codenames";
+import { sanitizeUrl } from "../modules/security/network-validator";
 import type { ModuleHost } from "./module-host";
 import type { PluginManager } from "../modules/plugins/manager";
 import { checkPathShadowing, classifyInstall } from "./install-path";
@@ -137,7 +138,7 @@ function providerSection(config: AppConfig): DoctorSection {
   const lines = [
     `active: ${active}`,
     `model: ${config.model}`,
-    `baseUrl: ${baseUrl || "(none)"}`,
+    `baseUrl: ${baseUrl ? sanitizeUrl(baseUrl) : "(none)"}`,
     `context: ${config.contextWindow} tok`,
   ];
   return { title: "Provider", status: baseUrl ? "ok" : "warn", lines };

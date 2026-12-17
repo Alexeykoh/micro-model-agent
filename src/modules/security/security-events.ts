@@ -91,14 +91,16 @@ export function securityEventFromAudit(entry: AuditLike): SecurityEvent | null {
   // DLP-редакция — самостоятельный класс журнала (вкладка «Безопасность» →
   // DLP). Раньше сюда попадали только секреты через прямой emit, поэтому
   // фильтр DLP оставался пустым при редакции путей/PII.
-  else if (entry.action === "dlp_redaction") cls = "dlp";
+  else if (entry.action === "dlp_redaction" || entry.action === "dlp_audit") cls = "dlp";
   if (!cls) return null;
   const severity: SecuritySeverity =
-    cls === "ssrf"
-      ? "high"
-      : cls === "dlp"
-        ? "medium"
-        : cls === "approval"
+    entry.action === "dlp_audit"
+      ? "low"
+      : cls === "ssrf"
+        ? "high"
+        : cls === "dlp"
+          ? "medium"
+          : cls === "approval"
           ? "medium"
           : entry.success
             ? "low"

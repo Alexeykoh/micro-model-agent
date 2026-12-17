@@ -5,9 +5,10 @@
 import { describe, it, expect } from "vitest";
 import {
   EMPTY_HEALTH,
+  emptyRunFailure,
   healthLine,
-  isAnalyticalTask,
   recordToolOutcome,
+  requiresFileEvidence,
   type RunHealth,
 } from "../../src/tools/subagent-health";
 
@@ -31,12 +32,20 @@ describe("subagent run health", () => {
     expect(h).toMatchObject({ toolsFailed: 1, blocked: 1, filesRead: 0 });
   });
 
-  it("detects analytical tasks in Russian and English", () => {
-    expect(isAnalyticalTask("прочитай README и перескажи")).toBe(true);
-    expect(isAnalyticalTask("проанализируй структуру проекта")).toBe(true);
-    expect(isAnalyticalTask("read src/app.ts and summarize")).toBe(true);
-    expect(isAnalyticalTask("напиши файл с приветствием")).toBe(false);
-    expect(isAnalyticalTask("create a new configuration")).toBe(false);
+  it("requires file evidence only for file-oriented tasks", () => {
+    expect(requiresFileEvidence("прочитай README и перескажи")).toBe(true);
+    expect(requiresFileEvidence("проанализируй структуру проекта")).toBe(true);
+    expect(requiresFileEvidence("read src/app.ts and summarize")).toBe(true);
+    expect(requiresFileEvidence("Обнови 3 описания задач через API и проверь")).toBe(false);
+    expect(requiresFileEvidence("create a new configuration")).toBe(false);
+  });
+
+  it("accepts API-only work but rejects an empty run", () => {
+    const apiOnly: RunHealth = { ...EMPTY_HEALTH, toolsOk: 3 };
+    expect(emptyRunFailure("Обнови 3 описания через API и проверь", apiOnly)).toBeUndefined();
+
+    const empty: RunHealth = { ...EMPTY_HEALTH };
+    expect(emptyRunFailure("обнови описания", empty)).toBeTruthy();
   });
 
   it("renders one health line for the parent model", () => {

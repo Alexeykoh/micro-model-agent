@@ -18,7 +18,7 @@ import { imageEventFields, renderToolResultMeta } from "./tool-result-meta";
 import { recordRepeatedToolFailure } from "./failure-memory";
 import { recordWebWaste } from "./web-repeat";
 import { recordToolTargetFailure } from "./target-failures";
-import { isValidationFailure } from "./validation-failure";
+import { isReadOnlyGuardBlock, isValidationFailure } from "./validation-failure";
 import { maybeLogToolcallHint } from "../../modules/recovery/toolcall-hint";
 import {
   bumpBudgetAfterWriteTooLarge,
@@ -189,11 +189,10 @@ export class ToolCallRunner {
     // AQC-4: plugin-level блоки намеренно считаются фейлами для honest-stop —
     // этот контракт не меняем. RCV-1 влияет только на отключение тула и на
     // recovery, а не на счётчики пакетов.
-    if (!result.success && !INFO_TOOLS.has(call.name)) this.anyToolFailed = true;
+    const readOnlyGuardBlock = isReadOnlyGuardBlock(call.name, result);
+    if (!result.success && !readOnlyGuardBlock && !INFO_TOOLS.has(call.name)) this.anyToolFailed = true;
     if (result.success) this.batchHasSuccess = true;
-    if (!result.success && isValidationFailure(result)) {
-      this.lastValidationFailure = { call, result };
-    }
+    if (!result.success && !readOnlyGuardBlock && isValidationFailure(result)) this.lastValidationFailure = { call, result };
 
     trackToolResultSideEffects(deps, this.init.state, call, result);
     bumpBudgetAfterWriteTooLarge(this.init.state, call, result);

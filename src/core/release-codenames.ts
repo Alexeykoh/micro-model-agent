@@ -15,6 +15,10 @@ const RELEASES: Readonly<Record<string, ReleaseInfo>> = {
     codename: "Service way",
     descriptionKey: "web.release.0_26_6",
   },
+  "0.26.7": {
+    codename: "core-ore",
+    descriptionKey: "web.release.0_26_7",
+  },
 };
 
 /** Возвращает информацию о релизе по точной версии из package.json (без `v`). */

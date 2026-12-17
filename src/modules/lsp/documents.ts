@@ -5,7 +5,6 @@
 import { readFileSync } from "fs";
 import type {
   DiagnosticRecord,
-  DocumentDiagnosticReport,
   DocumentState,
   PublishDiagnosticsParams,
 } from "./connection-types";
@@ -21,12 +20,16 @@ import { VersionlessTracker, type VersionlessCounters } from "./versionless-trac
 import type { LspDiagnostic } from "./types";
 import { canonicalUri, uriToPath } from "./uri";
 import { diskStampOf } from "./disk-stamp";
+import { pullDocumentDiagnostics, tsDocumentDiagnostics } from "./diagnostics-pull";
+import { isTsLanguage } from "./ts-diagnostics";
 
 export interface DocumentStoreDeps {
   /** Соединение поднято и прошло `initialize`. */
   isOpen: () => boolean;
   /** Сервер объявил pull-модель диагностик. */
   supportsPull: () => boolean;
+  /** TLS поддерживает `typescript.tsserverRequest` (синхронный вердикт). */
+  supportsTsRequest?: () => boolean;
   /** Отправить запрос серверу (pull-диагностика). */
   request: (method: string, params: unknown, timeoutMs: number) => Promise<unknown>;
   /** Отправить нотификацию серверу (`didOpen`/`didChange`/`didClose`). */
@@ -66,6 +69,11 @@ export class DocumentStore {
     return this.lastUnverifiedFlag;
   }
 
+  /** Внешний файл создан/изменён: старые диагностики не считать подтверждёнными. */
+  invalidateExternal(): void {
+    this.revision++;
+  }
+
   /** Счётчики гонки versionless-пушей (для лога и диагностики). */
   counters(): VersionlessCounters {
     return this.versionless.snapshot();
@@ -101,6 +109,7 @@ export class DocumentStore {
     if (current?.open && current.text === text) {
       // Текст тот же, но файл мог быть перезаписан с тем же содержимым:
       // обновляем отпечаток, чтобы refresh не перечитывал его вечно.
+      if (current.draft !== draft) this.bumpRevision(uri);
       this.documents.set(uri, { ...current, draft, diskStamp: diskStampOf(uri) });
       this.deps.touch();
       return;
@@ -194,9 +203,28 @@ export class DocumentStore {
       return value;
     };
 
+    if (isTsLanguage(doc?.languageId ?? "") && this.deps.supportsTsRequest?.()) {
+      const record = await tsDocumentDiagnostics(this.deps.request, uri, version, timeoutMs, this.revision);
+      if (record) {
+        this.diagnostics.set(uri, record);
+        this.deps.touch();
+        return finish(record.diagnostics);
+      }
+    }
     if (this.deps.supportsPull()) {
-      const pulled = await this.pullDiagnostics(uri, version, timeoutMs);
-      if (pulled) return finish(pulled);
+      const record = await pullDocumentDiagnostics(
+        this.deps.request,
+        uri,
+        version,
+        timeoutMs,
+        this.revision,
+        this.deps.logger,
+      );
+      if (record) {
+        this.diagnostics.set(uri, record);
+        this.deps.touch();
+        return finish(record.diagnostics);
+      }
     }
 
     if (!doc?.open) return finish(null);
@@ -268,26 +296,4 @@ export class DocumentStore {
     this.deps.touch();
   }
 
-  /** Pull-модель: явный `textDocument/diagnostic` (сервер объявил support). */
-  private async pullDiagnostics(
-    uri: string,
-    version: number,
-    timeoutMs: number,
-  ): Promise<LspDiagnostic[] | null> {
-    const report = (await this.deps
-      .request("textDocument/diagnostic", { textDocument: { uri } }, timeoutMs)
-      .catch(() => null)) as DocumentDiagnosticReport | null;
-    if (report?.kind !== "full") return null;
-    const items = report.items ?? [];
-    this.diagnostics.set(uri, {
-      version,
-      revision: this.revision,
-      validatedRevision: this.revision,
-      // Pull-ответ — явный и полный, в отличие от versionless push.
-      unverified: false,
-      diagnostics: items,
-    });
-    this.deps.touch();
-    return items;
-  }
 }

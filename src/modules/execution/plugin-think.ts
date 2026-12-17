@@ -13,10 +13,17 @@ import {
   resetStepFlags,
 } from "./plugin-state";
 import { nudgePlanIfNeeded } from "./plugin-plan";
+import { nextReadOnlyIntent } from "./read-only-request";
 
 export function runBeforeThink(deps: ExecutionPluginDeps, ctx: ExecutionThinkContext): void {
   // Идентификатор хода (монотонный маркер из ContextManager.beginTurn()).
   const turnSeq = typeof ctx?.turnSeq === "number" ? ctx.turnSeq : 0;
+  // Граница хода: стрик чтений и read-only намерение не переживают новый запрос.
+  const newTurn = deps.state.lastTurnResetIteration !== turnSeq;
+  if (newTurn) {
+    deps.stuckDetector.resetTurnScope();
+    deps.state.lastTurnResetIteration = turnSeq;
+  }
   // Отложенные <system-summary> флашим первыми: видны следующему вызову
   // модели, но не interleav'ят tool-сообщения.
   if (ctx.contextManager && deps.pendingMessages.length > 0) {
@@ -46,14 +53,17 @@ export function runBeforeThink(deps: ExecutionPluginDeps, ctx: ExecutionThinkCon
       // повторов ловились и без плана. Но per-step улики фейлов сбрасываются
       // РАЗ В ХОД, а не каждую итерацию: иначе `hasConsecutiveFailures`
       // без плана не срабатывает никогда (§1.2 аудита).
-      if (deps.state.lastTurnResetIteration !== turnSeq) {
-        deps.stuckDetector.resetStepProgress();
-        deps.state.lastTurnResetIteration = turnSeq;
-      }
+      if (newTurn) deps.stuckDetector.resetStepProgress();
       resetStepFlags(deps.state, -1);
 
       nudgePlanIfNeeded(deps, ctx);
     }
+  }
+  const lastUser = typeof ctx?.lastUserMessage === "string" ? ctx.lastUserMessage : "";
+  if (lastUser) {
+    deps.stuckDetector.setReadOnlyRequest(
+      nextReadOnlyIntent(deps.stuckDetector.isReadOnlyRequest(), lastUser),
+    );
   }
   const stuckReason = deps.stuckDetector.getStuckReason();
   if (stuckReason) {

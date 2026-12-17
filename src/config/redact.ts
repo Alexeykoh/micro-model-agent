@@ -11,10 +11,22 @@ const SECRET_KEYS = new Set([
   "authorization",
   "webhookUrl",
   "webhookSecret",
+  "clientSecret",
+  "client_secret",
+  "accessToken",
+  "refreshToken",
+  "privateKey",
+  "refresh_token",
 ]);
 
 /** Объектные ключи, где чувствительно КАЖДОЕ значение (карты headers/env). */
 const SECRET_MAPS = new Set(["headers", "env"]);
+
+/**
+ * Карты «класс → значение», где имена ключей (`secret`, `pii`, …) — это
+ * идентификаторы классов, а не имена секретных полей: значения не маскируем.
+ */
+const LITERAL_VALUE_MAPS = new Set(["classActions", "confidenceOverrides"]);
 
 const MASK = "***";
 
@@ -37,8 +49,9 @@ function walk(value: unknown, parentKey?: string, depth = 0, regexToSource = fal
       return masked;
     }
     const out: Record<string, unknown> = {};
+    const literalKeys = parentKey !== undefined && LITERAL_VALUE_MAPS.has(parentKey);
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = walk(v, k, depth + 1, regexToSource);
+      out[k] = walk(v, literalKeys ? undefined : k, depth + 1, regexToSource);
     }
     return out;
   }

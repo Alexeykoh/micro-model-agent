@@ -15,7 +15,8 @@ export {
 } from "./egress-provider";
 export type { ProviderEgressDeps, ProviderEntryRef } from "./egress-provider";
 export { TokenMap, rehydrate, rehydrateArgs } from "./tokens";
-export { enabledClasses, projectDeep } from "./project";
+export { enabledClasses } from "./project";
+export { projectDeep } from "./project-deep";
 export {
   hiddenReason,
   matchAnyGlob,

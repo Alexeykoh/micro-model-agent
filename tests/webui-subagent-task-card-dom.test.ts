@@ -2,6 +2,7 @@
 // component the top-right grid uses), the localized tool label, the task and a
 // live state chip. Guards the three visual variants and live meta updates.
 import { describe, it, expect, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
 import { setupHappyDom } from "./helpers/happy-dom";
 
 const win = setupHappyDom(`<div id="msgs" class="msgs"></div>`);
@@ -16,6 +17,8 @@ i18n.I18N.dicts = {
     "web.subagent.failed": "failed",
     "web.subagent.interrupted": "stopped",
     "web.subagents.iters": "{n} iters",
+    "web.subagent.expand": "details",
+    "web.subagent.collapse": "hide",
   },
 };
 
@@ -93,6 +96,38 @@ describe("subagent delegation card", () => {
     expect(c.root.querySelector(".srun-card-meta")?.textContent).toBe(
       "explore · small · 1.5s · 2 iters",
     );
+  });
+
+  it("collapses a long task by default and toggles details without opening the run", () => {
+    const c = card.buildSubagentCard({ task: "line one\nline two\nline three" });
+    expect(c.root.dataset.expanded).toBe("false");
+    const toggle = c.root.querySelector(".srun-card-toggle") as HTMLButtonElement;
+    expect(toggle.textContent).toBe("details");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    let bubbled = false;
+    c.root.addEventListener("click", () => {
+      bubbled = true;
+    });
+    toggle.click();
+    expect(bubbled).toBe(false);
+    expect(c.root.dataset.expanded).toBe("true");
+    expect(toggle.textContent).toBe("hide");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    toggle.click();
+    expect(c.root.dataset.expanded).toBe("false");
+    expect(toggle.textContent).toBe("details");
+  });
+
+  it("clamps long wrapped task text with a CSS ellipsis and respects newlines", () => {
+    const css = readFileSync("src/modules/webui/assets/styles.css", "utf8");
+    const task = css.slice(css.indexOf(".act.srun-card .srun-card-task {"), css.indexOf(".act.srun-card .srun-card-task:empty"));
+    expect(task).toContain("white-space: pre-wrap;");
+    expect(task).toContain("overflow-wrap: anywhere;");
+    expect(task).toContain("word-break: break-word;");
+    const collapsed = css.slice(css.indexOf('.act.srun-card[data-expanded="false"] .srun-card-task {'), css.indexOf(".act.srun-card .srun-card-task:empty"));
+    expect(collapsed).toContain("-webkit-line-clamp: 2;");
+    expect(collapsed).toContain("overflow: hidden;");
+    expect(collapsed).toContain("text-overflow: ellipsis;");
   });
 
   it("ignores meta on a non-card row", () => {

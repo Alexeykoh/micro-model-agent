@@ -1,12 +1,29 @@
-// Skills panel: read-only list of discovered skills (enabled/available/source).
-// Grouped: built-in skills (shipped with the build) first, external (global/
-// project) after. Extracted from `panels.ts` (rule 6).
+// Skills panel: list of discovered skills (enabled/available/source) with a
+// manual load/unload toggle for the active session. Grouped: built-in skills
+// (shipped with the build) first, external (global/project) after.
 import { el } from "../dom.js";
 import { api } from "../api.js";
 import { t } from "../i18n.js";
-import { settings } from "../store.js";
+import { settings, session } from "../store.js";
 import type { Dict } from "../core/store/types.js";
 import { placeholderFor } from "./panels-shared.js";
+
+async function toggleSkill(s: Dict, btn: HTMLButtonElement): Promise<void> {
+  const enabled = !s.enabled;
+  btn.disabled = true;
+  const sessionId = session.activeSessionId || "";
+  const r = await api<Dict>("/api/skills/" + encodeURIComponent(String(s.name)), {
+    method: "POST",
+    body: { enabled, ...(sessionId ? { sessionId } : {}) },
+  });
+  if (r.ok) {
+    s.enabled = enabled;
+    renderSkillsPanel();
+    return;
+  }
+  btn.disabled = false;
+  btn.title = t("web.settings.skills_toggle_failed");
+}
 
 function renderSkillItem(s: Dict): HTMLElement {
   const item = el("div", "skill-item");
@@ -19,6 +36,12 @@ function renderSkillItem(s: Dict): HTMLElement {
   head.appendChild(
     el("span", "st", s.enabled ? t("web.settings.enabled") : t("web.settings.available")),
   );
+  const toggle = el("button", "skill-toggle" + (s.enabled ? " on" : ""));
+  toggle.type = "button";
+  toggle.setAttribute("aria-pressed", s.enabled ? "true" : "false");
+  toggle.textContent = t(s.enabled ? "web.settings.skills_disable" : "web.settings.skills_enable");
+  toggle.addEventListener("click", () => void toggleSkill(s, toggle));
+  head.appendChild(toggle);
   item.appendChild(head);
   if (s.source) {
     const src = el("div", "skill-src", s.source);
@@ -105,7 +128,9 @@ export function renderSkillsPanel(): void {
 }
 
 export async function loadSkills(): Promise<void> {
-  const r = await api<{ skills?: Dict[] }>("/api/skills");
+  const sid = session.activeSessionId;
+  const q = sid ? "/api/skills?sessionId=" + encodeURIComponent(sid) : "/api/skills";
+  const r = await api<{ skills?: Dict[] }>(q);
   settings.skills = r.ok && r.data && Array.isArray(r.data.skills) ? r.data.skills : null;
   renderSkillsPanel();
 }

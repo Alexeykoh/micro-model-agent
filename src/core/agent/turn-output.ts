@@ -8,6 +8,7 @@ import type { AgentPhase, OnPhase, ReasoningPhaseInfo } from "../types";
 import type { LoopState } from "./loop-state";
 import type { TokenTracker } from "./token-tracker";
 import type { SessionLogger } from "../session-logger";
+import { hasToolCallMarkup, isPromiseOnly, stripToolCallMarkup } from "./final-answer-text";
 import { repairToolCallPairing } from "./tool-pairing";
 import { contextLogGuard } from "./context-egress";
 import { t } from "../../i18n/index";
@@ -83,36 +84,91 @@ export async function finalizeWithoutTools(
     }</system-summary>`,
   });
   // Форс-вызов тоже тратит токены и время — учитываем в метриках и стоимости.
-  const llmStart = Date.now();
-  const baseline = tokenTracker.beginIteration(state, contextManager.getEstimatedTokens());
-  const final = await streamFinalAnswer(host, state, tokenTracker, baseline, onChunk);
-  const text = final.text;
-  const durationMs = Date.now() - llmStart;
-  state.totalLlmDuration += durationMs;
-  tokenTracker.addCompletionChars(state, text.length);
-  if (slog) {
-    tokenTracker.logUsage(
-      state,
-      baseline,
-      text,
-      contextManager.getEstimatedTokens(),
-      state.iteration,
-      durationMs,
-      final.decodeMs,
-      slog,
+  const runStream = async (sink?: (chunk: string) => void) => {
+    const llmStart = Date.now();
+    const baseline = tokenTracker.beginIteration(state, contextManager.getEstimatedTokens());
+    const final = await streamFinalAnswer(host, state, tokenTracker, baseline, sink);
+    const durationMs = Date.now() - llmStart;
+    state.totalLlmDuration += durationMs;
+    tokenTracker.addCompletionChars(state, final.text.length);
+    if (slog) {
+      tokenTracker.logUsage(
+        state,
+        baseline,
+        final.text,
+        contextManager.getEstimatedTokens(),
+        state.iteration,
+        durationMs,
+        final.decodeMs,
+        slog,
+      );
+    }
+    return final.text;
+  };
+  // Стрим обоих проходов буферизуем: если модель напечатает разметку вызова
+  // вместо статуса, черновик нельзя откатить, поэтому отдаём UI только
+  // проверенный текст.
+  let raw = await runStream();
+  // Повтор нужен, когда кроме разметки не осталось ничего: это попытка вызвать
+  // тул, а не статус. Если текст статуса уже есть — просто снимаем разметку.
+  if (hasToolCallMarkup(raw) && !stripToolCallMarkup(raw)) {
+    host.deps.logger.diagnostic(
+      "warn",
+      "Forced final contained tool-call markup — asking for a plain-text status once",
     );
+    contextManager.addMessage({
+      role: "user",
+      content: `<system-summary>${t("exec.final_no_tool_markup")}</system-summary>`,
+    });
+    raw = await runStream();
   }
-  if (text.trim()) {
-    state.lastText = text;
-    // In-memory context keeps the candidate for a repair retry; the accepted
-    // one is logged/saved by `recordFinalAnswer` only.
-    contextManager.addMessage({ role: "assistant", content: text });
-    if (record) recordFinalAnswer(host.deps, state, text, slog);
-  } else {
-    // Пустой форс-финал: ход не получил ответа. Без записи это выглядит как
-    // «ассистент промолчал» без причины (INV-15).
-    reportEmptyFinalize(slog, state.finalizeReason);
+  let text = stripToolCallMarkup(raw);
+  const deterministicStatus = (): string => {
+    const pending = host.deps.planPendingSteps?.() ?? [];
+    return t("exec.final_status_fallback", {
+      pending: pending.length
+        ? pending.slice(0, 3).join("; ")
+        : t("exec.final_status_no_pending"),
+    });
+  };
+  // Обещание действия вместо отчёта: инструментов больше нет, поэтому такой
+  // финал бесполезен. Один повтор; если модель снова обещает — детерминированный
+  // статус, чтобы ход не заканчивался планом, который никто не выполнит.
+  if (isPromiseOnly(text)) {
+    host.deps.logger.diagnostic(
+      "warn",
+      "Forced final looked like a promise — asking for a status once",
+    );
+    contextManager.addMessage({
+      role: "user",
+      content: `<system-summary>${t("exec.final_status_required")}</system-summary>`,
+    });
+    raw = await runStream();
+    text = stripToolCallMarkup(raw);
+    if (isPromiseOnly(text)) {
+      host.deps.logger.diagnostic(
+        "warn",
+        "Forced final is still a promise — using a deterministic status",
+      );
+      text = deterministicStatus();
+    }
   }
+  if (!text.trim()) {
+    host.deps.logger.diagnostic(
+      "warn",
+      "Forced final was empty — using a deterministic status",
+    );
+    text = deterministicStatus();
+  }
+  if (text) onChunk?.(text);
+  state.lastText = text;
+  // Tool-less final has no tool calls: never inherit the previous iteration's
+  // `tool_calls` finish reason in the session log.
+  state.lastFinishReason = "stop";
+  // In-memory context keeps the candidate for a repair retry; the accepted
+  // one is logged/saved by `recordFinalAnswer` only.
+  contextManager.addMessage({ role: "assistant", content: text });
+  if (record) recordFinalAnswer(host.deps, state, text, slog);
   return text;
 }
 
@@ -170,6 +226,9 @@ export async function streamFinalAnswer(
           chunk.content,
         );
         onChunk?.(out);
+      }
+      if (chunk.type === "done" && chunk.finishReason) {
+        state.lastFinishReason = chunk.finishReason;
       }
       if (chunk.type === "done" && chunk.usage) {
         tokenTracker.recordApiUsage(state, baseline, chunk.usage);

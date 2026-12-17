@@ -13,6 +13,8 @@ import type { ToolCall, ToolContext } from "../../tools/types";
 export interface ExecutionThinkContext {
   turnSeq?: unknown;
   iteration?: unknown;
+  /** Текст последнего пользовательского сообщения (для read-only классификации). */
+  lastUserMessage?: unknown;
   contextManager?: { addMessage(message: { role: "user"; content: string }): void };
   logger?: {
     warn(message: string): void;
@@ -91,6 +93,8 @@ export interface ExecutionPluginState {
    *  (не повторяем каждый кулдаун). */
   escalationDirectiveSent: boolean;
   depsGateHints: Map<number, number>;
+  /** Счётчики auto-advance-blocked по шагу (троттлинг надикта модели). */
+  advanceBlockedHints: Map<number, number>;
   /** Вызовы write/edit/bash/download БЕЗ активного плана. */
   mutationsWithoutPlan: number;
   /** Nudge создания плана уже инжектился. */
@@ -137,6 +141,7 @@ export function createExecutionPluginState(): ExecutionPluginState {
     lastStuckWarnIter: -STUCK_WARN_REPEAT_EVERY,
     escalationDirectiveSent: false,
     depsGateHints: new Map<number, number>(),
+    advanceBlockedHints: new Map<number, number>(),
     mutationsWithoutPlan: 0,
     planNudgeSent: false,
     typecheckFailures: new Map<string, string>(),
@@ -149,6 +154,7 @@ export function resetStepFlags(state: ExecutionPluginState, stepId: number): voi
   state.lastStepId = stepId;
   state.stuckNotified = false;
   state.escalationDirectiveSent = false;
+  state.advanceBlockedHints?.clear();
 }
 
 /** Полный сброс состояния плана (завершён или его нет). */
@@ -159,4 +165,5 @@ export function resetPlanState(state: ExecutionPluginState): void {
   state.mutationsWithoutPlan = 0;
   state.planNudgeSent = false;
   state.escalationDirectiveSent = false;
+  state.advanceBlockedHints?.clear();
 }

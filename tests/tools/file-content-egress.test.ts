@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { ToolExecutor } from "../../src/tools/executor";
@@ -99,6 +99,20 @@ describe("file-content: ToolExecutor tagging (§4.8)", () => {
       arguments: { path: "secret/a.txt" },
     });
     expect(isTaggedFileContent(result.output)).toBe(false);
+  });
+
+  it("ссылка на защищённую папку не обходит тегирование (symlink/junction)", async () => {
+    mkdirSync(join(baseDir, "secret"), { recursive: true });
+    writeFileSync(join(baseDir, "secret", "a.txt"), "TOP SECRET");
+    symlinkSync(join(baseDir, "secret"), join(baseDir, "linkdir"), "junction");
+    register();
+    const result = await executor(cfg()).execute({
+      id: "1",
+      name: "read",
+      arguments: { path: "linkdir/a.txt" },
+    });
+    expect(result.success).toBe(true);
+    expect(isTaggedFileContent(result.output)).toBe(true);
   });
 });
 

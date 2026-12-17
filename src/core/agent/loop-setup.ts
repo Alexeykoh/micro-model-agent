@@ -7,6 +7,8 @@
 import type { AgentDeps } from "../agent";
 import type { SessionLogger } from "../session-logger";
 import { createLoopState, type LoopState } from "./loop-state";
+import { resetTurnToolMemory } from "./failure-memory";
+import { resetTurnFileOperations } from "../../tools/file-ops-budget";
 import { effectiveSoftToolBudget, softToolBudgetCeiling } from "./tool-batch-budget";
 import { RecoveryClient } from "../../modules/recovery/client";
 import { createRecoveryGate } from "../../modules/recovery/gate";
@@ -55,6 +57,9 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
   const { config, toolExecutor, pluginManager, contextManager, hallucinationDetector, logger } =
     deps;
 
+  // Бюджет файловых операций — на ход, а не на сессию (счётчик на ToolContext).
+  resetTurnFileOperations(deps.toolCtx);
+
   // Единый контейнер состояния цикла — заменяет ~24 разрозненных `let`.
   const state = createLoopState(
     effectiveSoftToolBudget(config.maxToolIterations),
@@ -86,6 +91,9 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
       });
     }
   }
+  // disabledTools/счётчики падений — состояние хода, не сессии: после
+  // restore checkpoint или reload новый ход начинает с чистым tool-set.
+  resetTurnToolMemory(state);
 
   const llmProvider = deps.llmProvider;
   const compactionService = new CompactionService({
@@ -145,6 +153,7 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
     memoryStore: deps.memoryStore,
     costTracker: host.costTracker,
     planSummary: deps.planSummary,
+    planPendingSteps: deps.planPendingSteps,
     getAbortSignal: () => host.getAbortSignal(),
     isShutdownRequested: () => host.isShutdownRequested(),
     setScope: () => host.setScope(),
@@ -232,6 +241,7 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
         toolEvents: d.toolEvents,
         baseDir: deps.baseDir,
         answerText: d.answerText,
+        memoryExcerpt: d.memoryExcerpt,
       }),
     signal: host.getAbortSignal(),
   });

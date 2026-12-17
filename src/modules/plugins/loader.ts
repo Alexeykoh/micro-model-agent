@@ -12,6 +12,18 @@ import type { AgentPlugin } from "./types";
  */
 const FOLDER_ENTRY_NAMES = ["plugin.ts", "plugin.js", "index.ts", "index.js"];
 
+/** Логгер загрузчика: warn обязателен, debug — для стартового шума. */
+export type PluginLoadLogger = {
+  warn: (msg: string) => void;
+  debug?: (msg: string) => void;
+};
+
+/** Стартовый шум (успех/дедуп) — в debug; без debug-канала падает назад в warn. */
+function logStartup(logger: PluginLoadLogger | undefined, msg: string): void {
+  if (logger?.debug) logger.debug(msg);
+  else logger?.warn(msg);
+}
+
 /**
  * Сбросить кэш модуля, чтобы `require` прочитал файл заново.
  *
@@ -21,7 +33,7 @@ const FOLDER_ENTRY_NAMES = ["plugin.ts", "plugin.js", "index.ts", "index.js"];
  */
 export function invalidateModuleCache(
   fullPath: string,
-  logger?: { warn: (msg: string) => void },
+  logger?: PluginLoadLogger,
 ): void {
   try {
     delete require.cache[require.resolve(fullPath)];
@@ -66,7 +78,7 @@ export class PluginLoader {
    */
   entryFiles(
     dirPath: string,
-    logger?: { warn: (msg: string) => void },
+    logger?: PluginLoadLogger,
   ): Array<{ path: string; label: string }> {
     const found: Array<{ path: string; label: string }> = [];
     if (!existsSync(dirPath)) return found;
@@ -98,7 +110,7 @@ export class PluginLoader {
   loadFromDir(
     dirPath: string,
     pluginManager: PluginManager,
-    logger?: { warn: (msg: string) => void },
+    logger?: PluginLoadLogger,
     options?: LoadFromDirOptions,
   ): LoadReport {
     const report: LoadReport = { loaded: 0, skipped: 0, failed: 0 };
@@ -124,7 +136,7 @@ export class PluginLoader {
   reloadFromDir(
     dirPath: string,
     pluginManager: PluginManager,
-    logger?: { warn: (msg: string) => void },
+    logger?: PluginLoadLogger,
     options?: LoadFromDirOptions,
   ): ReloadReport {
     const entries = this.entryFiles(dirPath, logger);
@@ -172,10 +184,10 @@ export class PluginLoader {
     label: string,
     fullPath: string,
     pluginManager: PluginManager,
-    logger?: { warn: (msg: string) => void },
+    logger?: PluginLoadLogger,
   ): "loaded" | "skipped" {
     if (result.status === "registered") {
-      logger?.warn(t("plugin.loaded", { name: plugin.name }));
+      logStartup(logger, t("plugin.loaded", { name: plugin.name }));
       // Мягкие замечания метаданных — один варн на плагин, не на каждый ход.
       for (const warning of result.warnings ?? []) {
         logger?.warn(t("plugin.meta_warning", { name: plugin.name, problem: warning }));
@@ -188,7 +200,8 @@ export class PluginLoader {
       return "skipped";
     }
     if (result.status === "skipped_older") {
-      logger?.warn(
+      logStartup(
+        logger,
         t("plugin.dedup_older", { name: plugin.name, version: plugin.version || "0.0.0" }),
       );
     }
@@ -199,7 +212,7 @@ export class PluginLoader {
     fullPath: string,
     label: string,
     pluginManager: PluginManager,
-    logger?: { warn: (msg: string) => void },
+    logger?: PluginLoadLogger,
     options?: LoadFromDirOptions,
   ): "loaded" | "skipped" | "failed" {
     try {

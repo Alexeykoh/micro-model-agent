@@ -71,12 +71,12 @@ export function helpCommand(ctx: CommandCtx, args: string[]): HostCommandResult 
   return ok(...lines);
 }
 
-/** `/status` — модель/провайдер/контекст/сессия. */
+/** `/status` — модель/провайдер/контекст/сессия (id сессии — полный). */
 export function statusCommand(ctx: CommandCtx): HostCommandResult {
   const state = hostStateOf(ctx.s, ctx.sessionId);
   const meta = ctx.s.deps.sessionManager?.get(ctx.sessionId);
   const parts = [state.model ?? ctx.s.config.model, state.provider ?? ctx.s.config.provider.type];
-  if (meta) parts.push(`${meta.name} (${meta.messageCount} ${t("repl.msgs")})`);
+  if (meta) parts.push(`${meta.name} (${meta.id} · ${meta.messageCount} ${t("repl.msgs")})`);
   parts.push(`${ctx.s.config.contextWindow} tok`);
   parts.push(resolveVerbosity(ctx.s.config.ui));
   return ok(parts.join(" · "));

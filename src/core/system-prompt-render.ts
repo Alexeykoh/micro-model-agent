@@ -6,7 +6,10 @@
  * `system-prompt` ⟲ `system-prompt-refresh`.
  */
 import type { AppConfig } from "../config/types";
+import { NARRATION_DIRECTIVE_AFTER_SILENT_BATCHES } from "./agent/constants";
 import { fallbackPromptFacts, type PromptEnvironmentFacts } from "./prompt-facts";
+
+export { NARRATION_DIRECTIVE_AFTER_SILENT_BATCHES };
 
 /** Обрезает длинную команду в промпте, сохраняя строку ≤120 символов. */
 function clip(value: string, max = 60): string {
@@ -23,7 +26,6 @@ export const LARGE_WINDOW_THRESHOLD = 128_000;
 
 /** Единственные числа для повторов/озвучки в промпте (v3 §7.12–13). */
 export const RETRY_GUIDANCE_ATTEMPTS = 2;
-export const NARRATION_DIRECTIVE_AFTER_SILENT_BATCHES = 3;
 
 /**
  * Широкий режим тулов/карты включается только явным `promptProfile: "large"`.
@@ -118,8 +120,8 @@ export function buildSystemInfo(
     baselineLine,
     `Trivial chat skips it.`,
     ``,
-    `NARRATION: before tool batches write ONE short line — what you are doing and why;`,
-    `silent batches <=${NARRATION_DIRECTIVE_AFTER_SILENT_BATCHES}; then give facts + verdict, not a list.`,
+    `NARRATION: one short line before FIRST tool batch - what you are doing and why.`,
+    `Silent first batch skipped; silent batches <=${NARRATION_DIRECTIVE_AFTER_SILENT_BATCHES}; facts + verdict.`,
     ``,
     `FORBIDDEN: done without proof; unrequested files; retrying a failing command;`,
     `"fixed" from a fresh port.`,

@@ -10,7 +10,6 @@ import { recordBatchProgress } from "./loop-state";
 import {
   HARD_STOP_DUPLICATE_BATCHES,
   HARD_STOP_FAILED_BATCHES,
-  HARD_STOP_SILENT_BATCHES,
   MAX_CONSECUTIVE_FAILED_BATCHES,
   MAX_CONSECUTIVE_TOOL_FAILURES,
   MAX_DUPLICATE_BATCHES,
@@ -23,7 +22,7 @@ import {
   STALL_WINDOW,
 } from "./constants";
 import { clearDirective, issueDirective } from "./directives";
-import { resetSilenceStreak } from "./silence-streak";
+import { noteSilentBatch, resetSilenceStreak, silentForMs, silentStopDue } from "./silence-streak";
 import { canonicalArgsKey } from "./canonical-args";
 import { countDistinctFailingTools } from "./failure-memory";
 import { softBudgetGate } from "./tool-batch-budget";
@@ -50,6 +49,8 @@ export interface BatchSignalsInput {
   batchHasSuccess: boolean;
   /** Хранилище правил памяти (undefined — модуль памяти выключен). */
   memoryStore: MemoryStore | undefined;
+  /** Незавершённые шаги плана (пусто/undefined — плана нет). */
+  planPendingSteps?: string[];
 }
 
 /** Терминальный сигнал петли, если батч требует финализации. */
@@ -224,6 +225,7 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
   if (said) {
     resetSilenceStreak(state, contextManager);
   } else {
+    noteSilentBatch(state);
     state.consecutiveSilentBatches++;
   }
   if (
@@ -241,10 +243,11 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
       t("exec.narration_directive", { count: String(state.consecutiveSilentBatches) }),
     );
   }
-  if (state.consecutiveSilentBatches >= HARD_STOP_SILENT_BATCHES) {
+  if (silentStopDue(state)) {
+    const silentMs = silentForMs(state);
     logger.diagnostic(
       "warn",
-      `Silent loop terminated after ${state.consecutiveSilentBatches} batches without text — forcing final answer`,
+      `Silent loop terminated after ${state.consecutiveSilentBatches} batches / ${Math.round(silentMs / 1000)}s without text — forcing final answer`,
     );
     return { finalize: "silent" };
   }
@@ -254,7 +257,7 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
   if (batchHasSuccess && toolCalls.some((c) => isFileMutationTool(c.name))) {
     resetSemanticLoop(state);
   }
-  if (softBudgetGate(state, progressed, contextManager, logger)) {
+  if (softBudgetGate(state, progressed, (inp.planPendingSteps?.length ?? 0) > 0, contextManager, logger)) {
     return { finalize: "soft_tool_budget" };
   }
 

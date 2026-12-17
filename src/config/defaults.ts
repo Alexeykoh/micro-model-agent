@@ -162,7 +162,7 @@ export const DEFAULTS: AppConfig = {
     endpoint: "",
     serviceName: "mma",
   },
-  showReasoning: true,
+  showReasoning: false,
   logLevel: "info",
   locale: "en",
   session: {

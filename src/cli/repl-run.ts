@@ -15,6 +15,7 @@ import { renderContextBar, reportDlpRedactions, type ContextBarResult } from "./
 import { formatPlanChecklist, stepContextForTool } from "../ui/plan-view";
 import { exitMeetMode } from "../modules/onboarding/mode";
 import { inputPrompt, presentPrompt } from "./repl-prompt";
+import { clearPendingForceExitTimer } from "./repl-listeners";
 import type { ReplContext } from "./repl-commands";
 import type { Agent } from "../core/agent";
 import type { AppConfig } from "../config/types";
@@ -147,6 +148,10 @@ export async function runAgent(host: ReplRunHost, input: string): Promise<void> 
     host.agentRunning = false;
     host.activeRenderer = null;
     host.output.endStreaming();
+    // Ход сел (успех, ошибка или аборт): взведённый первым Ctrl+C
+    // принудительный выход больше не нужен — иначе REPL умирал бы через
+    // 5 секунд после чистого прерывания посреди следующей команды.
+    clearPendingForceExitTimer();
     if (host.rl instanceof LineEditor) {
       host.rl.setInputEnabled(true);
       // Единственный показ промпта на пути агента: resumeFrame() перерисовывает

@@ -1,6 +1,5 @@
 // Команды моделей: list/use/certify/cert-status/cert-list/uncertify.
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import { saveConfig } from "../config/config";
 import { t } from "../i18n/index";
 import { pc } from "../ui/colors";
@@ -22,6 +21,7 @@ export function buildModelCommands(program: Command): void {
     .command("list")
     .description(t("cli.list_models"))
     .action(async () => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       getDefaultChannel().writeLine(`${t("cli.current_model")} ${config.model}`);
 
@@ -74,6 +74,7 @@ export function buildModelCommands(program: Command): void {
     .description(t("cli.set_model"))
     .action(async (name: string) => {
       const configPath = globalConfigFile();
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       // enforce: модель вне allowlist; read-only: любая запись конфига.
       // `managedModelRejection` одна не покрывает read-only (INV-BC-10).
@@ -110,6 +111,7 @@ export function buildModelCommands(program: Command): void {
       force?: boolean;
       clean?: boolean;
     }) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       const { certify, parseTags } = await import("../modules/certification/cli");
       await certify({
@@ -137,6 +139,7 @@ export function buildModelCommands(program: Command): void {
     .argument("<name>", t("cli.model_name"))
     .description(t("cli.cert_status"))
     .action(async (name: string) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       const { certStatus } = await import("../modules/certification/cli");
       await certStatus(name, config, process.cwd());
@@ -153,6 +156,7 @@ export function buildModelCommands(program: Command): void {
     .argument("<name>", t("cli.model_name"))
     .description(t("cli.cert_uncertify"))
     .action(async (name: string) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { config } = await bootstrap();
       const { uncertify } = await import("../modules/certification/cli");
       await uncertify(name, config, process.cwd());

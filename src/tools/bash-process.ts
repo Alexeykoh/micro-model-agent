@@ -136,6 +136,15 @@ export async function runBashCommand(opts: RunBashCommandOptions): Promise<ToolR
 
     // Всё ещё жива — в фоновые процессы. Процесс стартовал, значит шелл работает.
     resetShellUnavailable(ctx);
+    // process_* тегированы `shell`; без этого хинт ниже называет недоступные
+    // инструменты (ses_mxmturcq: 3× npm run test вместо чтения лога).
+    if (
+      ctx.activeToolTags &&
+      ctx.activeToolTags.length > 0 &&
+      !ctx.activeToolTags.includes("shell")
+    ) {
+      ctx.activeToolTags.push("shell");
+    }
     const preview = entry.log
       .filter((l) => l.trim() !== "")
       .slice(0, BG_OUTPUT_PREVIEW_LINES)

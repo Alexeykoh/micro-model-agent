@@ -1,14 +1,10 @@
 // Информационные команды: usage, map, changelog.
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import { t } from "../i18n/index";
 import { pc } from "../ui/colors";
 import { getDefaultChannel } from "../output";
 import { readMmaVersion } from "../core/version";
 import type { IndexerModule } from "../modules/indexer/module";
-import { runMapAction } from "../modules/indexer/map-command";
-import { fetchProviderBudget } from "../llm/provider-budget";
-import { formatCost } from "../modules/pricing/prices";
 import {
   readChangelog,
   extractLatestChangelog,
@@ -22,6 +18,9 @@ export function buildUsageCommand(program: Command): void {
     .command("usage")
     .description(t("cli.usage"))
     .action(async () => {
+      const { bootstrap } = await import("../core/bootstrap");
+      const { fetchProviderBudget } = await import("../llm/provider-budget");
+      const { formatCost } = await import("../modules/pricing/prices");
       const { config, logger } = await bootstrap();
       const { type: provider, baseUrl, apiKey } = config.provider;
       const result = await fetchProviderBudget(provider, baseUrl, apiKey, {
@@ -84,6 +83,8 @@ export function buildMapCommand(program: Command): void {
     .argument("[action]", t("cli.map.action"), "summary")
     .argument("[query]", t("cli.map.query"))
     .action(async (action: string, query?: string) => {
+      const { bootstrap } = await import("../core/bootstrap");
+      const { runMapAction } = await import("../modules/indexer/map-command");
       const { agent } = await bootstrap();
       const indexer = agent.getModule<IndexerModule>("indexer");
       if (!indexer) {

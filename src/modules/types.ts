@@ -230,6 +230,11 @@ export interface AgentPlugin {
   onBeforeThink?(ctx: PluginHookContext): void;
   /** После ответа LLM; получает распарсенный ответ. */
   onAfterThink?(ctx: PluginHookContext, response: LLMResponse | null): void;
+  /**
+   * Перед принятием финального ответа. Непустая строка — причина отклонить
+   * финал (директива модели) и продолжить ход. `null` — не мешать.
+   */
+  onBeforeFinal?(ctx: PluginHookContext, text: string): string | null | Promise<string | null>;
   /** Когда LLM вернула вызов тула. */
   onToolCall?(ctx: PluginHookContext): void;
   onError?(ctx: PluginHookContext, error: Error): void;

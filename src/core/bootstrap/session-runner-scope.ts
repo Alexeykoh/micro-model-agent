@@ -41,7 +41,7 @@ const AGENT_BOUND_TOOL_NAMES = new Set([...EXEC_TOOL_NAMES, "set_thinking"]);
  * соединения/сессию/вотчер посреди чужих ходов. Остальные инстансы разделяются
  * (хуки ctx-чисты или no-op).
  */
-const RUNNER_EXCLUDED_PLUGINS = new Set(["execution", "mcp_module", "browser", "indexer", "skills"]);
+const RUNNER_EXCLUDED_PLUGINS = new Set(["execution", "mcp_module", "browser", "indexer", "skills", "lsp-check"]);
 
 /**
  * Реестр раннера: все общие определения как есть, exec-тулы — привязанные

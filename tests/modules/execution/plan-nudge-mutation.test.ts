@@ -60,6 +60,23 @@ describe("нудж плана: read-only bash не мутация", () => {
     expect(nudge).toEqual([]);
   });
 
+  it("не требует план после фоновых серверов", () => {
+    const ctx = makeCtx();
+    const p = plugin();
+    for (const command of ["python -m uvicorn app.main:app --port 8000", "npm run dev"]) {
+      p.onToolCall({
+        ...ctx,
+        toolName: "bash",
+        args: { command, background: true },
+      });
+      p.onBeforeThink(ctx);
+    }
+    const texts = (ctx.contextManager.addMessage as ReturnType<typeof vi.fn>).mock.calls
+      .map((c: unknown[]) => String((c[0] as { content?: string })?.content ?? ""))
+      .filter((text: string) => /plan|план/i.test(text) && /call|вызов/i.test(text));
+    expect(texts).toEqual([]);
+  });
+
   it("требует план после записи в файл через bash", () => {
     const nudge = runReadOnly([
       "git commit -m \"fix\"",

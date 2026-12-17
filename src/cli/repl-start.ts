@@ -11,15 +11,15 @@ import { readEnv, MMA_ENV } from "../config/env";
 import { setExitCode } from "./exit-code";
 import { DEFAULT_LSP_CONFIG } from "../modules/lsp/config";
 import { probeProviders, targetsFromProviders } from "../modules/providers/health";
-import { formatWarning } from "../ui/md-formatter";
 import {
+  compactProvidersLine,
   contextProbeLine,
   printBanner,
   printLegacyConfigHint,
   probeLspBanner,
   writeBannerLine,
 } from "./repl-banner";
-import { restoreStartupPrompt } from "./repl-prompt";
+import { inputHint, restoreStartupPrompt } from "./repl-prompt";
 import type { ReplContext } from "./repl-commands";
 import type { ContextProbeResult } from "../llm/model-loader";
 import type { LineInput } from "../ui/line-editor";
@@ -59,6 +59,7 @@ export async function start(host: ReplStartHost): Promise<void> {
 
   printBanner(host);
   await printLegacyConfigHint(host);
+  host.output.writeLine(inputHint());
 
   // Единственный показ промпта на старте: баннер выше печатался plain
   // (promptPresented был false), так что стирать кадр здесь нечего.
@@ -114,16 +115,12 @@ export async function start(host: ReplStartHost): Promise<void> {
   const isTty = process.stdout.isTTY === true;
   const lspEnabled = isTty && (host.config.lsp ?? DEFAULT_LSP_CONFIG).enabled !== false;
 
+  // Статус LSP пробнится фоном — в терминал НЕ печатаем: внезапная строка
+  // поверх живого промпта рвёт вывод (см. скрин). Результат уже пишется
+  // в сессию внутри probeLspBanner (slog.logSessionStart) — детали по
+  // `/lsp status` и `/doctor`.
   if (lspEnabled) {
-    probeLspBanner(host)
-      .then((lspSummary) => {
-        if (lspSummary) {
-          const line = `${pc.green(t("repl.agent"))}${pc.yellow(t("repl.lsp_label"))} ${lspSummary}`;
-          // Строкой промпта владеет канал: ручной erase + prompt()-хак не нужен.
-          writeBannerLine(host, line);
-        }
-      })
-      .catch(() => {});
+    probeLspBanner(host).catch(() => {});
   }
 
   if ((host.config.provider.entries?.length ?? 0) > 1) {
@@ -144,18 +141,18 @@ export async function start(host: ReplStartHost): Promise<void> {
       { timeoutMs: 5000 },
     )
       .then((results) => {
-        for (const r of results) {
-          if (r.ok) continue;
+        const failed = results.filter((r) => !r.ok);
+        for (const r of failed) {
           // INV-15: отказ health-пробы не должен жить только в терминале —
           // иначе разбор сессии не отличает мёртвый primary от «не пробовали».
           host.logger?.logSilent(
             "warn",
             `Provider health probe failed: ${r.name} (${r.ms}ms): ${r.error ?? "no details"}`,
           );
-          host.output.writeLine(
-            formatWarning(t("repl.provider_down", { name: r.name, error: r.error ?? "" })),
-          );
         }
+        // Compact: одна строка вместо N жёлтых варнингов; детали — в логе и `/doctor`.
+        const line = compactProvidersLine(failed.map((r) => r.name));
+        if (line) host.output.writeLine(pc.yellow(line));
       })
       .catch(() => {});
   }

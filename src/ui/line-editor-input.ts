@@ -14,7 +14,8 @@ import {
   type EditOp,
   type MetaOp,
 } from "./line-editor-keys";
-import { cancelCompletion, cycleCompletion, tabComplete, type CompletionHost } from "./line-editor-completion";
+import { handleCompletionKey, tabComplete, type CompletionHost } from "./line-editor-completion";
+import { ReverseSearchController } from "./line-editor-search";
 import type { LineBuffer } from "./line-editor-buffer";
 import type { LineRenderer } from "./line-editor-render";
 import type { EditorOutput } from "./line-editor-types";
@@ -31,6 +32,8 @@ export interface InputDeps {
   completion(): CompletionHost;
   question(): ((answer: string) => void) | null;
   clearQuestion(): void;
+  getPrompt(): string;
+  setPrompt(prompt: string): void;
   render(): void;
   emitLine(line: string): void;
   close(): void;
@@ -54,23 +57,27 @@ export class EditorInput {
   private readonly editOps: Record<EditOp, () => void> = {
     backspace: () => this.deps.buf.backspace(), delete: () => this.deps.buf.deleteForward(),
     left: () => nav.moveLeft(this.deps.buf), right: () => nav.moveRight(this.deps.buf),
-    up: () => this.moveUp(), down: () => this.moveDown(),
-    home: () => nav.moveHome(this.deps.buf), end: () => nav.moveEnd(this.deps.buf),
-    pageup: () => nav.moveToStart(this.deps.buf), pagedown: () => nav.moveToEnd(this.deps.buf),
+    up: () => this.moveUp(), down: () => this.moveDown(), home: () => nav.moveHome(this.deps.buf),
+    end: () => nav.moveEnd(this.deps.buf), pageup: () => nav.moveToStart(this.deps.buf),
+    pagedown: () => nav.moveToEnd(this.deps.buf),
   };
   private readonly ctrlOps: Record<CtrlOp, () => void> = {
-    c: () => this.ctrlC(), d: () => this.ctrlD(),
-    a: () => nav.moveHome(this.deps.buf), e: () => nav.moveEnd(this.deps.buf),
-    u: () => this.deps.buf.killToStart(), k: () => this.deps.buf.killToEnd(),
-    w: () => this.deps.buf.killWordBefore(), l: () => this.clearScreen(),
+    c: () => this.ctrlC(), d: () => this.ctrlD(), a: () => nav.moveHome(this.deps.buf),
+    e: () => nav.moveEnd(this.deps.buf), u: () => this.deps.buf.killToStart(),
+    k: () => this.deps.buf.killToEnd(), w: () => this.deps.buf.killWordBefore(),
+    l: () => this.clearScreen(), r: () => this.search.cycle(this.deps.question() !== null),
   };
   private readonly metaOps: Record<MetaOp, () => void> = {
-    b: () => nav.moveWordLeft(this.deps.buf),
-    f: () => nav.moveWordRight(this.deps.buf),
+    b: () => nav.moveWordLeft(this.deps.buf), f: () => nav.moveWordRight(this.deps.buf),
     d: () => this.deps.buf.killWordAfter(),
   };
 
-  constructor(private readonly deps: InputDeps) {}
+  constructor(private readonly deps: InputDeps) {
+    this.search = new ReverseSearchController(deps);
+  }
+
+  /** Reverse-i-search (Ctrl+R) по истории ввода. */
+  private readonly search: ReverseSearchController;
 
   private clearScreen(): void {
     this.deps.output.write("\x1b[2J\x1b[H");
@@ -87,7 +94,7 @@ export class EditorInput {
     if (this.dsrGuard.swallow(seq)) return;
     if (!d.inputEnabled()) {
       // На стриме уважаются только прерывающие клавиши: Ctrl+C абортит прогон,
-      // Esc форвардится, чтобы хост реализовал двойной-Esc аборт.
+      // Esc форвардится, чтобы хост прервал ход.
       const k = key as { name?: string; ctrl?: boolean };
       if (k?.ctrl && k.name === "c") {
         this.ctrlC();
@@ -99,30 +106,13 @@ export class EditorInput {
       }
       return;
     }
+    // Reverse-i-search раньше комплита и хост-клавиш: Esc обязан отменить
+    // поиск, а не абортить прогон; Enter — принять строку, а не сабмитить.
+    if (this.search.handleKey(str, key)) return;
     // Сессия комплита приоритетнее хост-хуков: Esc обязан вернуть исходный
     // partial, а не дёрнуть хостовый Esc-хендлинг; стрелки/Tab — крутить.
     // Любая другая клавиша роняет сессию и обрабатывается обычно (с хост-хуком).
-    if (d.buf.completion) {
-      const ck = key as { name?: string; ctrl?: boolean; meta?: boolean };
-      const plain = !ck.ctrl && !ck.meta;
-      if (ck?.name === "down" && plain) {
-        cycleCompletion(d.completion(), 1);
-        return;
-      }
-      if (ck?.name === "up" && plain) {
-        cycleCompletion(d.completion(), -1);
-        return;
-      }
-      if (ck?.name === "tab") {
-        cycleCompletion(d.completion(), 1);
-        return;
-      }
-      if (ck?.name === "escape") {
-        cancelCompletion(d.completion());
-        return;
-      }
-      d.buf.completion = null;
-    }
+    if (handleCompletionKey(d.completion(), key)) return;
 
     if (d.hostKey(str, key)) return;
 

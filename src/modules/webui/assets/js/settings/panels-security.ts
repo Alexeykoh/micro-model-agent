@@ -23,7 +23,7 @@ const TABS: Array<[string, string, string[]]> = [
   [
     "dlp",
     "web.settings.tab_security_dlp",
-    ["security.dataPolicy", "security.dlp.provider", "security.dlp.clients"],
+    ["security.dataPolicy", "security.dlp.provider", "security.dlp.clients", "security.dlp.rules"],
   ],
   ["access", "web.settings.tab_security_access", []],
 ];

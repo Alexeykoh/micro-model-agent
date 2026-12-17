@@ -9,8 +9,8 @@ function postActionHookCount(cmd: Command): number {
 }
 
 describe("CLI commands", () => {
-  it("creates program with all commands", () => {
-    const program = createProgram();
+  it("creates program with all commands", async () => {
+    const program = await createProgram();
     expect(program.name()).toBe("mma");
     const cmds = program.commands.map((c) => c.name());
     expect(cmds).toContain("init");
@@ -19,8 +19,8 @@ describe("CLI commands", () => {
     expect(cmds).toContain("provider");
   });
 
-  it("registers onboarding commands setup/meet/init and agents", () => {
-    const program = createProgram();
+  it("registers onboarding commands setup/meet/init and agents", async () => {
+    const program = await createProgram();
     const cmds = program.commands.map((c) => c.name());
     expect(cmds).toContain("setup");
     expect(cmds).toContain("meet");
@@ -32,8 +32,8 @@ describe("CLI commands", () => {
     expect(agents!.commands.map((c) => c.name())).toContain("init");
   });
 
-  it("meet/agents have no one-shot exit hook; setup/init (deprecated wizard alias) do", () => {
-    const program = createProgram();
+  it("meet/agents have no one-shot exit hook; setup/init (deprecated wizard alias) do", async () => {
+    const program = await createProgram();
     const find = (name: string) => program.commands.find((c) => c.name() === name);
     expect(find("meet")).toBeDefined();
     expect(find("init")).toBeDefined();
@@ -46,8 +46,8 @@ describe("CLI commands", () => {
     expect(postActionHookCount(find("init")!)).toBeGreaterThan(0);
   });
 
-  it("config has set and show subcommands", () => {
-    const program = createProgram();
+  it("config has set and show subcommands", async () => {
+    const program = await createProgram();
     const config = program.commands.find((c) => c.name() === "config");
     expect(config).toBeDefined();
     const subCmds = config!.commands.map((c) => c.name());

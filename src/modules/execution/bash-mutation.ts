@@ -1,5 +1,6 @@
 // Классификация bash-команды: меняет ли она файлы/состояние репозитория.
 import { maskQuotedShell } from "../security/command-quotes";
+import { inlineBody, isInterpreter, scriptWrites } from "./bash-inline-script";
 
 /** Глаголы, которые всегда пишут на диск (или меняют состояние каталога). */
 const MUTATING_VERBS = new Set([
@@ -236,6 +237,18 @@ export function bashMutatesFiles(command: string): boolean {
   const noDup = masked.replace(/\d?>&\d/g, "").replace(/&>\d/g, "");
   if (noDup.includes(">")) return true;
   if (/\b(?:sed|perl|ruby)\b[^|;&]*\s(?:-i|--in-place)\b/.test(masked)) return true;
+
+  const tokens = words(command);
+  const verb = (tokens[0] ?? "").replace(/^.*[\\/]/, "").toLowerCase();
+  if (isInterpreter(verb)) {
+    const body = inlineBody(tokens);
+    if (body !== null) return scriptWrites(body);
+    // `bun test`/`bun run` — не интерпретатор inline-кода, а read-only
+    // подкоманда; отдаём её обычному классификатору.
+    if (READ_ONLY_SUBS[verb] || SUBCOMMAND_MUTATIONS[verb]) return mutatesTokens(tokens);
+    // Файловый скрипт не инспектируем — остаётся мутацией (fail-open).
+    return true;
+  }
 
   return mutatesTokens(words(masked));
 }

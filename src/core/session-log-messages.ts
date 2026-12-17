@@ -5,7 +5,7 @@ import { maskTokenIds, systemHash } from "../llm/request-snapshot";
 import type { SessionLogEntry } from "../modules/session/log-types";
 import type { ToolImageRef } from "../modules/session/image-store";
 import { redactContextSecrets } from "./agent/context-log";
-import { sanitizeLogMessageTargeted } from "../modules/security/data-sanitizer";
+import { sanitizeLogMessage, sanitizeLogMessageTargeted } from "../modules/security/data-sanitizer";
 import type { InstructionLogInfo, ToolCall } from "./types";
 
 type LogEntry = Omit<SessionLogEntry, "ts" | "source">;
@@ -88,7 +88,7 @@ export function assistantEntries(
   if (reasoning) {
     entries.push({
       type: "reasoning",
-      content: redactContextSecrets(reasoning),
+      content: sanitizeSessionLogContent(reasoning),
       iteration,
       provider: caller?.provider,
       model: caller?.model,
@@ -96,7 +96,7 @@ export function assistantEntries(
   }
   entries.push({
     type: "assistant",
-    content: redactContextSecrets(content),
+    content: sanitizeSessionLogContent(content),
     ...(toolCalls
       ? {
           tool_calls: toolCalls.map((tc) => ({
@@ -125,7 +125,7 @@ export function sanitizeToolArgs(
   warn?: (message: string) => void,
 ): Record<string, unknown> {
   const raw = JSON.stringify(args ?? {});
-  const sanitized = sanitizeLogMessageTargeted(raw);
+  const sanitized = sanitizeLogMessage(raw);
   try {
     const parsed: unknown = JSON.parse(sanitized);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {

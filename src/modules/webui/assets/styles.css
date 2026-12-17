@@ -1033,6 +1033,41 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .git-diff-head { display: flex; align-items: center; gap: 8px; padding: 0 0 6px; }
 .git-diff-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim-a); font-size: 12px; }
 .git-diff-pre { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; padding: 8px; background: var(--surface); border: 1px solid var(--border-2); border-radius: 4px; font-size: 12px; line-height: 1.45; white-space: pre; tab-size: 4; }
+.git-diff-acts { margin-left: auto; display: flex; align-items: center; gap: 2px; flex: none; }
+.git-diff-act { padding: 2px 4px; border-radius: 4px; display: inline-flex; align-items: center; }
+.git-diff-act:hover { color: var(--fg); background: var(--hover-bg); }
+.git-diff-act .svg-icon, .git-row-icon .svg-icon { width: 14px; height: 14px; }
+.git-row-icon { padding: 2px 3px; border-color: transparent; line-height: 1; display: inline-flex; align-items: center; }
+.git-diff-modes { display: inline-flex; align-self: flex-start; gap: 2px; margin: 0 0 6px; padding: 2px; border: 1px solid var(--border-2); border-radius: 6px; background: var(--surface); }
+.git-mode-btn { border: 0; border-radius: 4px; padding: 2px 8px; background: transparent; color: var(--dim-a); font: inherit; font-size: 11px; cursor: pointer; }
+.git-mode-btn:hover { color: var(--fg); }
+.git-mode-btn.on { background: var(--accent-bg); color: var(--accent); }
+.git-split, .git-unified { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; border: 1px solid var(--border-2); border-radius: 4px; background: var(--surface); font-size: 12px; line-height: 1.45; }
+.git-split-cols { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--panel); border-bottom: 1px solid var(--border-2); }
+.git-col-head { padding: 4px 8px; color: var(--dim-a); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
+.git-col-head + .git-col-head { border-left: 1px solid var(--border-2); }
+.git-srow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-bottom: 1px solid color-mix(in srgb, var(--border-2) 45%, transparent); }
+.git-srow:last-child { border-bottom: 0; }
+.git-side { display: grid; grid-template-columns: 3.2em 1.2em minmax(0, 1fr); align-items: start; min-width: 0; padding: 1px 0; }
+.git-side + .git-side { border-left: 1px solid var(--border-2); }
+.git-side.del { background: color-mix(in srgb, var(--red) 15%, transparent); }
+.git-side.add { background: color-mix(in srgb, var(--green) 15%, transparent); }
+.git-side.empty { background: color-mix(in srgb, var(--border-2) 18%, transparent); }
+.git-side.del .git-sign, .git-side.del .git-code { color: var(--red); }
+.git-side.add .git-sign, .git-side.add .git-code { color: var(--green); }
+.git-side.add, .git-side.del, .git-side.ctx { border-left: 2px solid transparent; }
+.git-side.add { border-left-color: color-mix(in srgb, var(--green) 65%, transparent); }
+.git-side.del { border-left-color: color-mix(in srgb, var(--red) 65%, transparent); }
+.git-urow { display: grid; grid-template-columns: 3.2em 3.2em 1.2em minmax(0, 1fr); align-items: start; padding: 1px 0; }
+.git-urow-add { background: color-mix(in srgb, var(--green) 15%, transparent); }
+.git-urow-del { background: color-mix(in srgb, var(--red) 15%, transparent); }
+.git-urow-add .git-sign, .git-urow-add .git-code { color: var(--green); }
+.git-urow-del .git-sign, .git-urow-del .git-code { color: var(--red); }
+.git-ln { color: var(--dim-c); font-size: 11px; line-height: 1.6; text-align: right; padding-right: 5px; user-select: none; font-variant-numeric: tabular-nums; }
+.git-sign { color: var(--dim-a); font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); user-select: none; text-align: center; }
+.git-code { display: block; min-width: 0; margin: 0; padding-right: 8px; font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; tab-size: 4; }
+.git-hunk { padding: 4px 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 11px; border-bottom: 1px solid var(--border-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.git-meta-line { padding: 4px 8px; color: var(--yellow); font-size: 11px; border-bottom: 1px solid var(--border-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* slash-command autocomplete popup (above the composer) */
 .cmdk {
@@ -1614,18 +1649,19 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 .frow .fic .svg-icon { width: 14px; height: 14px; }
 .frow .fname { color: var(--fg); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Attach: цель во всю высоту строки (13px-иконка с промахом мимо неё). */
-.frow .fattach {
+.frow .fattach, .frow .fpreview {
   flex: 0 0 auto; align-self: stretch; display: inline-flex; align-items: center;
   margin: -3px -2px -3px 0; padding: 0 4px; background: transparent; border: 0;
   color: var(--dim-b); cursor: pointer; visibility: hidden;
 }
-.frow:hover .fattach, .frow:focus-within .fattach { visibility: visible; }
-.frow .fattach:hover { color: var(--accent); }
-.frow .fattach:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.frow .fattach .svg-icon { width: 13px; height: 13px; }
+.frow:hover .fattach, .frow:focus-within .fattach,
+.frow:hover .fpreview, .frow:focus-within .fpreview { visibility: visible; }
+.frow .fattach:hover, .frow .fpreview:hover { color: var(--accent); }
+.frow .fattach:focus-visible, .frow .fpreview:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.frow .fattach .svg-icon, .frow .fpreview .svg-icon { width: 13px; height: 13px; }
 /* На тач-устройствах hover-ревила нет — кнопка должна быть видна всегда. */
 @media (hover: none) {
-  .frow .fattach { visibility: visible; }
+  .frow .fattach, .frow .fpreview { visibility: visible; }
 }
 .files-detail {
   display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0;
@@ -2224,6 +2260,15 @@ body.light .toggle:not(.on) { background: var(--toggle-off); }
   color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .skill-head .st { margin-left: auto; color: var(--dim-a); white-space: nowrap; flex: 0 0 auto; }
+.skill-toggle {
+  flex: 0 0 auto; background: none; border: 1px solid var(--border-2);
+  color: var(--dim-a); font: inherit; font-size: 11px; line-height: 1.6;
+  padding: 0 8px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.skill-toggle:hover:not(:disabled) { color: var(--fg); border-color: var(--accent); }
+.skill-toggle.on { color: var(--red); }
+.skill-toggle.on:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
+.skill-toggle:disabled { opacity: .45; cursor: default; }
 .skill-section {
   padding: 10px 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--dim-a);
@@ -2514,6 +2559,36 @@ body.light .toggle:not(.on) { background: var(--toggle-off); }
 .check-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tablectl { gap: 4px; overflow-x: auto; }
+
+/* Custom regex rules editor: one card per rule, wide pattern field. */
+.rulesctl { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.rules-list { display: flex; flex-direction: column; gap: 8px; }
+.rules-empty { color: var(--dim-b); font-size: 12px; }
+.rule-card {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border: 1px solid var(--border-2); border-radius: 6px; background: var(--surface);
+}
+.rule-head { display: flex; gap: 8px; align-items: flex-end; }
+.rule-head .rule-name { flex: 1 1 auto; min-width: 0; }
+.rule-head .table-rm { color: var(--dim-a); padding: 5px 4px; }
+.rule-head .table-rm:hover { color: var(--red-strong); }
+.rule-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rule-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim-a); }
+.rule-field input, .rule-field select, .rule-field textarea {
+  width: 100%; min-width: 0; box-sizing: border-box;
+  background: var(--input-surface); border: 1px solid var(--border-2); border-radius: 4px;
+  color: var(--fg); font: inherit; font-size: 12.5px; padding: 5px 8px; text-align: left;
+}
+.rule-field textarea { resize: vertical; min-height: 52px; font-family: var(--mono, ui-monospace, monospace); }
+.rule-meta { display: grid; grid-template-columns: minmax(110px, 150px) minmax(90px, 120px) minmax(120px, 1fr); gap: 10px; align-items: end; }
+.rule-flags { display: flex; gap: 10px; align-items: center; min-height: 28px; }
+.rule-flag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.rule-flag input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--accent); }
+.rules-add { align-self: flex-start; color: var(--accent); font-size: 12.5px; padding: 4px 0; }
+@media (max-width: 640px) {
+  .rule-meta { grid-template-columns: 1fr 1fr; }
+  .rule-flags-field { grid-column: 1 / -1; }
+}
 .table-head, .table-row {
   display: grid; grid-template-columns: minmax(150px, 1.3fr) repeat(auto-fit, minmax(120px, 1fr)) 28px;
   gap: 6px; align-items: center; min-width: 0;
@@ -2666,6 +2741,13 @@ button.stab-x:hover { color: var(--red-strong); }
 }
 .dd-menu .dd-row-main:hover { color: var(--fg); }
 .dd-menu .si.on .dd-row-main { color: var(--accent); }
+/* Run marker: a turn is in progress here (not necessarily the active tab). */
+.dd-menu .run-dot {
+  flex: 0 0 auto; align-self: center; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--accent);
+  animation: tabpulse 1.2s ease-in-out infinite;
+}
+.dd-menu .si-row.running .dd-row-main { color: var(--fg); }
 .dd-menu .del-btn {
   flex: 0 0 auto; width: 28px; height: 28px; padding: 0; margin: 0 4px;
   color: var(--dim-b); cursor: pointer; justify-content: center;
@@ -3445,11 +3527,39 @@ body.light .c-dim { --face-c: var(--panel); }
   margin: 0;
   min-width: 0;
   color: var(--fg);
-  white-space: normal;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+  word-break: break-word;
   line-height: 1.45;
 }
+.act.srun-card[data-expanded="false"] .srun-card-task {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .act.srun-card .srun-card-task:empty { display: none; }
+.act.srun-card .srun-card-toggle {
+  flex: none;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.act.srun-card .srun-card-toggle:hover,
+.act.srun-card .srun-card-toggle:focus-visible {
+  color: var(--fg);
+  background: var(--hover-bg);
+  outline: none;
+}
 .act.srun-card .srun-card-foot {
   grid-area: foot;
   display: flex;

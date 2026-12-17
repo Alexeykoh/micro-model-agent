@@ -124,6 +124,10 @@ export abstract class PluginHooks {
     this.dispatcher.runOnAfterThink(rawCtx, response);
   }
 
+  runOnBeforeFinal(rawCtx: PluginHookContext, text: string): Promise<string | null> {
+    return this.dispatcher.runOnBeforeFinal(rawCtx, text);
+  }
+
   runOnSessionEnd(rawCtx: PluginHookContext): void {
     this.dispatcher.runOnSessionEnd(rawCtx);
   }

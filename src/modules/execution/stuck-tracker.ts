@@ -53,6 +53,8 @@ export class StuckTracker {
   readonly fileRewriteThreshold = 3;
   /** Подряд read-only вызовов без правки/выполнения/вопроса (ses_mw7z4mav). */
   readOnlyStreak = 0;
+  /** Ход «только чтение/объяснение»: стрик не подталкивает к правке. */
+  readOnlyRequest = false;
   readonly observations: StuckObservations;
 
   constructor(threshold = 6, errorThreshold = 3, webSearchThreshold = 5) {
@@ -76,19 +78,25 @@ export class StuckTracker {
     if (this.recentToolCalls.length > this.maxRecentCalls) {
       this.recentToolCalls.shift();
     }
-    if (READ_ONLY_TOOLS.has(name)) this.readOnlyStreak++;
-    else this.readOnlyStreak = 0;
+    if (READ_ONLY_TOOLS.has(name)) {
+      // После срабатывания hard-gate повторные заблокированные чтения не
+      // должны бесконечно растить счётчик: он и так уже выше порога.
+      if (this.readOnlyStreak < READ_ONLY_STREAK_THRESHOLD + 1) this.readOnlyStreak++;
+    } else this.readOnlyStreak = 0;
   }
 
-  /** True, если чтений/поисков подряд набралось на порог. */
+  /** True, если чтений/поисков подряд набралось на порог и ход не read-only. */
   hasReadOnlyStreak(): boolean {
-    return this.readOnlyStreak >= READ_ONLY_STREAK_THRESHOLD;
+    return !this.readOnlyRequest && this.readOnlyStreak >= READ_ONLY_STREAK_THRESHOLD;
   }
 
   /** Число подряд read-only вызовов. */
-  getReadOnlyStreak(): number {
-    return this.readOnlyStreak;
-  }
+  getReadOnlyStreak(): number { return this.readOnlyStreak; }
+
+  /** Ход «только чтение/объяснение»; сброс — на границе хода. */
+  setReadOnlyRequest(value: boolean): void { this.readOnlyRequest = value; }
+  isReadOnlyRequest(): boolean { return this.readOnlyRequest; }
+  resetTurnScope(): void { this.readOnlyStreak = 0; this.readOnlyRequest = false; }
 
   /** Отмечает ошибку тула (счётчики + сигнатура для автопоиска). */
   recordToolError(toolName: string, output?: string): void {
@@ -282,6 +290,7 @@ export class StuckTracker {
     this.lastErrorOutput = "";
     this.recentToolCalls = [];
     this.readOnlyStreak = 0;
+    this.readOnlyRequest = false;
     this.fileRewriteCount.clear();
     this.observations.reset();
     // escalationCount храним — иначе агент "геймит" детекцию, маркируя шаг

@@ -50,6 +50,15 @@ export const DEFAULT_DATA_POLICY: DataPolicyConfig = {
   allowImagesToExternal: false,
   failClosed: true,
   minConfidence: 0.4,
+  mode: "enforce",
+  classActions: {},
+  confidenceOverrides: {},
+  sensitiveFields: [],
+  secretFields: [],
+  sensitiveTerms: [],
+  customRules: [],
+  responseScan: true,
+  responseClasses: ["secret"],
 };
 
 /**

@@ -8,7 +8,6 @@ import { mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { t } from "../i18n/index";
 import { pc } from "../ui/colors";
-import { bootstrap } from "../core/bootstrap";
 import { getDefaultChannel, setLogsToStderr } from "../output";
 import { globalExportsDir } from "../config/paths";
 import {
@@ -23,11 +22,11 @@ import { fail } from "./exit-code";
 
 /** Резолв сессии: точный id, префикс id или вхождение в имя. */
 function resolveSession(
-  sessionManager: Awaited<ReturnType<typeof bootstrap>>["sessionManager"],
+  sessionManager: { get(id: string): unknown; list(): { id: string; name: string }[] },
   id: string,
-): ReturnType<typeof sessionManager.get> | undefined {
+): unknown {
   return (
-    sessionManager.get(id) ??
+    (sessionManager.get(id) as unknown) ??
     sessionManager.list().find((s) => s.id.startsWith(id)) ??
     sessionManager.list().find((s) => s.name.toLowerCase().includes(id.toLowerCase()))
   );
@@ -40,6 +39,7 @@ export function buildSessionCommands(program: Command): void {
     .command("list")
     .description(t("cli.list_sessions"))
     .action(async () => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { sessionManager } = await bootstrap();
       const sessions = sessionManager.list();
       if (sessions.length === 0) {
@@ -59,6 +59,7 @@ export function buildSessionCommands(program: Command): void {
     .argument("<id>", t("cli.session_id"))
     .description(t("cli.show_details"))
     .action(async (id: string) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { sessionManager } = await bootstrap();
       const meta = sessionManager.get(id);
       if (!meta) {
@@ -120,13 +121,16 @@ export function buildSessionCommands(program: Command): void {
       // `--out -` — машинный документ в stdout: диагностику старта (WARN о
       // бюджете промпта и т. п.) уводим в stderr, иначе пайп `| jq` ломается.
       if (opts.out === "-") setLogsToStderr(true);
+      const { bootstrap } = await import("../core/bootstrap");
       const { sessionManager } = await bootstrap();
-      const meta = resolveSession(sessionManager, id);
+      // @ts-expect-error — resolveSession returns unknown at type level
+      const meta: { id: string; name: string } | undefined | null = resolveSession(sessionManager, id);
       if (!meta) {
         fail(t("session.not_found", { id }));
         return;
       }
-      const format = opts.format as ExportFormat;
+      // @ts-expect-error — format validated at runtime
+      const format: ExportFormat = opts.format;
       if (format !== "md" && format !== "json" && format !== "jsonl") {
         fail(t("export.invalid_format", { format }));
         return;
@@ -138,6 +142,7 @@ export function buildSessionCommands(program: Command): void {
         return;
       }
       const text = redactExport(
+        // @ts-expect-error — meta from resolveSession is SessionMeta at runtime
         formatExport({ meta, messages, log }, format, { compact: opts.compact }),
         opts.redact,
       );
@@ -167,10 +172,12 @@ export function buildSessionCommands(program: Command): void {
     .argument("<id>", t("cli.session_id"))
     .description(t("cli.delete_session"))
     .action(async (id: string) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { sessionManager } = await bootstrap();
       // Резолвим префикс/имя, как в `session export`: иначе удаление чужой
       // сессии молча ничего не делало, а скрипт видел успех (аудит §7.3).
-      const meta = resolveSession(sessionManager, id);
+      // @ts-expect-error — runtime SessionMeta
+      const meta: { id: string } | undefined | null = resolveSession(sessionManager, id);
       if (!meta) {
         fail(t("session.not_found", { id }));
         return;
@@ -184,6 +191,7 @@ export function buildSessionCommands(program: Command): void {
     .description(t("cli.prune_sessions"))
     .option("--dry-run", t("cli.prune_dry_run"))
     .action(async (opts: { dryRun?: boolean }) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { sessionManager } = await bootstrap();
       const active = sessionManager.getActive();
       const candidates = sessionManager

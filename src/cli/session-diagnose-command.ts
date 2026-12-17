@@ -5,7 +5,6 @@
  * файла, а разбор — самостоятельный кусок поведения со своим контрактом вывода.
  */
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import type { SessionManager } from "../modules/session/manager";
 import { diagnoseSession, type SIGNATURE_KINDS } from "../modules/session/diagnose";
 import { t } from "../i18n/index";
@@ -55,6 +54,7 @@ export function registerDiagnoseCommand(session: Command, program: Command): voi
         fail(t("cli.diagnose_json_required"));
         return;
       }
+      const { bootstrap } = await import("../core/bootstrap");
       const { sessionManager } = await bootstrap();
       const meta = resolveSession(sessionManager, id);
       if (!meta) {

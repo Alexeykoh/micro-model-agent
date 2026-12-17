@@ -16,6 +16,7 @@ import {
 } from "./plugin-state";
 import { autoMarkDeletedStep, recordPlanMutation, recordTypecheckOutcome } from "./plugin-plan";
 import { bashMutatesFiles } from "./bash-mutation";
+import { READ_ONLY_STREAK_THRESHOLD, READ_ONLY_TOOLS } from "./stuck-tracker";
 import { hasEmbeddedExitFailure, isBashNonProgress } from "./tool-progress";
 
 /**
@@ -29,6 +30,18 @@ export function toolMutatesFiles(name: string, args?: Record<string, unknown>): 
 }
 
 export function runBeforeTool(deps: ExecutionPluginDeps, call: ToolCall): true | string {
+  // Мягкий nudge read-only стрика модель игнорирует (36 чтений подряд в
+  // ses_mxn3zjf7). После порога чтение блокируется: план/правка/вопрос
+  // сбрасывают стрик, а read-only задача сюда не попадает (flag).
+  if (
+    READ_ONLY_TOOLS.has(call.name) &&
+    deps.stuckDetector.hasReadOnlyStreak() &&
+    deps.stuckDetector.getReadOnlyStreak() > READ_ONLY_STREAK_THRESHOLD
+  ) {
+    return t("exec.read_only_blocked", {
+      count: String(deps.stuckDetector.getReadOnlyStreak()),
+    });
+  }
   const warning = deps.checkPlanAlignment(call);
   if (warning) {
     deps.pendingMessages.push({
@@ -48,9 +61,9 @@ export function runBeforeTool(deps: ExecutionPluginDeps, call: ToolCall): true |
         max: MAX_PLAN_WARNINGS_BEFORE_BLOCK,
       });
     }
-  } else {
-    deps.state.consecutivePlanWarnings = 0;
   }
+  // Счётчик дрейфа сбрасывается на смене шага (onBeforeThink/resetStepFlags),
+  // а не случайным on-path вызовом: иначе scope creep никогда не упрётся в лимит.
   return true;
 }
 

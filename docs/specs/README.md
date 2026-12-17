@@ -18,6 +18,7 @@
 
 - [outbound policy](./2026-10-15-outbound-policy-design.md)
 - [corporate data policy](./2026-10-19-corporate-data-policy-design.md)
+- [DLP hardening: field-aware, response-side, custom rules и policy actions](./2026-12-16-dlp-hardening-design.md) — `SIHN2M`
 - [enterprise auth](./2026-11-12-enterprise-auth-design.md) — домен → сервер: identity, policy, actor
 
 Провайдеры и LLM:
@@ -116,6 +117,7 @@
 - [Планировщик заданий для плагинов](./2026-12-05-plugin-scheduler-design.md) — `onLoad`, `ctx.scheduler`, jobs-файл, croner + lock, guard на вызовы модели
 - [Процессы между сессиями и выход MMA](./2026-12-05-process-cross-session-design.md) — GWY5ZI: `/api/processes/all`, внутренние табы, killAll на exit
 - [По-сессионные скиллы](./2026-12-05-per-session-skills-design.md) — BAVA45: форк `SkillsModule` на раннер, `ToolContext.skillsModule`, `sessionId` в SSE/REST; отменяет спеку индикатора 2026-11-11
+- [mma web: ручное включение/выключение скиллов](./2026-12-17-webui-skills-toggle-design.md) — `POST /api/skills/:name`, `setSkillLoaded`, `suppressed` для автозагрузки, тумблер в панели «Навыки»
 - [Группы ключей в настройках плагинов](./2026-12-06-plugin-settings-groups-design.md) — опциональный `group` в `settingsSchema`, секции в подстранице, без новых i18n-ключей
 - [Наблюдаемость контекста субагента](./2026-12-07-subagent-context-observability-design.md) — `kind:"context"`, `end.context`, чип/кольцо/суффикс, `subctx` в терминале
 - [Persistent Goal](./2026-12-07-persistent-goal-design.md) — `PZVO4Z` (H05): цель как поставщик улики в `finalAudit`, `goal_verifier_degraded`, INV-22
@@ -130,3 +132,6 @@
 - [Fail-open аудит: тихие catch → диагностика](./2026-12-11-audit-failopen-design.md) — `B3JS65`: webhook DLP-block, MCP `isError`, lock busy/error, corrupt/absent кэши, логи webui/llm
 - [Аудит фронтенда: строгая SSE-маршрутизация и устаревшее состояние](./2026-12-11-audit-frontend-design.md) — MQ2WO9: `feedForEventStrict`, сверка вкладки после `await`, guard/timer/фокус/ARIA
 - [Аудит Session/WebUI: traversal, URIError, Host allowlist, cross-project](./2026-12-11-audit-session-webui-design.md) — `CPVSSF`: валидация id, safe decode, Host allowlist + токен по умолчанию, inWorkspace, favicon-jail, daemon-капы
+- [Subagent health и формат tasks.list](./2026-12-14-subagent-health-and-task-list-design.md) — `1KL6ZS`: API-only сабагент не провал, компактные строки задач с абсолютным `total`/`nextSkip`
+- [Resume-контекст и tool-output](./2026-12-14-resume-context-and-tool-output-design.md) — `FDJG0A`: seed истории на bootstrap, компактный `tasks.get`, inline-скрипты, лимит `write_file`
+- [Плагинный финальный гейт](./2026-12-14-plugin-final-gate-design.md) — `B5XLXF`: `onBeforeFinal` и PFT DoD, финал не принимается при незакрытом чеклисте

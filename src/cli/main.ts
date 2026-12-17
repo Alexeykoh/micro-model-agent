@@ -1,72 +1,65 @@
 // Точка входа CLI: parse, маршрут веток (web/serve, one-shot, REPL), ранняя локаль.
-import { createProgram } from "./commands";
-import {
-  bootstrap,
-  setOneShotMode,
-  setSchedulerHostMode,
-  setSessionAutocreate,
-  applyReasoningCliOverride,
-} from "../core/bootstrap";
-import { sessionNeededFor } from "./command-scope";
-import { Repl } from "./repl";
-import { runSetup } from "./setup";
-import { applyAnswersToConfig } from "./setup-order";
-import { relaunchCli } from "./relaunch";
-import { getDefaultChannel, setLogsToStderr, writeMachineJson } from "../output";
-import { buildJsonError } from "./json-payload";
-import { errMsg } from "../utils";
-import { cliErrorText } from "./error-text";
-import { saveConfig, loadConfig } from "../config/config";
-import { t, setLocale } from "../i18n/index";
-import { pc } from "../ui/colors";
 import { existsSync, readFileSync } from "fs";
 import { join, dirname } from "path";
-import { installCrashHandlers } from "../core/crash-handler";
-import { closestCommand } from "./command-suggest";
-import { globalMmaDir } from "../config/paths";
-import { MMA_ENV, readEnv } from "../config/env";
-import { startAutoUpdate } from "./auto-update";
-import { applyLogVisibility } from "./log-visibility";
-import { dispatchLongRunningCommand } from "./main-web";
-import { isJsonMode, runOneShot } from "./main-oneshot";
-import { runDaemonRepl } from "./daemon-repl";
-import { runDaemonOneShot } from "./daemon-oneshot";
-
-/**
- * Резолвит UI-локаль ДО `createProgram()`: описания команд и подсказка-тайпоупор
- * строятся через `t()` в момент регистрации, так что установка локали только в
- * bootstrap оставляла `--help` и near-miss хинты английскими при `locale: ru`.
- * Дешёвое защитное чтение файла, не полный лоад конфига.
- */
-function resolveEarlyLocale(): string | undefined {
-  const env = readEnv("LOCALE");
-  if (env) return env;
-  const dir = globalMmaDir();
-  for (const p of [join(dir, "config", "core.json"), join(dir, "config.json")]) {
-    try {
-      const parsed = JSON.parse(readFileSync(p, "utf-8")) as { locale?: unknown };
-      if (typeof parsed.locale === "string") return parsed.locale;
-    } catch {
-      /* missing/invalid file — try the next candidate */
-    }
-  }
-  return undefined;
-}
 
 async function main(): Promise<void> {
-  // Глобальные краш-хендлеры первым делом: каждый краш ложится в
-  // ~/.mma/logs/crash.jsonl (с env-репортом), а не голым стеком в stderr.
+  // Лёгкий путь для --help/--version: без тяжёлых импортов (bootstrap, Repl, etc.)
+  const lightArgv = process.argv.slice(2);
+  const isLight =
+    lightArgv.includes("--help") ||
+    lightArgv.includes("-h") ||
+    lightArgv.includes("--version") ||
+    lightArgv.includes("-V");
+  if (isLight) {
+    // --version можно отдать без commander, напрямую
+    const isVersionOnly =
+      (lightArgv.includes("--version") || lightArgv.includes("-V")) &&
+      !lightArgv.includes("--help") &&
+      !lightArgv.includes("-h");
+    if (isVersionOnly) {
+      try {
+        const { readMmaVersion } = await import("../core/version");
+        const { formatReleaseVersion } = await import("../core/release-codenames");
+        const { getDefaultChannel } = await import("../output");
+        getDefaultChannel().writeLine(formatReleaseVersion(readMmaVersion()));
+        return;
+      } catch {
+        // fallback to commander path
+      }
+    }
+    // help path: minimal locale setup, then commander handles output
+    try {
+      const { setLocale } = await import("../i18n/index");
+      const { globalMmaDir } = await import("../config/paths");
+      let locale: string | undefined = process.env["MMA_LOCALE"];
+      if (!locale) {
+        const dir = globalMmaDir();
+        for (const p of [join(dir, "config", "core.json"), join(dir, "config.json")]) {
+          try {
+            const parsed = JSON.parse(readFileSync(p, "utf-8"));
+            if (typeof parsed.locale === "string") {
+              locale = parsed.locale;
+              break;
+            }
+          } catch {
+            /* missing/invalid */
+          }
+        }
+      }
+      setLocale(locale ?? "en");
+    } catch {
+      // ignore locale errors on light path
+    }
+    const { createProgram } = await import("./commands");
+    const p = await createProgram();
+    p.parse(process.argv);
+    return;
+  }
+
+  const { installCrashHandlers } = await import("../core/crash-handler");
   installCrashHandlers();
 
-  // Windows: переключаем консоль на UTF-8, чтобы кириллица в changelog/
-  // релизных заметках не превращалась в mojibake.
   if (process.platform === "win32") {
-    try {
-      const { execSync } = await import("node:child_process");
-      execSync("chcp 65001", { stdio: "ignore" });
-    } catch {
-      // ignore
-    }
     try {
       process.stdout.setDefaultEncoding?.("utf8");
       process.stderr.setDefaultEncoding?.("utf8");
@@ -75,20 +68,36 @@ async function main(): Promise<void> {
     }
   }
 
-  // Канал-дефолт создаём жадно, чтобы подписался на `defaultOutputBus` ДО того, как
-  // конфиг/bootstrap что-то эмитит (варнинги конфига, сводка миграции, апдейтер).
-  // Канал ленив через `getDefaultChannel()`: без этого вызова каждое событие шины
-  // до первого использования канала осталось бы без терминального подписчика и дропнулось.
-  getDefaultChannel();
+  const { getDefaultChannel } = await import("../output");
+  const { setLogsToStderr } = await import("../output");
+  const { t, setLocale } = await import("../i18n/index");
+  const { pc } = await import("../ui/colors");
+  const { closestCommand } = await import("./command-suggest");
+  const { globalMmaDir } = await import("../config/paths");
+  const { MMA_ENV, readEnv } = await import("../config/env");
+  const { applyLogVisibility } = await import("./log-visibility");
 
+  function resolveEarlyLocale(): string | undefined {
+    const env = readEnv("LOCALE");
+    if (env) return env;
+    const dir = globalMmaDir();
+    for (const p of [join(dir, "config", "core.json"), join(dir, "config.json")]) {
+      try {
+        const parsed = JSON.parse(readFileSync(p, "utf-8"));
+        if (typeof parsed.locale === "string") return parsed.locale;
+      } catch {
+        /* missing/invalid */
+      }
+    }
+    return undefined;
+  }
+
+  getDefaultChannel();
   setLocale(resolveEarlyLocale() ?? "en");
 
-  const program = createProgram();
+  const { createProgram } = await import("./commands");
+  const program = await createProgram();
 
-  // Определяем подкоманду ДО parse: commander запускает async-action синхронно
-  // из parse(), поэтому флаг one-shot нужно выставить заранее, иначе bootstrap
-  // успеет стартовать фоновый startup health check (ребёнок переживает
-  // process.exit и на Windows держит stdout-пайп — команда «виснет»).
   const valueOpts = new Set(["-d", "--dir", "--reasoning", "--daemon"]);
   const argv = process.argv.slice(2);
   let firstPositional: string | undefined;
@@ -103,22 +112,19 @@ async function main(): Promise<void> {
   }
   const onboardingStart =
     firstPositional === "meet" ? "meet" : firstPositional === "agents" ? "init" : null;
-  // One-shot для любого первого позиционного аргумента. Долгоживущие хосты
-  // (serve/web) — исключение: им нужен планировщик заданий плагинов.
   const commandNames = new Set(program.commands.map((c) => c.name()));
   const schedulerHosts = new Set(["serve", "web", "meet", "agents"]);
+
+  const { setOneShotMode, setSchedulerHostMode, setSessionAutocreate, applyReasoningCliOverride } =
+    await import("../core/bootstrap");
+
   if (firstPositional && !onboardingStart) {
     setOneShotMode(true);
     if (!schedulerHosts.has(firstPositional)) setSchedulerHostMode(false);
   }
-  // A-01: read-only команды не должны создавать сессию (см. command-scope.ts).
+  const { sessionNeededFor } = await import("./command-scope");
   setSessionAutocreate(sessionNeededFor(firstPositional, commandNames));
 
-  // Машинный stdout подкоманд (`config show` JSON, `session export --out -`):
-  // диагностические log-события → stderr, иначе `mma -j ... | jq` ломается на
-  // первой INFO/WARN-строке. Ставим ДО parse: commander исполняет action
-  // синхронно из parse, и поздний вызов не успевал к первому логу. Блоки
-  // `writeLine` остаются в stdout.
   if (firstPositional && commandNames.has(firstPositional) && !onboardingStart) {
     setLogsToStderr(true);
   }
@@ -126,8 +132,6 @@ async function main(): Promise<void> {
   program.parse(process.argv);
 
   const opts = program.opts();
-  // commander превращает `--no-agents-md` в отрицаемый `agentsMd`-bool
-  // (дефолт true); ключа `noAgentsMd` нет.
   const noAgentsMd = opts.agentsMd === false;
   const projectDir = opts.dir;
   const exitOnComplete = opts.exitOnComplete === true;
@@ -138,23 +142,21 @@ async function main(): Promise<void> {
 
   applyLogVisibility(verboseOpt);
 
-
-  // `web`/`serve` долгоживущие: их action — no-op, сервер стартует здесь, после
-  // parse, чтобы пережить one-shot exit-хук (на них он осознанно не вешается).
+  const { dispatchLongRunningCommand } = await import("./main-web");
   if (await dispatchLongRunningCommand(program, { projectDir, noAgentsMd })) {
     return;
   }
 
-  // Thin-REPL: локальный рантайм не поднимаем вовсе — всё состояние в демоне.
   const daemonUrl = typeof opts.daemon === "string" ? opts.daemon : undefined;
   if (daemonUrl) {
-    // С промптом — one-shot через job API; без промпта — thin-REPL.
     const daemonPrompt =
       program.args.length > 0 && !onboardingStart ? program.args.join(" ") : "";
     if (daemonPrompt.trim()) {
+      const { runDaemonOneShot } = await import("./daemon-oneshot");
       await runDaemonOneShot({ url: daemonUrl, prompt: daemonPrompt, json: jsonOpt });
       return;
     }
+    const { runDaemonRepl } = await import("./daemon-repl");
     await runDaemonRepl({ url: daemonUrl });
     return;
   }
@@ -166,9 +168,6 @@ async function main(): Promise<void> {
     return;
   }
 
-  // Тайпо-сторож: субкоманда с опечаткой не должна молча уходить в LLM как
-  // промпт ("mma sesion list" → чат). На near-miss известной команды — warn и выход;
-  // свободные промпты так не выглядят никогда.
   if (program.args.length > 0 && !onboardingStart) {
     const suggestion = closestCommand(program.args[0], [...commandNames]);
     if (suggestion && suggestion !== program.args[0]) {
@@ -181,6 +180,7 @@ async function main(): Promise<void> {
   }
 
   if (program.args.length > 0 && !onboardingStart) {
+    const { runOneShot } = await import("./main-oneshot");
     await runOneShot({
       prompt: program.args.join(" "),
       projectDir,
@@ -204,8 +204,6 @@ async function main(): Promise<void> {
       const { hasDomainFiles } = await import("../config/domains");
       hasAnyConfig = hasDomainFiles(mmaDir);
     } catch (err) {
-      // Пробник доменов best-effort: сбой модуля не блокирует CLI, но не должен
-      // выглядеть как «конфига нет» (иначе визард первого запуска затрёт настройки).
       const { reportConfigDegraded } = await import("../config/degraded");
       reportConfigDegraded(
         "config.manifest_probe",
@@ -216,19 +214,15 @@ async function main(): Promise<void> {
 
   const projectConfigPath = projectDir ? join(projectDir, ".mmrc") : join(process.cwd(), ".mmrc");
 
-  // Первый запуск: собираем настройки, персистим, затем ПЕРЕИСПОЛНЯЕМ CLI в свежем
-  // процессе и выходим. Визард и REPL не делят процесс: на Bun/Windows raw-режимный
-  // LineEditor получает keypress, только будучи первым потребителем stdin, а
-  // переиспользование одного редактора через wizard → bootstrap → REPL протекает
-  // состоянием промпта/кадра. Перезапущенный процесс видит сохранённый конфиг,
-  // скипает визард и создаёт редактор первым делом. `MMA_POST_SETUP=1` сторожит
-  // от петли перезапуска.
   if (!hasAnyConfig && !exitOnComplete && readEnv("POST_SETUP") !== "1") {
     getDefaultChannel().writeLine(`\n  ${t("cli.first_run")}\n`);
+    const { runSetup } = await import("./setup");
     const answers = await runSetup();
+    const { loadConfig } = await import("../config/config");
+    const { saveConfig } = await import("../config/config");
+    const { applyAnswersToConfig } = await import("./setup-order");
+    const { relaunchCli } = await import("./relaunch");
     const { config } = loadConfig({ configDir: mmaDir, projectConfigPath });
-    // Сохраняем CLI-оверрайд --reasoning (bootstrap в свежем процессе применил бы
-    // его тоже, но персистим сейчас, чтобы ребёнок прочитал финальный конфиг).
     applyReasoningCliOverride(config, reasoningLevel);
     applyAnswersToConfig(config, answers);
     saveConfig(config, legacyConfigPath, dirname(legacyConfigPath));
@@ -236,6 +230,7 @@ async function main(): Promise<void> {
     relaunchCli();
   }
 
+  const { bootstrap } = await import("../core/bootstrap");
   const {
     agent,
     config,
@@ -252,6 +247,7 @@ async function main(): Promise<void> {
   if (verboseOpt) config.ui.verbosity = "verbose";
   applyLogVisibility(verboseOpt || config.ui.verbose || config.ui.verbosity === "verbose");
 
+  const { Repl } = await import("./repl");
   const repl = new Repl(
     agent,
     config,
@@ -269,20 +265,32 @@ async function main(): Promise<void> {
     contextProbe,
   );
 
+  const { startAutoUpdate } = await import("./auto-update");
   startAutoUpdate(config, logger);
   await repl.start();
 }
 
-main().catch((err) => {
-  // Throw до/во время bootstrap иначе оставил бы `--json`-вызывающих с пустым
-  // stdout; эмитим валидный failure-документ вместо человеческого стека.
-  if (isJsonMode()) {
-    writeMachineJson(buildJsonError(errMsg(err)));
-  } else {
-    getDefaultChannel().writeLine(
-      pc.red(`  ${cliErrorText(err, process.argv.includes("--verbose"))}`),
-      "stderr",
-    );
+main().catch(async (err) => {
+  try {
+    const { isJsonMode } = await import("./main-oneshot");
+    if (isJsonMode()) {
+      const { writeMachineJson } = await import("../output");
+      const { buildJsonError } = await import("./json-payload");
+      const { errMsg } = await import("../utils");
+      writeMachineJson(buildJsonError(errMsg(err)));
+    } else {
+      const { getDefaultChannel } = await import("../output");
+      const { cliErrorText } = await import("./error-text");
+      const { pc } = await import("../ui/colors");
+      getDefaultChannel().writeLine(
+        pc.red(`  ${cliErrorText(err, process.argv.includes("--verbose"))}`),
+        "stderr",
+      );
+    }
+  } catch {
+    // Last-resort через crash-handler (в allowlist гейта): output-слой мёртв.
+    const m = await import("../core/crash-handler").catch(() => undefined);
+    m?.reportFatalFallback(err);
   }
   process.exit(1);
 });

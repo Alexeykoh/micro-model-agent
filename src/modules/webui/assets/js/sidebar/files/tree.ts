@@ -11,6 +11,7 @@ interface TreeDeps {
   ensureListing: (path: string) => Promise<void>;
   toggleDir: (path: string) => void;
   openFile: (path: string) => void;
+  openPreview: (path: string) => void;
   insertPath: (path: string) => void;
   markDirty: () => void;
   render: () => void;
@@ -20,6 +21,7 @@ let deps: TreeDeps = {
   ensureListing: () => Promise.resolve(),
   toggleDir: () => {},
   openFile: () => {},
+  openPreview: () => {},
   insertPath: () => {},
   markDirty: () => {},
   render: () => {},
@@ -125,6 +127,16 @@ function fileRow(e: FileEntry, childPath: string, depth: number): HTMLElement {
   row.appendChild(ic);
   row.appendChild(el("span", "fname", e.name));
   if (!isDir) {
+    const pv = el("button", "fpreview");
+    pv.type = "button";
+    pv.title = t("web.files.preview");
+    pv.setAttribute("aria-label", `${t("web.files.preview")} ${childPath}`);
+    pv.appendChild(icon("eye"));
+    pv.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      deps.openPreview(childPath);
+    });
+    row.appendChild(pv);
     const at = el("button", "fattach");
     at.type = "button";
     at.title = t("web.files.attach");
@@ -142,6 +154,12 @@ function fileRow(e: FileEntry, childPath: string, depth: number): HTMLElement {
     if (isDir) deps.toggleDir(childPath);
     else deps.openFile(childPath);
   });
+  if (!isDir) {
+    row.addEventListener("dblclick", (ev) => {
+      ev.preventDefault();
+      deps.openPreview(childPath);
+    });
+  }
   // Shift+drag a row into the composer to insert `@path` (see composer drop).
   row.draggable = true;
   row.addEventListener("dragstart", (ev) => {

@@ -16,6 +16,7 @@ const SKIP_DIRS = new Set([
   ".mma",
   ".opencode",
   ".playwright-mcp",
+  ".worktrees",
   "dist",
   "gh-pages",
   "node_modules",

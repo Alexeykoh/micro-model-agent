@@ -1,6 +1,5 @@
 import type { Command } from "commander";
 import { join } from "path";
-import { bootstrap } from "../core/bootstrap";
 import { readMmaVersion } from "../core/version";
 import { t } from "../i18n/index";
 import { getDefaultChannel } from "../output";
@@ -59,6 +58,7 @@ export function createPluginCommand(program: Command): void {
     .description(t("cli.plugins.list"))
     .option("-a, --all", t("cli.plugins.all"))
     .action(async (cmdOpts: { all?: boolean }) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { pluginManager } = await bootstrap();
       printList(pluginManager, cmdOpts.all === true);
     });
@@ -68,6 +68,7 @@ export function createPluginCommand(program: Command): void {
     .description(t("cli.plugins.show"))
     .argument("<name>", t("cli.plugins.show"))
     .action(async (name: string) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { pluginManager } = await bootstrap();
       const record = pluginManager.getRecords().find((r) => r.name === name);
       const channel = getDefaultChannel();
@@ -88,6 +89,7 @@ export function createPluginCommand(program: Command): void {
     .command("reload")
     .description(t("plugin.reload"))
     .action(async () => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { pluginManager, skillsModule } = await bootstrap();
       const channel = getDefaultChannel();
       const plugins = pluginManager.reload();
@@ -100,6 +102,7 @@ export function createPluginCommand(program: Command): void {
     .description(t("cli.plugins.drafts"))
     .argument("[action]", t("cli.plugins.drafts_action"), "")
     .action(async (action: string) => {
+      const { bootstrap } = await import("../core/bootstrap");
       const { draftHost, pluginManager } = await bootstrap();
       const channel = getDefaultChannel();
       const state = draftHost.state();
@@ -151,6 +154,7 @@ for (const draft of state.drafts) {
       .description(t(key))
       .argument("<name>", t(key))
       .action(async (pluginName: string) => {
+        const { bootstrap } = await import("../core/bootstrap");
         const { pluginManager, config, configDir } = await bootstrap();
         const channel = getDefaultChannel();
         const record = pluginManager.getRecords().find((r) => r.name === pluginName);

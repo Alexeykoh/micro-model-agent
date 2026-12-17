@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import {
@@ -84,5 +84,49 @@ describe("LSP write-check honesty", () => {
     const d = deps({ diagnostics: [], inconclusive: true }, logs);
     expect(await runPreWriteCheck(d, ctx(), writeCall())).toBeNull();
     expect(logs.some((l) => l.meta?.op === "pre_write_check_inconclusive")).toBe(true);
+  });
+
+  it("H4: an empty provisional post-write result is not reported as clean", async () => {
+    const d = deps({ diagnostics: [], inconclusive: false, unverified: true });
+    const r = result();
+    await runWriteCheck(d, ctx(), writeCall(), r);
+    expect(r.output).toContain("provisional");
+    expect(r.output).not.toContain("[LSP errors]:");
+  });
+
+  it("H5: unused-declaration diagnostics do not block a write draft", async () => {
+    const unused = {
+      severity: 1,
+      code: 6133,
+      message: "'useMemo' is declared but its value is never read.",
+      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+    };
+    const d = deps({ diagnostics: [unused], inconclusive: false });
+    expect(await runPreWriteCheck(d, ctx(), writeCall())).toBeNull();
+  });
+
+  it("H6: resolved baseUrl and custom path-alias imports are not shown as unverified", async () => {
+    mkdirSync(join(dir, "src", "lib"), { recursive: true });
+    writeFileSync(join(dir, "src", "lib", "foo.ts"), "export const foo = 1;\n", "utf-8");
+    writeFileSync(
+      join(dir, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: ".",
+          paths: { "@components/*": ["./src/lib/*"] },
+        },
+      }),
+      "utf-8",
+    );
+    const d = deps({
+      diagnostics: [
+        diag('Cannot find module "src/lib/foo" or its corresponding type declarations.'),
+        diag('Cannot find module "@components/foo" or its corresponding type declarations.'),
+      ],
+      inconclusive: false,
+    });
+    const r = result();
+    await runWriteCheck(d, ctx(), writeCall(), r);
+    expect(r.output).toBe("written");
   });
 });

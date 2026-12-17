@@ -10,7 +10,8 @@
  * признака.
  */
 import type { PolicyContext } from "./context";
-import { projectDeep, projectText } from "./project";
+import { projectText } from "./project";
+import { projectDeep } from "./project-deep";
 import { isTrustedHost } from "./egress-provider";
 import type { DataClass, DataPolicyConfig, EgressTarget } from "./types";
 import { TokenMap } from "./tokens";
@@ -67,11 +68,11 @@ export function projectOutboundDeep<T>(
  * локальный процесс, `loopback`/приватная сеть — доверенные (как у провайдера).
  * Не распарсили URL — считаем внешним (fail-closed, INV-D4).
  */
-export function isExternalServiceUrl(url: string | undefined): boolean {
+export function isExternalServiceUrl(url: string | undefined, trustedHosts: readonly string[] = []): boolean {
   if (!url) return false;
   try {
     const host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    return !isTrustedHost(host, []);
+    return !isTrustedHost(host, trustedHosts);
   } catch {
     return true;
   }

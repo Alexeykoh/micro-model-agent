@@ -2,7 +2,7 @@
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from "fs";
 import { dirname } from "path";
 import { t } from "../i18n/index";
-import type { ToolDefinition } from "./types";
+import type { ToolContext, ToolDefinition } from "./types";
 import { scanContent } from "../modules/security/content-scanner";
 import { logFileWrite, logSecurityBlock } from "../modules/security/audit-log";
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
@@ -13,7 +13,22 @@ import { preValidateSyntax, detectImportConflicts } from "./syntax-validator";
 import { errMsg } from "../utils";
 
 /** Лимит одного `write_file` (символов). Больше — кусками через `append_file`. */
-export const WRITE_CHUNK_LIMIT = 8000;
+export const WRITE_CHUNK_LIMIT = 16_000;
+
+/**
+ * `append_file` живёт в теге file-advanced. Если write_file отказал по размеру,
+ * включаем тег сразу: иначе подсказка «допиши через append_file» ведёт к
+ * скрытому тулу, и модель повторяет тот же write (ses_mxmul015).
+ */
+function enableFileAdvanced(ctx: ToolContext): void {
+  if (
+    ctx.activeToolTags &&
+    ctx.activeToolTags.length > 0 &&
+    !ctx.activeToolTags.includes("file-advanced")
+  ) {
+    ctx.activeToolTags.push("file-advanced");
+  }
+}
 
 function writeTooLargeOutput(path: string, size: number): string {
   return t("file.write_too_large", {
@@ -66,7 +81,10 @@ export const writeFileTool: ToolDefinition = {
     // completion-лимиту и теряет всё. Режем на чанки через append_file.
     const content = String(args.content ?? "");
     const chunk = validateWriteChunk(path, content);
-    if (!chunk.ok) return { success: false, output: chunk.output };
+    if (!chunk.ok) {
+      enableFileAdvanced(ctx);
+      return { success: false, output: chunk.output };
+    }
 
     const notAllowed = assertWritable(path, ctx);
     if (notAllowed) return notAllowed;

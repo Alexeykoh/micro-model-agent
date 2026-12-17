@@ -67,6 +67,24 @@ describe("redactConfigSecrets", () => {
     expect(redactConfigSecrets(input)).toEqual(input);
   });
 
+  it("keeps dataPolicy classActions values even when the class key is named secret", () => {
+    const input = {
+      security: {
+        dataPolicy: {
+          classActions: { secret: "block", pii: "audit" },
+          confidenceOverrides: { pii: 0.7 },
+        },
+      },
+    };
+    const out = redactConfigSecrets(input) as any;
+    expect(out.security.dataPolicy.classActions).toEqual({ secret: "block", pii: "audit" });
+    expect(out.security.dataPolicy.confidenceOverrides).toEqual({ pii: 0.7 });
+    expect((serializeConfigForWire(input) as any).security.dataPolicy.classActions).toEqual({
+      secret: "block",
+      pii: "audit",
+    });
+  });
+
   it("does not mutate the input and returns a distinct copy", () => {
     const input = { provider: { apiKey: "sk-x", entries: [{ apiKey: "y" }] } };
     const out = redactConfigSecrets(input) as any;

@@ -1,14 +1,7 @@
 // Диагностика reasoning: только `mma reasoning verify`, без влияния на агента.
 import type { Command } from "commander";
-import { bootstrap } from "../core/bootstrap";
 import { t } from "../i18n/index";
 import { getDefaultChannel } from "../output";
-import { activeProviderEndpoint } from "../modules/providers/manager";
-import { BUILTIN_PROVIDERS } from "../modules/providers/presets";
-import { resolveModelCapabilities } from "../modules/providers/capabilities";
-import { discoverCapabilities } from "../core/agent/provider-probes";
-import { createProvider } from "../modules/providers/create";
-import { verifyReasoningSupport } from "../modules/reasoning/probe";
 
 /** `mma reasoning verify [--json]` — эмпирика как диагностика (INV-R13). */
 export function buildReasoningCommands(program: Command): void {
@@ -19,6 +12,13 @@ export function buildReasoningCommands(program: Command): void {
     .option("--json", t("cli.json"))
     .action(async (opts: { json?: boolean }) => {
       const out = getDefaultChannel();
+      const { bootstrap } = await import("../core/bootstrap");
+      const { activeProviderEndpoint } = await import("../modules/providers/manager");
+      const { BUILTIN_PROVIDERS } = await import("../modules/providers/presets");
+      const { resolveModelCapabilities } = await import("../modules/providers/capabilities");
+      const { discoverCapabilities } = await import("../core/agent/provider-probes");
+      const { createProvider } = await import("../modules/providers/create");
+      const { verifyReasoningSupport } = await import("../modules/reasoning/probe");
       const { config } = await bootstrap();
       const endpoint = activeProviderEndpoint(config.provider);
       const discovered = await discoverCapabilities(endpoint, config.model);
@@ -34,7 +34,6 @@ export function buildReasoningCommands(program: Command): void {
         baseUrl: endpoint.baseUrl,
         apiKey: endpoint.apiKey,
         contextWindow: config.contextWindow,
-        // Zen/Go требуют session-заголовок для маршрутизации (как off-проба).
         getSessionId: () => `mma-reasoning-verify-${process.pid}`,
         capabilities: {
           reasoningStrategy: strategy,

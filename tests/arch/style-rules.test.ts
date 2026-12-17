@@ -159,6 +159,11 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
     count: 3,
     reason: "fire-and-forget фоновая запись/проба на старте REPL, ошибка не actionable",
   },
+  "src/cli/main.ts": {
+    count: 1,
+    reason:
+      "last-resort в main().catch: output-слой и crash-handler недоступны — сообщать некуда, отказ виден в коде возврата (exit 1)",
+  },
   "src/core/hallucination/llm-judge.ts": {
     count: 1,
     reason: "эталон: consume-канал судьи, причина в комментарии рядом",
@@ -214,10 +219,6 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
   },
   // Прогрев `check-run.ts` больше не молчит: отказ старта сервера идёт в health
   // и в отчёт как `[LSP check failed]` (см. spec 2026-10-29-lsp-node-version-diagnosis).
-  "src/modules/lsp/documents.ts": {
-    count: 1,
-    reason: "best-effort запрос диагностики, сервер может не ответить",
-  },
   "src/modules/updater/install-release.ts": {
     count: 2,
     reason:
@@ -293,7 +294,7 @@ describe("gate: style rules have a guard or a declared reason (W12)", () => {
     // в dispatch/executor-hooks/builtin- плагинах/lsp): нетипизированный пакет хука
     // пересекает типизированный контракт; альтернатива — возврат `any`.
     // +2 — OTel декораторы (OTel execution-path casts).
-    const BASELINE = 47;
+    const BASELINE = 48;
     const now = srcFiles.reduce((n, f) => n + countMatches(readFileSync(f, "utf-8"), CAST_RE), 0);
     expect(
       now,

@@ -53,6 +53,35 @@ describe("мягкий бюджет и прогресс хода (KE5QXH)", () =
     expect(third.finalize).toBe("soft_tool_budget");
   });
 
+  it("незавершённый план расширяет бюджет даже на батче без прогресса", async () => {
+    const deps = makeToolBatchDeps({
+      execute: async () => ({ success: false, output: "blocked" }),
+    });
+    deps.planPendingSteps = () => ["step 5"];
+    const failed = new ToolBatchExecutor(deps);
+    const budget = effectiveSoftToolBudget(20);
+    const state = createLoopState(budget, softToolBudgetCeiling(20));
+    state.toolCallsThisTurn = budget;
+    state.softToolBudget = budget;
+
+    const res = await failed.execute(state, batch(0, 1), new Set(), narration, "", "task");
+
+    expect(res.finalize).toBeUndefined();
+    expect(state.softToolBudget).toBeGreaterThan(budget);
+
+    // Продление для незавершённого плана — одноразовое, а не +8 на каждом
+    // следующем провальном батче до потолка.
+    const again = await failed.execute(
+      state,
+      batch(1, state.softToolBudget - state.toolCallsThisTurn + 1),
+      new Set(),
+      narration,
+      "",
+      "task",
+    );
+    expect(again.finalize).toBe("soft_tool_budget");
+  });
+
   it("неудачные вызовы без новых ключей финализируют сразу после бюджета", async () => {
     const ex = executor();
     const budget = effectiveSoftToolBudget(20);

@@ -51,6 +51,27 @@ export async function verifyCheckContract(
         },
       };
     }
+    // 6JCFQ9: file-exists на существовавшем при создании плана файле получил
+    // baseline-снапшот — до done файл обязан реально измениться.
+    if (target.kind !== "delete" && typeof target.checkBaseline === "string") {
+      const mod = await deps.verifier.checkFileModified(
+        parsed.target,
+        target.checkBaseline,
+        scope,
+      );
+      if (!mod.passed) {
+        return {
+          note: "",
+          blocked: {
+            success: false,
+            output: `${t("plan.check_failed", {
+              step: String(stepId),
+              check: target.check,
+            })}\n${mod.message}`,
+          },
+        };
+      }
+    }
     // Файловый контракт — тоже статика: на поведенческом/UI-шаге он не
     // подтверждает шаг (дефект F).
     return staticEvidenceForBehaviorStep(parsed, target, stepId);

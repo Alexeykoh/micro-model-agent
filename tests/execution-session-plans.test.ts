@@ -173,6 +173,16 @@ describe("restoreStartupPlan", () => {
     expect(mod.getStore().loadSessionActive("ses_fresh")).toBeNull();
   });
 
+  it("свежий чат с первым сообщением не наследует legacy-план", () => {
+    const mod = new ExecutionModule(TEST_DIR);
+    mod.getStore().saveActive(mkPlan("Stale plan", ["old step"]));
+
+    restoreStartupPlan(mod, { id: "ses_first", messageCount: 1 });
+
+    expect(mod.getActivePlan()).toBeNull();
+    expect(mod.getStore().loadSessionActive("ses_first")).toBeNull();
+  });
+
   it("возобновлённая сессия без слота подхватывает legacy-план", () => {
     const mod = new ExecutionModule(TEST_DIR);
     mod.getStore().saveActive(mkPlan("Legacy plan", ["l1"]));
