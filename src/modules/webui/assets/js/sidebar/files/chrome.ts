@@ -26,6 +26,7 @@ export function localizeChrome(): void {
   iconize(f.refreshEl, "refresh", "web.files.refresh");
   iconize(f.backEl, "arrow-left", "web.files.back");
   iconize(f.fwdEl, "arrow-right", "web.files.forward");
+  iconize(f.detailPreviewEl, "eye", "web.files.preview");
   iconize(f.detailAttachEl, "paperclip", "web.files.attach");
   if (f.searchEl) {
     const label = t("web.files.search_placeholder");
@@ -48,6 +49,7 @@ export function syncChrome(history: ViewerHistory): void {
   if (f.refreshEl) f.refreshEl.disabled = !hasWs;
   if (f.backEl) f.backEl.disabled = !canBack(history);
   if (f.fwdEl) f.fwdEl.disabled = !canForward(history);
+  if (f.detailPreviewEl) f.detailPreviewEl.disabled = !f.selectedPath;
   if (f.detailAttachEl) f.detailAttachEl.disabled = !f.selectedPath;
   // Nothing to take over from the tree while no file is open.
   if (f.wideEl) f.wideEl.disabled = !f.selectedPath;

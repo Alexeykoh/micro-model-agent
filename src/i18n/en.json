@@ -3069,6 +3069,7 @@
   "web.mcp.toggle_failed": "Could not change the MCP server state.",
   "web.files.error": "Failed to load the file tree.",
   "web.files.truncated": "Too many entries — the list is truncated.",
+  "web.files.preview": "Open in preview",
   "web.files.attach": "Attach path",
   "web.files.open_failed": "Could not open this file.",
   "web.files.no_workspace": "No workspace is open.",

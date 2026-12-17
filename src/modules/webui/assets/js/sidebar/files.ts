@@ -12,25 +12,17 @@ import { el } from "../dom.js";
 import type { Dict } from "../core/store/types.js";
 import { sb, type FileEntry } from "./state.js";
 import { initSplit, applySplit, toggleViewerFull, setViewerFull, autoViewerForImage } from "./files/split.js";
-import {
-  createHistory, push as pushHistory, goBack, goForward, resetHistory, type ViewerHistory,
-} from "./files/history.js";
+import { createHistory, push as pushHistory, goBack, goForward, resetHistory, type ViewerHistory } from "./files/history.js";
 import { initFilesKeys, focusTreeRow, initGlobalFilesKeys } from "./files/keys.js";
-import {
-  initTreeDeps, renderDir, paintCursor, ensureRovingTabindex, visibleRows, revealInTree, revealFile,
-} from "./files/tree.js";
+import { initTreeDeps, renderDir, paintCursor, ensureRovingTabindex, visibleRows, revealInTree, revealFile } from "./files/tree.js";
 import { initCrumbDeps, renderCrumbs, clearCrumbs } from "./files/crumbs.js";
 import { syncChrome, localizeChrome, iconize } from "./files/chrome.js";
 import { fetchFile, paintFile, paintLoading, mapLine } from "./files/view.js";
 import { markAndScrollToLine } from "./files/line-mark.js";
 import { initSearch, resetSearch, renderSearch } from "./files/search.js";
+import { openFilePreview } from "../file-view.js";
 export { lineScrollTop } from "./files/line-mark.js";
-import {
-  initExpandDeps,
-  collapseAll,
-  expandAll,
-  expandToDepth,
-} from "./files/expand.js";
+import { initExpandDeps, collapseAll, expandAll, expandToDepth } from "./files/expand.js";
 
 interface FilesDeps {
   insertPath: (path: string) => void;
@@ -59,6 +51,7 @@ export function initFiles(d: Partial<FilesDeps>): void {
   f.expandAllEl = byId("filesExpandAll");
   f.refreshEl = byId("filesRefresh");
   f.detailBodyEl = byId("filesBody");
+  f.detailPreviewEl = byId("filesPreview");
   f.detailAttachEl = byId("filesAttach");
   f.searchEl = byId<HTMLInputElement>("filesSearch");
   f.searchClearEl = byId<HTMLButtonElement>("filesSearchClear");
@@ -69,6 +62,7 @@ export function initFiles(d: Partial<FilesDeps>): void {
   initSearch({ openFile: (p, line) => void openFile(p, line) });
   initTreeDeps({
     ensureListing, toggleDir, openFile: (p) => void openFile(p),
+    openPreview: (p) => openFilePreview(p),
     insertPath: deps.insertPath, markDirty, render: renderFilesTree,
   });
   initCrumbDeps({ reveal: revealInTree });
@@ -84,6 +78,9 @@ export function initFiles(d: Partial<FilesDeps>): void {
   if (f.splitterEl) f.splitterEl.title = t("web.files.tree_width");
   if (f.treeEl) f.treeEl.setAttribute("aria-label", t("web.sidebar.tab_files"));
 
+  f.detailPreviewEl?.addEventListener("click", () => {
+    if (f.selectedPath) openFilePreview(f.selectedPath);
+  });
   f.detailAttachEl?.addEventListener("click", () => {
     if (f.selectedPath) deps.insertPath(f.selectedPath);
   });
@@ -115,7 +112,6 @@ export function initFiles(d: Partial<FilesDeps>): void {
     isOpen: () => Boolean(f.selectedPath),
   });
 }
-
 
 /** Re-render request; DOM is only touched when something actually changed. */
 function markDirty(): void {

@@ -34,6 +34,7 @@ const HTML = `
             <button class="fbtn" type="button" id="filesBack" disabled></button>
             <button class="fbtn" type="button" id="filesFwd" disabled></button>
             <span class="fcrumbs" id="filesCrumbs"></span>
+            <button class="fbtn" type="button" id="filesPreview"></button>
             <button class="fbtn" type="button" id="filesAttach"></button>
             <button class="fbtn" type="button" id="filesWide"></button>
             <button class="fbtn" type="button" id="filesClose"></button>
@@ -41,6 +42,12 @@ const HTML = `
           <div class="detail-b" id="filesBody"></div>
         </div>
       </div>
+    </div>
+  </div>
+  <div class="overlay overlay-nested" id="subOverlay">
+    <div class="modal modal-sub" role="dialog" aria-modal="true" aria-labelledby="subTitle">
+      <div class="modal-top"><span id="subTitle"></span><button class="x linkbtn" id="closeSub" type="button">close</button></div>
+      <div class="modal-body provider-body" id="subHost"></div>
     </div>
   </div>`;
 
@@ -236,6 +243,38 @@ describe("files tab DOM", () => {
     expect(crumbs()).toEqual(["src", "index.ts"]);
     // tree survived both switches
     expect(names()).toContain("readme.md");
+  });
+
+  it("opens the open file in the same preview modal as chat", async () => {
+    rowByName("readme.md").click();
+    await flush();
+    expect(btn("filesPreview").disabled).toBe(false);
+    btn("filesPreview").click();
+    await flush();
+    const overlay = doc("subOverlay");
+    expect(overlay.classList.contains("open")).toBe(true);
+    expect(doc("subTitle").textContent).toBe("readme.md");
+    expect(doc("subHost").querySelector(".file-view")).toBeTruthy();
+    doc("closeSub").click();
+    expect(overlay.classList.contains("open")).toBe(false);
+    // Closing the preview leaves the Files viewer itself alone.
+    expect(doc("filesDetail").hidden).toBe(false);
+  });
+
+  it("double-clicking a file row opens the chat-style preview", async () => {
+    rowByName("readme.md").dispatchEvent(new win.MouseEvent("dblclick", { bubbles: true }));
+    await flush();
+    expect(doc("subOverlay").classList.contains("open")).toBe(true);
+    expect(doc("subTitle").textContent).toBe("readme.md");
+    doc("closeSub").click();
+  });
+
+  it("previews a file straight from its tree row button", async () => {
+    rowByName("readme.md").querySelector<HTMLElement>(".fpreview")!.click();
+    await flush();
+    expect(doc("subOverlay").classList.contains("open")).toBe(true);
+    expect(doc("subTitle").textContent).toBe("readme.md");
+    doc("closeSub").click();
   });
 
   it("attaches a file path via the row button without opening the file", async () => {
