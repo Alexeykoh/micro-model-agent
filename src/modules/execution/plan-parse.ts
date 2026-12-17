@@ -13,6 +13,8 @@ export interface ParsedChecks {
   error: string | null;
   /** Предупреждения о проверках, не привязанных к своему шагу (дефект D). */
   warnings: string[];
+  /** Индексы проверок, заменённых на manual: (нельзя закрывать статикой). */
+  downgraded: number[];
 }
 
 /**
@@ -71,22 +73,36 @@ function checkMatchesStep(check: string, step: string): boolean {
   const parsed = parseCheck(check);
   if (!parsed || (parsed.kind !== "file" && parsed.kind !== "file-modified")) return true;
   const stepTokens = extractFileLikeTokens(stripUrls(step));
-  if (stepTokens.length === 0) return true;
   const target = parsed.target.replace(/\\/g, "/").toLowerCase();
+  // Шаг без файлов (например «lint + tests») не может владеть чужой файловой
+  // проверкой (6JCFQ9). Явный абсолютный путь или файл, названный в шаге
+  // словами (легаси-кейсы «a» / внешний конфиг), остаются допустимыми.
+  if (stepTokens.length === 0) {
+    const abs = /^[a-z]:[\\/]|^\//i.test(parsed.target.trim());
+    const mentioned = step.toLowerCase().includes(parsed.target.trim().toLowerCase());
+    return abs || mentioned;
+  }
   return stepTokens.some((tok) => {
     const norm = tok.replace(/\\/g, "/").toLowerCase();
     return target.includes(norm) || norm.includes(target);
   });
 }
 
-/** Непривязанную проверку не принимаем: заменяем на self-certified manual:. */
-function bindChecks(checks: string[], steps: string[], warnings: string[]): string[] {
-  return checks.map((c, i) => {
+/** Непривязанную проверку не принимаем: заменяем на manual: и помечаем. */
+function bindChecks(
+  checks: string[],
+  steps: string[],
+  warnings: string[],
+): { checks: string[]; downgraded: number[] } {
+  const downgraded: number[] = [];
+  const bound = checks.map((c, i) => {
     const step = steps[i] ?? "";
     if (checkMatchesStep(c, step)) return c;
     warnings.push(t("plan.check_unbound", { step: String(i + 1), check: c }));
+    downgraded.push(i);
     return `manual:${step.trim().slice(0, 60)}`;
   });
+  return { checks: bound, downgraded };
 }
 
 /**
@@ -99,22 +115,39 @@ export function parseChecks(
   steps: string[],
 ): ParsedChecks {
   if (args.checks === undefined) {
-    return { checks: steps.map((s) => `manual:${s.trim().slice(0, 60)}`), error: null, warnings: [] };
+    return {
+      checks: steps.map((s) => `manual:${s.trim().slice(0, 60)}`),
+      error: null,
+      warnings: [],
+      downgraded: [],
+    };
   }
   if (!Array.isArray(args.checks)) {
-    return { checks: null, error: t("plan.checks_not_array"), warnings: [] };
+    return { checks: null, error: t("plan.checks_not_array"), warnings: [], downgraded: [] };
   }
   const raw = args.checks.map(String);
   // Авто-ремонт вместо отказа: паддинг self-certified `manual:` и обрезка
   // лишних (отказ заставлял слабую модель бросить планирование целиком).
-  const repaired = raw.length !== steps.length
-    ? steps.map((s, i) => raw[i] ?? `manual:${s.trim().slice(0, 60)}`)
-    : raw;
+  const warnings: string[] = [];
+  let repaired = raw;
+  if (raw.length !== steps.length) {
+    for (const extra of raw.slice(steps.length)) {
+      warnings.push(t("plan.check_extra_dropped", {
+        check: extra,
+        steps: String(steps.length),
+      }));
+    }
+    repaired = steps.map((s, i) => raw[i] ?? `manual:${s.trim().slice(0, 60)}`);
+  }
   const bad = repaired.filter((c) => !isValidCheck(c));
   if (bad.length > 0) {
-    return { checks: null, error: t("plan.checks_invalid", { kinds: bad.slice(0, 3).join("; ") }), warnings: [] };
+    return {
+      checks: null,
+      error: t("plan.checks_invalid", { kinds: bad.slice(0, 3).join("; ") }),
+      warnings: [],
+      downgraded: [],
+    };
   }
-  const warnings: string[] = [];
-  const checks = bindChecks(repaired.map((c) => c.trim()), steps, warnings);
-  return { checks, error: null, warnings };
+  const bound = bindChecks(repaired.map((c) => c.trim()), steps, warnings);
+  return { checks: bound.checks, error: null, warnings, downgraded: bound.downgraded };
 }

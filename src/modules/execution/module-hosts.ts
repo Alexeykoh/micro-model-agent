@@ -37,6 +37,7 @@ export function stepAdvanceDeps(view: ExecutionHostView): StepAdvanceDeps {
     tracker: view.plan.getTracker(),
     store: view.plan.store,
     depsGateHints: view.state.depsGateHints,
+    advanceBlockedHints: view.state.advanceBlockedHints,
     pendingMessages: view.pendingMessages,
     autoAdvance: view.autoAdvance,
     typecheckFailures: view.state.typecheckFailures,

@@ -61,9 +61,9 @@ export function runBeforeTool(deps: ExecutionPluginDeps, call: ToolCall): true |
         max: MAX_PLAN_WARNINGS_BEFORE_BLOCK,
       });
     }
-  } else {
-    deps.state.consecutivePlanWarnings = 0;
   }
+  // Счётчик дрейфа сбрасывается на смене шага (onBeforeThink/resetStepFlags),
+  // а не случайным on-path вызовом: иначе scope creep никогда не упрётся в лимит.
   return true;
 }
 

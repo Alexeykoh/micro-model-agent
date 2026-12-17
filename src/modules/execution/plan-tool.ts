@@ -38,7 +38,7 @@ export interface PlanToolDeps {
   parseChecks(
     args: Record<string, unknown>,
     steps: string[],
-  ): { checks: string[] | null; error: string | null; warnings: string[] };
+  ): { checks: string[] | null; error: string | null; warnings: string[]; downgraded?: number[] };
   /** Декларация класса доказательства (1:1 со steps). Необязательна для
    *  back-compat тестов и старых планов: без неё шаги считаются static. */
   parseEvidence?(
