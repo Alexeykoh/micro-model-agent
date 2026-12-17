@@ -25,6 +25,8 @@ export class SkillsModule implements AgentModule {
   private catalog: SkillsCatalog;
   private seenGeneration: number;
   private loadedSkills: Map<string, SkillMeta> = new Map();
+  /** Скиллы, принудительно выключенные пользователем: автозагрузка их не вернёт. */
+  private suppressed = new Set<string>();
   private readonly loadedEvents = new LoadedEvents();
   private currentTokens = 0;
   private sessionId?: string;
@@ -90,6 +92,7 @@ export class SkillsModule implements AgentModule {
   private syncCatalog(): void {
     if (this.seenGeneration === this.catalog.generation) return;
     const names = new Set(this.catalog.skills.map((s) => s.name));
+    for (const name of [...this.suppressed]) if (!names.has(name)) this.suppressed.delete(name);
     let removed = false;
     for (const [name, skill] of [...this.loadedSkills]) {
       if (!names.has(name)) {
@@ -177,6 +180,30 @@ export class SkillsModule implements AgentModule {
     return this.catalog.skills;
   }
 
+  /** Ручной тумблер (веб/UI): принудительно загрузить или выключить скилл. */
+  setSkillLoaded(
+    sessionId: string | null,
+    name: string,
+    enabled: boolean,
+  ): { ok: boolean; error?: string } {
+    if (!this.findByName(name)) return { ok: false, error: "not_found" };
+    let target: SkillsModule = this;
+    if (sessionId) {
+      const existing = this.catalog.sessions.get(sessionId) as SkillsModule | undefined;
+      target = existing ?? this.fork(sessionId);
+    }
+    target.syncCatalog();
+    target.suppressed.delete(name);
+    if (!enabled) {
+      target.suppressed.add(name);
+      target.unload(name);
+      return { ok: true };
+    }
+    if (target.loadedSkills.has(name)) return { ok: true };
+    const result = target.loadByName(name);
+    return result.success ? { ok: true } : { ok: false, error: result.message };
+  }
+
   onChange(cb: (loaded: LoadedSkillRef[]) => void): () => void {
     return this.loadedEvents.subscribe(cb);
   }
@@ -235,7 +262,7 @@ export class SkillsModule implements AgentModule {
       onSessionStart: () => {},
       onBeforeThink: (ctx) =>
         autoLoadSkill(ctx, {
-          available: () => this.catalog.skills,
+          available: () => this.catalog.skills.filter((s) => !this.suppressed.has(s.name)),
           isLoaded: (name) => {
             this.syncCatalog();
             return this.loadedSkills.has(name);

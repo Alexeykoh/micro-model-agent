@@ -2224,6 +2224,15 @@ body.light .toggle:not(.on) { background: var(--toggle-off); }
   color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .skill-head .st { margin-left: auto; color: var(--dim-a); white-space: nowrap; flex: 0 0 auto; }
+.skill-toggle {
+  flex: 0 0 auto; background: none; border: 1px solid var(--border-2);
+  color: var(--dim-a); font: inherit; font-size: 11px; line-height: 1.6;
+  padding: 0 8px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.skill-toggle:hover:not(:disabled) { color: var(--fg); border-color: var(--accent); }
+.skill-toggle.on { color: var(--red); }
+.skill-toggle.on:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
+.skill-toggle:disabled { opacity: .45; cursor: default; }
 .skill-section {
   padding: 10px 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--dim-a);

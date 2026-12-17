@@ -95,6 +95,7 @@ export interface WebSkillsModule {
   getSessionLoaded?(sessionId: string): WebLoadedSkill[];
   dropSession?(sessionId: string): void;
   reloadSources?(): { added: number; removed: number };
+  setSkillLoaded?(sessionId: string | null, name: string, enabled: boolean): { ok: boolean; error?: string };
 }
 
 /**
