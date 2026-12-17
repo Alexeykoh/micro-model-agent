@@ -14,6 +14,9 @@ i18n.I18N.dicts = {
     "web.settings.skills_builtin": "built-in",
     "web.settings.available": "available",
     "web.settings.enabled": "enabled",
+    "web.settings.skills_enable": "enable",
+    "web.settings.skills_disable": "disable",
+    "web.settings.skills_toggle_failed": "could not update skill",
   },
 };
 
@@ -48,5 +51,38 @@ describe("фронтенд: группировка панели навыков",
     panel.renderSkillsPanel();
     expect(sections()).toEqual(["external"]);
     expect(win.document.querySelector(".skill-badge")).toBeNull();
+  });
+
+  it("показывает тумблер и шлёт sessionId активной вкладки", async () => {
+    store.session.activeSessionId = "ses_x";
+    store.settings.skills = [{ name: "alpha", kind: "builtin", enabled: false }];
+    panel.renderSkillsPanel();
+    const btn = win.document.querySelector(".skill-toggle") as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+    expect(btn.getAttribute("aria-pressed")).toBe("false");
+    expect(btn.textContent).toBe("enable");
+
+    const g = globalThis as Record<string, unknown>;
+    const original = g.fetch;
+    let captured: { url: string; init: RequestInit } | null = null;
+    g.fetch = async (url: string, init: RequestInit) => {
+      captured = { url: String(url), init };
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    try {
+      btn.click();
+      for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+    } finally {
+      g.fetch = original;
+      store.session.activeSessionId = null;
+    }
+    expect(captured?.url).toBe("/api/skills/alpha");
+    expect(captured?.init.method).toBe("POST");
+    expect(JSON.parse(String(captured?.init.body))).toEqual({ enabled: true, sessionId: "ses_x" });
+    expect(store.settings.skills?.[0]?.enabled).toBe(true);
+    expect(win.document.querySelector(".skill-toggle")?.textContent).toBe("disable");
   });
 });

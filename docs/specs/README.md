@@ -117,6 +117,7 @@
 - [Планировщик заданий для плагинов](./2026-12-05-plugin-scheduler-design.md) — `onLoad`, `ctx.scheduler`, jobs-файл, croner + lock, guard на вызовы модели
 - [Процессы между сессиями и выход MMA](./2026-12-05-process-cross-session-design.md) — GWY5ZI: `/api/processes/all`, внутренние табы, killAll на exit
 - [По-сессионные скиллы](./2026-12-05-per-session-skills-design.md) — BAVA45: форк `SkillsModule` на раннер, `ToolContext.skillsModule`, `sessionId` в SSE/REST; отменяет спеку индикатора 2026-11-11
+- [mma web: ручное включение/выключение скиллов](./2026-12-17-webui-skills-toggle-design.md) — `POST /api/skills/:name`, `setSkillLoaded`, `suppressed` для автозагрузки, тумблер в панели «Навыки»
 - [Группы ключей в настройках плагинов](./2026-12-06-plugin-settings-groups-design.md) — опциональный `group` в `settingsSchema`, секции в подстранице, без новых i18n-ключей
 - [Наблюдаемость контекста субагента](./2026-12-07-subagent-context-observability-design.md) — `kind:"context"`, `end.context`, чип/кольцо/суффикс, `subctx` в терминале
 - [Persistent Goal](./2026-12-07-persistent-goal-design.md) — `PZVO4Z` (H05): цель как поставщик улики в `finalAudit`, `goal_verifier_degraded`, INV-22
