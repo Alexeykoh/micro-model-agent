@@ -61,6 +61,7 @@ export interface FilesView {
   expandAllEl: HTMLButtonElement | null;
   refreshEl: HTMLButtonElement | null;
   detailBodyEl: HTMLElement | null;
+  detailPreviewEl: HTMLButtonElement | null;
   detailAttachEl: HTMLButtonElement | null;
   /** Раскрытые каталоги (ключ — относительный posix-путь; "" — корень). */
   expanded: Set<string>;
@@ -199,6 +200,7 @@ export const sb: SidebarState = {
     expandAllEl: null,
     refreshEl: null,
     detailBodyEl: null,
+    detailPreviewEl: null,
     detailAttachEl: null,
     expanded: new Set(), // "" (root) is expanded implicitly in render
     listings: new Map(),

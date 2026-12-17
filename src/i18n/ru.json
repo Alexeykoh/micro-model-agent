@@ -3029,6 +3029,7 @@
   "web.mcp.toggle_failed": "Не удалось изменить состояние MCP-сервера.",
   "web.files.error": "Не удалось загрузить дерево файлов.",
   "web.files.truncated": "Слишком много записей — список усечён.",
+  "web.files.preview": "Открыть в предпросмотре",
   "web.files.attach": "Прикрепить путь",
   "web.files.open_failed": "Не удалось открыть файл.",
   "web.files.no_workspace": "Рабочая папка не открыта.",

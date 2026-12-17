@@ -56,5 +56,8 @@ export function closeFilePreview(): void {
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && isOpen()) closeFilePreview();
+  if (e.key === "Escape" && isOpen()) {
+    e.stopImmediatePropagation();
+    closeFilePreview();
+  }
 });
