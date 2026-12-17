@@ -3482,11 +3482,39 @@ body.light .c-dim { --face-c: var(--panel); }
   margin: 0;
   min-width: 0;
   color: var(--fg);
-  white-space: normal;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+  word-break: break-word;
   line-height: 1.45;
 }
+.act.srun-card[data-expanded="false"] .srun-card-task {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .act.srun-card .srun-card-task:empty { display: none; }
+.act.srun-card .srun-card-toggle {
+  flex: none;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.act.srun-card .srun-card-toggle:hover,
+.act.srun-card .srun-card-toggle:focus-visible {
+  color: var(--fg);
+  background: var(--hover-bg);
+  outline: none;
+}
 .act.srun-card .srun-card-foot {
   grid-area: foot;
   display: flex;
