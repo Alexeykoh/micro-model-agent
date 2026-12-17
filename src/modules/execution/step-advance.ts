@@ -1,16 +1,12 @@
-/**
- * Шаг-гейт исполнения (`execution/module.ts`, INV-23): автопродвижение шага
- * плана по файловым деливераблам, гейты зависимостей/пустых файлов/вакуумной
- * истины и доказанная старость файлов. Вынесено из класса `ExecutionModule`.
- */
+// Шаг-гейт исполнения (INV-23): автопродвижение шага плана по файловым
+// деливераблам, гейты зависимостей/пустых файлов/вакуумной истины и старости.
 import { existsSync, readFileSync, statSync } from "fs";
 import { resolve } from "path";
 import { t } from "../../i18n/index";
 import { extractFileLikeTokens, stripUrls } from "../../core/hallucination/js-identifiers";
 import { findExistingFile } from "./auditor";
 import { stepTypecheckGate } from "./plugin-plan";
-import { needsBehaviorEvidence, parseCheck } from "./plan-checks";
-import type { PlanStep } from "./planner";
+import { checkContractHolds } from "./step-advance-contract";
 import type { PlanTracker } from "./tracker";
 import type { PlanStore } from "./plan-store";
 
@@ -64,48 +60,14 @@ export interface StepAdvanceDeps {
   tracker: PlanTracker | null;
   store: PlanStore;
   depsGateHints: Map<number, number>;
+  /** Счётчики auto-advance-blocked по шагу (троттлинг надикта модели). */
+  advanceBlockedHints?: Map<number, number>;
   pendingMessages: Array<{ role: "user"; content: string }>;
   autoAdvance: boolean;
   /** Файловые compile-фейлы текущего хода (см. INV-H3, stepTypecheckGate). */
   typecheckFailures: ReadonlyMap<string, string>;
   flushSessionPlan(): void;
   setPendingAutoArchive(): void;
-}
-
-/**
- * Check-контракт шага — та же строгость, что у `plan update status=done`:
- * auto-advance не закрывает шаг, чьё проверяемое имя не подтверждено точным
- * резолвом (дефект A). `manual:` и прочие самоподтверждаемые виды здесь не
- * проверяются — их гард живёт в `step-guards.ts`.
- */
-function checkContractHolds(d: StepAdvanceDeps, step: PlanStep): boolean {
-  if (!step.check) return true;
-  const parsed = parseCheck(step.check);
-  if (!parsed) return true;
-  if (parsed.kind === "manual") {
-    // `manual:` требует наблюдения (INV-G2); без заметки шаг не подтверждён —
-    // auto-advance не вправе закрывать его молча (дефект C, причина 2).
-    if (!needsBehaviorEvidence(step)) return true;
-    return String(step.note || "").trim().length > 0;
-  }
-  if (parsed.kind === "file") {
-    const resolved = findExistingFile(d.baseDir, parsed.target, { mode: "suffix" });
-    return step.kind === "delete" ? resolved === null : resolved !== null;
-  }
-  // AQC-2: императивные и поведенческие контракты проверяются только явным
-  // `plan_step status=done` через `verifyCheckContract` (хэш / HTTP / браузер).
-  // mtime-эвристика здесь не доказательство — auto-advance не должен закрывать
-  // шаг с check, минуя тот же гейт.
-  if (
-    parsed.kind === "file-modified" ||
-    parsed.kind === "command" ||
-    parsed.kind === "http" ||
-    parsed.kind === "browser" ||
-    parsed.kind === "web-build"
-  ) {
-    return false;
-  }
-  return true;
 }
 
 /**
@@ -230,13 +192,25 @@ export function advancePlanIfStepComplete(
     return;
   }
 
-  // Check-контракт шага: auto-advance не закрывает шаг с неподтверждённым
-  // проверяемым путём (дефект A). Тот же контракт, что у `plan update done`.
-  if (!checkContractHolds(d, step)) {
-    sessionLog?.plan(
-      "auto-advance-blocked",
-      `Step ${step.id} check not satisfied: ${step.check}`,
-    );
+  // Check-контракт шага: тот же, что у `plan update done` (дефект A).
+  if (!checkContractHolds(d.baseDir, step)) {
+    // P3 (6JCFQ9): троттлированный надикт модели + дедуп лога.
+    const hints = d.advanceBlockedHints ?? new Map<number, number>();
+    const count = (hints.get(step.id) ?? 0) + 1;
+    hints.set(step.id, count);
+    if (count === 1 || count % 3 === 1) {
+      sessionLog?.plan(
+        "auto-advance-blocked",
+        `Step ${step.id} check not satisfied: ${step.check}`,
+      );
+      d.pendingMessages.push({
+        role: "user",
+        content: `<system-summary>${t("exec.step_gate_check_blocked", {
+          step: String(step.id),
+          check: step.check ?? "",
+        })}</system-summary>`,
+      });
+    }
     return;
   }
 

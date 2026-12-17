@@ -2,11 +2,17 @@
 import type { ToolResult, ToolContext } from "../../tools/types";
 import { t } from "../../i18n/index";
 import { PlanCreator } from "./planner";
-import { inferDefaultEvidence, parseCheck } from "./plan-checks";
+import { inferDefaultEvidence } from "./plan-checks";
 import { checkPlanCoverage } from "./plan-coverage";
 import type { PlanToolDeps } from "./plan-tool";
 import { updatePlanStep } from "./step-update";
 import { actionAbort, actionDelete, actionPurge, actionSwitch } from "./plan-lifecycle-actions";
+import {
+  evidenceWithDowngraded,
+  overlapError,
+  retroactiveFileWarning,
+  snapshotBaselines,
+} from "./plan-validation";
 
 /**
  * Действие плана: (deps, ctx, args) → ToolResult. По одной функции на action,
@@ -36,20 +42,6 @@ function actionList(deps: PlanToolDeps): ToolResult {
   };
 }
 
-/** Снапшоты контента для шагов с `file-modified:<path>` (остальным — undefined). */
-async function snapshotBaselines(
-  deps: PlanToolDeps,
-  checks: string[],
-): Promise<(string | null | undefined)[]> {
-  return Promise.all(
-    checks.map(async (c) => {
-      const parsed = parseCheck(c);
-      if (parsed?.kind !== "file-modified") return undefined;
-      return deps.verifier.snapshotFile(parsed.target);
-    }),
-  );
-}
-
 async function actionRePlan(deps: PlanToolDeps, _ctx: ToolContext, args: Record<string, unknown>): Promise<ToolResult> {
   if (!deps.trackerRef.current) {
     return { success: false, output: deps.noActivePlanMessage() };
@@ -68,19 +60,28 @@ async function actionRePlan(deps: PlanToolDeps, _ctx: ToolContext, args: Record<
   if (declared?.error) {
     return { success: false, output: declared.error };
   }
+  const overlap = overlapError(newSteps);
+  if (overlap) return { success: false, output: overlap };
+  const keptForOffset = oldPlan.steps.filter((s) => s.status === "done" || s.status === "skipped").length;
+  const retro = retroactiveFileWarning(deps.baseDir, newSteps, checked.checks ?? [], keptForOffset);
   const baselines = await snapshotBaselines(deps, checked.checks ?? []);
+  const evidence = evidenceWithDowngraded(
+    declared?.evidence ?? inferDefaultEvidence(newSteps, checked.checks),
+    checked.downgraded,
+  );
   const replanned = PlanCreator.replan(
     oldPlan,
     newSteps,
     args.title ? String(args.title) : undefined,
     checked.checks ?? [],
     baselines,
-    declared?.evidence ?? inferDefaultEvidence(newSteps, checked.checks),
+    evidence,
   );
   const keptCount = replanned.steps.length - newSteps.length;
   deps.setPlan(replanned);
   const display = deps.trackerRef.current?.toPromptBlock();
-  const warnings = checked.warnings.length > 0 ? `\n${checked.warnings.join("\n")}` : "";
+  const allWarnings = retro ? [...checked.warnings, retro] : checked.warnings;
+  const warnings = allWarnings.length > 0 ? `\n${allWarnings.join("\n")}` : "";
   return {
     success: true,
     output: t("plan.replanned", {
@@ -109,6 +110,9 @@ async function actionCreate(deps: PlanToolDeps, ctx: ToolContext, args: Record<s
   if (declared?.error) {
     return { success: false, output: declared.error };
   }
+  const overlap = overlapError(steps);
+  if (overlap) return { success: false, output: overlap };
+  const retro = retroactiveFileWarning(deps.baseDir, steps, checked.checks ?? []);
 
   // Покрытие валидируем ДО любой мутации состояния: заблокированный create не
   // оставит полусозданный активный план (следующий create споткнулся бы об
@@ -155,7 +159,7 @@ async function actionCreate(deps: PlanToolDeps, ctx: ToolContext, args: Record<s
   }
 
   deps.preserveActive();
-  const baselines = await snapshotBaselines(deps, checked.checks ?? []);
+  const baselines = await snapshotBaselines(deps, checked.checks ?? [], parsed.kinds ?? []);
   const plan = PlanCreator.createPlan(
     title,
     steps,
@@ -163,7 +167,10 @@ async function actionCreate(deps: PlanToolDeps, ctx: ToolContext, args: Record<s
     parsed.kinds ?? [],
     checked.checks ?? [],
     baselines,
-    declared?.evidence ?? inferDefaultEvidence(steps, checked.checks),
+    evidenceWithDowngraded(
+      declared?.evidence ?? inferDefaultEvidence(steps, checked.checks),
+      checked.downgraded,
+    ),
   );
   deps.setPlan(plan);
   const display = PlanCreator.toPromptBlock(plan, 0);
@@ -180,9 +187,8 @@ async function actionCreate(deps: PlanToolDeps, ctx: ToolContext, args: Record<s
   if (existing) {
     output += `\n${t("plan.existing_fresh")}`;
   }
-  if (checked.warnings.length > 0) {
-    output += `\n${checked.warnings.join("\n")}`;
-  }
+  const allWarnings = retro ? [...checked.warnings, retro] : checked.warnings;
+  if (allWarnings.length > 0) output += `\n${allWarnings.join("\n")}`;
   return {
     success: true,
     output,
