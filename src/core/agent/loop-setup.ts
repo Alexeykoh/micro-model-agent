@@ -8,6 +8,7 @@ import type { AgentDeps } from "../agent";
 import type { SessionLogger } from "../session-logger";
 import { createLoopState, type LoopState } from "./loop-state";
 import { resetTurnToolMemory } from "./failure-memory";
+import { resetTurnFileOperations } from "../../tools/file-ops-budget";
 import { effectiveSoftToolBudget, softToolBudgetCeiling } from "./tool-batch-budget";
 import { RecoveryClient } from "../../modules/recovery/client";
 import { createRecoveryGate } from "../../modules/recovery/gate";
@@ -55,6 +56,9 @@ export function createLoopModules(host: LoopSetupHost, slog: SessionLogger): Loo
   const { deps } = host;
   const { config, toolExecutor, pluginManager, contextManager, hallucinationDetector, logger } =
     deps;
+
+  // Бюджет файловых операций — на ход, а не на сессию (счётчик на ToolContext).
+  resetTurnFileOperations(deps.toolCtx);
 
   // Единый контейнер состояния цикла — заменяет ~24 разрозненных `let`.
   const state = createLoopState(

@@ -145,7 +145,7 @@ export const DEFAULT_SECURITY_CONFIG: SecurityConfig = {
   },
   // Максимум глубины рекурсии субагентов.
   maxRecursionDepth: 3,
-  // Максимум файловых операций за сессию.
+  // Максимум файловых операций за ход (счётчик сбрасывается на границе хода).
   maxFileOperations: 100,
   // Лимиты частоты LLM-запросов.
   rateLimits: {

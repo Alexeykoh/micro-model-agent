@@ -84,3 +84,13 @@ export function consumeFileOperation(
   if (!success || !executorManaged(tool)) return;
   ctx.fileOperationsCount = (ctx.fileOperationsCount ?? 0) + 1;
 }
+
+/**
+ * Сброс бюджета файловых операций на границе хода. Счётчик живёт на
+ * ToolContext сессии (раннер/REPL), поэтому без сброса после 100 правок
+ * файловые тулы блокируются до нового чата. Сабагент получает `toolCtx`
+ * `undefined` — сброс не трогает родителя посреди хода.
+ */
+export function resetTurnFileOperations(ctx: ToolContext | undefined): void {
+  if (ctx) ctx.fileOperationsCount = 0;
+}

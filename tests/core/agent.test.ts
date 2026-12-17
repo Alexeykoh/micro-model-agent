@@ -235,6 +235,14 @@ describe("Agent", () => {
     expect(result.success).toBe(true);
   });
 
+  it("resets file-operations budget at the start of each turn", async () => {
+    const toolCtx = { fileOperationsCount: 100 };
+    const deps = createMockDeps({ toolCtx });
+    const agent = new Agent(deps);
+    await agent.run("continue editing");
+    expect(toolCtx.fileOperationsCount).toBe(0);
+  });
+
   it("awaits lazyPromptBlocks once and includes the block in the first system prompt", async () => {
     const lazyBlock = {
       content: "STARTUP-BASELINE: pre-existing errors",
