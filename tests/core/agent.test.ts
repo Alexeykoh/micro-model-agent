@@ -885,7 +885,7 @@ describe("Agent", () => {
     expect(toolMsg![0].name).toBe("test_tool");
   });
 
-  it("limits max iterations and returns partial result", async () => {
+  it("limits max iterations and returns a forced final status", async () => {
     const mockProvider = {
       model: "test-model",
       contextWindow: 4096,
@@ -918,8 +918,10 @@ describe("Agent", () => {
     });
     const agent = new Agent(deps);
     const result = await agent.run("loop forever");
-    expect(result.success).toBe(false);
-    expect(result.error).toContain("iteration");
+    expect(result.success).toBe(true);
+    expect(result.stopReason).toBe("max_iters");
+    expect(result.text.trim().length).toBeGreaterThan(0);
+    expect(result.iterationCount).toBe(2);
   });
 
   it("reports success when the final answer lands on the last allowed iteration", async () => {

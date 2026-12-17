@@ -29,6 +29,7 @@ export function openFilePreview(path: string): void {
   const wrap = el("div", "file-view");
   wrap.appendChild(body);
   view = wrap;
+  ensureEscapeListener();
 
   // `onClose` срабатывает и по кнопке, и по фону, и по Escape — обнуляем
   // состояние в одном месте, чтобы поздний ответ не попал в скрытый узел.
@@ -55,9 +56,21 @@ export function closeFilePreview(): void {
   if (isOpen()) closeSubDialog();
 }
 
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && isOpen()) {
-    e.stopImmediatePropagation();
-    closeFilePreview();
-  }
-});
+const listening = new WeakSet<Document>();
+
+/**
+ * Escape закрывает превью. Слушатель вешаем на текущий `document` при
+ * открытии, а не на импорте модуля: DOM-тесты подменяют глобальный
+ * `document` (happy-dom) и в общем прогоне слушатель, привязанный к
+ * старому окну, не видит событий.
+ */
+function ensureEscapeListener(): void {
+  if (listening.has(document)) return;
+  listening.add(document);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) {
+      e.stopImmediatePropagation();
+      closeFilePreview();
+    }
+  });
+}

@@ -55,7 +55,15 @@ function makeCtx(config: AppConfig, parentProvider: LLMProvider, captured: Captu
     agentFactory: (deps: unknown) => {
       captured.push(deps as CapturedDeps);
       return {
-        run: async () => ({ success: true, text: "done", iterationCount: 1 }),
+        run: async (
+          _task: string,
+          _onChunk: unknown,
+          _onMeta: unknown,
+          onTool?: (ev: { type: string; tool: string; output?: string }) => void,
+        ) => {
+          onTool?.({ type: "end", tool: "bash", output: "ok" });
+          return { success: true, text: "done", iterationCount: 1 };
+        },
       };
     },
   } as never;

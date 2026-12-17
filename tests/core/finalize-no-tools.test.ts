@@ -158,15 +158,16 @@ describe("Agent.finalizeWithoutTools", () => {
     expect(tools).toEqual([]);
   });
 
-  it("leaves finalAnswerAccepted false when the model returns nothing", async () => {
+  it("uses a deterministic status when the model returns nothing", async () => {
     const t = createMockDeps(() => (async function* () {})());
     const agent = new Agent(t.deps);
     const state = createLoopState();
     state.toolCallsThisTurn = -100; // BCP-3: нейтрализуем мягкий бюджет в этом тесте
     state.iteration = 3;
-    await (agent as any).finalizeWithoutTools(state, tokenTrackerStub);
-    expect(state.finalAnswerAccepted).toBe(false);
-    expect(state.lastText).toBe("");
+    const text = await (agent as any).finalizeWithoutTools(state, tokenTrackerStub);
+    expect(state.finalAnswerAccepted).toBe(true);
+    expect(state.lastText).toBe(text);
+    expect(state.lastText.trim().length).toBeGreaterThan(0);
   });
 
   it("records usage for the forced call", async () => {
@@ -224,7 +225,7 @@ describe("Agent.finalizeWithoutTools", () => {
     expect(result.text).toContain("forced final answer");
   });
 
-  it("duplicate terminal with an empty forced answer is a failure", async () => {
+  it("duplicate terminal with an empty forced answer gets a deterministic status", async () => {
     const t = createMockDeps((_h: unknown, tools: unknown[]) =>
       (async function* () {
         if (Array.isArray(tools) && tools.length === 0) {
@@ -244,8 +245,8 @@ describe("Agent.finalizeWithoutTools", () => {
     const agent = new Agent(t.deps);
     const result = await agent.run("task");
     expect(result.stopReason).toBe("duplicate");
-    expect(result.success).toBe(false);
-    expect(result.error).toBeTruthy();
+    expect(result.success).toBe(true);
+    expect(result.text.trim().length).toBeGreaterThan(0);
   });
 
   it("failed-batch terminal forces a final answer", async () => {

@@ -96,10 +96,9 @@ describe("subagentTool", () => {
 
   it("passes scope and toolTags to Agent deps", async () => {
     mockAgent.mockClear();
-    mockAgentRun.mockResolvedValue({
-      success: true,
-      text: "done",
-      iterationCount: 1,
+    mockAgentRun.mockImplementation(async (_task, _onChunk, _onMeta, onTool) => {
+      onTool?.({ type: "end", tool: "bash", output: "ok" });
+      return { success: true, text: "done", iterationCount: 1 };
     });
 
     const result = await subagentTool.handler(
@@ -168,10 +167,13 @@ describe("subagentTool", () => {
   it("saves result to an artifact and returns a bounded summary when result_mode is file", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mma-subagent-"));
     try {
-      mockAgentRun.mockResolvedValue({
-        success: true,
-        text: `${"big result ".repeat(500)}TAIL_MARKER_XYZ`,
-        iterationCount: 3,
+      mockAgentRun.mockImplementation(async (_task, _onChunk, _onMeta, onTool) => {
+        onTool?.({ type: "end", tool: "bash", output: "ok" });
+        return {
+          success: true,
+          text: `${"big result ".repeat(500)}TAIL_MARKER_XYZ`,
+          iterationCount: 3,
+        };
       });
       const result = await subagentTool.handler(
         withAgentFactory({

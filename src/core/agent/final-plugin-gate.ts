@@ -8,7 +8,7 @@ export async function pluginFinalVeto(
   task?: string,
 ): Promise<string | null> {
   return (
-    (await host.pluginManager.runOnBeforeFinal?.(
+    (await host.pluginManager?.runOnBeforeFinal?.(
       {
         sessionId: host.sessionManager?.getActiveMeta?.()?.id,
         contextManager: host.contextManager,

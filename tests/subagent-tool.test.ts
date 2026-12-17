@@ -45,6 +45,7 @@ function makeFullCtx(recursionDepth: number) {
     initSessionLog: () => {},
     closeSessionLog: () => {},
     setSessionDir: () => {},
+    diagnostic: () => {},
   };
   const ctx: any = { logger, recursionDepth };
   const executor = new ToolExecutor(registry, ctx);
@@ -131,8 +132,18 @@ describe("subagent tool defensive guard", () => {
   it("increments recursion depth while the sub-agent runs and restores it after", async () => {
     const ctx = makeFullCtx(0);
     let observed: number | undefined;
+    let call = 0;
     (ctx.llmProvider as any).chat = async function* () {
       observed = ctx.recursionDepth;
+      if (call++ === 0) {
+        yield { type: "text", content: "Running a quick command." };
+        yield {
+          type: "tool_call",
+          toolCall: { id: "c1", name: "bash", arguments: JSON.stringify({ command: "echo hi" }) },
+        };
+        yield { type: "done", finishReason: "tool_calls" };
+        return;
+      }
       yield { type: "text", content: "done" };
       yield { type: "done", finishReason: "stop" };
     };

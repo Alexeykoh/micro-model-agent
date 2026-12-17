@@ -12,6 +12,7 @@
       "!coverage",
       "!_testing",
       "!tmp",
+      "!.worktrees",
       "!certification",
       "!src/modules/webui/assets",
       "!examples",
