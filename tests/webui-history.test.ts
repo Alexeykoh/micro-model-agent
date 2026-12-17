@@ -98,7 +98,7 @@ describe("webui session history REST", () => {
       expect(assistant.text).toBe("the answer");
       expect(call.name).toBe("read_file");
       expect(call.toolCallId).toBe("c1");
-      expect((call.args as Record<string, unknown>).apiKey).toBe("sk-[REDACTED]");
+      expect((call.args as Record<string, unknown>).apiKey).toBe("[SECRET]");
       expect(result).toMatchObject({ kind: "tool_result", tool: "read_file", success: true, duration: 12 });
     });
   });
