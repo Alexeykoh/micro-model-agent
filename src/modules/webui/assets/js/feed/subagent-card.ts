@@ -97,10 +97,25 @@ export function buildSubagentCard(opts: SubagentCardOpts): SubagentCard {
   taskEl.textContent = task;
   taskEl.title = task;
   root.appendChild(taskEl);
+  root.dataset.expanded = "false";
 
   const foot = el("div", "srun-card-foot");
   const meta = el("span", "srun-card-meta");
   foot.appendChild(meta);
+  if (task) {
+    const toggle = el("button", "srun-card-toggle");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.textContent = t("web.subagent.expand");
+    toggle.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const expanded = root.dataset.expanded !== "true";
+      root.dataset.expanded = expanded ? "true" : "false";
+      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      toggle.textContent = t(expanded ? "web.subagent.collapse" : "web.subagent.expand");
+    });
+    foot.appendChild(toggle);
+  }
   root.appendChild(foot);
 
   return { root, face, status, state, meta };
