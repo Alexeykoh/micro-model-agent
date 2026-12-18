@@ -13,12 +13,12 @@ describe("lazy .mma (F-06)", () => {
     expect(existsSync(cacheDir)).toBe(false);
   });
 
-  it("непустой индекс создаёт .mma/ и кэш", () => {
+  it("непустой индекс создаёт .mma/ и кэш", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mma-lazy-"));
     const cacheDir = join(dir, ".mma");
     const cache = new IndexCache(cacheDir, {});
     // @ts-expect-error — минимальный фикстурный результат
-    cache.save({
+    await cache.save({
       files: [{ path: "a.ts", size: 1, tokens: 1 }],
       symbols: [],
       totalTokens: 1,
