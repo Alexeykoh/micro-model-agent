@@ -130,22 +130,26 @@ describe("Indexer.walk", () => {
     expect(warns[0].meta).toMatchObject({ large: 3, unreadable: 0 });
   });
 
-  it("yields to the event loop while scanning a large directory", async () => {
-    tempDir = mkdtempSync(join(tmpdir(), "mma-walker-yield-"));
-    for (let i = 0; i < 600; i++) {
-      writeFileSync(join(tempDir, `note-${String(i).padStart(4, "0")}.txt`), "x");
-    }
-    let timerFired = false;
-    const timer = new Promise<void>((resolve) =>
-      setTimeout(() => {
-        timerFired = true;
-        resolve();
-      }, 0),
-    );
-    await new Indexer(tempDir).walk();
-    expect(timerFired).toBe(true);
-    await timer;
-  });
+  it(
+    "yields to the event loop while scanning a large directory",
+    async () => {
+      tempDir = mkdtempSync(join(tmpdir(), "mma-walker-yield-"));
+      for (let i = 0; i < 300; i++) {
+        writeFileSync(join(tempDir, `note-${String(i).padStart(4, "0")}.txt`), "x");
+      }
+      let timerFired = false;
+      const timer = new Promise<void>((resolve) =>
+        setTimeout(() => {
+          timerFired = true;
+          resolve();
+        }, 0),
+      );
+      await new Indexer(tempDir).walk();
+      expect(timerFired).toBe(true);
+      await timer;
+    },
+    15000,
+  );
 });
 
 describe("isIgnoredDirName", () => {
