@@ -91,38 +91,42 @@ export class IndexerModule implements AgentModule {
 
   /** Строит индекс (кэш → обход), null при неустранимой ошибке. */
   buildIndex(): Promise<IndexResult | null> {
-    if (!this.forceRebuild) {
-      if (this.index) return Promise.resolve(this.index);
-      const cached = this.cache.load();
-      if (cached) {
-        this.index = cached;
-        this.builtAt = this.cache.getBuiltAt();
-        return Promise.resolve(cached);
-      }
-    }
+    if (!this.forceRebuild && this.index) return Promise.resolve(this.index);
     if (this.buildPromise) return this.buildPromise;
-
-    const prev = this.cache.loadForReuse();
+    const useCache = !this.forceRebuild;
     this.indexing = true;
-    this.buildPromise = (async () => {
-      try {
-        const result = await this.indexer.walk(prev);
-        // F-06: пустой workspace не получает `.mma/` до первого наполнения
-        // (иначе ломается `create-next-app .`). Память индекса всё равно заполнена.
-        if (result.files.length > 0) this.cache.save(result);
-        this.index = result;
-        this.builtAt = Date.now();
-        this.lastBuildError = null;
-        return result;
-      } catch (err) {
-        this.lastBuildError = err instanceof Error ? err.message : String(err);
-        return null;
-      } finally {
-        this.indexing = false;
-        this.buildPromise = null;
+    const build = this.buildFromCache(useCache);
+    this.buildPromise = build;
+    return build;
+  }
+
+  /** Один проход сборки: кэш (если разрешён) → инкрементальный обход → сохранение. */
+  private async buildFromCache(useCache: boolean): Promise<IndexResult | null> {
+    try {
+      if (useCache) {
+        const cached = await this.cache.load();
+        if (cached) {
+          this.index = cached;
+          this.builtAt = this.cache.getBuiltAt();
+          return cached;
+        }
       }
-    })();
-    return this.buildPromise;
+      const prev = await this.cache.loadForReuse();
+      const result = await this.indexer.walk(prev);
+      // F-06: пустой workspace не получает `.mma/` до первого наполнения
+      // (иначе ломается `create-next-app .`). Память индекса всё равно заполнена.
+      if (result.files.length > 0) await this.cache.save(result);
+      this.index = result;
+      this.builtAt = Date.now();
+      this.lastBuildError = null;
+      return result;
+    } catch (err) {
+      this.lastBuildError = err instanceof Error ? err.message : String(err);
+      return null;
+    } finally {
+      this.indexing = false;
+      this.buildPromise = null;
+    }
   }
 
   /** Перестройка с переиспользованием кэша; индекс не гасится до завершения. */

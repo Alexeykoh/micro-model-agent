@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.26.8] - 2026-12-18
+
+### Fixed
+
+- **Indexer: bounded async scan and one-line skip summary.** Project indexing now caps total scanned entries (20k), yields to the event loop every 256 entries, walks and validates the cache asynchronously, and reports oversized/unreadable skips in a single warning instead of one line per file - large non-project workspaces (for example a drive root) no longer freeze startup. Tests: tests/modules/indexer/walker.test.ts, tests/modules/indexer/cache.test.ts.
+
 ## [0.26.7] - 2026-12-17
 
 ### Added

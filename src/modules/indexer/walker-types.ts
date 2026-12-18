@@ -21,11 +21,15 @@ export interface IndexResult {
   totalSize: number;
   /** Файлы, пропущенные по размеру (`maxFileBytes`), а не по языку/игнору. */
   skipped?: number;
+  /** Обход остановлен по бюджету записей — индекс неполный. */
+  truncated?: boolean;
 }
 
 /** Опции воркера: кап файлов и следование `.gitignore`/`.mmaignore`. */
 export interface IndexerOptions {
   maxFiles?: number;
+  /** Потолок просмотренных записей обхода (файлы + каталоги, включая игнор). */
+  maxScanEntries?: number;
   /** Потолок размера одного файла; больше — пропуск со счётчиком. */
   maxFileBytes?: number;
   respectGitignore?: boolean;

@@ -4,17 +4,21 @@ import {
   readFileSync,
   statSync,
   lstatSync,
-  existsSync,
   watch,
   type FSWatcher,
-  type Stats,
 } from "fs";
+import { readFile } from "fs/promises";
 import { createHash } from "node:crypto";
-import { join, relative, extname } from "path";
+import { join } from "path";
 import type { Logger } from "../../logger/app-logger";
-import { languageIdForExt, extractSymbolsDetailed, extractImports } from "./symbols";
+import { extractSymbolsDetailed, extractImports } from "./symbols";
 import { loadIgnoreMatcher, type IgnoreMatcher } from "./gitignore";
 import { t } from "../../i18n/index";
+import { isIgnoredDirName, isIgnoredPath } from "./ignore";
+import { DEFAULT_MAX_SCAN_ENTRIES, scanSourceFiles, type ScanOutcome } from "./scan";
+
+export { isIgnoredDirName, isIgnoredFileName } from "./ignore";
+export { DEFAULT_MAX_SCAN_ENTRIES } from "./scan";
 
 /** Дефолтный кап файлов, если вызывающий не задал (см. `config.indexer.maxFiles`). */
 export const DEFAULT_MAX_FILES = 1000;
@@ -22,17 +26,9 @@ export const DEFAULT_MAX_FILES = 1000;
 /** Потолок размера одного файла (2 MiB): бандлы/генераты не читаем. */
 export const DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024;
 
-/**
- * Каталоги, где исходников проекта не бывает, но индекс бы утонул:
- * VCS/артефакты сборки, кэши пакетов и виртуалки всех экосистем
- * (Node, Python, Rust, Go/PHP/Ruby, JVM, .NET, Apple, IDE).
- * Хранятся в lowercase — сравнение регистронезависимо (Windows/macOS).
- */
-import { isIgnoredDirName, isIgnoredFileName, isIgnoredPath } from "./ignore";
-export { isIgnoredDirName, isIgnoredFileName } from "./ignore";
-
 export type { IndexedFile, IndexResult, IndexerOptions } from "./walker-types";
 import type { IndexedFile, IndexResult, IndexerOptions } from "./walker-types";
+import type { SourceVisitor, UnreadableVisitor } from "./scan";
 
 function readIgnoreFile(path: string): string | null {
   try {
@@ -47,14 +43,17 @@ export class Indexer {
   private baseDir: string;
   private maxFiles: number;
   private maxFileBytes: number;
+  private maxScanEntries: number;
   private ignores: IgnoreMatcher;
   private watcher: FSWatcher | FSWatcher[] | null = null;
   private logger?: Logger;
+  private truncatedWarned = false;
 
   constructor(baseDir: string, opts: IndexerOptions = {}) {
     this.baseDir = baseDir;
     this.maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES;
     this.maxFileBytes = opts.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+    this.maxScanEntries = opts.maxScanEntries ?? DEFAULT_MAX_SCAN_ENTRIES;
     this.logger = opts.logger;
     this.ignores =
       opts.respectGitignore === false
@@ -141,72 +140,26 @@ export class Indexer {
   /**
    * Обходит каждый индексируемый исходник под `baseDir` и зовёт `visit` с
    * полным путём, относительным путём, id языка и stat. Уважает `maxFiles`,
-   * `IGNORE_DIRS` и `.gitignore`/`.mmaignore`; содержимое НЕ читает — `walk()`
-   * читает его для извлечения символов, а `scanSignature()` пользуется только
-   * stat. Общий, чтобы оба прохода видели ровно то же множество файлов.
+   * `maxScanEntries`, `IGNORE_DIRS` и `.gitignore`/`.mmaignore`; содержимое НЕ
+   * читает — `walk()` читает его для извлечения символов, а `scanSignature()`
+   * пользуется только stat. Общий, чтобы оба прохода видели одно множество файлов.
    */
-  private eachSourceFile(
-    visit: (fullPath: string, relPath: string, language: string, stat: Stats) => void,
-  ): void {
-    this.walkDir(this.baseDir, visit, { count: 0 });
-  }
-
-  /** Рекурсивный обход каталога с общим счётчиком визитов. */
-  private walkDir(
-    dir: string,
-    visit: (fullPath: string, relPath: string, language: string, stat: Stats) => void,
-    state: { count: number },
-  ): void {
-    if (state.count >= this.maxFiles || !existsSync(dir)) return;
-    let entries: string[];
-    try {
-      entries = readdirSync(dir);
-    } catch {
-      return;
+  private async eachSourceFile(
+    visit: SourceVisitor,
+    onUnreadable?: UnreadableVisitor,
+  ): Promise<ScanOutcome> {
+    const outcome = await scanSourceFiles(
+      this.baseDir,
+      this.ignores,
+      { maxFiles: this.maxFiles, maxScanEntries: this.maxScanEntries },
+      visit,
+      onUnreadable,
+    );
+    if (outcome.truncated && !this.truncatedWarned) {
+      this.truncatedWarned = true;
+      this.logger?.warn(t("env.index_scan_truncated", { entries: String(outcome.entries) }));
     }
-    for (const entry of entries) {
-      if (state.count >= this.maxFiles) return;
-      if (this.visitEntry(dir, entry, visit, state)) state.count++;
-    }
-  }
-
-  /**
-   * Обрабатывает одну запись каталога: рекурсия в подкаталог или `visit`
-   * исходника. Возвращает true, если запись — проиндексированный файл.
-   */
-  private visitEntry(
-    dir: string,
-    entry: string,
-    visit: (fullPath: string, relPath: string, language: string, stat: Stats) => void,
-    state: { count: number },
-  ): boolean {
-    const fullPath = join(dir, entry);
-    const relPath = relative(this.baseDir, fullPath);
-    // Изоляция на запись: файл, удалённый (или нечитаемый) между readdir
-    // и stat, не должен убивать весь обход. Симлинки пропускаем — могут
-    // вести наружу или образовывать циклы каталогов.
-    try {
-      const lst = lstatSync(fullPath, { throwIfNoEntry: false });
-      if (!lst || lst.isSymbolicLink()) return false;
-      const stat = statSync(fullPath);
-
-      if (stat.isDirectory()) {
-        if (!isIgnoredDirName(entry) && !this.ignores.ignores(relPath, true)) {
-          this.walkDir(fullPath, visit, state);
-        }
-        return false;
-      }
-      if (!stat.isFile()) return false;
-      if (isIgnoredFileName(entry) || this.ignores.ignores(relPath, false)) return false;
-      const language = languageIdForExt(extname(entry).toLowerCase());
-      if (!language) return false;
-      visit(fullPath, relPath, language, stat);
-      return true;
-    } catch (e) {
-      // Запись пропала или нечитаема — пропускаем, индексируем остальные.
-      this.logger?.warn(t("env.index_skip_unreadable", { path: relPath }), { error: String(e) });
-      return false;
-    }
+    return outcome;
   }
 
   /**
@@ -220,52 +173,81 @@ export class Indexer {
     const files: IndexedFile[] = [];
     let totalSize = 0;
     let skipped = 0;
+    const large = { count: 0, sample: "" };
+    const unreadable = { count: 0, sample: "", error: "" };
 
     const prevByPath = new Map<string, IndexedFile>();
     if (prev) {
       for (const f of prev.files) prevByPath.set(f.path.replace(/\\/g, "/"), f);
     }
 
-    this.eachSourceFile((fullPath, relPath, language, stat) => {
-      if (stat.size > this.maxFileBytes) {
-        skipped += 1;
-        this.logger?.warn(t("env.index_skip_large", { path: relPath }), {
-          bytes: stat.size,
-          limit: this.maxFileBytes,
-        });        return;
+    const recordUnreadable = (relPath: string, error: unknown): void => {
+      unreadable.count++;
+      if (!unreadable.sample) {
+        unreadable.sample = relPath;
+        unreadable.error = String(error);
       }
-      const key = relPath.replace(/\\/g, "/");
-      const cached = prevByPath.get(key);
-      if (
-        cached &&
-        cached.size === stat.size &&
-        typeof cached.mtimeMs === "number" &&
-        cached.mtimeMs === stat.mtimeMs
-      ) {
-        files.push({ ...cached, path: relPath });
-        totalSize += stat.size;
-        return;
-      }
-      try {
-        const content = readFileSync(fullPath, "utf-8");
-        const symbols = extractSymbolsDetailed(content, language);
-        files.push({
-          path: relPath,
-          language,
-          symbols,
-          imports: extractImports(content),
-          exports: symbols.map((s) => s.name),
-          size: stat.size,
-          mtimeMs: stat.mtimeMs,
-        });
-        totalSize += stat.size;
-      } catch (e) {
-        // Чтение упало после успешного stat — пропускаем файл, берём остальные.
-        this.logger?.warn(t("env.index_skip_unreadable", { path: relPath }), { error: String(e) });
-      }
-    });
+    };
 
-    return { files, totalSize, skipped };
+    const outcome = await this.eachSourceFile(
+      async (fullPath, relPath, language, stat) => {
+        if (stat.size > this.maxFileBytes) {
+          skipped += 1;
+          large.count++;
+          if (!large.sample) large.sample = relPath;
+          return;
+        }
+        const key = relPath.replace(/\\/g, "/");
+        const cached = prevByPath.get(key);
+        if (
+          cached &&
+          cached.size === stat.size &&
+          typeof cached.mtimeMs === "number" &&
+          cached.mtimeMs === stat.mtimeMs
+        ) {
+          files.push({ ...cached, path: relPath });
+          totalSize += stat.size;
+          return;
+        }
+        try {
+          const content = await readFile(fullPath, "utf-8");
+          const symbols = extractSymbolsDetailed(content, language);
+          files.push({
+            path: relPath,
+            language,
+            symbols,
+            imports: extractImports(content),
+            exports: symbols.map((s) => s.name),
+            size: stat.size,
+            mtimeMs: stat.mtimeMs,
+          });
+          totalSize += stat.size;
+        } catch (e) {
+          // Чтение упало после успешного stat — пропускаем файл, берём остальные.
+          recordUnreadable(relPath, e);
+        }
+      },
+      recordUnreadable,
+    );
+
+    if (large.count > 0 || unreadable.count > 0) {
+      const sample = large.sample || unreadable.sample;
+      this.logger?.warn(
+        t("env.index_skip_summary", {
+          large: String(large.count),
+          unreadable: String(unreadable.count),
+          sample,
+        }),
+        {
+          large: large.count,
+          unreadable: unreadable.count,
+          sample,
+          ...(unreadable.error ? { error: unreadable.error } : {}),
+        },
+      );
+    }
+
+    return { files, totalSize, skipped, truncated: outcome.truncated };
   }
 
   /**
@@ -273,11 +255,11 @@ export class Indexer {
    * `path\0size\0mtimeMs`, хешированные SHA-1. `IndexCache` хранит его и
    * пересчитывает на load, отбраковывая протухший `index-cache.json` (файл
    * добавлен/удалён/правлен после обхода — сигнатура меняется). Только stat,
-   * без чтения файлов — куда дешевле полного обхода.
+   * без чтения файлов — но с теми же бюджетами обхода, что и `walk()`.
    */
-  scanSignature(): string {
+  async scanSignature(): Promise<string> {
     const parts: string[] = [];
-    this.eachSourceFile((_fullPath, relPath, _language, stat) => {
+    await this.eachSourceFile((_fullPath, relPath, _language, stat) => {
       parts.push(`${relPath}\u0000${stat.size}\u0000${Math.floor(stat.mtimeMs)}`);
     });
     parts.sort();

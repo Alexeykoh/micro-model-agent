@@ -3,6 +3,7 @@ import { Indexer, isIgnoredDirName, isIgnoredFileName } from "../../../src/modul
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
+import type { Logger } from "../../../src/logger/app-logger";
 
 let tempDir: string | null = null;
 
@@ -98,6 +99,52 @@ describe("Indexer.walk", () => {
     const paths = result.files.map((f) => f.path.replace(/\\/g, "/"));
     expect(paths).not.toContain("src/app.ts");
     expect(result.skipped).toBeGreaterThan(0);
+  });
+
+  it("stops scanning at maxScanEntries and marks the result truncated", async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "mma-walker-budget-"));
+    for (let i = 0; i < 12; i++) {
+      writeFileSync(join(tempDir, `s${i}.ts`), "export const x = 1");
+    }
+    const result = await new Indexer(tempDir, { maxScanEntries: 4 }).walk();
+    expect(result.truncated).toBe(true);
+    expect(result.files.length).toBeLessThan(12);
+    expect(result.files.length).toBeLessThanOrEqual(4);
+  });
+
+  it("aggregates oversized skips into a single warning", async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "mma-walker-warn-"));
+    for (const name of ["a.ts", "b.ts", "c.ts"]) {
+      writeFileSync(join(tempDir, name), "export const x = 1");
+    }
+    const warns: Array<{ msg: string; meta?: Record<string, unknown> }> = [];
+    const logger = {
+      warn(msg: string, meta?: Record<string, unknown>) {
+        warns.push({ msg, ...(meta ? { meta } : {}) });
+      },
+      debug() {},
+    } as unknown as Logger;
+    const result = await new Indexer(tempDir, { maxFileBytes: 4, logger }).walk();
+    expect(result.files).toHaveLength(0);
+    expect(warns).toHaveLength(1);
+    expect(warns[0].meta).toMatchObject({ large: 3, unreadable: 0 });
+  });
+
+  it("yields to the event loop while scanning a large directory", async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "mma-walker-yield-"));
+    for (let i = 0; i < 600; i++) {
+      writeFileSync(join(tempDir, `note-${String(i).padStart(4, "0")}.txt`), "x");
+    }
+    let timerFired = false;
+    const timer = new Promise<void>((resolve) =>
+      setTimeout(() => {
+        timerFired = true;
+        resolve();
+      }, 0),
+    );
+    await new Indexer(tempDir).walk();
+    expect(timerFired).toBe(true);
+    await timer;
   });
 });
 
