@@ -27,6 +27,7 @@ export async function createProgram(): Promise<Command> {
     providerMods,
     infoMods,
     { buildBuildCommands },
+    { buildUpdateCommand },
   ] = await Promise.all([
     import("./session-commands"),
     import("./schedule-commands"),
@@ -42,6 +43,7 @@ export async function createProgram(): Promise<Command> {
     import("./provider-commands"),
     import("./info-commands"),
     import("./build-commands"),
+    import("./update-command"),
   ]);
 
   const {
@@ -89,6 +91,7 @@ export async function createProgram(): Promise<Command> {
   buildHarnessCommands(program);
   buildBuildCommands(program);
   buildUndoCommand(program);
+  buildUpdateCommand(program);
 
   createSecurityCommand(program);
   createPluginCommand(program);
