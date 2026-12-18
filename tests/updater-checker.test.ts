@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Updater, semverGt } from "../src/modules/updater/checker";
+import { Updater, semverGt, MANIFEST_TIMEOUT_MS } from "../src/modules/updater/checker";
 import { releasePlatformKey } from "../src/modules/updater/release";
 
 describe("semverGt", () => {
@@ -14,6 +14,10 @@ describe("semverGt", () => {
     expect(semverGt("1.0.0", "0.99.99")).toBe(true);
     expect(semverGt("0.4.0", "0.3.0")).toBe(true);
     expect(semverGt("0.3.0", "0.4.0")).toBe(false);
+  });
+
+  it("tolerates slow manifest connections", () => {
+    expect(MANIFEST_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
   });
 
   it("tolerates v-prefix and partial parts", () => {
