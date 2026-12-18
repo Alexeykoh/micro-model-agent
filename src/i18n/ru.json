@@ -1576,6 +1576,7 @@
   "git.diff_truncated": "diff усечён — запроси один файл через `file` или сводку `stat:true`",
   "updater.check_error": "Ошибка проверки обновления: {error}",
   "updater.up_to_date": "Обновлений нет: установлена {current}, последняя {latest}.",
+  "updater.checking": "Проверяю обновления…",
   "updater.dev_unavailable": "Доступно обновление {latest} (сейчас {current}), но из dev-сборки самообновление отключено. Установи релиз: {cmd}",
   "updater.path_shadowed": "mma в PATH указывает на {resolved}, а не на эту установку ({bin}). Открой новый терминал; если не помогло — удали старый лаунчер: npm rm -g micro-models-agent",
   "updater.available": "Доступно обновление {current} → {latest}.\n{hint}",

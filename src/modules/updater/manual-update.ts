@@ -43,6 +43,7 @@ export async function runManualUpdate(opts: ManualUpdateOptions): Promise<Manual
   const { updater } = opts;
   const platform = opts.platform ?? process.platform;
   const current = updater.getCurrentVersion();
+  opts.writeLine(t("updater.checking"));
   const check = await updater.check();
   if (check.error) {
     const cause = classifyInstallError(check.error, updater.getInstallRoot());

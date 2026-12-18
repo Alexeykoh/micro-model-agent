@@ -14,7 +14,7 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-$PreTag = "v0.27.0-pre.1"
+$PreTag = "v0.27.1-pre.1"
 $MmaRepo = "Alexeykoh/micro-model-agent"
 $Raw = "https://raw.githubusercontent.com/$MmaRepo/pre/scripts"
 
