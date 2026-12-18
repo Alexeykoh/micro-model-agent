@@ -123,38 +123,43 @@ export async function start(host: ReplStartHost): Promise<void> {
     probeLspBanner(host).catch(() => {});
   }
 
-  if ((host.config.provider.entries?.length ?? 0) > 1) {
+  const entries = host.config.provider.entries ?? [];
+  if (entries.length > 1) {
     // Phase 4.4: фоновый health-пробник всех entries (бесплатные listModels).
     // Упавшие провайдеры — предупреждениями: фейловер (Phase 4.2) молча
     // замаскировал бы мёртвый primary.
-    void probeProviders(
-      targetsFromProviders(
-        (host.config.provider.entries ?? [])
-          .map((e) => ({
-            name: e.label || e.type,
-            provider: host.agent.getProviderFor(e.label || e.type),
-          }))
-          .filter((x): x is { name: string; provider: NonNullable<typeof x.provider> } =>
-            Boolean(x.provider),
-          ),
-      ),
-      { timeoutMs: 5000 },
-    )
-      .then((results) => {
-        const failed = results.filter((r) => !r.ok);
-        for (const r of failed) {
-          // INV-15: отказ health-пробы не должен жить только в терминале —
-          // иначе разбор сессии не отличает мёртвый primary от «не пробовали».
-          host.logger?.logSilent(
-            "warn",
-            `Provider health probe failed: ${r.name} (${r.ms}ms): ${r.error ?? "no details"}`,
-          );
-        }
-        // Compact: одна строка вместо N жёлтых варнингов; детали — в логе и `/doctor`.
-        const line = compactProvidersLine(failed.map((r) => r.name));
-        if (line) host.output.writeLine(pc.yellow(line));
-      })
-      .catch(() => {});
+    // Откладываем на следующий тик: сборка провайдеров и сетевые запросы не
+    // должны задерживать первый prompt/обработку ввода.
+    setImmediate(() => {
+      void probeProviders(
+        targetsFromProviders(
+          entries
+            .map((e) => ({
+              name: e.label || e.type,
+              provider: host.agent.getProviderFor(e.label || e.type),
+            }))
+            .filter((x): x is { name: string; provider: NonNullable<typeof x.provider> } =>
+              Boolean(x.provider),
+            ),
+        ),
+        { timeoutMs: 5000 },
+      )
+        .then((results) => {
+          const failed = results.filter((r) => !r.ok);
+          for (const r of failed) {
+            // INV-15: отказ health-пробы не должен жить только в терминале —
+            // иначе разбор сессии не отличает мёртвый primary от «не пробовали».
+            host.logger?.logSilent(
+              "warn",
+              `Provider health probe failed: ${r.name} (${r.ms}ms): ${r.error ?? "no details"}`,
+            );
+          }
+          // Compact: одна строка вместо N жёлтых варнингов; детали — в логе и `/doctor`.
+          const line = compactProvidersLine(failed.map((r) => r.name));
+          if (line) host.output.writeLine(pc.yellow(line));
+        })
+        .catch(() => {});
+    });
   }
 
   // Контекст-пробник (фоном): сверяем контекст, с которым модель реально

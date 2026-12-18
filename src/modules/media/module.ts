@@ -16,6 +16,8 @@ export interface MediaModuleDeps {
   /** false — не пытаться слушать системный звук. */
   capture?: boolean;
   log?: (message: string, level?: "info" | "warn") => void;
+  /** Источник метаданных ОС (DI для тестов; по умолчанию `readOsMedia`). */
+  readMedia?: () => Promise<MediaSnapshot | null>;
 }
 
 /** Сколько тишины в захвате при `playing` по метаданным считаем тревогой. */
@@ -27,6 +29,8 @@ export class MediaModule implements AgentModule {
   private pending: MediaSnapshot | null = null;
   private lastMs = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private startTimer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
   private listeners = new Set<(s: MediaSnapshot) => void>();
   private capture: AudioCapture | null = null;
   private tracker: BeatTracker | null = null;
@@ -48,8 +52,19 @@ export class MediaModule implements AgentModule {
   async setup(): Promise<void> {
     // Метаданные — базовый путь: он работает всегда и включает наушники даже
     // там, где loopback-устройства нет вовсе.
+    // Старт не блокирует bootstrap: на Windows poll — это PowerShell/WinRT
+    // (~1–2 с), поэтому первый опрос и запуск захвата уходят в следующий тик.
+    this.disposed = false;
     this.timer = setInterval(() => void this.poll(), this.pollMs);
+    this.startTimer = setTimeout(() => {
+      this.startTimer = null;
+      void this.initialPoll();
+    }, 0);
+  }
+
+  private async initialPoll(): Promise<void> {
     await this.poll();
+    if (this.disposed) return;
     if (this.deps.capture !== false) await this.startAudio();
   }
 
@@ -90,6 +105,9 @@ export class MediaModule implements AgentModule {
   }
 
   teardown(): void {
+    this.disposed = true;
+    if (this.startTimer) clearTimeout(this.startTimer);
+    this.startTimer = null;
     if (this.timer) clearInterval(this.timer);
     if (this.audioTimer) clearInterval(this.audioTimer);
     this.timer = null;
@@ -202,9 +220,10 @@ export class MediaModule implements AgentModule {
       return;
     }
     const now = Date.now();
-    const next = await readOsMedia();
+    const next = await (this.deps.readMedia ?? readOsMedia)();
     // Временная недоступность источника — не «музыка выключилась». Состояние
     // сохраняем, иначе оверлей мигает при каждом сбое опроса.
+    if (!next) return;
     if (next.source === "unavailable") return;
     const settled = debounce(next, this.pending, now, this.lastMs);
     this.pending = settled;

@@ -22,9 +22,6 @@
  * (стандартные шрифты не подгружаются), это влияет лишь на отрисовку глифов, не
  * на извлечение текста, поэтому предупреждение принято как безвредное.
  */
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-// @ts-expect-error — у `pdf.worker.mjs` нет .d.mts: модуль воркера поставляется только в рантайме.
-import { WorkerMessageHandler } from "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import { boundLine, boundText } from "../bound";
 import { detectHead, type DocLimits, type DocSource, type DocumentHandler, type ParseContext } from "../handler";
 import { emptyIR, type DocumentIR } from "../ir";
@@ -41,15 +38,35 @@ export const SCAN_MIN_PAGES = 3;
 /** Среднее число символов на страницу, ниже которого текстовый слой почти пуст (INV-D5). */
 export const SCAN_MIN_CHARS_PER_PAGE = 40;
 
-// Fake-worker: иначе pdfjs динамически импортирует `pdf.worker.mjs` рядом с
-// бандлом и падает без него. Хук берёт WorkerMessageHandler из уже вшитого
-// модуля (W0-спайк); `Object.assign` — без кастов к `any`. Хук опирается на то,
-// что pdfjs читает `globalThis.pdfjsWorker` лениво — внутри `getDocument`, уже
-// после этого присваивания.
-Object.assign(globalThis, { pdfjsWorker: { WorkerMessageHandler } });
+type PdfJsModule = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+let pdfJsLoader: Promise<PdfJsModule> | null = null;
+
+/**
+ * Ленивая загрузка pdfjs и fake-worker только при первом разборе PDF:
+ * статические импорты тянули pdfjs-dist и `@napi-rs/canvas` (~0.4–0.7 с) в
+ * bootstrap модуля documents, даже если PDF в сессии не читается.
+ */
+function loadPdfJs(): Promise<PdfJsModule> {
+  pdfJsLoader ??= (async () => {
+    const workerSpec = "pdfjs-dist/legacy/build/pdf.worker.mjs";
+    const [pdf, worker] = await Promise.all([
+      import("pdfjs-dist/legacy/build/pdf.mjs"),
+      import(workerSpec) as Promise<{ WorkerMessageHandler: unknown }>,
+    ]);
+    // Fake-worker: иначе pdfjs динамически импортирует `pdf.worker.mjs` рядом с
+    // основным файлом и это ломается в single-file сборке. Достаточно
+    // WorkerMessageHandler в globalThis.pdfjsWorker — pdfjs читает его лениво
+    // внутри `getDocument`, уже после этого присваивания.
+    Object.assign(globalThis, {
+      pdfjsWorker: { WorkerMessageHandler: worker.WorkerMessageHandler },
+    });
+    return pdf;
+  })();
+  return pdfJsLoader;
+}
 
 /** Тип документа pdfjs (выводим из `getDocument`, не импортируя тип напрямую). */
-type PdfDocument = Awaited<ReturnType<typeof getDocument>["promise"]>;
+type PdfDocument = Awaited<ReturnType<PdfJsModule["getDocument"]>["promise"]>;
 /** Элемент дерева закладок pdfjs. */
 type OutlineItem = Awaited<ReturnType<PdfDocument["getOutline"]>>[number];
 
@@ -198,6 +215,7 @@ export const pdfHandler: DocumentHandler = {
     // length должны остаться валидными для вызывающей стороны. Заодно
     // нормализация типа: `new Uint8Array` всегда даёт обычный `Uint8Array`,
     // даже если источник отдал Node `Buffer` (pdfjs 6 его отвергает).
+    const { getDocument } = await loadPdfJs();
     const task = getDocument({ data: new Uint8Array(bytes) });
     try {
       const doc = await task.promise;
