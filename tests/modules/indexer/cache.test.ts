@@ -33,25 +33,25 @@ afterEach(() => {
 });
 
 describe("Indexer.scanSignature", () => {
-  it("is stable for an unchanged tree", () => {
+  it("is stable for an unchanged tree", async () => {
     const dir = makeProject();
-    expect(new Indexer(dir).scanSignature()).toBe(new Indexer(dir).scanSignature());
+    expect(await new Indexer(dir).scanSignature()).toBe(await new Indexer(dir).scanSignature());
   });
 
-  it("changes when a file is added, edited or removed", () => {
+  it("changes when a file is added, edited or removed", async () => {
     const dir = makeProject();
-    const before = new Indexer(dir).scanSignature();
+    const before = await new Indexer(dir).scanSignature();
 
     writeFileSync(join(dir, "src", "new-file.ts"), "export const n = 3");
-    const afterAdd = new Indexer(dir).scanSignature();
+    const afterAdd = await new Indexer(dir).scanSignature();
     expect(afterAdd).not.toBe(before);
 
     writeFileSync(join(dir, "src", "new-file.ts"), "export const n = 3333");
-    const afterEdit = new Indexer(dir).scanSignature();
+    const afterEdit = await new Indexer(dir).scanSignature();
     expect(afterEdit).not.toBe(afterAdd);
 
     rmSync(join(dir, "src", "util.ts"));
-    expect(new Indexer(dir).scanSignature()).not.toBe(afterEdit);
+    expect(await new Indexer(dir).scanSignature()).not.toBe(afterEdit);
   });
 });
 
@@ -60,9 +60,9 @@ describe("IndexCache validation", () => {
     const dir = makeProject();
     const cache = cacheFor(dir);
     const result = await new Indexer(dir).walk();
-    cache.save(result);
+    await cache.save(result);
 
-    const loaded = cacheFor(dir).load();
+    const loaded = await cacheFor(dir).load();
     expect(loaded).not.toBeNull();
     expect(loaded?.files.map((f) => f.path).sort()).toEqual(
       result.files.map((f) => f.path).sort(),
@@ -72,23 +72,23 @@ describe("IndexCache validation", () => {
   it("rejects the cache after the tree changed", async () => {
     const dir = makeProject();
     const cache = cacheFor(dir);
-    cache.save(await new Indexer(dir).walk());
+    await cache.save(await new Indexer(dir).walk());
 
     writeFileSync(join(dir, "src", "app.ts"), "export const app = 999999");
-    expect(cacheFor(dir).load()).toBeNull();
+    expect(await cacheFor(dir).load()).toBeNull();
   });
 
   it("rejects a cache written for a different root", async () => {
     const dir = makeProject();
     const cache = cacheFor(dir);
-    cache.save(await new Indexer(dir).walk());
+    await cache.save(await new Indexer(dir).walk());
 
     const other = join(dir, "src"); // any path !== dir
     const foreign = new IndexCache(join(dir, ".mma"), {
       root: other,
       signature: () => new Indexer(dir).scanSignature(),
     });
-    expect(foreign.load()).toBeNull();
+    expect(await foreign.load()).toBeNull();
   });
 
   it("rejects a legacy raw-IndexResult cache (no envelope)", async () => {
@@ -99,7 +99,7 @@ describe("IndexCache validation", () => {
       join(cacheDir, "index-cache.json"),
       JSON.stringify({ files: [], totalSize: 0 }),
     );
-    expect(cacheFor(dir).load()).toBeNull();
+    expect(await cacheFor(dir).load()).toBeNull();
   });
 
   it("rejects a cache written by an older schema version", async () => {
@@ -111,11 +111,11 @@ describe("IndexCache validation", () => {
       JSON.stringify({
         version: CACHE_VERSION - 1,
         root: dir,
-        signature: new Indexer(dir).scanSignature(),
+        signature: await new Indexer(dir).scanSignature(),
         result: { files: [], totalSize: 0 },
       }),
     );
-    expect(cacheFor(dir).load()).toBeNull();
+    expect(await cacheFor(dir).load()).toBeNull();
   });
 
   it("rejects a cache written by a newer schema version", async () => {
@@ -127,11 +127,11 @@ describe("IndexCache validation", () => {
       JSON.stringify({
         version: CACHE_VERSION + 1,
         root: dir,
-        signature: new Indexer(dir).scanSignature(),
+        signature: await new Indexer(dir).scanSignature(),
         result: { files: [], totalSize: 0 },
       }),
     );
-    expect(cacheFor(dir).load()).toBeNull();
+    expect(await cacheFor(dir).load()).toBeNull();
   });
 
   it("rejects an envelope whose result has a foreign shape (no files array)", async () => {
@@ -145,11 +145,11 @@ describe("IndexCache validation", () => {
       JSON.stringify({
         version: CACHE_VERSION,
         root: dir,
-        signature: new Indexer(dir).scanSignature(),
+        signature: await new Indexer(dir).scanSignature(),
         result: { totalSize: 0 },
       }),
     );
-    expect(cacheFor(dir).load()).toBeNull();
+    expect(await cacheFor(dir).load()).toBeNull();
   });
 
   it("rejects an envelope with malformed file entries", async () => {
@@ -161,11 +161,11 @@ describe("IndexCache validation", () => {
       JSON.stringify({
         version: CACHE_VERSION,
         root: dir,
-        signature: new Indexer(dir).scanSignature(),
+        signature: await new Indexer(dir).scanSignature(),
         result: { files: [{ path: 42, language: "ts", exports: [], size: 1 }], totalSize: 1 },
       }),
     );
-    expect(cacheFor(dir).load()).toBeNull();
+    expect(await cacheFor(dir).load()).toBeNull();
   });
 
   it("buildIndex rebuilds instead of crashing on a foreign-shape cache file", async () => {
@@ -179,7 +179,7 @@ describe("IndexCache validation", () => {
       JSON.stringify({
         version: CACHE_VERSION,
         root: dir,
-        signature: new Indexer(dir).scanSignature(),
+        signature: await new Indexer(dir).scanSignature(),
         result: { files: "oops", totalSize: "lots" },
       }),
     );
@@ -188,18 +188,18 @@ describe("IndexCache validation", () => {
     expect(result?.files).toHaveLength(2);
     expect(mod.getPromptMap()).toContain("[Index:");
     // Файл кэша после переобхода снова валиден.
-    expect(cacheFor(dir).load()).not.toBeNull();
+    expect(await cacheFor(dir).load()).not.toBeNull();
   });
 
   it("invalidate() removes the cache file", async () => {
     const dir = makeProject();
     const cacheDir = join(dir, ".mma");
     const cache = cacheFor(dir);
-    cache.save(await new Indexer(dir).walk());
+    await cache.save(await new Indexer(dir).walk());
     expect(readFileSync(join(cacheDir, "index-cache.json"), "utf-8")).toBeTruthy();
 
     cache.invalidate();
-    expect(cacheFor(dir).load()).toBeNull();
+    expect(await cacheFor(dir).load()).toBeNull();
   });
 });
 
@@ -220,36 +220,36 @@ describe("IndexCache read status (INV-15)", () => {
     };
   }
 
-  it("distinguishes an absent cache from a corrupt one", () => {
+  it("distinguishes an absent cache from a corrupt one", async () => {
     const dir = makeProject();
     const cacheDir = join(dir, ".mma");
     const capture = capturingLogger();
     const absent = new IndexCache(cacheDir, { root: dir, logger: capture.logger });
-    expect(absent.loadWithStatus()).toEqual({ status: "absent" });
+    expect(await absent.loadWithStatus()).toEqual({ status: "absent" });
 
     mkdirSync(cacheDir, { recursive: true });
     writeFileSync(join(cacheDir, "index-cache.json"), "{not json");
     const corrupt = new IndexCache(cacheDir, { root: dir, logger: capture.logger });
-    const read = corrupt.loadWithStatus();
+    const read = await corrupt.loadWithStatus();
     expect(read.status).toBe("corrupt");
     expect(capture.warns[0]).toMatchObject({ msg: "index cache read failed — rebuilding" });
     expect(capture.warns[0].meta?.operation).toBe("indexer.cache.read");
     // Прежний контракт `load()` не изменился.
-    expect(corrupt.load()).toBeNull();
+    expect(await corrupt.load()).toBeNull();
   });
 });
 
-describe("IndexCache builtAt", () => {  it("persists and reads back builtAt", () => {
+describe("IndexCache builtAt", () => {  it("persists and reads back builtAt", async () => {
     const dir = makeProject();
     const c = new IndexCache(dir);
     const result = { files: [], totalSize: 0 };
-    c.save(result);
+    await c.save(result);
     const fresh = new IndexCache(dir);
-    expect(fresh.load()).toEqual(result);
+    expect(await fresh.load()).toEqual(result);
     expect(typeof fresh.getBuiltAt()).toBe("number");
   });
 
-  it("returns null builtAt for an envelope without the field", () => {
+  it("returns null builtAt for an envelope without the field", async () => {
     const dir = makeProject();
     writeFileSync(
       join(dir, "index-cache.json"),
@@ -261,7 +261,7 @@ describe("IndexCache builtAt", () => {  it("persists and reads back builtAt", ()
       }),
     );
     const c = new IndexCache(dir);
-    c.load();
+    await c.load();
     expect(c.getBuiltAt()).toBeNull();
   });
 });

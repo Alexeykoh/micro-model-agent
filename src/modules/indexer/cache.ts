@@ -57,11 +57,11 @@ export interface IndexCacheOptions {
   /** Абсолютный корень проекта; кэш под другой root отвергается. */
   root?: string;
   /**
-   * Текущая сигнатура дерева проекта. Если задана, `load()` пересчитывает её и
-   * отвергает кэш с другой сохранённой сигнатурой — протухшая карта проекта
-   * никогда не попадёт в системный промпт. Опусти для отключения валидации.
+   * Текущая сигнатура дерева проекта (sync или async). Если задана, `load()`
+   * пересчитывает её и отвергает кэш с другой сохранённой сигнатурой — протухшая
+   * карта проекта никогда не попадёт в системный промпт. Опусти для отключения.
    */
-  signature?: () => string;
+  signature?: () => string | Promise<string>;
   /** Куда сообщить о битом кэше: «нет файла» и «файл не разобрался» — разное. */
   logger?: Pick<Logger, "warn" | "debug">;
 }
@@ -91,7 +91,7 @@ export class IndexCache {
   private cache: IndexResult | null = null;
   private cachedBuiltAt: number | null = null;
   private root: string | undefined;
-  private signature: (() => string) | undefined;
+  private signature: (() => string | Promise<string>) | undefined;
   private logger: Pick<Logger, "warn" | "debug"> | undefined;
 
   constructor(cacheDir: string, opts: IndexCacheOptions = {}) {
@@ -134,7 +134,7 @@ export class IndexCache {
    * разобрался/чужая схема/root), `stale` (сигнатура дерева разошлась) или `ok`.
    * Битый кэш пишется в лог — иначе он неотличим от «кэша ещё не было».
    */
-  loadWithStatus(): IndexCacheRead {
+  async loadWithStatus(): Promise<IndexCacheRead> {
     if (this.cache) return { status: "ok", result: this.cache };
     const read = this.readEnvelope();
     if (read.status === "corrupt") {
@@ -145,7 +145,7 @@ export class IndexCache {
       return { status: "corrupt", cause: read.cause };
     }
     if (read.status === "absent") return { status: "absent" };
-    if (this.signature && this.currentSignature() !== read.parsed.signature) {
+    if (this.signature && (await this.currentSignature()) !== read.parsed.signature) {
       const cause = "cached tree signature does not match current tree";
       this.logger?.debug("index cache is stale — rebuilding", {
         operation: "indexer.cache.read",
@@ -162,8 +162,8 @@ export class IndexCache {
    * Возвращает кэшированный индекс, только если он описывает текущее дерево
    * И имеет пригодную форму. Вызывающие на `null` делают полный обход.
    */
-  load(): IndexResult | null {
-    const read = this.loadWithStatus();
+  async load(): Promise<IndexResult | null> {
+    const read = await this.loadWithStatus();
     return read.status === "ok" ? read.result : null;
   }
 
@@ -173,20 +173,20 @@ export class IndexCache {
    * per-file `size`/`mtimeMs`, какие файлы перечитать. Не заполняет `this.cache`
    * (строгая `load()` должна остаться честной).
    */
-  loadForReuse(): IndexResult | null {
+  async loadForReuse(): Promise<IndexResult | null> {
     const read = this.readEnvelope();
     return read.status === "ok" ? read.parsed.result : null;
   }
 
   /** Сохраняет результат индекса в кэш (память + диск). */
-  save(result: IndexResult): void {
+  async save(result: IndexResult): Promise<void> {
     const now = Date.now();
     this.cache = result;
     this.cachedBuiltAt = now;
     const envelope: CacheEnvelope = {
       version: CACHE_VERSION,
       root: this.root ?? "",
-      signature: this.currentSignature(),
+      signature: await this.currentSignature(),
       builtAt: now,
       result,
     };
@@ -218,10 +218,10 @@ export class IndexCache {
    * которая не совпадёт с сохранённой успешным обходом — битое дерево
    * инвалидирует кэш, а не вызывает доверие к нему.
    */
-  private currentSignature(): string {
+  private async currentSignature(): Promise<string> {
     if (!this.signature) return "";
     try {
-      return this.signature();
+      return await this.signature();
     } catch {
       return "";
     }
