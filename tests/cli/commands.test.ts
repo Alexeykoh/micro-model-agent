@@ -46,6 +46,11 @@ describe("CLI commands", () => {
     expect(postActionHookCount(find("init")!)).toBeGreaterThan(0);
   });
 
+  it("registers the forced update command", async () => {
+    const program = await createProgram();
+    expect(program.commands.map((c) => c.name())).toContain("update");
+  });
+
   it("config has set and show subcommands", async () => {
     const program = await createProgram();
     const config = program.commands.find((c) => c.name() === "config");
