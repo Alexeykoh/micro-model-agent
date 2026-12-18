@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-18
+
+### Added
+
+- **CLI: принудительное обновление `mma update`.** Команда проверяет GitHub Releases, скачивает, проверяет sha256 и активирует новую версию (`~/.mma/current`), печатает секцию changelog установленной версии; не зависит от `updater.enabled`/`checkOnStart`, в dev-сборке только сообщает о доступном релизе и не ставит его. Тесты: tests/updater-command.test.ts, tests/cli/commands.test.ts.
+
 ## [0.26.8] - 2026-12-18
 
 ### Fixed
