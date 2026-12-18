@@ -12,6 +12,28 @@ import {
 import { describe, it, expect } from "vitest";
 import { join } from "path";
 import { tmpdir } from "os";
+import {
+  createCipheriv,
+  createHmac,
+  randomBytes,
+  scryptSync,
+} from "node:crypto";
+
+/** Точная копия legacy-формата (scrypt × 2, `salt:iv:tag:cipher`) для миграции. */
+function legacyEncryptString(plaintext: string, key: Buffer): string {
+  const iv = randomBytes(16);
+  const salt = randomBytes(16);
+  const encKey = scryptSync(key, salt, 32);
+  const hmacSalt = Buffer.concat([salt, Buffer.from([1, 2, 3, 4])]);
+  const hmacKey = scryptSync(key, hmacSalt, 32);
+  const cipher = createCipheriv("aes-256-cbc", encKey, iv);
+  let encrypted = cipher.update(plaintext, "utf8", "base64");
+  encrypted += cipher.final("base64");
+  const hmac = createHmac("sha256", hmacKey);
+  hmac.update(iv);
+  hmac.update(Buffer.from(encrypted, "base64"));
+  return `${salt.toString("base64")}:${iv.toString("base64")}:${hmac.digest().toString("base64")}:${encrypted}`;
+}
 
 describe("Encryption", () => {
   const testKey = Buffer.from("test-key-32-bytes-long-1234567890", "utf8");
@@ -52,6 +74,25 @@ describe("Encryption", () => {
       const encrypted = encryptString(plaintext, testKey);
       const wrongKey = Buffer.from("wrong-key-32-bytes-long-1234567890", "utf8");
       expect(() => decryptString(encrypted, wrongKey)).toThrow("Authentication failed");
+    });
+
+    it("uses v2 HKDF format without scrypt and still decrypts legacy values", () => {
+      const encrypted = encryptString("secret", testKey);
+      expect(encrypted.startsWith("v2:")).toBe(true);
+      expect(encrypted.split(":")).toHaveLength(5);
+      expect(decryptString(encrypted, testKey)).toBe("secret");
+      expect(isEncryptedString(encrypted)).toBe(true);
+
+      const legacy = legacyEncryptString("legacy secret", testKey);
+      expect(isEncryptedString(legacy)).toBe(true);
+      expect(decryptString(legacy, testKey)).toBe("legacy secret");
+    });
+
+    it("rejects tampered v2 ciphertext", () => {
+      const encrypted = encryptString("secret", testKey);
+      const parts = encrypted.split(":");
+      parts[4] = (parts[4][0] === "A" ? "B" : "A") + parts[4].slice(1);
+      expect(() => decryptString(parts.join(":"), testKey)).toThrow("Authentication failed");
     });
   });
 

@@ -105,4 +105,13 @@ describe("encodingForModel (L6)", () => {
     const tokens = counter.encode("Hello, world!");
     expect(counter.decode(tokens)).toBe("Hello, world!");
   });
+
+  it("constructs lazily: many counters without counting do not build encoders", () => {
+    const started = performance.now();
+    for (let i = 0; i < 20; i++) {
+      new TokenCounter(i % 2 === 0 ? "qwen3:8b" : "gpt-4o");
+    }
+    // Eager cl100k construction cost ~300 ms per instance; 20 would be >6 s.
+    expect(performance.now() - started).toBeLessThan(250);
+  });
 });

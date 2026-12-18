@@ -1,5 +1,5 @@
 // Загрузчик скиллов: рекурсивный скан .md-файлов с frontmatter-метаданными.
-import { readdirSync, readFileSync, existsSync, statSync, type Stats } from "fs";
+import { readdirSync, readFileSync, existsSync, statSync, type Dirent } from "fs";
 import { join } from "path";
 import { createHash, verify as cryptoVerify } from "node:crypto";
 
@@ -40,19 +40,35 @@ export function skillManifestSignatureOk(dirPath: string): boolean {
   }
 }
 
+type ManifestMap = Record<string, string> | null | undefined;
+
+/** Читает `skills-manifest.json` один раз на каталог: null — манифеста нет,
+ * undefined — битый манифест (fail-closed для файлов каталога). */
+function readSkillManifest(dirPath: string): ManifestMap {
+  const manifestPath = join(dirPath, "skills-manifest.json");
+  if (!existsSync(manifestPath)) return null;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(manifestPath, "utf-8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, string>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function manifestIntegrityOk(manifest: ManifestMap, fileName: string, content: string): boolean {
+  if (manifest === null) return true;
+  if (manifest === undefined) return false;
+  const expected = manifest[fileName];
+  if (!expected) return false;
+  const actual = createHash("sha256").update(content, "utf-8").digest("hex");
+  return actual === expected;
+}
+
 /** Манифест целостности: имя файла → sha256 контента. */
 export function skillManifestIntegrityOk(dirPath: string, fileName: string, content: string): boolean {
-  const manifestPath = join(dirPath, "skills-manifest.json");
-  if (!existsSync(manifestPath)) return true;
-  try {
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as Record<string, string>;
-    const expected = manifest[fileName];
-    if (!expected) return false;
-    const actual = createHash("sha256").update(content, "utf-8").digest("hex");
-    return actual === expected;
-  } catch {
-    return false;
-  }
+  return manifestIntegrityOk(readSkillManifest(dirPath), fileName, content);
 }
 
 /** Источник, из которого загружен скилл: `builtin` — из поставки, `global`/`project` — внешние. */
@@ -83,28 +99,34 @@ export class SkillsLoader {
 
   private scanDir(dirPath: string, skills: SkillMeta[], kind: SkillKind): void {
     // Нечитаемый каталог (права/ENOTDIR) не должен ронять bootstrap целиком.
-    let entries: string[];
+    let entries: Dirent[];
     try {
-      entries = readdirSync(dirPath);
+      entries = readdirSync(dirPath, { withFileTypes: true });
     } catch {
       return;
     }
+    const manifest = readSkillManifest(dirPath);
 
     for (const entry of entries) {
-      const fullPath = join(dirPath, entry);
-      let stat: Stats;
-      try {
-        stat = statSync(fullPath);
-      } catch {
-        continue;
+      const name = entry.name;
+      const fullPath = join(dirPath, name);
+      let isDir = entry.isDirectory();
+      let isFile = entry.isFile();
+      if (!isDir && !isFile && entry.isSymbolicLink()) {
+        try {
+          const stat = statSync(fullPath);
+          isDir = stat.isDirectory();
+          isFile = stat.isFile();
+        } catch {
+          continue;
+        }
       }
-
-      if (stat.isDirectory()) {
+      if (isDir) {
         this.scanDir(fullPath, skills, kind);
         continue;
       }
-
-      if (!entry.endsWith(".md") && !entry.endsWith(".skill.md")) continue;
+      if (!isFile) continue;
+      if (!name.endsWith(".md") && !name.endsWith(".skill.md")) continue;
 
       // Нечитаемый/исчезнувший файл — пропускаем: один битый скилл не роняет
       // загрузку остальных (loader.ts: per-entry try/catch).
@@ -114,9 +136,9 @@ export class SkillsLoader {
       } catch {
         continue;
       }
-      // Целостность supply-chain: skills-manifest.json в каталоге обязан
-      // совпасть с sha256 файла, иначе скилл не грузится (fail-closed).
-      if (!skillManifestIntegrityOk(dirPath, entry, content)) continue;
+      // Целостность supply-chain: manifest читается один раз на каталог и
+      // сверяется с sha256 файла, иначе скилл не грузится (fail-closed).
+      if (!manifestIntegrityOk(manifest, name, content)) continue;
       let parsed: SkillMeta | null;
       try {
         parsed = this.parseSkillFile(content, fullPath, kind);

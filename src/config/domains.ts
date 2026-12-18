@@ -10,7 +10,7 @@ import { t } from "../i18n/index";
 import { deepMerge, regexReplacer, } from "./utils";
 import { defaultOutputBus } from "../output";
 import { mergeThreeWay, readDomainFile, writeFileAtomic } from "./domain-io";
-import { ConfigEncryptor } from "../modules/security/encryption";
+import { ConfigEncryptor, isLegacyEncryptedString } from "../modules/security/encryption";
 import { reportConfigDegraded } from "./degraded";
 
 /**
@@ -117,7 +117,9 @@ export function loadDomainFiles(configDir: string): Partial<AppConfig> | null {
     // на дефолты (аудит §7.4).
     const data = readDomainFile(filePath);
     if (Object.keys(data).length === 0) continue;
-    result = deepMerge(result, decryptDomain(data));
+    const decrypted = decryptDomain(data);
+    migrateLegacyEncryption(filePath, data, decrypted);
+    result = deepMerge(result, decrypted);
     anyLoaded = true;
   }
 
@@ -131,6 +133,34 @@ export function loadDomainFiles(configDir: string): Partial<AppConfig> | null {
  * Расшифровывает чувствительные поля доменного файла (если они зашифрованы).
  * Без ключа значения остаются как есть — пользователь увидит их в панели.
  */
+function hasLegacyEncrypted(value: unknown): boolean {
+  if (typeof value === "string") return isLegacyEncryptedString(value);
+  if (!value || typeof value !== "object" || value instanceof RegExp) return false;
+  if (Array.isArray(value)) return value.some(hasLegacyEncrypted);
+  return Object.values(value as Record<string, unknown>).some(hasLegacyEncrypted);
+}
+
+/**
+ * Одноразовая миграция legacy scrypt-шифрования в v2 (HKDF): файл домена
+ * перешифровывается после успешной расшифровки, чтобы следующие старты не
+ * платили 2×scryptSync за каждый секрет. Best-effort: ошибка записи не валит load.
+ */
+function migrateLegacyEncryption(
+  filePath: string,
+  raw: Record<string, unknown>,
+  decrypted: Record<string, unknown>,
+): void {
+  if (!hasLegacyEncrypted(raw) || hasLegacyEncrypted(decrypted)) return;
+  try {
+    writeFileAtomic(
+      filePath,
+      JSON.stringify(encryptDomain(decrypted), regexReplacer, 2),
+    );
+  } catch {
+    // read-only/config degradation: оставляем legacy, повторим на следующем старте.
+  }
+}
+
 function decryptDomain(data: Record<string, unknown>): Record<string, unknown> {
   try {
     const encryptor = new ConfigEncryptor();

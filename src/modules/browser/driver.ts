@@ -1,5 +1,7 @@
 // Playwright-драйвер: запуск Chromium, навигация, снапшоты, выбор транспорта.
-import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
+// `playwright` грузится динамически при первом запуске браузера: статический
+// импорт становился top-level импортом bundle и стоил ~0.8–0.9 с на каждый старт.
+import type { Browser, BrowserContext, Page, Route } from "playwright";
 import type { ConsoleEntry, ConsoleType, NetworkErrorEntry, BrowserConfig } from "./types";
 import type { NetworkSecurityConfig } from "../../config/types";
 import { isBrowserRequestAllowed } from "./request-policy";
@@ -67,7 +69,15 @@ export async function launchChromiumWithFallback(
   }
 }
 
-function launchChromium(cfg: LaunchConfig, overrides: BrowserLaunchOverrides): Promise<Browser> {
+let chromiumLoader: Promise<typeof import("playwright").chromium> | null = null;
+
+function loadChromium(): Promise<typeof import("playwright").chromium> {
+  chromiumLoader ??= import("playwright").then((mod) => mod.chromium);
+  return chromiumLoader;
+}
+
+async function launchChromium(cfg: LaunchConfig, overrides: BrowserLaunchOverrides): Promise<Browser> {
+  const chromium = await loadChromium();
   return launchChromiumWithFallback(
     (opts) => chromium.launch(opts as Parameters<typeof chromium.launch>[0]),
     cfg,

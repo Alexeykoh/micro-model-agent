@@ -182,9 +182,7 @@ export function getProviderFor(
       getSessionId: () => deps.sessionManager?.getActiveMeta()?.id,
       logger: deps.logger,
     });
-    manager.setModel(deps.config.model);
-    manager.switch(name);
-    return manager.active;
+    return manager.providerFor(name, deps.config.model);
   } catch (err) {
     deps.logger.warn(t("error.provider_build", { name, error: errMsg(err) }));
     return undefined;

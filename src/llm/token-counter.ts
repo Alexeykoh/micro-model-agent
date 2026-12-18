@@ -1,9 +1,33 @@
 /** Подсчёт токенов: точный (tiktoken) и дешёвая эвристика для блоков. */
 import { createRequire } from "node:module";
-import { Tiktoken } from "js-tiktoken/lite";
-import cl100k from "js-tiktoken/ranks/cl100k_base";
 import { getMessageText } from "./provider";
 import type { ContentPart } from "./provider";
+
+type TiktokenInstance = import("js-tiktoken/lite").Tiktoken;
+type TiktokenCtor = typeof import("js-tiktoken/lite").Tiktoken;
+
+/**
+ * Общие энкодеры на процесс: декодирование рангов и построение lookup-таблиц
+ * занимает сотни миллисекунд, поэтому один `Tiktoken` переиспользуется всеми
+ * `TokenCounter` и создаётся только при первом реальном подсчёте/кодировании.
+ */
+const encoderCache = new Map<TokenEncoding, TiktokenInstance>();
+
+function loadEncoder(encoding: TokenEncoding): TiktokenInstance {
+  const cached = encoderCache.get(encoding);
+  if (cached) return cached;
+  // createRequire внутри функции: статические import рангов/библиотеки
+  // загружали бы ~1.1 МБ cl100k на каждом старте, включая `--version`.
+  const req = createRequire(import.meta.url);
+  const { Tiktoken } = req("js-tiktoken/lite") as { Tiktoken: TiktokenCtor };
+  const ranksModule = req(
+    encoding === "o200k" ? "js-tiktoken/ranks/o200k_base" : "js-tiktoken/ranks/cl100k_base",
+  ) as { default?: unknown };
+  const ranks = (ranksModule.default ?? ranksModule) as ConstructorParameters<TiktokenCtor>[0];
+  const encoder = new Tiktoken(ranks);
+  encoderCache.set(encoding, encoder);
+  return encoder;
+}
 
 /**
  * Класс BPE-энкодинга модели (L6). `o200k` — OpenAI 4o/o1/o3/o4/4.1/5;
@@ -51,29 +75,21 @@ export function estimateTokens(text: string): number {
 
 /**
  * Точный счётчик токенов (L6): энкодинг выбирается по имени модели, а не
- * захардкожен. `cl100k_base` (~1.1 MB) грузится всегда; `o200k_base` (~2.3 MB)
- * — лениво при первом подсчёте o200k-модели, чтобы локальные 9B не платили
- * за чужие ранги на каждом старте. Дефолт без модели — cl100k (статус-кво).
+ * захардкожен. Оба ранга (`cl100k_base` ~1.1 МБ, `o200k_base` ~2.3 МБ) и
+ * построение `Tiktoken` ленивы: конструктор только запоминает encoding, а
+ * общий энкодер на процесс создаётся при первом `count`/`encode`/`decode`.
+ * Дефолт без модели — cl100k (статус-кво).
  */
 export class TokenCounter {
-  private encoder: Tiktoken | null = null;
   /** Выбранный энкодинг (для диагностики, какой линейкой считали). */
   readonly encoding: TokenEncoding;
 
   constructor(model?: string) {
     this.encoding = encodingForModel(model);
-    if (this.encoding === "cl100k") {
-      this.encoder = new Tiktoken(cl100k);
-    }
   }
 
-  private ensureEncoder(): Tiktoken {
-    if (!this.encoder) {
-      const require = createRequire(import.meta.url);
-      const ranks = require("js-tiktoken/ranks/o200k_base").default ?? require("js-tiktoken/ranks/o200k_base");
-      this.encoder = new Tiktoken(ranks as typeof cl100k);
-    }
-    return this.encoder;
+  private ensureEncoder(): TiktokenInstance {
+    return loadEncoder(this.encoding);
   }
 
   /**
