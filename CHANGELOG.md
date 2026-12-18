@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-18
+
+### Fixed
+
+- **Updater: медленный манифест и прогресс проверки.** Таймаут запроса манифеста релиза увеличен с 5 с до 60 с (медленный DNS/TLS и редиректы GitHub больше не роняют проверку на `The operation timed out`), а `mma update` печатает «Проверяю обновления…» до ответа. Тест: tests/updater-checker.test.ts, tests/updater-command.test.ts.
+
 ## [0.27.0] - 2026-12-18
 
 ### Added
