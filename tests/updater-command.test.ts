@@ -45,6 +45,7 @@ describe("runManualUpdate", () => {
       });
       const result = await runManualUpdate({ updater, writeLine: h.writeLine });
       expect(result.status).toBe("up-to-date");
+      expect(h.text()).toContain("Checking for updates");
       expect(h.text()).toContain("Already up to date");
       expect(h.text()).toContain("0.4.0");
       await expect(stat(join(root, "current"))).rejects.toThrow();
@@ -62,7 +63,7 @@ describe("runManualUpdate", () => {
     });
     const result = await runManualUpdate({ updater, writeLine: h.writeLine });
     expect(result.status).toBe("error");
-    expect(h.lines[0]?.stream).toBe("stderr");
+    expect(h.lines.some((l) => l.stream === "stderr")).toBe(true);
     expect(h.text()).toContain("unreachable");
   });
 
@@ -156,7 +157,7 @@ describe("runManualUpdate", () => {
         platform: "win32",
       });
       expect(result.status).toBe("disabled");
-      expect(h.lines[0]?.stream).toBe("stderr");
+      expect(h.lines.some((l) => l.stream === "stderr")).toBe(true);
       expect(h.text()).toContain("install.ps1");
       await expect(stat(join(root, "current"))).rejects.toThrow();
     } finally {

@@ -41,6 +41,7 @@ export interface UpdaterDeps {
 }
 
 /** Численное сравнение semver (x.y.z, пререлизы игнорируются). */
+export const MANIFEST_TIMEOUT_MS = 60_000;
 export function semverGt(a: string, b: string): boolean {
   const pa = a
     .replace(/^v/, "")
@@ -98,7 +99,7 @@ export class Updater {
     try {
       const res = await this.fetchImpl(manifestUrl(this.env), {
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
       });
       if (!res.ok) {
         return { updateAvailable: false, current: this.currentVersion, error: `HTTP ${res.status}` };
@@ -136,7 +137,7 @@ export class Updater {
       }
       const res = await this.fetchImpl(manifestUrl(this.env), {
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
       });
       if (!res.ok) return { success: false, error: `manifest HTTP ${res.status}` };
       const manifest = (await res.json()) as ReleaseManifest;

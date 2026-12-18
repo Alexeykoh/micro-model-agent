@@ -1576,6 +1576,7 @@
   "ctx.delta_zero": "ctx +0",
   "updater.check_error": "Update check failed: {error}",
   "updater.up_to_date": "Already up to date: installed {current}, latest {latest}.",
+  "updater.checking": "Checking for updates…",
   "updater.dev_unavailable": "Update {latest} is available (current: {current}), but self-update is disabled when running from source. Install the release: {cmd}",
   "updater.path_shadowed": "mma on PATH resolves to {resolved}, not this install ({bin}). Open a new terminal; if it persists, remove the old launcher: npm rm -g micro-models-agent",
   "updater.available": "Update available: {current} → {latest}.\n{hint}",
