@@ -20,7 +20,7 @@
 - [corporate data policy](./2026-10-19-corporate-data-policy-design.md)
 - [DLP hardening: field-aware, response-side, custom rules и policy actions](./2026-12-16-dlp-hardening-design.md) — `SIHN2M`
 - [config encryption v2 (HKDF вместо scrypt)](./2026-12-18-config-encryption-v2-design.md) — legacy-чтение + авто-миграция доменов
-- [enterprise auth](./2026-11-12-enterprise-auth-design.md) — домен → сервер: identity, policy, actor
+- [MMA Enterprise: единое решение и контракт v1](./2026-12-19-mma-enterprise-design.md) — позиционирование, границы доверия, identity/policy/audit, волны
 
 Провайдеры и LLM:
 

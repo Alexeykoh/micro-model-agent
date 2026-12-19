@@ -1,6 +1,6 @@
 # Build composition: декларативная сборка edition поверх ядра
 
-**Дата:** 2026-11-26 · **Статус:** draft (норматив для новых волн) · **Ветка:** `docs/build-composition`
+**Дата:** 2026-11-26 · **Статус:** foundation contract (норматив для `edition` и слоёв; enterprise v1 — [MMA Enterprise](./2026-12-19-mma-enterprise-design.md)) · **Ветка:** `docs/build-composition`
 
 ## 1. Контекст
 
