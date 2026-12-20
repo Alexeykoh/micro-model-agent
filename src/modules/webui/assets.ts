@@ -34,12 +34,28 @@ export function loadAssets(): WebUiAssets {
   // Исходники фронта — TypeScript; в dev/тестах транспилируются на лету
   // (`web:dev` без шага сборки). В prod `build:frontend` кладёт готовые `.js`
   // в `dist/assets`, и та же функция просто читает их.
-  const transpiler = new Bun.Transpiler({ loader: "ts" });
+  // Под Node (legacy-сборка под Catalina) Bun.Transpiler недоступен, но в prod
+  // он и не нужен: `.ts`-файлов в dist/assets нет, только готовые `.js`.
+  // Ошибка — только если web запущен на исходниках без Bun.
+  const BunTranspiler = (
+    globalThis as {
+      Bun?: { Transpiler?: new (opts: { loader: string }) => { transformSync(code: string): string } };
+    }
+  ).Bun?.Transpiler;
+  const transpiler = BunTranspiler ? new BunTranspiler({ loader: "ts" }) : null;
+  const transpile = (code: string): string => {
+    if (!transpiler) {
+      throw new Error(
+        "TypeScript web assets require Bun.Transpiler (build frontend: bun run build:frontend)",
+      );
+    }
+    return transpiler.transformSync(code);
+  };
   const read = (name: string, fallback: string) => {
     if (!ASSET_DIR) return fallback;
     if (name.endsWith(".js")) {
       const tsPath = join(ASSET_DIR, name.replace(/\.js$/, ".ts"));
-      if (existsSync(tsPath)) return transpiler.transformSync(readFileSync(tsPath, "utf8"));
+      if (existsSync(tsPath)) return transpile(readFileSync(tsPath, "utf8"));
     }
     const jsPath = join(ASSET_DIR, name);
     return existsSync(jsPath) ? readFileSync(jsPath, "utf8") : fallback;
@@ -58,9 +74,7 @@ export function loadAssets(): WebUiAssets {
         const key = `${prefix}/${entry.name}`;
         if (entry.isDirectory()) walkJs(full, key);
         else if (entry.isFile() && entry.name.endsWith(".ts")) {
-          jsModules[key.replace(/\.ts$/, ".js")] = transpiler.transformSync(
-            readFileSync(full, "utf8"),
-          );
+          jsModules[key.replace(/\.ts$/, ".js")] = transpile(readFileSync(full, "utf8"));
         } else if (entry.isFile() && entry.name.endsWith(".js")) {
           jsModules[key] = readFileSync(full, "utf8");
         }
@@ -77,7 +91,7 @@ export function loadAssets(): WebUiAssets {
       const key = entry.name.replace(/\.ts$/, ".js");
       if (!key.endsWith(".js") || explicit.has(key)) continue;
       jsModules[key] = entry.name.endsWith(".ts")
-        ? transpiler.transformSync(readFileSync(join(ASSET_DIR, entry.name), "utf8"))
+        ? transpile(readFileSync(join(ASSET_DIR, entry.name), "utf8"))
         : readFileSync(join(ASSET_DIR, entry.name), "utf8");
     }
   }
