@@ -3,7 +3,6 @@ import {
   createCipheriv,
   createDecipheriv,
   createHmac,
-  hkdfSync,
   randomBytes,
   scryptSync,
   timingSafeEqual,
@@ -12,6 +11,7 @@ import { join } from "path";
 import { readFileSync, writeFileSync, existsSync, copyFileSync } from "fs";
 import { globalMmaDir } from "../../config/paths";
 import { errMsg } from "../../utils";
+import { hkdfSha256Sync } from "../../utils/hkdf";
 
 /** Конфиг шифрования. */
 export interface EncryptionConfig {
@@ -87,8 +87,11 @@ export function getOrCreateEncryptionKey(config?: EncryptionConfig): Buffer {
 const V2_PREFIX = "v2:";
 
 function v2Keys(key: Buffer, salt: Buffer): { encKey: Buffer; hmacKey: Buffer } {
-  const material = Buffer.from(
-    hkdfSync("sha256", key, salt, Buffer.from("mma-config-encryption-v2"), KEY_LENGTH * 2),
+  const material = hkdfSha256Sync(
+    key,
+    salt,
+    Buffer.from("mma-config-encryption-v2"),
+    KEY_LENGTH * 2,
   );
   return { encKey: material.subarray(0, KEY_LENGTH), hmacKey: material.subarray(KEY_LENGTH) };
 }

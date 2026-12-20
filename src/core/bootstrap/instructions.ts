@@ -1,9 +1,10 @@
 /** Обнаружение и загрузка инструкций (AGENTS.md / CLAUDE.md / config.sources). */
-import { existsSync, globSync, readFileSync, readdirSync, statSync } from "fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "fs";
 import { homedir } from "os";
 import { dirname, isAbsolute, join, relative, sep } from "path";
 import { projectMmaDir } from "../../config/paths";
 import { estimateTokens } from "../../llm/token-counter";
+import { globSync } from "../../utils/glob-sync";
 import type { PromptBlock } from "../types";
 import { remoteInstructionBlock } from "./remote-instructions";
 

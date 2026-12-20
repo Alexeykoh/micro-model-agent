@@ -1,6 +1,6 @@
 /** Тул поиска файлов по glob-паттерну (кешируемый, jail в baseDir). */
-import { globSync } from "fs";
 import { resolve } from "path";
+import { globSync } from "../utils/glob-sync";
 import { t } from "../i18n/index";
 import type { ToolDefinition } from "./types";
 import { MAX_PREVIEW_LINES } from "./preview";
