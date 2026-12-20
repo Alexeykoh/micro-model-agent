@@ -22,7 +22,7 @@
  */
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,17 +53,23 @@ async function main(): Promise<void> {
   const stage = join(outDir, `.stage-${key}`);
 
   await rm(stage, { recursive: true, force: true });
-  await buildStage(stage, version);
-  const name = artifactName(key);
+  await buildStage(stage, version, {
+    runtimePath: process.env.RELEASE_RUNTIME_BUN || undefined,
+    runtimeName: key.startsWith("win-") ? "bun.exe" : "bun",
+  });
+  const suffix = process.env.RELEASE_ARTIFACT_SUFFIX ?? "";
+  const name = `${artifactName(key).replace(/\.tar\.gz$/, "")}${suffix}.tar.gz`;
   const tarball = await pack(stage, name);
   await rm(stage, { recursive: true, force: true });
 
   const sha256 = await sha256File(tarball);
   const size = (await stat(tarball)).size;
-  await writeFile(
-    join(outDir, `${key}.json`),
-    `${JSON.stringify({ key, version, sha256, size, url: name }, null, 2)}\n`,
-  );
+  if (process.env.RELEASE_SKIP_FRAGMENT !== "1") {
+    await writeFile(
+      join(outDir, `${key}.json`),
+      `${JSON.stringify({ key, version, sha256, size, url: name }, null, 2)}\n`,
+    );
+  }
   process.stdout.write(
     `[release] ${name}  ${(size / 1e6).toFixed(1)} MB  sha256=${sha256}\n`,
   );
@@ -88,7 +94,7 @@ async function readVersion(): Promise<string> {
 export async function buildStage(
   stage: string,
   version: string,
-  opts: { distDir?: string } = {},
+  opts: { distDir?: string; runtimePath?: string; runtimeName?: string } = {},
 ): Promise<void> {
   const distDir = opts.distDir ?? join(root, "dist");
   await mkdir(join(stage, "app"), { recursive: true });
@@ -104,8 +110,12 @@ export async function buildStage(
   }
 
   if (process.env.RELEASE_SKIP_RUNTIME !== "1") {
-    const bunName = process.platform === "win32" ? "bun.exe" : "bun";
-    await cp(process.execPath, join(stage, "runtime", bunName));
+    const bunName = opts.runtimeName ?? (process.platform === "win32" ? "bun.exe" : "bun");
+    const source = opts.runtimePath ?? process.execPath;
+    const dest = join(stage, "runtime", bunName);
+    await cp(source, dest);
+    // Unix-бит исполняемости теряется при копировании с Windows/NTFS.
+    if (!bunName.endsWith(".exe")) await chmod(dest, 0o755);
   }
 
   await copyNodeModules(stage);
