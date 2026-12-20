@@ -20,6 +20,6 @@
    так карта не превращается в копию [feature-history](../agents/feature-history.md).
 
 Связные документы: [best-practices audit](../analysis/2026-08-07-harness-best-practices-audit.md) ·
-[enterprise idea](../ideas/2026-11-05-mma-enterprise.md) ·
+[MMA Enterprise](../specs/2026-12-19-mma-enterprise-design.md) ·
 [monolith split](../specs/2026-11-10-monolith-split-design.md) ·
 [architecture v2](../specs/2026-10-12-architecture-v2-design.md).

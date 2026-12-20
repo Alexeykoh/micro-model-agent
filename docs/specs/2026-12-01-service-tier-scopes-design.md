@@ -1,6 +1,6 @@
 # Service tier/scopes: проверенный principal и enforcement на маршрутах
 
-**Дата:** 2026-12-01 · **Статус:** target · **Ветка:** `feat/service-tier-scopes`
+**Дата:** 2026-12-01 · **Статус:** target · **Роль:** фундамент authz для [MMA Enterprise](./2026-12-19-mma-enterprise-design.md) v1 · **Ветка:** `feat/service-tier-scopes`
 **Долг:** `service-tier-scopes-control-plane` — оплачен 2026-12-01 этой спекой и реализацией
 ([debt](../agents/debt.md), раздел «Оплачено»).
 **Связанные:** [enterprise auth](./2026-11-12-enterprise-auth-design.md) §5–§7,

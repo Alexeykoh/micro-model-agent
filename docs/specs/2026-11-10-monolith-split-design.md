@@ -1,6 +1,6 @@
 # Спека: полное разделение монолита UI / runtime
 
-**Дата:** 2026-11-10 · **Статус:** draft (норматив для новых волн) · **Ветка:** `feat/monolith-split`
+**Дата:** 2026-11-10 · **Статус:** foundation contract (норматив для Host/`mma serve`/тонких клиентов; enterprise-решение — [MMA Enterprise](./2026-12-19-mma-enterprise-design.md)) · **Ветка:** `feat/monolith-split`
 **Предыдущая спека:** [`2026-11-09-daemon-wire-design.md`](./2026-11-09-daemon-wire-design.md) (волна -1)
 **Источник идеи:** [`docs/ideas/2026-11-09-mma-enterprise-separate-version.md`](../ideas/2026-11-09-mma-enterprise-separate-version.md) §3.4, §4, §7, §13
 
