@@ -62,6 +62,7 @@ const DICT: Record<string, string> = {
   "web.sidebar.detail_output": "Output",
   "web.sidebar.detail_copy": "copy",
   "web.sidebar.detail_copied": "copied",
+  "web.sidebar.detail_back": "back to trace",
 };
 
 const i18n = await import("../src/modules/webui/assets/js/i18n.js");
@@ -207,6 +208,9 @@ describe("trace tab UX", () => {
     expect(detail.hidden).toBe(false);
     const pane = document.getElementById("pane-trace") as HTMLElement;
     expect(pane.classList.contains("trace-detail-open")).toBe(true);
+    const back = document.getElementById("detailClose") as HTMLElement;
+    expect(back.textContent).toBe("← back to trace");
+    expect(back.title).toBe("back to trace");
     const body = document.getElementById("detailBody") as HTMLElement;
     expect(body.textContent).toContain("Arguments");
     expect(body.textContent).toContain("found needle here");
