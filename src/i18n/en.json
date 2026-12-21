@@ -2850,6 +2850,7 @@
   "web.dlp.hit_tool": "tool {tool}",
   "web.dlp.hit_tool_unknown": "?",
   "web.dlp.hits_truncated": "+{count} more (collapsed)",
+  "web.dlp.card_preview": "masked: {preview}",
   "web.request.title": "Provider request",
   "web.request.row": "request",
   "web.request.chars": "{count} chars",

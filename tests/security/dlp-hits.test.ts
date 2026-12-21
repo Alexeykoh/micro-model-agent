@@ -26,9 +26,14 @@ const ctx: PolicyContext = {
 const config: DataPolicyConfig = { ...DEFAULT_DATA_POLICY };
 const target = { kind: "provider" as const, trusted: false, host: "api.openai.com" };
 
-function guardHits(): EgressHit[] {
+function guardHits(override?: Partial<DataPolicyConfig>): EgressHit[] {
   const diags: GuardDiagnostic[] = [];
-  const guard = createGuard({ config, target, ctx, onDiagnostic: (d) => diags.push(d) });
+  const guard = createGuard({
+    config: { ...config, ...override },
+    target,
+    ctx,
+    onDiagnostic: (d) => diags.push(d),
+  });
   guard.sanitizeChat(
     [
       { role: "system", content: "machine DESKTOP-ABC123" },
@@ -77,6 +82,27 @@ describe("позиционные находки DLP (U21)", () => {
     const text = JSON.stringify(guardHits());
     expect(text).not.toContain("C:\\work\\proj");
     expect(text).not.toContain("DESKTOP-ABC123");
+  });
+
+  it("outText — видимый в запросе текст замены, без token id и оригинала", () => {
+    const hits = guardHits();
+    const msgHit = hits.find((h) => h.dataClass === "path" && h.surface === "message");
+    expect(msgHit?.outText).toBe("src/a.ts");
+    expect(msgHit?.replacement).toBe("‹PATH›");
+    const toolHit = hits.find((h) => h.surface === "tool");
+    expect(toolHit?.outText).toBe("secret/a.ts");
+    for (const hit of hits) {
+      if (hit.outText === undefined) continue;
+      expect(hit.outText).not.toMatch(/<[A-Za-z]+:/);
+      expect(hit.outText).not.toContain("C:\\work\\proj");
+      expect(hit.outText).not.toContain("DESKTOP-ABC123");
+    }
+  });
+
+  it("в режиме audit outText не заполняется (payload не менялся)", () => {
+    const hits = guardHits({ mode: "audit" });
+    expect(hits.length).toBeGreaterThan(0);
+    for (const hit of hits) expect(hit.outText).toBeUndefined();
   });
 });
 
