@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.27.2] - 2026-12-21
+
+### Added
+
+- **Серия надёжности агента.** Новый чистый модуль `src/modules/evals/reliability.ts`, CLI `bun run evals:reliability` (`scripts/reliability-eval.ts`), пороги `bench/landing-bench/thresholds.json` и оффлайн-тесты `tests/evals-reliability.test.ts`: нормализация метрик, success rate, медиана/p95 времени/токенов/шагов, cache hit, build pass rate, вердикт с exit code 1 при провале порога. Обновлены `docs/agents/testing.md` и `bench/landing-bench/README.md`.
+
+### Changed
+
+- **Тихий чат: промежуточная narration скрыта в `quiet`.** Текст перед tool batch получает `kind: "narration"`; CLI и веб-лента (live и история) не показывают его в quiet, сохраняя финальный ответ, ошибки и статусы. `session.jsonl`, контекст и history API narration сохраняют; service SSE `text.delta` получает аддитивное поле `narration: true`; `draftMode: "live"` остаётся opt-out.
+- **Стабильный prompt-кэш и плотнее шаги.** Схема тулов не меняется посреди хода из-за runtime-disable (вызов отключённого тула всё равно блокируется), структурные тулы (`plan`, `plan_step`, `question`, `approve`, `enable_tools` и др.) не авто-отключаются, повторная `issueDirective` с тем же текстом — no-op, `parseEvidence` авто-ремонтирует длину, в промпт добавлена строка про батчинг независимых вызовов (бюджет compact-core ≤910 токенов сохранён), read-only `read_file/glob/grep/list_dir` помечены `parallelizable`.
+
+### Fixed
+
+- **Ложный `exit=1` финального typecheck-гейта.** При устаревшей карте `typecheckFailures` (ошибка lint-on-write, устранённая позже другим файлом/сборкой) финальный аудит без плана перепроверяет проект реальным `tsc`: зелёный typecheck снимает ложный провал, реальная ошибка отдаётся с фактическим текстом; успешный bash-прогон `tsc`/`typecheck` очищает карту.
+- **Счётчик метрик при ротации `session.jsonl`.** `bench/landing-bench/run-bench.mjs` читает и ротированные `session.jsonl.N`, не занижая токены/шаги на длинных прогонах.
+
+
 ## [0.27.1] - 2026-12-18
 
 ### Fixed
