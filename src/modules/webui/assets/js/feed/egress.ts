@@ -4,8 +4,25 @@ import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { openSubDialog } from "../subdialog.js";
 import type { Dict } from "../core/store/types.js";
+import {
+  attachMaskCard,
+  hitKey,
+  hitWhere,
+  hitsOf,
+  kindLabel,
+  secretKindLabel,
+  type MaskHit,
+} from "./dlp-mask.js";
 
 const CLASSES = ["path", "machine", "env", "secret", "pii", "file-content"] as const;
+
+/** Последняя сводка DLP хода — для поп-апа «Запрос провайдеру» (маски/hover). */
+let lastEgress: Dict | null = null;
+
+/** Сводка последнего хода (live или из истории); null — ещё не было. */
+export function lastEgressSummary(): Dict | null {
+  return lastEgress;
+}
 
 function num(value: unknown): number {
   return typeof value === "number" && isFinite(value) ? value : 0;
@@ -16,15 +33,6 @@ function kindsOf(summary: Dict, dataClass: string): string[] {
   if (!kinds || typeof kinds !== "object") return [];
   const list = (kinds as Dict)[dataClass];
   return Array.isArray(list) ? list.map((k) => kindLabel(dataClass, String(k))) : [];
-}
-
-/** Понятная подпись вида находки; неизвестный вид показываем как есть. */
-function kindLabel(dataClass: string, kind: string): string {
-  const key = "web.dlp.kind." + kind;
-  const label = t(key);
-  if (label !== key) return label;
-  if (kind.startsWith("env:")) return t("web.dlp.kind.env", { name: kind.slice(4) });
-  return dataClass === "file-content" ? t("web.dlp.kind.file-content") : kind;
 }
 
 function statsOf(summary: Dict, dataClass: string): number {
@@ -46,75 +54,6 @@ interface SecretKind {
   previews: string[];
 }
 
-/** Позиционная находка редакции (U21); старые записи истории её не имеют. */
-interface DlpHit {
-  dataClass: string;
-  kind: string;
-  surface: string;
-  messageIdx?: number;
-  role?: string;
-  tool?: string;
-  field?: string;
-  start: number;
-  end: number;
-  replacement: string;
-}
-
-/** Позиции редакции из агрегата; поле опционально (обратная совместимость). */
-function hitsOf(summary: Dict): DlpHit[] {
-  if (!Array.isArray(summary.hits)) return [];
-  return summary.hits
-    .filter((x): x is Dict => !!x && typeof x === "object")
-    .map((x) => ({
-      dataClass: String(x.dataClass ?? ""),
-      kind: String(x.kind ?? ""),
-      surface: String(x.surface ?? "message"),
-      messageIdx: typeof x.messageIdx === "number" ? x.messageIdx : undefined,
-      role: typeof x.role === "string" ? x.role : undefined,
-      tool: typeof x.tool === "string" ? x.tool : undefined,
-      field: typeof x.field === "string" ? x.field : undefined,
-      start: num(x.start),
-      end: num(x.end),
-      replacement: String(x.replacement ?? ""),
-    }))
-    .filter((x) => x.dataClass && x.replacement);
-}
-
-/** Подпись места: «сообщение 3 · user» / «тул write_file». */
-function hitWhere(hit: DlpHit): string {
-  if (hit.surface === "tool") {
-    return t("web.dlp.hit_tool", { tool: hit.tool ?? t("web.dlp.hit_tool_unknown") });
-  }
-  const n = (hit.messageIdx ?? 0) + 1;
-  return hit.role
-    ? t("web.dlp.hit_message", { n, role: hit.role })
-    : t("web.dlp.hit_message_roleless", { n });
-}
-
-function hitRow(hit: DlpHit): HTMLElement {
-  const row = el("button", "dlp-hit");
-  row.type = "button";
-  const place = el("span", "dlp-hit-where", hitWhere(hit));
-  const span = el("span", "dlp-hit-span", hit.field ? `${hit.field}[${hit.start}–${hit.end}]` : String(hit.start));
-  const repl = el("span", "dlp-hit-repl", hit.replacement);
-  row.appendChild(place);
-  row.appendChild(el("span", "dlp-hit-sep", "·"));
-  row.appendChild(span);
-  row.appendChild(el("span", "dlp-hit-arrow", "→"));
-  row.appendChild(repl);
-  // Переход к тексту запроса: лента не знает индексов сообщений запроса,
-  // поэтому открываем снимок исходящего запроса (U20) на нужном сообщении.
-  row.addEventListener("click", (ev) => {
-    ev.preventDefault();
-    document.dispatchEvent(
-      new CustomEvent("mma:open-request", {
-        detail: { messageIdx: hit.messageIdx, tool: hit.tool },
-      }),
-    );
-  });
-  return row;
-}
-
 /** Детализация секретов из агрегата; старые записи истории её не имеют. */
 function secretsOf(summary: Dict): SecretKind[] {
   if (!Array.isArray(summary.secrets)) return [];
@@ -130,13 +69,6 @@ function secretsOf(summary: Dict): SecretKind[] {
     .filter((x) => x.kind && x.count > 0);
 }
 
-/** Публичный вид секрета; неизвестный вид показываем как есть. */
-function secretKindLabel(kind: string): string {
-  const key = "web.dlp.secretKind." + kind;
-  const label = t(key);
-  return label === key ? kind : label;
-}
-
 function secretRow(secret: SecretKind): HTMLElement {
   const row = el("div", "dlp-row dlp-secret");
   row.appendChild(el("span", "dlp-class", secretKindLabel(secret.kind)));
@@ -147,7 +79,38 @@ function secretRow(secret: SecretKind): HTMLElement {
   return row;
 }
 
-function detailsNode(summary: Dict): HTMLElement {
+function hitRow(hit: MaskHit, summary: Dict, focused: boolean): HTMLElement {
+  const row = el("button", "dlp-hit" + (focused ? " dlp-hit-focus" : ""));
+  row.type = "button";
+  row.setAttribute("data-hit-key", hitKey(hit));
+  row.appendChild(el("span", "dlp-hit-where", hitWhere(hit)));
+  row.appendChild(el("span", "dlp-hit-sep", "·"));
+  const span = hit.field ? `${hit.field}[${hit.start}–${hit.end}]` : String(hit.start);
+  row.appendChild(el("span", "dlp-hit-span", span));
+  row.appendChild(el("span", "dlp-hit-arrow", "→"));
+  row.appendChild(el("span", "dlp-hit-repl", hit.replacement));
+  attachMaskCard(row, hit);
+  // Переход к тексту запроса: лента не знает индексов сообщений запроса,
+  // поэтому открываем снимок исходящего запроса (U20) на нужной находке.
+  row.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    const view = document.defaultView as (Window & { CustomEvent?: typeof CustomEvent }) | null;
+    const EventCtor = view?.CustomEvent ?? CustomEvent;
+    document.dispatchEvent(
+      new EventCtor("mma:open-request", {
+        detail: {
+          messageIdx: hit.messageIdx,
+          tool: hit.tool,
+          hitKey: hitKey(hit),
+          egress: summary,
+        },
+      }),
+    );
+  });
+  return row;
+}
+
+function detailsNode(summary: Dict, focusKey?: string): HTMLElement {
   const wrap = el("div", "dlp-details");
   const total = num(summary.total);
   wrap.appendChild(el("div", "dlp-total", t("web.dlp.total", { count: total })));
@@ -158,10 +121,13 @@ function detailsNode(summary: Dict): HTMLElement {
   for (const dataClass of CLASSES) {
     const count = statsOf(summary, dataClass);
     if (count <= 0) continue;
+    const classHits = hits.filter((h) => h.dataClass === dataClass);
     // Каждый класс — свёрнутый блок: pop-up открывается обзором счётчиков,
     // а список позиций (десятки строк) раскрывается только по запросу.
     const sec = document.createElement("details");
     sec.className = "dlp-sec";
+    const focusedHere = !!focusKey && classHits.some((h) => hitKey(h) === focusKey);
+    if (focusedHere) sec.open = true;
     const head = document.createElement("summary");
     head.className = "dlp-row dlp-summary";
     head.appendChild(el("span", "dlp-class", t("web.dlp.class." + dataClass)));
@@ -175,11 +141,12 @@ function detailsNode(summary: Dict): HTMLElement {
     if (dataClass === "secret") {
       for (const secret of secrets) sec.appendChild(secretRow(secret));
     }
-    const classHits = hits.filter((h) => h.dataClass === dataClass);
     if (classHits.length) {
       const list = el("div", "dlp-hits");
       list.appendChild(el("div", "dlp-hits-title", t("web.dlp.hits_title")));
-      for (const hit of classHits) list.appendChild(hitRow(hit));
+      for (const hit of classHits) {
+        list.appendChild(hitRow(hit, summary, hitKey(hit) === focusKey));
+      }
       sec.appendChild(list);
     }
     wrap.appendChild(sec);
@@ -199,6 +166,30 @@ function detailsNode(summary: Dict): HTMLElement {
     wrap.appendChild(row);
   }
   return wrap;
+}
+
+/** Открыть окно DLP; `focusKey` раскрывает секцию и подсвечивает находку. */
+export function openDlpDialog(summary: unknown, focusKey?: string): void {
+  if (!summary || typeof summary !== "object") return;
+  const data = summary as Dict;
+  lastEgress = data;
+  const body = detailsNode(data, focusKey);
+  openSubDialog(t("web.dlp.title"), body);
+  if (!focusKey) return;
+  const rows = body.querySelectorAll<HTMLElement>(".dlp-hit");
+  for (const row of rows) {
+    if (row.getAttribute("data-hit-key") !== focusKey) continue;
+    scrollHitIntoView(row);
+    break;
+  }
+}
+
+function scrollHitIntoView(node: HTMLElement): void {
+  try {
+    node.scrollIntoView({ block: "nearest" });
+  } catch {
+    /* тестовый DOM без layout — подсветки достаточно */
+  }
 }
 
 /** Маленькая жёлтая иконка щита: без эмодзи, наследует цвет от `.dlp-badge`. */
@@ -222,6 +213,7 @@ function shieldIcon(): SVGSVGElement {
 export function egressBadge(summary: unknown): HTMLElement | null {
   if (!summary || typeof summary !== "object") return null;
   const data = summary as Dict;
+  lastEgress = data;
   const total = num(data.total);
   const badge = el("button", "dlp-badge" + (total === 0 ? " clean" : ""));
   badge.type = "button";
@@ -232,7 +224,7 @@ export function egressBadge(summary: unknown): HTMLElement | null {
   badge.appendChild(el("span", "dlp-label", t("web.dlp.badge")));
   badge.addEventListener("click", (ev) => {
     ev.preventDefault();
-    openSubDialog(t("web.dlp.title"), detailsNode(data));
+    openDlpDialog(data);
   });
   return badge;
 }

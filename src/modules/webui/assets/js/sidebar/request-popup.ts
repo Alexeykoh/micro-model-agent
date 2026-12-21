@@ -6,6 +6,15 @@ import { t } from "../i18n.js";
 import { api } from "../api.js";
 import { openSubDialog } from "../subdialog.js";
 import type { Dict } from "../core/store/types.js";
+import {
+  hitKey,
+  hitsOf,
+  mapRequestMasks,
+  renderMaskedText,
+  type MaskHit,
+  type RequestMasks,
+} from "../feed/dlp-mask.js";
+import { lastEgressSummary, openDlpDialog } from "../feed/egress.js";
 
 /** Последний показанный снимок: по нему работает переход из бейджа DLP (U21). */
 let lastRequest: Dict | null = null;
@@ -18,8 +27,21 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Список сообщений: индекс, роль, текст (с подсветкой цели перехода). */
-function messagesNode(request: Dict, focusIdx?: number): HTMLElement {
+type MaskActivate = (hit: MaskHit) => void;
+
+function maskedPre(text: string, spans: RequestMasks["system"], onActivate: MaskActivate): HTMLElement {
+  const pre = el("pre", "req-text");
+  pre.appendChild(renderMaskedText(text, spans, { onActivate: (hit) => onActivate(hit) }));
+  return pre;
+}
+
+/** Список сообщений: индекс, роль, текст с подсвеченными DLP-масками. */
+function messagesNode(
+  request: Dict,
+  focusIdx: number | undefined,
+  masks: RequestMasks,
+  onActivate: MaskActivate,
+): HTMLElement {
   const list = el("div", "req-messages");
   const messages = Array.isArray(request.messages) ? request.messages : [];
   messages.forEach((raw, idx) => {
@@ -34,7 +56,7 @@ function messagesNode(request: Dict, focusIdx?: number): HTMLElement {
     head.appendChild(el("span", "req-chars", t("web.request.chars", { count: text.length })));
     if (msg.clipped === true) head.appendChild(el("span", "req-clip", t("web.request.clipped")));
     row.appendChild(head);
-    row.appendChild(el("pre", "req-text", text));
+    row.appendChild(maskedPre(text, masks.messages[idx] ?? [], onActivate));
     list.appendChild(row);
   });
   if (list.childElementCount === 0) list.appendChild(el("div", "detail", t("web.request.no_messages")));
@@ -42,7 +64,7 @@ function messagesNode(request: Dict, focusIdx?: number): HTMLElement {
 }
 
 /** Дефиниции тулов: имя + описание, свёрнуто в details. */
-function toolsNode(request: Dict): HTMLElement | null {
+function toolsNode(request: Dict, masks: RequestMasks, onActivate: MaskActivate): HTMLElement | null {
   const tools = Array.isArray(request.tools) ? request.tools : [];
   if (tools.length === 0) return null;
   const details = document.createElement("details");
@@ -56,7 +78,13 @@ function toolsNode(request: Dict): HTMLElement | null {
     const item = el("div", "req-tool");
     item.appendChild(el("b", "req-tool-name", str(tool.name)));
     const desc = str(tool.description);
-    if (desc) item.appendChild(el("div", "req-tool-desc", desc));
+    if (desc) {
+      const descNode = el("div", "req-tool-desc");
+      descNode.appendChild(
+        renderMaskedText(desc, masks.tools[str(tool.name)] ?? [], { onActivate: (hit) => onActivate(hit) }),
+      );
+      item.appendChild(descNode);
+    }
     details.appendChild(item);
   }
   return details;
@@ -102,7 +130,12 @@ function copyRow(request: Dict): HTMLElement {
 }
 
 /** Собрать тело поп-апа из снимка запроса. */
-function requestBody(request: Dict, focus?: { messageIdx?: number }): HTMLElement {
+function requestBody(
+  request: Dict,
+  focus: RequestDialogFocus | undefined,
+  masks: RequestMasks,
+  onActivate: MaskActivate,
+): HTMLElement {
   const wrap = el("div", "req-view");
   wrap.appendChild(metaNode(request));
   if (request.truncated === true) {
@@ -112,34 +145,72 @@ function requestBody(request: Dict, focus?: { messageIdx?: number }): HTMLElemen
   if (system) {
     const details = document.createElement("details");
     details.className = "req-system";
-    details.open = system.length <= 1200;
+    details.open = system.length <= 1200 || masks.system.length > 0;
     const summary = document.createElement("summary");
     summary.textContent = t("web.request.system", { count: system.length });
     details.appendChild(summary);
-    details.appendChild(el("pre", "req-text", system));
+    details.appendChild(maskedPre(system, masks.system, onActivate));
     wrap.appendChild(details);
   }
   wrap.appendChild(el("div", "req-section", t("web.request.messages")));
-  wrap.appendChild(messagesNode(request, focus?.messageIdx));
-  const tools = toolsNode(request);
+  wrap.appendChild(messagesNode(request, focus?.messageIdx, masks, onActivate));
+  const tools = toolsNode(request, masks, onActivate);
   if (tools) wrap.appendChild(tools);
   wrap.appendChild(copyRow(request));
   return wrap;
 }
 
-/** Открыть поп-ап снимка; `focus` подсвечивает конкретное сообщение (U21). */
-export function openRequestDialog(request: unknown, focus?: { messageIdx?: number }): void {
+export interface RequestDialogFocus {
+  messageIdx?: number;
+  /** Ключ находки DLP: подсветить именно эту маску. */
+  hitKey?: string;
+  /** Сводка DLP хода: откуда маски (иначе берётся последняя показанная). */
+  egress?: unknown;
+}
+
+function egressFor(focus?: RequestDialogFocus): Dict | null {
+  if (focus?.egress && typeof focus.egress === "object") return focus.egress as Dict;
+  return lastEgressSummary();
+}
+
+function scrollToFocus(body: HTMLElement, focus?: RequestDialogFocus): void {
+  if (focus?.hitKey) {
+    for (const mask of body.querySelectorAll<HTMLElement>(".dlp-mask")) {
+      if (mask.getAttribute("data-hit-key") !== focus.hitKey) continue;
+      mask.classList.add("dlp-mask-focus");
+      try {
+        mask.scrollIntoView({ block: "nearest" });
+      } catch {
+        /* тестовый DOM без layout */
+      }
+      return;
+    }
+  }
+  const idx = focus?.messageIdx;
+  if (typeof idx !== "number") return;
+  const node = body.querySelector(`.req-msg[data-idx="${idx}"]`);
+  if (node instanceof HTMLElement) {
+    try {
+      node.scrollIntoView({ block: "nearest" });
+    } catch {
+      /* тестовый DOM без layout */
+    }
+  }
+}
+
+/** Открыть поп-ап снимка; `focus` подсвечивает маску/сообщение (U21). */
+export function openRequestDialog(request: unknown, focus?: RequestDialogFocus): void {
   if (!request || typeof request !== "object") return;
   const data = request as Dict;
   lastRequest = data;
-  const body = requestBody(data, focus);
-  openSubDialog(t("web.request.title"), body, () => {
-    // Прокрутка к цели после монтирования: scrollIntoView до открытия не виден.
-    const idx = focus?.messageIdx;
-    if (typeof idx !== "number") return;
-    const node = body.querySelector(`.req-msg[data-idx="${idx}"]`);
-    if (node instanceof HTMLElement) node.scrollIntoView({ block: "nearest" });
-  });
+  const summary = egressFor(focus);
+  const masks = mapRequestMasks(data, summary ? hitsOf(summary) : []);
+  const onActivate: MaskActivate = (hit) => {
+    if (summary) openDlpDialog(summary, hitKey(hit));
+  };
+  const body = requestBody(data, focus, masks, onActivate);
+  openSubDialog(t("web.request.title"), body);
+  scrollToFocus(body, focus);
 }
 
 /**
@@ -176,9 +247,11 @@ async function fetchLastRequest(): Promise<Dict | null> {
 export function initRequestPopup(): void {
   document.addEventListener("mma:open-request", (ev) => {
     const detail = (ev as CustomEvent).detail;
-    const messageIdx =
-      detail && typeof detail === "object" ? (detail as Dict).messageIdx : undefined;
-    const focus = { ...(typeof messageIdx === "number" ? { messageIdx } : {}) };
+    const d = detail && typeof detail === "object" ? (detail as Dict) : {};
+    const focus: RequestDialogFocus = {};
+    if (typeof d.messageIdx === "number") focus.messageIdx = d.messageIdx;
+    if (typeof d.hitKey === "string") focus.hitKey = d.hitKey;
+    if (d.egress && typeof d.egress === "object") focus.egress = d.egress;
     // Снимок живьём (Trace уже видел `llm_request`) либо из журнала сессии:
     // после перезагрузки живых событий нет, а переход из бейджа обязан работать.
     if (lastRequest) {

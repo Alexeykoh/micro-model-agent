@@ -2816,6 +2816,7 @@
   "web.dlp.hit_tool": "тул {tool}",
   "web.dlp.hit_tool_unknown": "?",
   "web.dlp.hits_truncated": "+{count} ещё (свёрнуто)",
+  "web.dlp.card_preview": "отпечаток: {preview}",
   "web.request.title": "Запрос провайдеру",
   "web.request.row": "запрос",
   "web.request.chars": "{count} симв.",
