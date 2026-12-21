@@ -18,6 +18,7 @@ export const listDirTool: ToolDefinition = {
   tags: ["file"],
   boundedOutput: true,
   cacheable: true,
+  parallelizable: true,
   parameters: {
     type: "object",
     properties: {

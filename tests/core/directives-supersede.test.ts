@@ -45,4 +45,31 @@ describe("issueDirective supersedes a repeated id", () => {
       "add:<system-summary>again</system-summary>",
     ]);
   });
+
+  it("is a no-op when the same text is already standing", () => {
+    const cm = makeContext();
+    issueDirective(cm, "repeated_call", "same text");
+    const before = cm.getActiveHistory().length;
+    issueDirective(cm, "repeated_call", "same text");
+    expect(cm.getActiveHistory().length).toBe(before);
+    expect(summaries(cm)).toEqual(["<system-summary>same text</system-summary>"]);
+  });
+
+  it("does not call the sink at all for a duplicate standing directive", () => {
+    const calls: string[] = [];
+    let standing: string | undefined;
+    const sink: DirectiveSink = {
+      addMessage: (m) => calls.push(`add:${m.content}`),
+      setStandingDirective: (_id, text) => {
+        standing = text;
+        calls.push(`set:${text}`);
+      },
+      getStandingDirective: () => standing,
+      supersedeDirective: (id) => calls.push(`supersede:${id}`),
+    };
+    issueDirective(sink, "repeated_call", "once");
+    const mark = calls.length;
+    issueDirective(sink, "repeated_call", "once");
+    expect(calls.length).toBe(mark);
+  });
 });

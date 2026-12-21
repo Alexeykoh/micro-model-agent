@@ -51,13 +51,11 @@ export class Renderer {
   private fmt: FormattingStream;
   private channel: OutputChannel;
   private termWidth: number;
-  private baseDir?: string;
-  private verbosity: Verbosity;
+  private baseDir?: string; private verbosity: Verbosity;
   private card: CardState | null = null;
   private readonly thought: ThoughtBlock;
   private readonly body = new BodyStream();
-  private textStarted = false;
-  private chained = false;
+  private textStarted = false; private chained = false;
   private readonly quiet: QuietFlow;
 
   constructor(opts: RendererOptions = {}) {
@@ -114,6 +112,8 @@ export class Renderer {
     this.fmt.write(chunk);
   }
 
+  /** Промежуточная нарация: в quiet скрыта, иначе обычный текст. */
+  narration(chunk: string): void { if (this.verbosity !== "quiet") this.text(chunk); }
   /** Произвольный статус/мета-текст (вывод тула, reasoning). */
   meta(chunk: string): void {
     this.spinner.stop();

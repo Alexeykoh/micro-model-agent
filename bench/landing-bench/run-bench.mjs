@@ -175,11 +175,18 @@ function parseMma(cfgDir, rawStdout, rawStderr) {
     .sort((a, b) => b.mtime - a.mtime);
   if (!sessions.length) return { error: "no session dirs" };
   const sessionDir = sessions[0].path;
-  const logPath = join(sessionDir, "session.jsonl");
-  if (!existsSync(logPath)) return { error: "no session.jsonl", sessionID: sessions[0].name };
-  const events = readFileSync(logPath, "utf8").split(/\r?\n/).filter(Boolean).map((l) => {
-    try { return JSON.parse(l); } catch { return null; }
-  }).filter(Boolean);
+  const logFiles = readdirSync(sessionDir)
+    .filter((f) => /^session\.jsonl(?:\.\d+)?$/.test(f))
+    .sort((a, b) => {
+      const rot = (n) => (n === "session.jsonl" ? 0 : Number(n.split(".").pop()));
+      return rot(b) - rot(a); // rotated .N older first, active file last
+    });
+  if (logFiles.length === 0) return { error: "no session.jsonl", sessionID: sessions[0].name };
+  const events = logFiles.flatMap((f) =>
+    readFileSync(join(sessionDir, f), "utf8").split(/\r?\n/).filter(Boolean).map((l) => {
+      try { return JSON.parse(l); } catch { return null; }
+    }),
+  ).filter(Boolean);
 
   const typeCounts = {};
   for (const e of events) typeCounts[e.type] = (typeCounts[e.type] || 0) + 1;
@@ -406,7 +413,7 @@ async function runOne(prompt, harness) {
   if (only && only !== runId) return;
   const resultPath = join(resultsDir, `${runId}.json`);
   if (existsSync(resultPath) && !args.includes("--force")) {
-    console.log(`skip existing ${runId}`);
+    process.stdout.write(`skip existing ${runId}\n`);
     return;
   }
   const workspace = join(workspacesDir, runId);
@@ -433,9 +440,9 @@ async function runOne(prompt, harness) {
   }
   const outFile = join(rawDir, `${runId}.stdout.log`);
   const errFile = join(rawDir, `${runId}.stderr.log`);
-  console.log(`[start] ${runId}`);
+  process.stdout.write(`[start] ${runId}\n`);
   const proc = await runProcess(cmd, cmdArgs, { cwd: harness === "mma" ? repoRoot : workspace, env: childEnv }, outFile, errFile);
-  console.log(`[done] ${runId} exit=${proc.code} timedOut=${proc.timedOut} wall=${(proc.durationMs / 1000).toFixed(1)}s`);
+  process.stdout.write(`[done] ${runId} exit=${proc.code} timedOut=${proc.timedOut} wall=${(proc.durationMs / 1000).toFixed(1)}s\n`);
 
   const metrics = harness === "mma"
     ? parseMma(cfgDir, proc.stdout, proc.stderr)
@@ -466,4 +473,4 @@ for (const [pid, harness] of order) {
   await runOne(prompt, harness);
 }
 writeSummary();
-console.log("ALL DONE");
+process.stdout.write("ALL DONE\n");

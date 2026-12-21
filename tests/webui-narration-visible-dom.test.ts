@@ -124,4 +124,71 @@ describe("narration stays visible while steps fold", () => {
     expect(detail.contains(answer)).toBe(false);
     expect(note.isConnected).toBe(true);
   });
+
+  it("quiet live hides flagged narration while keeping the final answer", () => {
+    store.settings.config = { ui: { verbosity: "quiet" } };
+    const feed = mountTab("Q1");
+    stream.onText("промежуточная нарация", "Q1", true);
+    expect(feed.querySelector(".md")).toBeNull();
+
+    stream.onText("финальный ответ", "Q1");
+    turn.onTurnEnd({ sessionId: "Q1", success: true, toolCalls: 1 });
+    const md = feed.querySelector(".md") as HTMLElement;
+    expect(md.textContent).toContain("финальный ответ");
+    expect(feed.textContent).not.toContain("промежуточная нарация");
+  });
+
+  it("normal live keeps flagged narration visible", () => {
+    store.settings.config = { ui: { verbosity: "normal" } };
+    const feed = mountTab("Q2");
+    stream.onText("промежуточная нарация", "Q2", true);
+    turn.onToolStart({ sessionId: "Q2", toolCallId: "c1", name: "read_file", args: {} });
+    const md = feed.querySelector(".md") as HTMLElement;
+    expect(md.textContent).toContain("промежуточная нарация");
+  });
+
+  it("quiet history skips interim assistant replies but keeps the final answer", async () => {
+    store.settings.config = { ui: { verbosity: "quiet" } };
+    const feed = mountTab("Q3");
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "вопрос" },
+        { ts: "t2", kind: "assistant", text: "промежуточная нарация" },
+        { ts: "t3", kind: "tool_call", toolCallId: "c1", name: "read_file", args: {} },
+        { ts: "t4", kind: "assistant", text: "финальный ответ" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const { loadHistory } = await import("../src/modules/webui/assets/js/feed/history.js");
+    await loadHistory({ id: "Q3", feed } as never);
+    expect(feed.textContent).not.toContain("промежуточная нарация");
+    const answers = Array.from(feed.querySelectorAll(".md")) as HTMLElement[];
+    expect(answers).toHaveLength(1);
+    expect(answers[0].textContent).toContain("финальный ответ");
+  });
+
+  it("normal history keeps interim assistant replies as well as the final", async () => {
+    store.settings.config = { ui: { verbosity: "normal" } };
+    const feed = mountTab("Q4");
+    const payload = {
+      history: [
+        { ts: "t1", kind: "user", text: "вопрос" },
+        { ts: "t2", kind: "assistant", text: "промежуточная нарация" },
+        { ts: "t3", kind: "assistant", text: "финальный ответ" },
+      ],
+    };
+    (globalThis as Record<string, unknown>).fetch = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const { loadHistory } = await import("../src/modules/webui/assets/js/feed/history.js");
+    await loadHistory({ id: "Q4", feed } as never);
+    expect(feed.textContent).toContain("промежуточная нарация");
+    expect(feed.textContent).toContain("финальный ответ");
+  });
 });

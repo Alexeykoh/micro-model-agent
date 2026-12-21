@@ -10,18 +10,20 @@
  */
 export type DraftMode = "live" | "after-review";
 
+import type { ChunkKind, OnChunk } from "../types";
+
 export interface DraftSink {
   /** Текст LLM: в `live` уходит сразу, в `after-review` копится. */
   onText?: (chunk: string) => void;
-  /** Показать накопленное (нарация перед тулами / принятый финальный ответ). */
-  flush(): void;
+  /** Показать накопленное; `kind` — `"narration"` перед тулами, иначе ответ. */
+  flush(kind?: ChunkKind): void;
   /** Выбросить накопленное (гейт отклонил кандидата). */
   discard(): void;
 }
 
 /** Создаёт буфер; `live` — прозрачная обёртка над `onChunk`. */
 export function createDraftSink(
-  onChunk: ((chunk: string) => void) | undefined,
+  onChunk: OnChunk | undefined,
   mode: DraftMode | undefined,
 ): DraftSink {
   if (mode !== "after-review") {
@@ -38,10 +40,10 @@ export function createDraftSink(
           chunks.push(chunk);
         }
       : undefined,
-    flush: () => {
+    flush: (kind) => {
       const text = chunks.join("");
       chunks = [];
-      if (text) onChunk?.(text);
+      if (text) onChunk?.(text, kind);
     },
     discard: () => {
       chunks = [];

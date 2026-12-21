@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { ToolBatchExecutor } from "../../src/core/agent/tool-batch";
 import { createLoopState } from "../../src/core/agent/loop-state";
 import { MAX_TOOL_FAILURES_PER_TURN } from "../../src/core/agent/constants";
+import { filterDisabledTools } from "../../src/core/agent/tool-visibility";
 import { makeToolBatchDeps } from "../helpers/tool-batch-deps";
 
 // A tool that can never succeed but whose failures are interleaved with
@@ -87,5 +88,32 @@ describe("ToolBatchExecutor per-turn tool disable", () => {
     // Only the standing directive, not the per-call "not executed" tool results.
     const directives = added.filter((m) => m.includes("browser") && m.includes("Continue the task"));
     expect(directives).toHaveLength(1);
+  });
+
+  it("keeps a runtime-disabled tool in the turn-start schema snapshot", async () => {
+    const { state, run } = runFailing("browser");
+    for (let n = 0; n < MAX_TOOL_FAILURES_PER_TURN; n++) {
+      await run("browser");
+      await run("read_file");
+    }
+    expect(state.disabledTools.has("browser")).toBe(true);
+    const defs = [{ name: "browser" }, { name: "read_file" }];
+    // Schema uses the turn-start snapshot so the prompt prefix stays cacheable.
+    expect(filterDisabledTools(defs, state.schemaDisabledTools).map((t) => t.name)).toEqual([
+      "browser",
+      "read_file",
+    ]);
+    expect(filterDisabledTools(defs, state.disabledTools).map((t) => t.name)).toEqual(["read_file"]);
+  });
+
+  it("never auto-disables structural control tools", async () => {
+    for (const name of ["plan", "plan_step", "enable_tools"]) {
+      const { state, run } = runFailing(name);
+      for (let n = 0; n < MAX_TOOL_FAILURES_PER_TURN + 2; n++) {
+        await run(name);
+        await run("read_file");
+      }
+      expect(state.disabledTools.has(name)).toBe(false);
+    }
   });
 });

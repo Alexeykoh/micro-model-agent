@@ -18,6 +18,16 @@ import {
 const INFO_TOOLS = new Set(["file_info"]);
 /** Транзиентные сетевые тулы: 404/TLS не systemic. */
 const TRANSIENT_TOOLS = new Set(["web_fetch", "web_search", "web_browse"]);
+/** Управляющие тулы: их отказ — семантический гейт, авто-disable даёт deadlock. */
+const STRUCTURAL_TOOLS = new Set([
+  "plan",
+  "plan_step",
+  "todo",
+  "verify",
+  "question",
+  "approve",
+  "enable_tools",
+]);
 
 export interface FailureMemoryDeps {
   memoryStore?: MemoryStore;
@@ -33,6 +43,7 @@ export interface FailureMemoryDeps {
  */
 export function resetTurnToolMemory(state: LoopState): void {
   state.disabledTools.clear();
+  state.schemaDisabledTools.clear();
   state.toolDisabledNudged.clear();
   state.succeededToolsThisTurn.clear();
   state.toolFailureCounts.clear();
@@ -76,7 +87,8 @@ export function recordRepeatedToolFailure(
   if (
     isValidationFailure(result) ||
     INFO_TOOLS.has(call.name) ||
-    TRANSIENT_TOOLS.has(call.name)
+    TRANSIENT_TOOLS.has(call.name) ||
+    STRUCTURAL_TOOLS.has(call.name)
   ) return;
   const key = call.name;
   state.wastefulToolCalls++;

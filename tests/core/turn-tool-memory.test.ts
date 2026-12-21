@@ -7,6 +7,7 @@ describe("turn tool memory", () => {
   it("clears disabled tools and failure counters at turn start", () => {
     const state = createLoopState();
     state.disabledTools.add("bash");
+    state.schemaDisabledTools.add("bash");
     state.toolDisabledNudged.add("bash");
     state.succeededToolsThisTurn.add("read_file");
     state.toolFailureCounts.set("bash", { count: 3, error: "Traceback", samples: [] });
@@ -16,6 +17,7 @@ describe("turn tool memory", () => {
     resetTurnToolMemory(state);
 
     expect(state.disabledTools.size).toBe(0);
+    expect(state.schemaDisabledTools.size).toBe(0);
     expect(state.toolDisabledNudged.size).toBe(0);
     expect(state.succeededToolsThisTurn.size).toBe(0);
     expect(state.toolFailureCounts.size).toBe(0);

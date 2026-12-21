@@ -223,6 +223,7 @@ export const grepTool: ToolDefinition = {
   description: `Search file contents using a regular expression. Shows up to ${MAX_PREVIEW_LINES} matching lines by default. Uses ripgrep (rg) or grep when available, otherwise a built-in JS walker (no external binary needed).`,
   tags: ["file", "code", "research"],
   cacheable: true,
+  parallelizable: true,
   parameters: {
     type: "object",
     properties: {

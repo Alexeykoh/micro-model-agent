@@ -16,6 +16,8 @@ import type { ToolCall, ToolResult } from "../../../tools/types";
 /** Передаёт готовые типы событий без `v`/`seq`/`ts` — их добавляет `emit`. */
 export interface ServiceForwarder {
   onText(chunk: string): void;
+  /** Промежуточная нарация: `text.delta` с аддитивным `narration: true`. */
+  onNarration(chunk: string): void;
   onReasoning(chunk: string): void;
   /**
    * Мета-канал: статусы, тела тулов, отзыв черновика и итог критика.
@@ -48,7 +50,7 @@ const DEFAULT_FLUSH_MS = 250;
 /** Строит буферизирующий мост колбэков агента в типизированные события. */
 export function makeServiceForwarder(opts: ServiceForwarderOptions): ServiceForwarder {
   const flushMs = opts.flushMs ?? DEFAULT_FLUSH_MS;
-  const buf = { text: "", reasoning: "", meta: "", metaKind: undefined as MetaKind | undefined };
+  const buf = { text: "", narration: "", reasoning: "", meta: "", metaKind: undefined as MetaKind | undefined };
   let timer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 1;
   /** Непустой массив — события придержаны до `release`/`discard`. */
@@ -69,6 +71,10 @@ export function makeServiceForwarder(opts: ServiceForwarderOptions): ServiceForw
       emit("reasoning.delta", { chunk: stripAnsi(buf.reasoning) });
       buf.reasoning = "";
     }
+    if (buf.narration) {
+      emit("text.delta", { chunk: stripAnsi(buf.narration), narration: true });
+      buf.narration = "";
+    }
     if (buf.text) {
       emit("text.delta", { chunk: stripAnsi(buf.text) });
       buf.text = "";
@@ -88,7 +94,13 @@ export function makeServiceForwarder(opts: ServiceForwarderOptions): ServiceForw
 
   return {
     onText(chunk) {
+      if (buf.narration) flush();
       buf.text += chunk;
+      schedule();
+    },
+    onNarration(chunk) {
+      if (buf.text) flush();
+      buf.narration += chunk;
       schedule();
     },
     onReasoning(chunk) {
@@ -179,6 +191,7 @@ export function makeServiceForwarder(opts: ServiceForwarderOptions): ServiceForw
         timer = null;
       }
       buf.text = "";
+      buf.narration = "";
       buf.reasoning = "";
       buf.meta = "";
       buf.metaKind = undefined;

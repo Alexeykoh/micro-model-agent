@@ -65,10 +65,10 @@ export function finishMd(feed?: HTMLElement | null, final = false): void {
   st.curText = null;
 }
 
-export function onText(chunk: string, sid?: string): void {
+export function onText(chunk: string, sid?: string, narration = false): void {
   const feed = feedForEventStrict(sid);
   clearBusy(feed);
-  if (!feed) return;
+  if (!feed || (narration && verbosity() === "quiet")) return;
   clearEmpty(feed);
   const st = streamStateFor(feed);
   // Whitespace-only chunk (providers stream a bare newline before the next tool

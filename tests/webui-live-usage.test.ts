@@ -38,6 +38,7 @@ function noopForwarder(): Forwarder {
   const noop = (): void => {};
   return {
     onText: noop,
+    onNarration: noop,
     onMeta: noop,
     onReasoning: noop,
     onPhase: noop,

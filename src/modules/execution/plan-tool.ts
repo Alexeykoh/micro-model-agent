@@ -44,7 +44,7 @@ export interface PlanToolDeps {
   parseEvidence?(
     args: Record<string, unknown>,
     steps: string[],
-  ): { evidence: StepEvidence[] | null; error: string | null };
+  ): { evidence: StepEvidence[] | null; error: string | null; warnings?: string[] };
   getTaskText(ctx: ToolContext | undefined): string;
   /** Модельно-видимое actionable-сообщение «нет активного плана». */
   noActivePlanMessage(): string;

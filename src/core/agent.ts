@@ -21,7 +21,7 @@ import {
   type AgentHostView,
 } from "./agent/hosts";
 import type { PromptBlock } from "./types";
-import type { AgentResult, OnMeta, OnPhase, ToolEvent } from "./types";
+import type { AgentResult, OnChunk, OnMeta, OnPhase, ToolEvent } from "./types";
 import type { SessionLogger } from "./session-logger";
 import type { LoopState } from "./agent/loop-state";
 import type { TokenTracker } from "./agent/token-tracker";
@@ -164,7 +164,7 @@ export class Agent extends AgentBase {
    */
   async run(
     input: string,
-    onChunk?: (chunk: string) => void,
+    onChunk?: OnChunk,
     onMeta?: OnMeta,
     onTool?: (ev: ToolEvent) => void,
     onPhase?: OnPhase,
@@ -188,7 +188,7 @@ export class Agent extends AgentBase {
   private async executeSingleAgentLoop(
     input: string,
     slog: SessionLogger,
-    onChunk?: (chunk: string) => void,
+    onChunk?: OnChunk,
     onMeta?: OnMeta,
     onTool?: (ev: ToolEvent) => void,
     onPhase?: OnPhase,

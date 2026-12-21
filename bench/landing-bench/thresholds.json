@@ -1,0 +1,12 @@
+{
+  "minRuns": 4,
+  "successRate": 1,
+  "requireExitZero": true,
+  "requireBuildOk": true,
+  "requireMinFinalAnswer": true,
+  "maxP95WallMin": 15,
+  "maxMedianTokens": 4500000,
+  "minCacheHitRate": 0.92,
+  "maxP95ToolCalls": 100,
+  "maxVisibleWords": 1000
+}
