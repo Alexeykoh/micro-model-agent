@@ -227,4 +227,48 @@ describe("execution plugin typecheck failure tracking", () => {
     );
     expect(state.typecheckFailures.get("src/app.tsx")).toBe("old");
   });
+
+  it("clears stale project failures after a successful typecheck command", async () => {
+    const { plugin, state } = makePlugin();
+    state.typecheckFailures.set("src/main.tsx", "old missing App");
+    await plugin.onAfterTool?.(
+      {},
+      { id: "b1", name: "bash", arguments: { command: "npm run typecheck" } },
+      { success: true, output: "> tsc --noEmit" },
+    );
+    expect(state.typecheckFailures.size).toBe(0);
+  });
+
+  it("clears stale failures after a build script that ran tsc --noEmit", async () => {
+    const { plugin, state } = makePlugin();
+    state.typecheckFailures.set("src/main.tsx", "old missing App");
+    await plugin.onAfterTool?.(
+      {},
+      { id: "b2", name: "bash", arguments: { command: "npm run build" } },
+      { success: true, output: "> tsc --noEmit && vite build\nbuilt in 700ms" },
+    );
+    expect(state.typecheckFailures.size).toBe(0);
+  });
+
+  it("does not clear failures after an unrelated successful bash command", async () => {
+    const { plugin, state } = makePlugin();
+    state.typecheckFailures.set("src/main.tsx", "old missing App");
+    await plugin.onAfterTool?.(
+      {},
+      { id: "b3", name: "bash", arguments: { command: "npm install" } },
+      { success: true, output: "added 123 packages" },
+    );
+    expect(state.typecheckFailures.get("src/main.tsx")).toBe("old missing App");
+  });
+
+  it("keeps failures when a typecheck command still prints TS errors", async () => {
+    const { plugin, state } = makePlugin();
+    state.typecheckFailures.set("src/main.tsx", "old");
+    await plugin.onAfterTool?.(
+      {},
+      { id: "b4", name: "bash", arguments: { command: "npm run typecheck" } },
+      { success: true, output: "src/main.tsx(10,17): error TS2307: Cannot find module './App'" },
+    );
+    expect(state.typecheckFailures.get("src/main.tsx")).toBe("old");
+  });
 });

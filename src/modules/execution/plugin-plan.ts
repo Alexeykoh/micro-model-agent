@@ -89,14 +89,27 @@ export function recordPlanMutation(
  * проектный typecheck фейлился на каждой записи — каскад "починю позже").
  * ЧИСТЫЙ результат чистит карту: дебаунснутый проектный tsc перегнал и
  * прошёл (или tsconfig неприменим) — старые фейлы завершение вечно не
- * блокируют.
+ * блокируют. Успешный bash-прогон tsc/typecheck или build-скрипта с
+ * `tsc --noEmit` тоже очищает карту: проверен весь проект, а не один файл.
  */
+function bashTypecheckedClean(call: ToolCall, toolText: string): boolean {
+  const cmd = String(call.arguments?.command ?? "");
+  const explicitTypecheck = /\btsc\b/.test(cmd) || /\btypecheck\b/i.test(cmd);
+  const scriptRunsTsc = /(?:^|\n)\s*>?\s*tsc\s+--noEmit\b/.test(toolText);
+  if (!explicitTypecheck && !scriptRunsTsc) return false;
+  return !/error TS\d+|\[(?:Project typecheck|Syntax check) failed\]/.test(toolText);
+}
+
 export function recordTypecheckOutcome(
   deps: ExecutionPluginDeps,
   call: ToolCall,
   result: ToolResult,
   toolText: string,
 ): void {
+  if (call.name === "bash") {
+    if (result.success && bashTypecheckedClean(call, toolText)) deps.state.typecheckFailures.clear();
+    return;
+  }
   if (call.name !== "write_file" && call.name !== "edit_file") return;
   const broken = extractBrokenFiles(toolText);
   if (broken.length > 0) {

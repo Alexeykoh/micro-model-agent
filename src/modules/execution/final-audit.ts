@@ -7,6 +7,7 @@ import { readFileSync } from "fs";
 import { t } from "../../i18n/index";
 import { extractFileLikeTokens, stripUrls } from "../../core/hallucination/js-identifiers";
 import { findExistingFile } from "./auditor";
+import { recheckStaleTypecheck } from "./final-typecheck-gate";
 import { provablyStale } from "./step-advance";
 import type { Auditor } from "./auditor";
 import type { TypecheckResult } from "./audit-runners";
@@ -96,6 +97,8 @@ export interface FinalAuditHost {
   mutatedThisTurn: boolean;
   /** Не пустой там, где turn были файловые мутации (ошибка типов = не готово). */
   typecheckFailures: ReadonlyMap<string, string>;
+  /** Тестовый шов: подмена реального проектного typecheck в финальном гейте. */
+  typecheckRunner?: (root: string) => Promise<TypecheckResult>;
   setAuditSkipsRemaining(n: number): void;
   flushSessionPlan(): void;
 }
@@ -199,7 +202,14 @@ export async function computeFinalAudit(d: FinalAuditHost): Promise<PreparedAudi
       if (d.typecheckFailures.size === 0) {
         return { result: null, effects: noEffects(), skippedReason: "no plan to audit" };
       }
+      // Карта typecheckFailures — сигналы lint-on-write; она может устареть.
+      // Перед провалом перепроверяем проект реальным tsc (см. helper).
       const files = [...d.typecheckFailures.keys()];
+      const live = await recheckStaleTypecheck(d.baseDir, files, d.typecheckRunner);
+      if (live.kind === "ok") {
+        return { result: null, effects: noEffects(), skippedReason: "project typecheck ok" };
+      }
+      if (live.kind === "failed") return { result: live.result, effects: noEffects() };
       return {
         result: {
           passed: false,
