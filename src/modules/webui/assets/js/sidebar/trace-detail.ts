@@ -42,7 +42,8 @@ function copyableCode(text: string): HTMLElement {
   btn.type = "button";
   btn.addEventListener("click", () => {
     try {
-      void navigator.clipboard?.writeText(text);
+      const pending = navigator.clipboard?.writeText(text);
+      if (pending && typeof pending.catch === "function") pending.catch(() => {});
       btn.textContent = textLabel("web.sidebar.detail_copied", "copied");
     } catch {
       /* clipboard недоступен — молча */

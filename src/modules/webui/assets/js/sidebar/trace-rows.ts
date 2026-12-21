@@ -6,7 +6,7 @@ import { categoryOf, argText, formatMs } from "../format.js";
 import { formatDuration } from "../duration.js";
 import type { Dict } from "../core/store/types.js";
 import { sb, type TraceEntry } from "./state.js";
-import { isWarn, rowLabel } from "./trace-labels.js";
+import { isWarn, rowLabel, tracePlural } from "./trace-labels.js";
 import { renderDetail } from "./trace-detail.js";
 import { openRequestDialog } from "./request-popup.js";
 
@@ -108,7 +108,7 @@ export function turnTitle(turn: number, ts?: unknown, count?: number): string {
   const time = clock(ts);
   let out = time ? `${label} · ${time}` : label;
   if (typeof count === "number" && count > 0) {
-    const events = t("web.sidebar.trace_turn_count", { count });
+    const events = tracePlural("web.sidebar.trace_turn_count", count);
     if (events !== "web.sidebar.trace_turn_count") out += ` · ${events}`;
   }
   return out;

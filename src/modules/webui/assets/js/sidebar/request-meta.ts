@@ -111,7 +111,8 @@ export function copyRow(request: Dict): HTMLElement {
   btn.addEventListener("click", () => {
     try {
       const text = JSON.stringify(request, null, 2);
-      void navigator.clipboard?.writeText(text);
+      const pending = navigator.clipboard?.writeText(text);
+      if (pending && typeof pending.catch === "function") pending.catch(() => {});
       btn.textContent = t("web.request.copied");
     } catch {
       /* clipboard недоступен — молча */

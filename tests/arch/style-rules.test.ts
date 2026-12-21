@@ -209,6 +209,14 @@ export const SILENT_CATCHES: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: "UI: запись в clipboard best-effort",
   },
+  "src/modules/webui/assets/js/sidebar/request-meta.ts": {
+    count: 1,
+    reason: "UI: запись в clipboard (копировать JSON запроса) best-effort",
+  },
+  "src/modules/webui/assets/js/sidebar/trace-detail.ts": {
+    count: 1,
+    reason: "UI: запись в clipboard (копировать аргументы/вывод тула) best-effort",
+  },
   "src/modules/webui/assets/js/sounds.ts": {
     count: 2,
     reason: "UI: разблокировка AudioContext — браузер может отклонить resume, звук fail-open (INV-S4)",

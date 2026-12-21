@@ -3,7 +3,7 @@
 // and full rebuilds (`trace.ts`) use the same predicate.
 import { el, icon } from "../dom.js";
 import { t } from "../i18n.js";
-import { rowLabel, isWarn } from "./trace-labels.js";
+import { rowLabel, isWarn, tracePlural } from "./trace-labels.js";
 import type { TraceEntry } from "./state.js";
 
 export type TraceGroup = "all" | "tools" | "model" | "problems" | "other";
@@ -157,7 +157,7 @@ export function syncTraceToolbar(entries: TraceEntry[]): void {
           shown: entries.filter(matchesTrace).length,
           total: entries.length,
         })
-      : t("web.sidebar.trace_count", { count: entries.length });
+      : tracePlural("web.sidebar.trace_count", entries.length);
   }
 }
 
