@@ -56,7 +56,7 @@
    - `bench/landing-bench/thresholds.json` с явными порогами и документация в
      `docs/agents/testing.md` + `bench/landing-bench/README.md`;
    - оффлайн-тесты `tests/evals-reliability.test.ts` (без сети/модели; пустая серия = fail).
-4. **Версия:** задача идёт в линию **0.27.2**; фактический bump `package.json` + release-артефакты выполняются на release-prep (в этой ветке версия не поднимается, `CHANGELOG.md` без отдельной команды не трогаем).
+4. **Версия:** `package.json` → `0.27.2`; `scripts/install-pre.{sh,ps1}` и `gh-pages/` синхронизированы с `v0.27.2-pre.1`; `CHANGELOG.md` без отдельной команды не трогаем.
 
 **Не входит:**
 
