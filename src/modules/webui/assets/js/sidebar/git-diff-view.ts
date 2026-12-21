@@ -1,6 +1,6 @@
-// DOM for the Changes tab diff: toolbar (back / preview / attach to chat /
-// A/B ⇄ unified switch) plus styled rows. All text goes through `el` /
-// `textContent`, never innerHTML — diff lines are untrusted file content.
+// DOM for the Changes diff view: header (back / path / stage toggle / preview /
+// attach), meta bar (status, +/- stats, inline/split switch) and styled rows.
+// All text goes through `el` / `textContent`, never innerHTML.
 import { el, icon } from "../dom.js";
 import { t } from "../i18n.js";
 import {
@@ -10,6 +10,8 @@ import {
   type SplitRow,
   type SplitRowKind,
 } from "./git-diff.js";
+import { iconAction, pathNode, statusBadge, statusLabelKey } from "./git-format.js";
+import type { GitActionName } from "./git-actions.js";
 
 export type DiffMode = "split" | "unified";
 
@@ -18,51 +20,56 @@ export interface DiffNodeOpts {
   text: string | null;
   note: string;
   mode: DiffMode;
+  status?: string;
+  stageAction?: GitActionName | null;
+  busy?: boolean;
+  onStageToggle?: () => void;
   onBack: () => void;
   onPreview: (path: string) => void;
   onAttach: (path: string) => void;
   onMode: (mode: DiffMode) => void;
 }
 
-function iconButton(cls: string, iconName: string, labelKey: string, act: () => void): HTMLButtonElement {
-  const btn = el("button", "linkbtn git-diff-act " + cls);
-  btn.type = "button";
-  const label = t(labelKey);
-  btn.title = label;
-  btn.setAttribute("aria-label", label);
-  btn.appendChild(icon(iconName));
-  btn.addEventListener("click", act);
-  return btn;
-}
-
 function toolHead(v: DiffNodeOpts): HTMLElement {
   const head = el("div", "git-diff-head");
   const back = el("button", "linkbtn git-back");
   back.type = "button";
+  back.title = t("web.git.back");
   back.appendChild(icon("arrow-left"));
   back.appendChild(document.createTextNode(" " + t("web.git.back")));
   back.addEventListener("click", v.onBack);
   head.appendChild(back);
-  const name = el("span", "git-diff-path", v.path);
-  name.title = v.path;
-  head.appendChild(name);
+  head.appendChild(pathNode({ path: v.path }, "git-diff-path"));
   const acts = el("span", "git-diff-acts");
-  acts.appendChild(iconButton("git-diff-preview", "eye", "web.git.preview", () => v.onPreview(v.path)));
-  acts.appendChild(iconButton("git-diff-attach", "paperclip", "web.git.attach", () => v.onAttach(v.path)));
+  if (v.stageAction && v.onStageToggle) {
+    const stageLabel = t(v.stageAction === "stage" ? "web.git.stage" : "web.git.unstage");
+    acts.appendChild(
+      iconAction(
+        "git-diff-stage",
+        v.stageAction === "stage" ? "plus" : "minus",
+        stageLabel,
+        v.onStageToggle,
+        Boolean(v.busy),
+      ),
+    );
+  }
+  acts.appendChild(iconAction("git-diff-preview", "eye", t("web.git.preview"), () => v.onPreview(v.path)));
+  acts.appendChild(iconAction("git-diff-attach", "paperclip", t("web.git.attach"), () => v.onAttach(v.path)));
   head.appendChild(acts);
   return head;
 }
 
 function modeSwitch(opts: DiffNodeOpts): HTMLElement {
   const box = el("div", "git-diff-modes");
-  const defs: Array<[DiffMode, string, string]> = [
-    ["split", "A/B", "web.git.mode_split"],
-    ["unified", "Unified", "web.git.mode_unified"],
+  const defs: Array<[DiffMode, string, string, string]> = [
+    ["split", "web.git.mode_split_short", "web.git.mode_split", "split"],
+    ["unified", "web.git.mode_unified_short", "web.git.mode_unified", "unified"],
   ];
-  for (const [mode, label, key] of defs) {
-    const btn = el("button", "git-mode-btn" + (opts.mode === mode ? " on" : ""), label);
+  for (const [mode, labelKey, titleKey, fallback] of defs) {
+    const label = t(labelKey);
+    const btn = el("button", "git-mode-btn" + (opts.mode === mode ? " on" : ""), label === labelKey ? fallback : label);
     btn.type = "button";
-    btn.title = t(key);
+    btn.title = t(titleKey);
     btn.setAttribute("aria-pressed", opts.mode === mode ? "true" : "false");
     btn.addEventListener("click", () => opts.onMode(mode));
     box.appendChild(btn);
@@ -73,7 +80,7 @@ function modeSwitch(opts: DiffNodeOpts): HTMLElement {
 function signOf(kind: SplitRowKind | DiffLine["kind"]): string {
   if (kind === "add") return "+";
   if (kind === "del") return "-";
-  if (kind === "change") return "±";
+  if (kind === "change") return "+";
   return "";
 }
 
@@ -92,10 +99,22 @@ function splitRow(r: SplitRow): HTMLElement {
   const leftKind = r.kind === "add" ? "empty" : r.kind === "del" ? "del" : r.kind === "change" ? "del" : "ctx";
   const rightKind = r.kind === "del" ? "empty" : r.kind === "add" ? "add" : r.kind === "change" ? "add" : "ctx";
   row.appendChild(
-    splitSide("git-old " + leftKind, r.oldNo, r.kind === "add" ? "" : signOf(r.kind === "change" ? "del" : r.kind), r.oldText, r.kind === "add"),
+    splitSide(
+      "git-old " + leftKind,
+      r.oldNo,
+      r.kind === "add" ? "" : signOf(r.kind === "change" ? "del" : r.kind),
+      r.oldText,
+      r.kind === "add",
+    ),
   );
   row.appendChild(
-    splitSide("git-new " + rightKind, r.newNo, r.kind === "del" ? "" : signOf(r.kind === "change" ? "add" : r.kind), r.newText, r.kind === "del"),
+    splitSide(
+      "git-new " + rightKind,
+      r.newNo,
+      r.kind === "del" ? "" : signOf(r.kind === "change" ? "add" : r.kind),
+      r.newText,
+      r.kind === "del",
+    ),
   );
   return row;
 }
@@ -127,26 +146,53 @@ function renderUnified(rows: DiffLine[]): HTMLElement {
   return box;
 }
 
+function metaBar(v: DiffNodeOpts, rows: DiffLine[]): HTMLElement {
+  const bar = el("div", "git-diff-meta");
+  if (v.status) {
+    bar.appendChild(statusBadge(v.status));
+    const label = t(statusLabelKey(v.status));
+    if (label !== statusLabelKey(v.status)) bar.appendChild(el("span", "git-diff-status", label));
+  }
+  let adds = 0;
+  let dels = 0;
+  for (const row of rows) {
+    if (row.kind === "add") adds++;
+    else if (row.kind === "del") dels++;
+  }
+  if (adds > 0) bar.appendChild(el("span", "git-stat-add", "+" + adds));
+  if (dels > 0) bar.appendChild(el("span", "git-stat-del", "-" + dels));
+  bar.appendChild(modeSwitch(v));
+  return bar;
+}
+
+function stateNote(cls: string, iconName: string, text: string): HTMLElement {
+  const box = el("div", "git-state " + cls);
+  const ico = el("span", "git-state-ico");
+  ico.appendChild(icon(iconName));
+  box.appendChild(ico);
+  box.appendChild(el("span", "git-state-text", text));
+  return box;
+}
+
 /** Builds the whole diff view (or loading/note state) for the Changes tab. */
 export function buildGitDiffNode(v: DiffNodeOpts): HTMLElement {
   const wrap = el("div", "git-diff-view");
   wrap.appendChild(toolHead(v));
   if (v.text === null) {
-    wrap.appendChild(el("div", "fdim", t("web.git.loading")));
+    wrap.appendChild(stateNote("git-state-loading", "loader-circle", t("web.git.loading")));
     return wrap;
   }
   if (v.note) {
-    wrap.appendChild(el("div", "fdim", v.note));
+    wrap.appendChild(stateNote("git-diff-note", "info", v.note));
     return wrap;
   }
   const rows = parseUnifiedDiff(v.text);
   if (!rows.length) {
-    // Non-hunk payload (binary/empty diff): show raw text honestly.
     const pre = el("pre", "git-diff-pre", v.text);
     wrap.appendChild(pre);
     return wrap;
   }
-  wrap.appendChild(modeSwitch(v));
+  wrap.appendChild(metaBar(v, rows));
   wrap.appendChild(v.mode === "split" ? renderSplit(rows) : renderUnified(rows));
   return wrap;
 }
