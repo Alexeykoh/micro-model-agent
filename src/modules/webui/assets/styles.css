@@ -1598,6 +1598,7 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 .trc.recon .g { color: var(--cyan); } .trc.mutate .g { color: var(--purple); }
 .trc.execute .g { color: var(--accent); } .trc.meta .g { color: var(--meta); } .trc.phase .g { color: var(--think); }
 .trc.request .g { color: var(--accent); }
+.trc.dlp .g { color: var(--yellow); }
 .trc.text .g { color: var(--cyan); }
 .trc.error .g { color: var(--red); }
 .trc.question .g { color: var(--yellow); }
@@ -4419,7 +4420,8 @@ body.light .act.srun-card[data-variant="soft"] {
 .req-tool-name { font-family: var(--mono, monospace); }
 .req-tool-desc { color: var(--dim, #888); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .req-truncated { color: var(--warn, #b26a00); font-size: 12px; }
-.req-actions { display: flex; justify-content: flex-end; }
+.req-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.req-dlp-open { color: var(--yellow, #b26a00); }
 
 .sec-sec { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; overflow: hidden; height: 100%; }
 .sec-filters { display: flex; flex-wrap: wrap; gap: 4px; }

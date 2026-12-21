@@ -9,6 +9,7 @@ import { sb, type TraceEntry } from "./state.js";
 import { isWarn, rowLabel, tracePlural } from "./trace-labels.js";
 import { renderDetail } from "./trace-detail.js";
 import { openRequestDialog } from "./request-popup.js";
+import { openDlpDialog } from "../feed/egress.js";
 
 const TOOL_ICON: Record<string, string> = {
   recon: "eye",
@@ -25,6 +26,7 @@ function catClass(kind: string, name: string): string {
   if (kind === "text") return "text";
   if (kind === "error" || kind === "claim") return "error";
   if (kind === "question") return "question";
+  if (kind === "dlp") return "dlp";
   return "meta";
 }
 
@@ -36,6 +38,8 @@ export function rowIcon(entry: TraceEntry): string {
       return TOOL_ICON[categoryOf(String(entry.name ?? ""))] ?? "wrench";
     case "request":
       return "plug";
+    case "dlp":
+      return "shield";
     case "text":
       return "bot";
     case "reasoning":
@@ -137,6 +141,11 @@ function rowArgs(entry: TraceEntry): string {
     return t("web.rail.step_of", { cur: Math.min(idx + 1, total), total });
   }
   if (entry.kind === "question") return entry.text || "";
+  if (entry.kind === "dlp") {
+    const egress = entry.egress && typeof entry.egress === "object" ? (entry.egress as Dict) : {};
+    const total = typeof egress.total === "number" ? egress.total : 0;
+    return t("web.dlp.total", { count: total });
+  }
   if (entry.kind === "error" && typeof entry.message === "string") {
     const line = entry.message.split("\n").map((l: string) => l.trim()).find((l: string) => l.length > 0) || "";
     return line.slice(0, 160);
@@ -183,6 +192,10 @@ export function renderRow(entry: TraceEntry): HTMLElement {
     // system/messages/tools целиком, в узкую панель они не влезают.
     if (entry.kind === "request") {
       openRequestDialog(entry.request);
+      return;
+    }
+    if (entry.kind === "dlp") {
+      openDlpDialog(entry.egress);
       return;
     }
     if (sb.selected === entry.id) {

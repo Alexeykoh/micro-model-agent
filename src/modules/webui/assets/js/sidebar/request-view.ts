@@ -17,6 +17,8 @@ export interface RequestViewFocus {
 export interface RequestViewOptions {
   onActivate: MaskActivate;
   focus?: RequestViewFocus;
+  /** Открыть окно «Политика данных (DLP)» для сводки хода. */
+  onOpenDlp?: () => void;
 }
 
 const SHORT_MSG = 600;
@@ -105,7 +107,14 @@ export function buildRequestBody(
   wrap.appendChild(emptyEl);
   const toolsSlot = el("div", "req-tools-slot");
   wrap.appendChild(toolsSlot);
-  wrap.appendChild(copyRow(request));
+  const actions = copyRow(request);
+  if (opts.onOpenDlp) {
+    const dlpBtn = el("button", "linkbtn req-dlp-open", t("web.dlp.title"));
+    dlpBtn.type = "button";
+    dlpBtn.addEventListener("click", opts.onOpenDlp);
+    actions.insertBefore(dlpBtn, actions.firstChild);
+  }
+  wrap.appendChild(actions);
 
   const validMessages: Array<{ idx: number; msg: Dict }> = [];
   rawMessages.forEach((raw, idx) => {

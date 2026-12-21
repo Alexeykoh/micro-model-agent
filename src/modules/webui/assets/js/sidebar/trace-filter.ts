@@ -6,13 +6,14 @@ import { t } from "../i18n.js";
 import { rowLabel, isWarn, tracePlural } from "./trace-labels.js";
 import type { TraceEntry } from "./state.js";
 
-export type TraceGroup = "all" | "tools" | "model" | "problems" | "other";
-const GROUPS: TraceGroup[] = ["all", "tools", "model", "problems", "other"];
+export type TraceGroup = "all" | "tools" | "model" | "problems" | "dlp" | "other";
+const GROUPS: TraceGroup[] = ["all", "tools", "model", "problems", "dlp", "other"];
 const GROUP_ICON: Record<TraceGroup, string> = {
   all: "list-checks",
   tools: "wrench",
   model: "bot",
   problems: "triangle-alert",
+  dlp: "shield",
   other: "info",
 };
 
@@ -36,6 +37,8 @@ export function traceGroupOf(entry: TraceEntry): Exclude<TraceGroup, "all"> {
     case "reasoning":
     case "usage":
       return "model";
+    case "dlp":
+      return "dlp";
     case "error":
     case "claim":
       return "problems";
@@ -130,7 +133,7 @@ export function syncTraceToolbar(entries: TraceEntry[]): void {
     clearEl.setAttribute("aria-label", t("web.sidebar.trace_search_clear"));
     clearEl.hidden = !activeQuery;
   }
-  const counts: Record<TraceGroup, number> = { all: 0, tools: 0, model: 0, problems: 0, other: 0 };
+  const counts: Record<TraceGroup, number> = { all: 0, tools: 0, model: 0, problems: 0, dlp: 0, other: 0 };
   for (const entry of entries) {
     counts.all += 1;
     counts[traceGroupOf(entry)] += 1;
