@@ -365,7 +365,7 @@ function summarize(run) {
     runId: run.runId, harness: run.harness, promptId: run.promptId,
     exitCode: run.exitCode, timedOut: run.timedOut,
     wallMs: run.durationMs,
-    llmRequests: m.llmRequests,
+    llmRequests: m.llmRequests ?? m.llmRequestCount,
     requestsByPurpose: m.requestsByPurpose,
     tokens: m.tokens,
     toolCalls: m.toolCalls,

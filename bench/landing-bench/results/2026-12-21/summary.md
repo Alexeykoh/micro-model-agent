@@ -1,10 +1,6 @@
-# Landing benchmark — частичные прогоны (остановлены по просьбе пользователя)
+# Landing benchmark summary
 
-> Оба агента работали ~2–2,5 минуты и были остановлены до финального результата. Это срез поведения, а не завершённые задачи; сборка не проверялась.
-
-| run | wall | LLM reqs | tokens | tools | visible text (chars / words) | last assistant msg (chars / words) | files / LOC | React | build |
-|---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| p1-mma* | 150s | 23 | 121367 | 23 | 465 / 69 | 124 / 18 | 19 / 1949 | да | остановлено до завершения |
-| p1-opencode* | 120.3s | 2 | 4803 | 5 | 375 / 48 | 136 / 18 | 2 / 965 | да | no build script |
-
-* — прогон остановлен досрочно (не завершён).
+| run | wall | LLM reqs | tokens | tools | all visible text (chars / words) | final answer (chars / words) | files / LOC | build |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| p1-mma | 696.1s | 83 | 4091431 | 106 | 5894 / 824 | 1445 / 194 | 36 / 5203 | 0 |
+| p1-opencode | 1200.3s | 69 | 223890 | 122 | 0 / 0 | 0 / 0 | 35 / 8475 | 0 |
