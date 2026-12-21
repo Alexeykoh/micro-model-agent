@@ -148,6 +148,27 @@ describe("Renderer", () => {
     expect(text()).toContain("boom");
   });
 
+  it("hides narration in quiet mode but keeps the final answer", () => {
+    const { renderer, text } = makeRenderer({ rich: false, verbosity: "quiet" });
+    renderer.narration("промежуточная нарация");
+    renderer.text("финальный ответ");
+    renderer.flush();
+    const out = text();
+    expect(out).not.toContain("промежуточная нарация");
+    expect(out).toContain("финальный ответ");
+  });
+
+  it("prints narration like normal text outside quiet", () => {
+    for (const verbosity of ["normal", "verbose"] as const) {
+      const { renderer, text } = makeRenderer({ rich: false, verbosity });
+      renderer.narration("промежуточная нарация");
+      renderer.text("финальный ответ");
+      renderer.flush();
+      expect(text()).toContain("промежуточная нарация");
+      expect(text()).toContain("финальный ответ");
+    }
+  });
+
   it("closes an abandoned card on the next text write", () => {
     const { renderer, text } = makeRenderer({ rich: true });
     renderer.toolStart("bash", { command: "sleep 1" });

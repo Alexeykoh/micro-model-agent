@@ -80,7 +80,8 @@ async function actionRePlan(deps: PlanToolDeps, _ctx: ToolContext, args: Record<
   const keptCount = replanned.steps.length - newSteps.length;
   deps.setPlan(replanned);
   const display = deps.trackerRef.current?.toPromptBlock();
-  const allWarnings = retro ? [...checked.warnings, retro] : checked.warnings;
+  const baseWarnings = [...(declared?.warnings ?? []), ...checked.warnings];
+  const allWarnings = retro ? [...baseWarnings, retro] : baseWarnings;
   const warnings = allWarnings.length > 0 ? `\n${allWarnings.join("\n")}` : "";
   return {
     success: true,
@@ -187,7 +188,8 @@ async function actionCreate(deps: PlanToolDeps, ctx: ToolContext, args: Record<s
   if (existing) {
     output += `\n${t("plan.existing_fresh")}`;
   }
-  const allWarnings = retro ? [...checked.warnings, retro] : checked.warnings;
+  const baseWarnings = [...(declared?.warnings ?? []), ...checked.warnings];
+  const allWarnings = retro ? [...baseWarnings, retro] : baseWarnings;
   if (allWarnings.length > 0) output += `\n${allWarnings.join("\n")}`;
   return {
     success: true,

@@ -26,6 +26,36 @@ bun bench/landing-bench/run-bench.mjs --only p1-mma
 
 Результаты — `results/<stamp>/<prompt>-<harness>.json`, сводка — `results/<stamp>/summary.{json,md}`.
 
+## Серия надёжности (reliability eval)
+
+Повторяемая серия прогонов `mma` с порогами и воспроизводимым вердиктом:
+
+```bash
+# живой прогон: 2 промпта × 2 повтора (дорого — только явной командой, не в CI)
+bun run evals:reliability --prompts p1,p2 --reps 2 --timeout-min 15
+# план без запуска модели:
+bun run evals:reliability --prompts p1,p2 --reps 2 --dry-run
+```
+
+- **Флаги:** `--prompts p1,p2` (по умолчанию `p1,p2`), `--reps N` (2), `--timeout-min N` (15),
+  `--out <dir>` (`bench/reliability/<stamp>`), `--thresholds <path>`
+  (`bench/landing-bench/thresholds.json`), `--force` (перезаписать существующий `out`),
+  `--dry-run` (только план).
+- **Что делает:** для каждого промпта и повтора последовательно вызывает
+  `bench/landing-bench/run-bench.mjs --only <prompt>-mma --stamp <stamp>-<prompt>-r<rep> --force`
+  (свежий stamp на прогон, результаты не перезаписывают друг друга), затем агрегирует
+  нормализованные прогоны чистым ядром `src/modules/evals/reliability.ts`.
+- **Артефакты:** `<out>/summary.json` (нормализованные прогоны + агрегаты overall/по
+  `promptId+harness`), `<out>/verdict.json` (без timestamp: `passed`, `failures`, `thresholds`),
+  `<out>/summary.md`.
+- **Exit code:** `1`, если не выполнен любой порог (включая пустую серию), иначе `0`.
+- **Пороги** (`thresholds.json`): `minRuns`, `successRate`, `requireExitZero`,
+  `requireBuildOk`, `requireMinFinalAnswer`, `maxP95WallMin`, `maxMedianTokens`,
+  `minCacheHitRate`, `maxP95ToolCalls`, `maxVisibleWords`. Cache hit: mma — `cached / prompt`;
+  opencode — `cacheRead / (input + cacheRead)`; нет данных — `null` (порог не проходит).
+- **Оффлайн-тесты:** `bun test tests/evals-reliability.test.ts` — без сети и модели, входят
+  в общую сюиту; живая серия в `quality`/CI не входит.
+
 ## Заметка про доступ к провайдеру
 
 В `opencode` v2 subscription `opencode-go` ходит OAuth-токеном аккаунта (Responses API / websocket). В `mma` 0.27.1 провайдер `opencode-go` использует OpenAI-совместимый `/zen/go/v1/chat/completions`; тот же OAuth access token принимается и там (проверено), поэтому в изолированный конфиг `mma` подставляется он, а не просроченный API key из `~/.mma`.

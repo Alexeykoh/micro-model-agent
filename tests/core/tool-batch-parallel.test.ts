@@ -2,6 +2,10 @@ import { describe, it, expect } from "vitest";
 import { ToolBatchExecutor } from "../../src/core/agent/tool-batch";
 import { createLoopState } from "../../src/core/agent/loop-state";
 import { subagentTool } from "../../src/tools/subagent";
+import { readFileTool } from "../../src/tools/read-file";
+import { globTool } from "../../src/tools/glob-tool";
+import { grepTool } from "../../src/tools/grep-tool";
+import { listDirTool } from "../../src/tools/list-dir";
 import { makeToolBatchDeps } from "../helpers/tool-batch-deps";
 import type { ToolCall, ToolResult } from "../../src/tools/types";
 
@@ -110,5 +114,13 @@ describe("ToolBatchExecutor parallel run", () => {
 describe("subagent capability flag", () => {
   it("is marked parallelizable", () => {
     expect(subagentTool.parallelizable).toBe(true);
+  });
+});
+
+describe("read-only file tools capability flags", () => {
+  it("are marked parallelizable", () => {
+    for (const tool of [readFileTool, globTool, grepTool, listDirTool]) {
+      expect(tool.parallelizable).toBe(true);
+    }
   });
 });

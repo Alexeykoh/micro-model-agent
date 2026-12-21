@@ -51,6 +51,27 @@ describe("draft buffer", () => {
     draft.flush();
     draft.discard();
   });
+
+  it("labels narration flush and leaves final flush unlabelled", () => {
+    const out: Array<[string, string | undefined]> = [];
+    const draft = createDraftSink((chunk, kind) => out.push([chunk, kind]), "after-review");
+    draft.onText?.("проверяю файлы");
+    draft.flush("narration");
+    draft.onText?.("готово");
+    draft.flush();
+    expect(out).toEqual([
+      ["проверяю файлы", "narration"],
+      ["готово", undefined],
+    ]);
+  });
+
+  it("live mode passes chunks through without narration label", () => {
+    const out: Array<[string, string | undefined]> = [];
+    const draft = createDraftSink((chunk, kind) => out.push([chunk, kind]), "live");
+    draft.onText?.("сразу");
+    draft.flush("narration");
+    expect(out).toEqual([["сразу", undefined]]);
+  });
 });
 
 function gateHost(overrides: Partial<AgentDeps> = {}): AgentDeps {

@@ -82,6 +82,7 @@ describe("answer rail: only the final answer keeps it", () => {
 
 describe("answer rail in history replay", () => {
   it("marks only the last assistant of each turn as final", async () => {
+    store.settings.config = { ui: { verbosity: "normal" } };
     const feed = mountTab("RAILH");
     const payload = {
       history: [

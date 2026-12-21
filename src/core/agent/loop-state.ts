@@ -147,9 +147,9 @@ export interface LoopState {
   memoryRuleRecorded: Set<string>;
   /** Отключённые на ход тулы (не попадают в набор — слабая модель повторяла бы их). */
   disabledTools: Set<string>;
+  schemaDisabledTools: Set<string>; // снимок схемы на старте хода (пуст) — кэш не ломается
   /** Тулы, по которым директива «отключён» уже отправлена (1 раз на тул). */
   toolDisabledNudged: Set<string>;
-
   /**
    * Сколько раз за прогон мутировался один и тот же целевой объект
    * (файл для edit_file/write_file, нормализованная команда для bash).

@@ -92,6 +92,7 @@ export const readFileTool: ToolDefinition = {
   tags: ["file", "code"],
   boundedOutput: true,
   cacheable: true,
+  parallelizable: true,
   parameters: {
     type: "object",
     properties: {

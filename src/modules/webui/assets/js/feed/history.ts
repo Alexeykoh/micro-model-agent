@@ -2,7 +2,7 @@
 // Extracted from `feed.js`; `feed.js` re-exports this module's public surface.
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
-import { categoryOf, labelOf, argText, jevArgText, formatMs } from "../format.js";
+import { categoryOf, labelOf, argText, jevArgText, formatMs, verbosity } from "../format.js";
 import { renderMarkdown } from "../../md.js";
 import { api } from "../api.js";
 import { imageCard } from "./image-card.js";
@@ -179,6 +179,7 @@ function renderHistory(feed: HTMLElement, entries: Dict[]): void {
         feed.appendChild(userBlock(entry.text || "", entry.images));
         break;
       case "assistant":
+        if (!finalAssistant.has(i) && verbosity() === "quiet") break;
         renderAssistantText(feed, entry.text || "", !finalAssistant.has(i), deferred.get(i));
         break;
       case "reasoning":

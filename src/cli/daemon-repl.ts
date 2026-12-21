@@ -10,6 +10,7 @@ import { t } from "../i18n/index";
 import { errMsg } from "../utils";
 import { getDefaultChannel } from "../output";
 import { Renderer, isRichTerminal } from "../ui/renderer";
+import { resolveVerbosity, type Verbosity } from "../ui/theme";
 import { LineEditor } from "../ui/line-editor";
 import { Completer } from "./completer";
 import { createReplEditor } from "./repl-editor";
@@ -45,7 +46,15 @@ export async function runDaemonRepl(opts: DaemonReplOptions): Promise<void> {
     maxHistory: 200,
     prompt: pc.green("› "),
   });
-  const renderer = new Renderer({ rich: isRichTerminal(), channel });
+  let verbosity: Verbosity = "normal";
+  try {
+    const snap = await host.getConfig();
+    const ui = (snap.config as { ui?: { verbosity?: Verbosity; verbose?: boolean } } | undefined)?.ui;
+    verbosity = resolveVerbosity(ui);
+  } catch {
+    // Конфиг недоступен — прежний рендер без quiet-фильтра.
+  }
+  const renderer = new Renderer({ rich: isRichTerminal(), channel, verbosity });
   let pending: PendingQuestion | null = null;
   /** Картинка из клипборда: уедет с ближайшим ходом (split W9). */
   let pendingImage: string | null = null;
@@ -68,9 +77,12 @@ export async function runDaemonRepl(opts: DaemonReplOptions): Promise<void> {
   const unsubscribe = host.subscribeEvents((ev) => {
     const data = (ev.data ?? {}) as Record<string, unknown>;
     switch (ev.type) {
-      case "text.delta":
-        renderer.text(String(data.chunk ?? ""));
+      case "text.delta": {
+        const chunk = String(data.chunk ?? "");
+        if (data.narration === true) renderer.narration(chunk);
+        else renderer.text(chunk);
         break;
+      }
       case "reasoning.delta":
         renderer.reasoning(String(data.chunk ?? ""));
         break;

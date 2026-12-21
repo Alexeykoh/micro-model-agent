@@ -129,6 +129,7 @@ function runner(exec: ToolExecutor, allowlist?: string[]) {
 function forwarder(): ServiceForwarder {
   return {
     onText() {},
+    onNarration() {},
     onToolStart() {},
     onToolEnd() {},
     onPhase() {},

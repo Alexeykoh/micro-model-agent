@@ -6,7 +6,7 @@
  * Вынесено из `core/agent.ts`; работает над `TurnRunHost` — видом `Agent`.
  */
 import type { AgentDeps } from "../agent";
-import type { AgentResult, OnMeta, OnPhase, PromptBlock, ToolEvent } from "../types";
+import type { AgentResult, OnChunk, OnMeta, OnPhase, PromptBlock, ToolEvent } from "../types";
 import type { SessionManager } from "../../modules/session/manager";
 import { SessionLogger as SessionLoggerCtor, type SessionLogger } from "../session-logger";
 import { seedToolTags } from "../../tools/auto-tags";
@@ -47,7 +47,7 @@ export interface TurnRunHost {
   executeSingleAgentLoop(
     input: string,
     slog: SessionLogger,
-    onChunk?: (chunk: string) => void,
+    onChunk?: OnChunk,
     onMeta?: OnMeta,
     onTool?: (ev: ToolEvent) => void,
     onPhase?: OnPhase,
@@ -59,7 +59,7 @@ export interface TurnRunHost {
 export async function runTurn(
   host: TurnRunHost,
   input: string,
-  onChunk?: (chunk: string) => void,
+  onChunk?: OnChunk,
   onMeta?: OnMeta,
   onTool?: (ev: ToolEvent) => void,
   onPhase?: OnPhase,

@@ -6,7 +6,7 @@
  * Вынесено из `core/agent.ts`; получает хосты фаз через `LoopRunCtx`.
  */
 import type { AgentDeps } from "../agent";
-import type { AgentResult, OnMeta, OnPhase, ToolEvent } from "../types";
+import type { AgentResult, OnChunk, OnMeta, OnPhase, ToolEvent } from "../types";
 import type { ToolDefinition } from "../../tools/types";
 import type { SessionLogger } from "../session-logger";
 import type { LoopState } from "./loop-state";
@@ -53,7 +53,7 @@ export async function executeAgentLoop(
   ctx: LoopRunCtx,
   input: string,
   slog: SessionLogger,
-  onChunk?: (chunk: string) => void,
+  onChunk?: OnChunk,
   onMeta?: OnMeta,
   onTool?: (ev: ToolEvent) => void,
   onPhase?: OnPhase,
@@ -173,7 +173,7 @@ export async function executeAgentLoop(
       }
       // Tool-call iteration: text is narration, not a final candidate, so show
       // it before the (potentially long) tool batch runs.
-      if (llm.sawToolCall) draft.flush();
+      if (llm.sawToolCall) draft.flush("narration");
 
       // Cost/LLM-gateway MVP: per-run бюджет. Превышение — форс-финал
       // (`stopReason=cost_budget` + critic), как для max_iters.
