@@ -1947,6 +1947,7 @@
   "web.env.codename_title": "{name} · release {version} — {description}",
   "web.release.0_26_6": "Focus on improving mma serve and introducing new capabilities",
   "web.release.0_26_7": "Core and tools: REPL stability, DLP protection and honest hotkeys",
+  "web.release.0_27_2": "Quiet chat, stable tool cache, reliability thresholds and DLP mask highlight",
   "web.env.dev": "dev",
   "web.env.dev_label": "dev #{id}",
   "web.egress.hidden": "hidden by data policy",
