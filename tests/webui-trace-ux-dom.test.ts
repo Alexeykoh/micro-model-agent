@@ -205,6 +205,8 @@ describe("trace tab UX", () => {
     toolRow.click();
     const detail = document.getElementById("traceDetail") as HTMLElement;
     expect(detail.hidden).toBe(false);
+    const pane = document.getElementById("pane-trace") as HTMLElement;
+    expect(pane.classList.contains("trace-detail-open")).toBe(true);
     const body = document.getElementById("detailBody") as HTMLElement;
     expect(body.textContent).toContain("Arguments");
     expect(body.textContent).toContain("found needle here");
@@ -213,5 +215,9 @@ describe("trace tab UX", () => {
     expect(body.querySelectorAll(".detail-code-wrap .code").length).toBe(2);
     copy[0].click();
     expect(copy[0].textContent).toBe("copied");
+    // Возврат «← к трассировке» выводит деталь и возвращает полный список.
+    trace.collapseDetail();
+    expect(detail.hidden).toBe(true);
+    expect(pane.classList.contains("trace-detail-open")).toBe(false);
   });
 });
