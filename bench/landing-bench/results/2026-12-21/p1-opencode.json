@@ -1,0 +1,95 @@
+{
+  "runId": "p1-opencode",
+  "harness": "opencode",
+  "promptId": "p1",
+  "prompt": "Сделай лендинг для магазина велосипедов на React. Хочу стильно и современно, с несколькими секциями — чтобы можно было показать клиенту. Проект должен собираться.",
+  "model": "deepseek-v4.1-flash",
+  "provider": "opencode-go",
+  "exitCode": 1,
+  "signal": null,
+  "timedOut": true,
+  "durationMs": 120350,
+  "workspace": "workspaces\\p1-opencode",
+  "metrics": {
+    "sessionIDs": [
+      "ses_d68b848e5ffeGwFuL5cB4rhr58"
+    ],
+    "eventTypes": {
+      "step_start": 3,
+      "tool_use": 5,
+      "step_finish": 2,
+      "text": 2
+    },
+    "llmSteps": 3,
+    "llmRequestCount": 2,
+    "requestsByPurpose": {
+      "agent": 2
+    },
+    "tokens": {
+      "input": 3573,
+      "output": 1230,
+      "reasoning": 1917,
+      "cacheRead": 7808,
+      "cacheWrite": 0,
+      "total": 4803
+    },
+    "toolCalls": 5,
+    "toolResults": 5,
+    "toolNames": {
+      "read": 1,
+      "shell": 3,
+      "execute": 1
+    },
+    "assistantEvents": 2,
+    "assistantTextParts": 2,
+    "visibleTextChars": 375,
+    "visibleTextWords": 48,
+    "finalText": "Генерация изображений недоступна в регионе, поэтому подберу подходящие фотографии из открытых источников и сохраню их локально в проект.",
+    "finalChars": 136,
+    "finalWords": 18,
+    "badLines": 0,
+    "stderrTail": "",
+    "rawStdoutTail": "\\r\\n  \\\"name\\\": \\\"p1-opencode\\\",\\r\\n  \\\"version\\\": \\\"1.0.0\\\",\\r\\n  \\\"description\\\": \\\"\\\",\\r\\n  \\\"main\\\": \\\"index.js\\\",\\r\\n  \\\"scripts\\\": {\\r\\n    \\\"test\\\": \\\"echo \\\\\\\"Error: no test specified\\\\\\\" && exit 1\\\"\\r\\n  },\\r\\n  \\\"keywords\\\": [],\\r\\n  \\\"author\\\": \\\"\\\",\\r\\n  \\\"license\\\": \\\"ISC\\\",\\r\\n  \\\"type\\\": \\\"commonjs\\\",\\r\\n  \\\"dependencies\\\": {\\r\\n    \\\"lucide-react\\\": \\\"^1.94.0\\\",\\r\\n    \\\"react\\\": \\\"^19.3.1\\\",\\r\\n    \\\"react-dom\\\": \\\"^19.3.1\\\"\\r\\n  },\\r\\n  \\\"devDependencies\\\": {\\r\\n    \\\"@fontsource-variable/manrope\\\": \\\"^5.3.2\\\",\\r\\n    \\\"@fontsource-variable/unbounded\\\": \\\"^5.3.1\\\",\\r\\n    \\\"@vitejs/plugin-react\\\": \\\"^6.3.1\\\",\\r\\n    \\\"vite\\\": \\\"^8.4.4\\\"\\r\\n  }\\r\\n}\\r\\nmanrope\\r\\nunbounded\\r\\n\"}],\"providerCall\":{\"executed\":false,\"state\":{\"itemId\":\"fc_84e5fda3ecf24536b9500b251ac05666\"}},\"providerResult\":{\"executed\":false},\"rawInput\":\"{\\\"command\\\":\\\"Get-Content package.json; Get-ChildItem node_modules/@fontsource-variable -Name\\\"}\"},\"time\":{\"start\":1797834482612,\"end\":1797834483607}}}}\r\n"
+  },
+  "scan": {
+    "fileCount": 2,
+    "loc": 965,
+    "files": [
+      {
+        "path": "package-lock.json",
+        "size": 29894,
+        "lines": 940
+      },
+      {
+        "path": "package.json",
+        "size": 535,
+        "lines": 25
+      }
+    ],
+    "packageJson": {
+      "name": "p1-opencode",
+      "scripts": {
+        "test": "echo \"Error: no test specified\" && exit 1"
+      },
+      "dependencies": {
+        "lucide-react": "^1.94.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+      },
+      "devDependencies": {
+        "@fontsource-variable/manrope": "^5.3.2",
+        "@fontsource-variable/unbounded": "^5.3.1",
+        "@vitejs/plugin-react": "^6.3.1",
+        "vite": "^8.4.4"
+      }
+    },
+    "hasReact": true,
+    "sourceFileCount": 0,
+    "hasNodeModules": true
+  },
+  "build": {
+    "attempted": false,
+    "install": null,
+    "reason": "no build script"
+  }
+}

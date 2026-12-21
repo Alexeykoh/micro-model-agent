@@ -1,0 +1,198 @@
+{
+  "runId": "p1-mma",
+  "harness": "mma",
+  "promptId": "p1",
+  "prompt": "Сделай лендинг для магазина велосипедов на React. Хочу стильно и современно, с несколькими секциями — чтобы можно было показать клиенту. Проект должен собираться.",
+  "model": "deepseek-v4.1-flash",
+  "provider": "opencode-go",
+  "exitCode": null,
+  "signal": null,
+  "timedOut": false,
+  "terminatedEarly": true,
+  "note": "Остановлено по просьбе пользователя до завершения; частичные метрики.",
+  "durationMs": 150030,
+  "firstTs": "2026-12-21T06:23:53.786Z",
+  "lastTs": "2026-12-21T06:26:23.816Z",
+  "metrics": {
+    "sessionID": "ses_mxww2u0n_ssakqlmcauazxqln",
+    "eventTypes": {
+      "context_probe": 1,
+      "session_start": 1,
+      "system": 1,
+      "user": 1,
+      "llm_request": 23,
+      "tool_defs": 10,
+      "context": 10,
+      "reasoning_control": 10,
+      "llm_usage": 10,
+      "reasoning": 10,
+      "assistant": 10,
+      "tool_call": 23,
+      "tool_result": 22,
+      "directive": 19,
+      "lsp": 8,
+      "plan": 2,
+      "subagent": 35
+    },
+    "llmRequests": 23,
+    "requestsByPurpose": {
+      "title": 1,
+      "agent": 21,
+      "recovery": 1
+    },
+    "llmUsageEvents": 10,
+    "tokens": {
+      "prompt": 114674,
+      "completion": 6693,
+      "total": 121367,
+      "cached": 63616
+    },
+    "toolCalls": 23,
+    "toolResults": 22,
+    "toolNames": {
+      "list_dir": 1,
+      "bash": 7,
+      "enable_tools": 2,
+      "plan": 1,
+      "write_file": 7,
+      "process_wait": 3,
+      "plan_step": 1,
+      "subagent": 1
+    },
+    "assistantEvents": 10,
+    "assistantTextParts": 5,
+    "visibleTextChars": 465,
+    "visibleTextWords": 69,
+    "finalText": "Зависимости установлены, фото скачаны. Переименую их в простые имена и посмотрю, что на каждом, чтобы расставить по секциям.",
+    "finalChars": 124,
+    "finalWords": 18,
+    "partial": true
+  },
+  "scan": {
+    "fileCount": 19,
+    "loc": 1949,
+    "files": [
+      {
+        "path": "index.html",
+        "size": 1005,
+        "lines": 24
+      },
+      {
+        "path": "package-lock.json",
+        "size": 61403,
+        "lines": 1845
+      },
+      {
+        "path": "package.json",
+        "size": 525,
+        "lines": 24
+      },
+      {
+        "path": "public\\img\\slide-01.jpg",
+        "size": 172004,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-02.jpg",
+        "size": 263073,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-03.jpg",
+        "size": 180039,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-04.jpg",
+        "size": 209552,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-05.jpg",
+        "size": 82527,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-06.jpg",
+        "size": 198561,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-07.jpg",
+        "size": 168564,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-08.jpg",
+        "size": 341497,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-09.jpg",
+        "size": 127870,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-10.jpg",
+        "size": 229039,
+        "lines": 0
+      },
+      {
+        "path": "public\\img\\slide-11.jpg",
+        "size": 165719,
+        "lines": 0
+      },
+      {
+        "path": "scripts\\prep-images.mjs",
+        "size": 611,
+        "lines": 0
+      },
+      {
+        "path": "tsconfig.app.json",
+        "size": 580,
+        "lines": 22
+      },
+      {
+        "path": "tsconfig.json",
+        "size": 119,
+        "lines": 8
+      },
+      {
+        "path": "tsconfig.node.json",
+        "size": 408,
+        "lines": 17
+      },
+      {
+        "path": "vite.config.ts",
+        "size": 189,
+        "lines": 9
+      }
+    ],
+    "packageJson": {
+      "scripts": {
+        "dev": "vite",
+        "build": "tsc -b && vite build",
+        "preview": "vite preview --port 4173 --strictPort",
+        "typecheck": "tsc -b --pretty false"
+      },
+      "dependencies": {
+        "react": "^19.1.0",
+        "react-dom": "^19.1.0"
+      },
+      "devDependencies": {
+        "@types/react": "^19.1.0",
+        "@types/react-dom": "^19.1.0",
+        "@vitejs/plugin-react": "^4.4.0",
+        "typescript": "~5.8.3",
+        "vite": "^6.3.0"
+      }
+    },
+    "hasReact": true,
+    "sourceFileCount": 1,
+    "hasNodeModules": true
+  },
+  "build": {
+    "attempted": false,
+    "reason": "остановлено до завершения"
+  }
+}

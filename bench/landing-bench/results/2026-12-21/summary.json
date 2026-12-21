@@ -1,0 +1,36 @@
+[
+  {
+    "runId": "p1-mma",
+    "wallSec": 150,
+    "llmRequests": 23,
+    "tokens": 121367,
+    "toolCalls": 23,
+    "visibleChars": 465,
+    "visibleWords": 69,
+    "finalChars": 124,
+    "finalWords": 18,
+    "files": 19,
+    "loc": 1949,
+    "hasReact": true,
+    "build": "остановлено до завершения",
+    "partial": true,
+    "note": "остановлено вручную по просьбе пользователя"
+  },
+  {
+    "runId": "p1-opencode",
+    "wallSec": 120.3,
+    "llmRequests": 2,
+    "tokens": 4803,
+    "toolCalls": 5,
+    "visibleChars": 375,
+    "visibleWords": 48,
+    "finalChars": 136,
+    "finalWords": 18,
+    "files": 2,
+    "loc": 965,
+    "hasReact": true,
+    "build": "no build script",
+    "partial": true,
+    "note": "остановлено по таймауту 2 мин"
+  }
+]
