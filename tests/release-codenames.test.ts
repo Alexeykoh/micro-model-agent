@@ -28,9 +28,19 @@ describe("release codenames", () => {
     expect(getReleaseDescriptionKey("0.26.7")).toBe("web.release.0_26_7");
   });
 
+  it("names the 0.27.2 release", () => {
+    expect(getReleaseCodename("0.27.2")).toBe("@corp vibes");
+    expect(getReleaseInfo("0.27.2")).toEqual({
+      codename: "@corp vibes",
+      descriptionKey: "web.release.0_27_2",
+    });
+    expect(getReleaseDescriptionKey("0.27.2")).toBe("web.release.0_27_2");
+  });
+
   it("returns null for a version without a codename", () => {
     expect(getReleaseCodename("0.26.5")).toBeNull();
     expect(getReleaseCodename("0.26.8")).toBeNull();
+    expect(getReleaseCodename("0.27.1")).toBeNull();
     expect(getReleaseDescriptionKey("0.26.5")).toBeNull();
   });
 
