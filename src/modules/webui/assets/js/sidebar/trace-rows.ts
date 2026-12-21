@@ -215,6 +215,9 @@ export function paintStreamRow(row: HTMLElement, entry: TraceEntry, _glyph: stri
 
 export function collapseDetail(): void {
   sb.selected = null;
-  if (sb.detailEl) sb.detailEl.hidden = true;
+  if (sb.detailEl) {
+    sb.detailEl.hidden = true;
+    sb.detailEl.parentElement?.classList.remove("trace-detail-open");
+  }
   if (sb.listEl) sb.listEl.querySelectorAll(".trc.sel").forEach((n) => n.classList.remove("sel"));
 }

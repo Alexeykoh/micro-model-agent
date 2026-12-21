@@ -595,7 +595,8 @@ describe("webui assets", () => {
     // U7: the sidebar column is resizable (`--sb-w`) with the old fixed clamp
     // as the fallback; opening a detail still never resizes it.
     expect(a.css).toContain("var(--sb-w, clamp(340px, 38vw, 679px))");
-    expect(a.css).toContain("#pane-trace { flex-direction: row-reverse;");
+    expect(a.css).toContain("#pane-trace { flex-direction: column; position: relative; }");
+    expect(a.css).toContain("#pane-trace.trace-detail-open .trace-main { display: none; }");
     expect(a.css).toContain(".trc-detail");
     expect(a.js).toContain("initSidebar()");
     expect(js(a)).toContain("sidebarTraceEvent(");
@@ -973,9 +974,8 @@ describe("webui assets", () => {
     // Anchored at line start: the rule must not apply to `.sb-backdrop` itself,
     // only under `body.sb-open`.
     expect(a.css).not.toMatch(/^\s*\.sb-backdrop \{[^}]*display: block;/m);
-    // Master-detail goes vertical in a drawer — 340px of detail beside a list
-    // leaves neither readable.
-    expect(a.css).toContain("#pane-trace { flex-direction: column-reverse;");
+    // Trace detail is a full-width drill-down in the drawer as well (no split).
+    expect(a.css).toContain(".detail-back");
     expect(a.css).toContain(".files-side { flex: 1 1 45%; width: auto; }");
     expect(a.css).toContain(".files-splitter { display: none; }");
     // The tree width is a custom property, so the drawer can ignore it.

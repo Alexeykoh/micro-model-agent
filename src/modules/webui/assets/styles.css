@@ -1542,11 +1542,11 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 /* master-detail: sidebar has a fixed width, so opening a detail never
    resizes it (that spontaneous jump is what we removed). The detail always
    sits on the LEFT of the list/tree, i.e. toward the chat area. */
-#pane-trace { flex-direction: row-reverse; position: relative; }
-/* Head (the system-prompt button) sits ABOVE the list, while the detail pane
-   stays to the left. The pane itself is row-reverse, so the list column is one
-   child and the detail is the other — the head cannot be a third child. */
+#pane-trace { flex-direction: column; position: relative; }
+/* Drill-down instead of a split: the detail pane replaces the full-width
+   list/toolbar while a row is selected, so the list never gets squeezed. */
 .trace-main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+#pane-trace.trace-detail-open .trace-main { display: none; }
 .trace-head { display: flex; justify-content: flex-end; padding: 8px 10px 0; flex: 0 0 auto; }
 .trace-head .linkbtn { color: var(--dim-a); font-size: 11.5px; cursor: pointer; }
 .trace-head .linkbtn:hover { color: var(--fg); }
@@ -1612,8 +1612,10 @@ body.sb-resizing { cursor: col-resize; user-select: none; }
 .trc.warn .g, .trc.warn .lab { color: var(--yellow); }
 .trc.phase .lab { color: var(--think); }
 .trc.reasoning .g, .trc.reasoning .lab { color: var(--think); }
-.trc-detail { display: flex; flex-direction: column; flex: 0 0 340px; min-width: 0; min-height: 0; max-width: 100%; overflow-x: hidden; border-right: 1px solid var(--border); }
+.trc-detail { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; max-width: 100%; overflow-x: hidden; }
 .trc-detail[hidden] { display: none; }
+.detail-back { margin-left: auto; color: var(--dim-a); font-size: 11.5px; cursor: pointer; }
+.detail-back:hover { color: var(--fg); }
 .detail-h { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--fg); font-size: 12.5px; flex-shrink: 0; min-width: 0; max-width: 100%; overflow: hidden; }
 .detail-h .g { color: var(--accent); }
 .detail-h .x { margin-left: auto; color: var(--dim-b); cursor: pointer; }
@@ -2977,7 +2979,7 @@ button.toggle:disabled { opacity: .5; cursor: default; }
   /* Master-detail goes vertical in a drawer: a 340px detail beside a list
      leaves neither readable. Detail on top (column-reverse keeps it toward
      the top edge), tree above the viewer in Files. */
-  #pane-trace { flex-direction: column-reverse; }
+
   .trc-detail {
     flex: 0 0 auto; width: 100%; max-height: 55%;
     border-right: none; border-bottom: 1px solid var(--border);

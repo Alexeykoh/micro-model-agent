@@ -66,6 +66,7 @@ export function renderDetail(entry: TraceEntry): void {
   const detail = sb.detailEl;
   if (!detail || !glyph || !titleEl || !body) return;
   detail.hidden = false;
+  detail.parentElement?.classList.add("trace-detail-open");
   const warn = isWarn(entry);
   glyph.textContent = warn ? "⚠" : entry.kind === "question" ? "?" : "◇";
   glyph.style.color = warn ? "var(--yellow)" : "var(--accent)";

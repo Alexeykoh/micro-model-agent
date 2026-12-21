@@ -1930,6 +1930,7 @@
   "web.sidebar.trace_reset": "сбросить фильтры",
   "web.sidebar.detail_copy": "копировать",
   "web.sidebar.detail_copied": "скопировано",
+  "web.sidebar.detail_back": "к трассировке",
   "web.sidebar.prompt_open": "Промпт",
   "web.sidebar.prompt_title": "Системный промпт",
   "web.sidebar.prompt_tokens": "{tokens} токенов",

@@ -1930,6 +1930,7 @@
   "web.sidebar.trace_reset": "reset filters",
   "web.sidebar.detail_copy": "copy",
   "web.sidebar.detail_copied": "copied",
+  "web.sidebar.detail_back": "back to trace",
   "web.sidebar.prompt_open": "Prompt",
   "web.sidebar.prompt_title": "System prompt",
   "web.sidebar.prompt_tokens": "{tokens} tokens",

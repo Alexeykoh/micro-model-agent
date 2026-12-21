@@ -153,6 +153,14 @@ export function applySidebarI18n(): void {
     }
   });
   applySidebarResizeI18n();
+  const back = document.getElementById("detailClose");
+  if (back) {
+    const label = t("web.sidebar.detail_back");
+    const text = label === "web.sidebar.detail_back" ? "back" : label;
+    back.textContent = "← " + text;
+    back.title = text;
+    back.setAttribute("aria-label", text);
+  }
   setSidebarTab(sb.active, false);
   renderList();
   traceScrollI18n();
