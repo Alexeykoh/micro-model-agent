@@ -7,6 +7,8 @@
 // Writes per-run metrics + transcript summary to results/<stamp>/<runId>.json
 // and refreshes results/<stamp>/summary.json + summary.md.
 
+// biome-ignore-all lint/suspicious/noConsole: CLI benchmark progress output.
+
 import { spawn, spawnSync } from "node:child_process";
 import { Database } from "bun:sqlite";
 import {

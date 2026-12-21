@@ -4,6 +4,7 @@
     "src/cli/main.ts",
     "bin/mma.mjs",
     "scripts/*.ts",
+    "bench/landing-bench/run-bench.mjs",
     "src/modules/browser/bridge-server.mjs"
   ],
   "ignorePatterns": [
