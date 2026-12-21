@@ -58,6 +58,43 @@ describe("git badge styling (INV-G4)", () => {
   });
 });
 
+describe("Changes tab canon (UX)", () => {
+  it("keeps row actions visible on touch and keyboard, not hover-only", () => {
+    const body = ruleBody(".git-row-acts") ?? "";
+    expect(body).toMatch(/display:\s*flex/);
+    expect(body).not.toMatch(/opacity:\s*0\b/);
+    expect(CSS).toMatch(/\.git-icon-btn:focus-visible\s*\{[^}]*outline/);
+  });
+
+  it("styles status letters as tinted badges", () => {
+    const body = ruleBody(".git-st") ?? "";
+    expect(body).toMatch(/width:\s*18px/);
+    expect(body).toMatch(/border-radius:\s*4px/);
+    expect(ruleBody(".git-st.st-m")).toMatch(/background\s*:/);
+    expect(CSS).toMatch(/\.git-st\.st-a,\s*\.git-st\.st-u\s*\{[^}]*color\s*:/);
+  });
+
+  it("gives the commit action a primary button in a panel", () => {
+    const btn = ruleBody(".git-commit-btn") ?? "";
+    expect(btn).toMatch(/background\s*:/);
+    expect(btn).toMatch(/border\s*:/);
+    expect(ruleBody(".git-commit-panel")).toMatch(/border\s*:/);
+  });
+
+  it("resets the global .empty class collision in split diff cells", () => {
+    const body = ruleBody(".git-side.empty") ?? "";
+    expect(body).toMatch(/margin-top:\s*0/);
+    expect(body).toMatch(/text-align:\s*left/);
+  });
+
+  it("keeps unified diff lines unwrapped with horizontal scroll", () => {
+    expect(ruleBody(".git-urow")).toMatch(/width:\s*max-content/);
+    const code = CSS.match(/(?:^|\n)\.git-code\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(code).toMatch(/white-space:\s*pre/);
+    expect(CSS).toMatch(/\.git-split,\s*\.git-unified\s*\{[^}]*overflow:\s*auto/);
+  });
+});
+
 describe("git badge placement (INV-G4)", () => {
   it("lives in the footer line instead of its own block below it", () => {
     // Отдельный контейнер давал вторую строку под футером — то, что просили убрать.
