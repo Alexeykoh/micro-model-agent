@@ -80,6 +80,8 @@ export function rowLabel(entry: TraceEntry): string {
       return t("web.sidebar.trace_probe");
     case "usage":
       return t("web.sidebar.trace_usage");
+    case "error":
+      return t("web.sidebar.trace_error");
     case "audit":
       return t("web.sidebar.trace_audit");
     case "claim":
