@@ -99,10 +99,11 @@ describe("нарратив шага", () => {
 });
 
 describe("правило нарратива в системном промпте", () => {
-  it("требует говорить, что агент делает", () => {
+  it("требует короткую строку перед первым батчем и молчание дальше", () => {
     const prompt = buildSystemInfo({ model: "test-model" } as never, "/tmp", "win32");
     expect(prompt).toContain("NARRATION");
-    expect(prompt).toMatch(/what you are doing and why/i);
+    expect(prompt).toMatch(/ONE line before FIRST batch/i);
+    expect(prompt).toMatch(/no per-step\/file chat/i);
     expect(prompt).toContain("silent batches <=3");
   });
 });

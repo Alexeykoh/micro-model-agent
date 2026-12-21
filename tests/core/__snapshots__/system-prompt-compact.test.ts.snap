@@ -41,8 +41,8 @@ SESSION START: inspect the named workspace task (package.json/tests/config) firs
 Baseline for CODE tasks: run bun test / tsc --noEmit; report pass/fail before edits.
 Trivial chat skips it.
 
-NARRATION: ONE line before FIRST batch; then no per-step/file chat.
-Silent <=3; batch independent calls per response;
+NARRATION: ONE line before FIRST batch; no per-step/file chat.
+silent batches <=3; batch independent calls per response;
 blockers/verdict last.
 
 FORBIDDEN: done without proof; unrequested files; retrying a failing command;
