@@ -59,7 +59,22 @@ function capOutput(text: unknown): string {
     : text.slice(0, MAX_OUTPUT_CHARS) + "\n… [truncated from " + text.length + " chars]";
 }
 
+/** Подпись «← назад» через словарь (переводится при каждом открытии/смене языка). */
+function applyBackLabel(): void {
+  const back = document.getElementById("detailClose");
+  if (!back) return;
+  const key = "web.sidebar.detail_back";
+  const label = t(key);
+  const text = label === key ? "" : label;
+  back.textContent = text ? `← ${text}` : "←";
+  if (text) {
+    back.title = text;
+    back.setAttribute("aria-label", text);
+  }
+}
+
 export function renderDetail(entry: TraceEntry): void {
+  applyBackLabel();
   const glyph = sb.detailGlyph;
   const titleEl = sb.detailTitle;
   const body = sb.detailBody;
