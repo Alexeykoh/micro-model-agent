@@ -27,6 +27,31 @@ function codeBlock(text: string): HTMLElement {
   c.textContent = text;
   return c;
 }
+
+function textLabel(key: string, fallback: string): string {
+  const s = t(key);
+  return s === key ? fallback : s;
+}
+
+/** Код-блок с кнопкой копирования (аргументы/вывод тула). */
+function copyableCode(text: string): HTMLElement {
+  const wrap = el("div", "detail-code-wrap");
+  wrap.appendChild(codeBlock(text));
+  if (!text) return wrap;
+  const btn = el("button", "linkbtn detail-copy", textLabel("web.sidebar.detail_copy", "copy"));
+  btn.type = "button";
+  btn.addEventListener("click", () => {
+    try {
+      const pending = navigator.clipboard?.writeText(text);
+      if (pending && typeof pending.catch === "function") pending.catch(() => {});
+      btn.textContent = textLabel("web.sidebar.detail_copied", "copied");
+    } catch {
+      /* clipboard недоступен — молча */
+    }
+  });
+  wrap.appendChild(btn);
+  return wrap;
+}
 function capOutput(text: unknown): string {
   if (typeof text !== "string") return "";
   return text.length <= MAX_OUTPUT_CHARS
@@ -60,7 +85,7 @@ export function renderDetail(entry: TraceEntry): void {
     if (entry.durationMs)
       meta.appendChild(kv(t("web.sidebar.detail_duration"), formatMs(entry.durationMs)));
   }
-  if (d) meta.appendChild(kv(t("web.sidebar.detail_time"), d.toLocaleTimeString()));
+  if (d) meta.appendChild(kv(t("web.sidebar.detail_time"), d.toLocaleString()));
   if (entry.toolCallId)
     meta.appendChild(kv(t("web.sidebar.detail_tool_call"), String(entry.toolCallId)));
   if (sb.el && sb.el.dataset.sid)
@@ -78,11 +103,11 @@ export function renderDetail(entry: TraceEntry): void {
     body.appendChild(
       detailGroup(
         t("web.sidebar.detail_arguments"),
-        codeBlock(JSON.stringify(entry.args || {}, null, 2)),
+        copyableCode(JSON.stringify(entry.args || {}, null, 2)),
       ),
     );
     body.appendChild(
-      detailGroup(t("web.sidebar.detail_output"), codeBlock(capOutput(entry.output))),
+      detailGroup(t("web.sidebar.detail_output"), copyableCode(capOutput(entry.output))),
     );
   } else if (entry.kind === "text") {
     body.appendChild(detailGroup(t("web.sidebar.detail_text"), codeBlock(entry.text || "")));

@@ -22,9 +22,21 @@ import { sidebarSecuritySessionChanged } from "./security.js";
 import { resetTraceScroll } from "./trace-scroll.js";
 import { rememberRequest, clearRequestMemo } from "./request-popup.js";
 import { sidebarPullLog, appendLogEntry } from "./trace-backfill.js";
+import {
+  initTraceToolbar,
+  matchesTrace,
+  resetTraceAndNotify,
+  resetTraceFilter,
+  syncTraceToolbar,
+} from "./trace-filter.js";
 
 export { renderDetail } from "./trace-detail.js";
 export { collapseDetail, sidebarPullLog, appendLogEntry };
+
+/** Монтирует поиск/фильтры Trace; вызывается из `initSidebar`. */
+export function initTraceToolbarUi(): void {
+  initTraceToolbar(renderList);
+}
 
 export function renderList(): void {
   const list = sb.listEl;
@@ -33,21 +45,38 @@ export function renderList(): void {
   sb.nodeById.clear();
   sb.headerByTurn.clear();
   resetStreamRows();
+  syncTraceToolbar(sb.trace);
   if (sb.selected && !sb.trace.some((e) => e.id === sb.selected)) sb.selected = null;
   if (sb.trace.length === 0) {
     list.appendChild(el("div", "trace-turn", t("web.sidebar.trace_empty")));
     resetTraceScroll();
     return;
   }
+  const visible = sb.trace.filter(matchesTrace);
+  if (visible.length === 0) {
+    const empty = el("div", "trace-empty");
+    empty.appendChild(el("div", "trace-empty-text", t("web.sidebar.trace_no_match")));
+    const reset = el("button", "linkbtn trace-reset", t("web.sidebar.trace_reset"));
+    reset.type = "button";
+    reset.addEventListener("click", resetTraceAndNotify);
+    empty.appendChild(reset);
+    list.appendChild(empty);
+    resetTraceScroll();
+    return;
+  }
+  const counts = new Map<number, number>();
+  for (const entry of visible) counts.set(entry.turn, (counts.get(entry.turn) ?? 0) + 1);
   // Свежие строки — сверху: обходим буфер с конца (новое первым). Заголовок
   // хода ставится перед строками своего хода, поэтому ход не «разрезан» на два
   // блока: самый свежий ход — первым, внутри хода свежие события выше.
   let shownTurn: number | null = null;
   for (let i = sb.trace.length - 1; i >= 0; i--) {
     const entry = sb.trace[i];
+    if (!matchesTrace(entry)) continue;
     if (entry.turn !== shownTurn) {
       shownTurn = entry.turn;
-      const h = el("div", "trace-turn", turnTitle(entry.turn, entry.ts));
+      const h = el("div", "trace-turn", turnTitle(entry.turn, entry.ts, counts.get(entry.turn)));
+      h.dataset.turn = String(entry.turn);
       sb.headerByTurn.set(entry.turn, h);
       list.appendChild(h);
     }
@@ -74,6 +103,7 @@ export function sidebarSessionChanged(sid: string | null | undefined): void {
   // Раньше открытая старая сессия показывала «событий пока нет».
   sb.logCursor = null;
   sb.logPulling = false;
+  resetTraceFilter();
   collapseDetail();
   renderList();
   void sidebarPullLog();

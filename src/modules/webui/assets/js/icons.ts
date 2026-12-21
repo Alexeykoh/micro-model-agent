@@ -13,6 +13,7 @@ export const ICONS: Record<string, IconSpec> = {
     ],
   ],
   plus: [["path", { d: "M5 12h14" }], ["path", { d: "M12 5v14" }]],
+  user: [["path", { d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" }], ["circle", { cx: 12, cy: 7, r: 4 }]],
   minus: [["path", { d: "M5 12h14" }]],
   undo: [
     ["path", { d: "M9 14 4 9l5-5" }],
