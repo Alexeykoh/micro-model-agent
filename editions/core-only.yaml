@@ -2,7 +2,7 @@
 # Ядро (execution/session) неотчуждаемо (INV-BC-1); остальные модули, тулы и
 # плагины отсекаются runtime-фильтрацией BC2 по этому манифесту.
 edition: core-only
-version: 0.26.3
+version: 0.27.2
 base: core-v1
 modules:
   include: [execution, session]
