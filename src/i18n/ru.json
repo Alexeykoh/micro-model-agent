@@ -1920,6 +1920,7 @@
   "web.sidebar.trace_filter_tools": "тулы",
   "web.sidebar.trace_filter_model": "модель",
   "web.sidebar.trace_filter_problems": "проблемы",
+  "web.sidebar.trace_filter_dlp": "DLP",
   "web.sidebar.trace_filter_other": "прочее",
   "web.sidebar.trace_search_count": "{shown} из {total}",
   "web.sidebar.trace_count": "событий: {count}",

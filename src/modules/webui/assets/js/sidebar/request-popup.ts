@@ -63,7 +63,11 @@ export function openRequestDialog(request: unknown, focus?: RequestDialogFocus):
   const onActivate = (hit: MaskHit): void => {
     if (summary) openDlpDialog(summary, hitKey(hit));
   };
-  const body = buildRequestBody(data, masks, { onActivate, focus });
+  const body = buildRequestBody(data, masks, {
+    onActivate,
+    focus,
+    ...(summary ? { onOpenDlp: () => openDlpDialog(summary) } : {}),
+  });
   openSubDialog(t("web.request.title"), body);
   scrollToFocus(body, focus);
 }

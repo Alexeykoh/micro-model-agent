@@ -45,7 +45,10 @@ const DICT: Record<string, string> = {
   "web.sidebar.trace_filter_tools": "tools",
   "web.sidebar.trace_filter_model": "model",
   "web.sidebar.trace_filter_problems": "problems",
+  "web.sidebar.trace_filter_dlp": "DLP",
   "web.sidebar.trace_filter_other": "other",
+  "web.dlp.title": "Data policy (DLP)",
+  "web.dlp.total": "Redacted values: {count}",
   "web.sidebar.trace_search_count": "{shown} of {total}",
   "web.sidebar.trace_count": "{count} events",
   "web.sidebar.trace_no_match": "Nothing matches the filter or search.",
@@ -69,6 +72,7 @@ const i18n = await import("../src/modules/webui/assets/js/i18n.js");
 const { sb } = await import("../src/modules/webui/assets/js/sidebar/state.js");
 const trace = await import("../src/modules/webui/assets/js/sidebar/trace.js");
 const filter = await import("../src/modules/webui/assets/js/sidebar/trace-filter.js");
+const egress = await import("../src/modules/webui/assets/js/feed/egress.js");
 
 const list = () => document.getElementById("traceList") as HTMLElement;
 const rows = () => [...list().querySelectorAll<HTMLElement>(".trc")];
@@ -198,6 +202,25 @@ describe("trace tab UX", () => {
     expect(rowTexts().join(" ")).toContain("fresh info");
     expect(document.getElementById("traceCount")?.textContent).toBe("2 of 8");
     expect(list().querySelector(".trace-turn")?.textContent).toContain("2 events");
+  });
+
+  it("строка egress_turn открывает окно «Политика данных (DLP)»", () => {
+    const summary = {
+      total: 2,
+      stats: { path: 2 },
+      kinds: { path: ["windows-abs"] },
+      targets: [],
+      hits: [],
+    };
+    trace.appendLogEntry({ type: "egress_turn", ts: "2026-12-21T17:00:00Z", egress: summary });
+    const row = rows().find((r) => r.dataset.kind === "dlp");
+    expect(row).toBeDefined();
+    expect(row?.querySelector(".g svg")).not.toBeNull();
+    expect(row?.textContent).toContain("Data policy (DLP)");
+    expect(row?.textContent).toContain("Redacted values: 2");
+    expect(chip("dlp").textContent).toContain("1");
+    row!.click();
+    expect(egress.lastEgressSummary()).toEqual(summary);
   });
 
   it("в деталях тула есть копирование аргументов и вывода", () => {

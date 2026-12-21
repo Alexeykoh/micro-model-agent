@@ -1920,6 +1920,7 @@
   "web.sidebar.trace_filter_tools": "tools",
   "web.sidebar.trace_filter_model": "model",
   "web.sidebar.trace_filter_problems": "problems",
+  "web.sidebar.trace_filter_dlp": "DLP",
   "web.sidebar.trace_filter_other": "other",
   "web.sidebar.trace_search_count": "{shown} of {total}",
   "web.sidebar.trace_count": "{count} events",

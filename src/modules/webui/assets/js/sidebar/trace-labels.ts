@@ -99,6 +99,8 @@ export function rowLabel(entry: TraceEntry): string {
       return gateLabel(entry);
     case "request":
       return t("web.request.row");
+    case "dlp":
+      return t("web.dlp.title");
     default:
       return labelOf(entry.name);
   }

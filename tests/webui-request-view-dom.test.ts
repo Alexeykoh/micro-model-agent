@@ -48,6 +48,8 @@ const DICT = {
   "web.request.truncated": "Snapshot truncated by size.",
   "web.request.copy": "copy JSON",
   "web.request.copied": "copied",
+  "web.dlp.title": "Data policy (DLP)",
+  "web.dlp.total": "Redacted values: {count}",
 };
 i18n.I18N.dicts = { en: DICT };
 
@@ -210,6 +212,16 @@ describe("provider request popup UX", () => {
     root.querySelector<HTMLButtonElement>(".req-search-clear")!.click();
     expect(input.value).toBe("");
     expect(root.querySelectorAll(".req-msg").length).toBe(3);
+  });
+
+  it("открывает окно «Политика данных (DLP)» из запроса при наличии сводки хода", () => {
+    const summary = { total: 1, stats: { path: 1 }, kinds: {}, targets: [], hits: [] };
+    popup.openRequestDialog(request, { egress: summary });
+    const btn = host().querySelector<HTMLButtonElement>(".req-dlp-open");
+    expect(btn?.textContent).toBe("Data policy (DLP)");
+    btn!.click();
+    expect(document.getElementById("subTitle")?.textContent).toBe("Data policy (DLP)");
+    expect(host().textContent).toContain("Redacted values: 1");
   });
 
   it("ищет по system-промпту и очищает поиск по Escape", () => {
