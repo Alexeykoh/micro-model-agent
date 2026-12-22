@@ -21,6 +21,8 @@ export function detectPii(text: string, excluded = urlRanges(text)): Finding[] {
     ...detectByPii(text, excluded),
     ...detectNaturalPii(text, excluded),
     ...detectAdPii(text, excluded),
-    ...detectIntlPii(text, excluded),
+    // Сетевые/крипто-формы ловим и внутри URL: адрес кошелька или внутренний IP
+    // в ссылке — такая же утечка; path-детектор URL по-прежнему игнорирует.
+    ...detectIntlPii(text, []),
   ];
 }

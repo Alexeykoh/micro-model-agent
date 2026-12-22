@@ -113,6 +113,8 @@ const PII_FIELDS = new Set([
   "distinguishedname",
   "objectguid",
   "objectsid",
+  "sidhistory",
+  "cn",
   "displayname",
   "mailnickname",
   "memberof",

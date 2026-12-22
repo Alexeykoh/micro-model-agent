@@ -8,10 +8,14 @@
  * Паттерны и `looksSecret` живут в `secret-patterns.ts` (порог 300 строк).
  */
 import type { Finding } from "../types";
-import { PATTERNS, looksSecret } from "./secret-patterns";
+import {
+  PATTERNS,
+  looksSecret,
+  looksStrongSecretLiteral,
+  secretPreview,
+} from "./secret-patterns";
 
-export { secretPreview } from "./secret-patterns";
-export { looksSecret };
+export { looksSecret, looksStrongSecretLiteral, secretPreview };
 
 /** Явные секреты в URL (`?token=sk-…`, `user:pass@`): URL-исключение здесь не
  * применяется — иначе секрет в ссылке/connection string не маскировался бы. */
@@ -32,8 +36,11 @@ export function detectSecrets(text: string): Finding[] {
       const start = span ? span[0] : m.index;
       const end = span ? span[1] : m.index + raw.length;
       // Форма значения решает: `password === confirmPassword` — не секрет.
-      if (p.kind === "secret:key" && !looksSecret(raw, p.quoted)) continue;
-      if (p.validate && !p.validate(raw)) continue;
+      if (p.validate) {
+        if (!p.validate(raw)) continue;
+      } else if (p.kind === "secret:key" && !looksSecret(raw, p.quoted)) {
+        continue;
+      }
       findings.push({
         dataClass: "secret",
         kind: p.kind,

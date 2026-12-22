@@ -5,7 +5,7 @@
  */
 import type { DataPolicyConfig, Finding } from "../types";
 import { fieldClassFor, isPolicyMask, normalizeFieldName } from "../field-rules";
-import { looksSecret } from "./secrets";
+import { looksSecret, looksStrongSecretLiteral } from "./secrets";
 
 const CODE_WORDS = new Set([
   "string",
@@ -57,10 +57,25 @@ function findingFor(cls: "secret" | "pii", field: string, start: number, end: nu
   };
 }
 
-/** Строки YAML/LDIF/PowerShell: `key: value`, `key:: base64`. */
-const LINE_RE = /^[ \t]*(?:-\s+)?([A-Za-z_$][\w$.-]*)\s*(?:::|:)[ \t]+(\S[^\r\n]*)$/gmd;
+/** Строки YAML/LDIF/PowerShell/env: `key: value`, `key:: base64`, `KEY=value`. */
+const LINE_RE = /^[ \t]*(?:-\s+)?([A-Za-z_$][\w$.-]*)\s*(::|:|=)[ \t]*(\S[^\r\n]*)$/gmd;
 const TYPE_WORDS = /^(?:string|number|boolean|bigint|object|symbol|unknown|any|never|void|null|undefined)\b/i;
 const PROPERTY_ACCESS = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+$/;
+const ENV_KEY = /^[A-Z][A-Z0-9_]*$/;
+const PLAIN_IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+/** AD-поля, для которых `Key=value` без кавычек — обычный формат выгрузки. */
+const AD_LINE_FIELDS = new Set([
+  "samaccountname",
+  "userprincipalname",
+  "distinguishedname",
+  "objectguid",
+  "objectsid",
+  "displayname",
+  "mailnickname",
+  "memberof",
+  "employeenumber",
+  "cn",
+]);
 
 function cleanLineValue(raw: string): string {
   return raw.trim().replace(/[,;]+$/, "");
@@ -84,10 +99,10 @@ function labeledSecretValue(raw: string): string | undefined {
   if (CODE_WORDS.has(v.toLowerCase()) || /^(?:process|import|require|function|new|await|this)\./.test(v)) {
     return undefined;
   }
-  return looksSecret(v, true) ? v : undefined;
+  return looksStrongSecretLiteral(v) ? v : undefined;
 }
 
-/** Пары `key: value` без кавычек (YAML, LDIF, вывод PowerShell). */
+/** Пары `key: value` / `key=value` без кавычек (YAML, LDIF, PowerShell, env). */
 function detectLineFields(
   text: string,
   config: DataPolicyConfig,
@@ -97,14 +112,30 @@ function detectLineFields(
   let m: RegExpExecArray | null;
   while ((m = LINE_RE.exec(text)) !== null) {
     const key = m[1];
-    const raw = m[2];
+    const sep = m[2];
+    const raw = m[3];
+    // `password === confirmPassword`, `a == b`: это оператор сравнения, не литерал.
+    if (sep === "=" && raw.startsWith("=")) continue;
     const cls = fieldClassFor(key, config, key);
     if (!cls) continue;
-    const span = m.indices?.[2];
+    const span = m.indices?.[3];
     if (!span) continue;
     const value = cls === "secret" ? labeledSecretValue(raw) : cleanLineValue(raw);
     if (!value) continue;
-    if (cls === "pii" && (!looksPiiFieldValue(value) || looksCodeValue(value))) continue;
+    if (cls === "pii") {
+      if (!looksPiiFieldValue(value) || looksCodeValue(value)) continue;
+      // `userName = alice` в коде — ссылка на переменную, не литерал. Для env
+      // (`USER_NAME=alice`) и AD-полей (`sAMAccountName=jdoe`) формат штатный.
+      const normKey = normalizeFieldName(key);
+      if (
+        sep === "=" &&
+        PLAIN_IDENTIFIER.test(value) &&
+        !ENV_KEY.test(key) &&
+        !AD_LINE_FIELDS.has(normKey)
+      ) {
+        continue;
+      }
+    }
     const lead = raw.length - raw.trimStart().length;
     const start = span[0] + lead;
     const end = start + value.length;
