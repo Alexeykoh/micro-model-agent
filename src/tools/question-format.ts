@@ -115,6 +115,37 @@ export function markRepeatedKnown(ctx: object, known: KnownQuestion[]): boolean 
 }
 
 /**
+ * Ответы, уже полученные в ЭТОМ ходе (WeakMap по ctx, чистится на старте хода).
+ * Повтор того же вопроса в том же ходе не переспрашивает пользователя, а
+ * возвращает сохранённый ответ + директиву модели не спрашивать снова
+ * (наблюдалось: слабая модель после полученного ответа снова звала question).
+ */
+const answeredThisTurn = new WeakMap<object, Map<string, string[]>>();
+
+/** Начать ход: забыть ответы прошлого хода (сабагенты не трогают родителя). */
+export function beginQuestionTurn(ctx: object | undefined): void {
+  if (!ctx) return;
+  if (((ctx as { recursionDepth?: number }).recursionDepth ?? 0) > 0) return;
+  answeredThisTurn.delete(ctx);
+}
+
+/** Уже данный в этом ходе ответ на вопрос (undefined — не спрашивали). */
+export function lookupAnswered(ctx: object, spec: QuestionSpec): string[] | undefined {
+  return answeredThisTurn.get(ctx)?.get(questionSignature(spec));
+}
+
+/** Запомнить непустой ответ пользователя на вопрос текущего хода. */
+export function rememberAnswered(ctx: object, spec: QuestionSpec, answer: string[]): void {
+  if (answer.length === 0) return;
+  let map = answeredThisTurn.get(ctx);
+  if (!map) {
+    map = new Map();
+    answeredThisTurn.set(ctx, map);
+  }
+  map.set(questionSignature(spec), [...answer]);
+}
+
+/**
  * Значимые слова текста: lowercase, unicode-разбивка, длина ≥ 4. Короче
  * ("тип", "для", "что") — шум для overlap-мэтчинга.
  */

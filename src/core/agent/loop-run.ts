@@ -24,6 +24,7 @@ import { getOtelAdapter } from "../../modules/otel/adapter";
 import { costBudgetExceeded } from "./cost-budget";
 import { accumulateToolTargets } from "./loop-nudges";
 import { beginDestructiveScope } from "../../tools/destructive-scope";
+import { beginQuestionTurn } from "../../tools/question-format";
 
 /** Хосты фаз и доступ к мутабельному состоянию агента. */
 export interface LoopRunCtx {
@@ -64,6 +65,9 @@ export async function executeAgentLoop(
   // Destructive-скоуп — per-turn: named-path берём из сообщения пользователя,
   // touched-пути агент накопит сам по ходу.
   beginDestructiveScope(ctx.deps.toolCtx, input);
+  // Ответы на question — тоже per-turn: повтор вопроса в том же ходе не
+  // переспрашивает пользователя, а новый ход начинает с чистого листа.
+  beginQuestionTurn(ctx.deps.toolCtx);
 
   // Новый ход: условия директив харнесса обнулены (стрики — per-turn), поэтому
   // стоящие директивы прошлого хода снимаются. Внутри хода они переживают

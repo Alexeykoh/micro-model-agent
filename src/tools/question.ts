@@ -7,8 +7,10 @@ import { globalMemoryDir } from "../config/paths";
 import {
   MAX_QUESTIONS_PER_CALL,
   collectMemoryHits,
+  lookupAnswered,
   markRepeatedKnown,
   normalizeQuestions,
+  rememberAnswered,
   splitByMemory,
 } from "./question-format";
 import type { QuestionSpec } from "./question-format";
@@ -133,28 +135,35 @@ export const questionTool: ToolDefinition = {
     const toAsk = truncated > 0 ? unknown.slice(0, MAX_QUESTIONS_PER_CALL) : unknown;
 
     const answers: string[][] = [];
+    const repeatedAsked: string[] = [];
     for (let i = 0; i < toAsk.length; i++) {
       const q = toAsk[i];
+      const prior = lookupAnswered(ctx, q);
+      if (prior) {
+        answers.push(prior);
+        repeatedAsked.push(q.question);
+        continue;
+      }
       const progress =
         toAsk.length > 1
           ? t("tool.question.progress", {
               current: i + 1,
-              total: questions.length,
+              total: toAsk.length,
             })
           : undefined;
-      answers.push(
-        await askUser(
-          q.question,
-          {
-            header: q.header,
-            options: q.options,
-            multiple: q.multiple,
-            custom: q.custom,
-            progress,
-          },
-          ctx.promptIO,
-        ),
+      const answer = await askUser(
+        q.question,
+        {
+          header: q.header,
+          options: q.options,
+          multiple: q.multiple,
+          custom: q.custom,
+          progress,
+        },
+        ctx.promptIO,
       );
+      rememberAnswered(ctx, q, answer);
+      answers.push(answer);
     }
 
     // Явный путь в ответе пользователя расширяет destructive-scope; «убери мусор» — нет.
@@ -185,6 +194,9 @@ export const questionTool: ToolDefinition = {
     }
     if (repeatedKnown) {
       parts.push(t("tool.question.memory_repeat"));
+    }
+    if (repeatedAsked.length > 0) {
+      parts.push(t("tool.question.repeat_answered", { questions: repeatedAsked.join("; ") }));
     }
     parts.push(t("tool.question.session_only"));
     if (truncated > 0) {
