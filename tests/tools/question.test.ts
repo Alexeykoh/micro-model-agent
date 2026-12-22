@@ -12,6 +12,7 @@ import {
   markRepeatedKnown,
   MAX_QUESTIONS_PER_CALL,
 } from "../../src/tools/question";
+import { beginQuestionTurn } from "../../src/tools/question-format";
 import type { PromptIO } from "../../src/tools/prompt-io";
 import { t } from "../../src/i18n/index";
 
@@ -255,6 +256,52 @@ describe("collectMemoryHits keyword overlap", () => {
       { question: "Какой бюджет?" },
     );
     expect(hits).toEqual([]);
+  });
+});
+
+describe("questionTool per-turn anti-loop", () => {
+  it("does not prompt the user twice for the same question in one turn", async () => {
+    const io = fakeIO({ askText: vi.fn(async () => "Kazan") });
+    const c = { promptIO: io, ...noMemory } as any;
+    const args = { questions: [{ question: "Which city?" }] };
+    const first = await questionTool.handler(c, args);
+    const second = await questionTool.handler(c, {
+      questions: [{ question: "  which   CITY? " }],
+    });
+    expect(first.output).toContain("Kazan");
+    expect(second.success).toBe(true);
+    expect(second.output).toContain("Kazan");
+    expect(second.output).toContain(t("tool.question.repeat_answered", { questions: "  which   CITY? " }));
+    expect(io.askText).toHaveBeenCalledOnce();
+  });
+
+  it("starts fresh on a new turn", async () => {
+    const io = fakeIO({ askText: vi.fn(async () => "Kazan") });
+    const c = { promptIO: io, ...noMemory } as any;
+    const args = { questions: [{ question: "Which city?" }] };
+    await questionTool.handler(c, args);
+    beginQuestionTurn(c);
+    await questionTool.handler(c, args);
+    expect(io.askText).toHaveBeenCalledTimes(2);
+  });
+
+  it("still asks a different question in the same turn", async () => {
+    const io = fakeIO({ askText: vi.fn(async () => "answer") });
+    const c = { promptIO: io, ...noMemory } as any;
+    await questionTool.handler(c, { questions: [{ question: "Which city?" }] });
+    await questionTool.handler(c, { questions: [{ question: "Favorite color?" }] });
+    expect(io.askText).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not cache an empty (unanswered) answer", async () => {
+    const askText = vi.fn(async () => "x");
+    askText.mockResolvedValueOnce("");
+    const io = fakeIO({ askText });
+    const c = { promptIO: io, ...noMemory } as any;
+    const args = { questions: [{ question: "Which city?" }] };
+    await questionTool.handler(c, args);
+    await questionTool.handler(c, args);
+    expect(askText).toHaveBeenCalledTimes(2);
   });
 });
 
