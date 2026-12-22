@@ -40,6 +40,11 @@ const SECRET_KIND_PUBLIC: Record<string, string> = {
   "secret:bearer": "bearer",
   "secret:jwt": "jwt",
   "secret:prefix": "prefix",
+  "secret:private-key": "private-key",
+  "secret:basic": "basic",
+  "secret:connection": "connection",
+  "secret:ntlm": "ntlm",
+  "secret:webhook": "webhook",
 };
 
 /** Кап отпечатков на вид: агрегат не должен расти вместе с ходом (INV-DLP-8). */
