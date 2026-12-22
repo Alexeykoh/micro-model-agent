@@ -132,6 +132,8 @@ describe("DLP: AD-значения без имени поля", () => {
   it("одиночный RDN и обрывок SID — не находка", () => {
     expect(detectPii("CN=Jane Doe", []).some((f) => f.kind === "ad-dn")).toBe(false);
     expect(detectPii("S-1-5", []).some((f) => f.kind === "ad-sid")).toBe(false);
+    // CN= как имя поля всё равно маскируется field-aware-слоем.
+    expect(textOut("CN=Jane Doe")).toBe("CN=[PII]");
   });
 });
 
@@ -204,7 +206,7 @@ describe("DLP: benign-контроль (новые правила не лома�
     "const url = 'https://example.com/docs/guide';",
     "postgres://localhost/app",
     "release 2026-11-02, version 1.2.3",
-    "CN=Jane Doe",
+    "OU=Servers",
   ];
 
   for (const src of benign) {

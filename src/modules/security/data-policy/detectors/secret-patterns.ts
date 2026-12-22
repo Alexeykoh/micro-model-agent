@@ -54,6 +54,58 @@ function isMaskLike(value: string): boolean {
   return /^\$\{/.test(v) || v.startsWith("$") || /^\[[A-Z][A-Z-]*\]$/.test(v) || /^<[A-Z]+:/.test(v);
 }
 
+const CODE_WORDS = new Set([
+  "password",
+  "passwd",
+  "secret",
+  "token",
+  "string",
+  "number",
+  "boolean",
+  "object",
+  "symbol",
+  "undefined",
+  "null",
+  "true",
+  "false",
+  "value",
+  "function",
+]);
+
+const PROPERTY_ACCESS_RE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
+
+/**
+ * Литерал секрета без кавычек после явного имени (`password=hunter2`,
+ * `LAPS password: hunter2`, `userPassword=mysecret`).
+ *
+ * Отличие от `looksSecret`: короткие значения 6–15 символов допустимы, если
+ * в них есть цифра/спецсимвол либо это однорегистровое слово от 8 символов.
+ * Ссылки на код (`confirmPassword`, `jwt.sign`, `process.env.X`) отсекаются.
+ */
+export function looksStrongSecretLiteral(value: string): boolean {
+  const v = value.trim();
+  if (!v || isMaskLike(v)) return false;
+  if (KNOWN_PREFIX.test(v)) return true;
+  if (CODE_WORDS.has(v.toLowerCase())) return false;
+  if (PROPERTY_ACCESS_RE.test(v)) return false;
+  if (/^(?:process|import|require|function|new|await|this|self|window|config|env)\./.test(v)) {
+    return false;
+  }
+  if (/=>|===|!==|&&|\|\||\$\{/.test(v)) return false;
+  const hasDigit = /\d/.test(v);
+  const hasLetter = /[A-Za-z]/.test(v);
+  const hasSpecial = /[^A-Za-z0-9]/.test(v);
+  if (!hasLetter) return false;
+  if (hasDigit || hasSpecial) {
+    if (v.length < 5) return false;
+    // `getSecret`, `confirmPassword` — смешанный регистр без цифр/спецсимволов.
+    if (!hasDigit && !hasSpecial && /[a-z]/.test(v) && /[A-Z]/.test(v)) return false;
+    return true;
+  }
+  // Парольная фраза из букв: только строчные или только прописные, от 8 знаков.
+  return v.length >= 8 && (v === v.toLowerCase() || v === v.toUpperCase());
+}
+
 /**
  * Паттерны детектора. Порядок важен: более специфичные идут первыми, иначе
  * `key = value` перехватит `Bearer …`.
@@ -72,6 +124,25 @@ export const PATTERNS: SecretPattern[] = [
     valueGroup: 2,
     quoted: true,
     kind: "secret:key",
+  },
+  // Явные имена паролей/секретов без кавычек, в том числе короткие значения
+  // (`password=hunter2`, `LAPS password: hunter2`, `userPassword=…`).
+  // Идёт до общего правила: форма значения проверяется строже по контексту.
+  {
+    re: new RegExp(
+      `\\b${KEY_PREFIX}(?:password|passwd|pwd|passphrase|passcode|secret|secret[_-]?key|` +
+        "token|bearer|api[_-]?key|apikey|" +
+        "user[_-]?password|unicodepwd|ms[_-]?mcs[_-]?adm[_-]?pwd|adm[_-]?pwd|" +
+        "client[_-]?secret|secret[_-]?access[_-]?key|api[_-]?secret|auth[_-]?key|" +
+        "encryption[_-]?key|signing[_-]?key|private[_-]?key|account[_-]?key|" +
+        "shared[_-]?access[_-]?key|bind[_-]?password)\\s*[:=]\\s*" +
+        "([A-Za-z0-9_\\-./+~@!#$%^&*?]{5,})",
+      "gi",
+    ),
+    valueGroup: 1,
+    quoted: false,
+    kind: "secret:key",
+    validate: looksStrongSecretLiteral,
   },
   // `api_key = …` — значение без кавычек.
   {
@@ -104,21 +175,22 @@ export const PATTERNS: SecretPattern[] = [
   // Приватный ключ целиком (PEM/OpenSSH/PGP) и отдельный заголовок, если блок
   // обрезан. Отдельный заголовок ловит и `BEGIN RSA PRIVATE KEY` без END.
   {
-    re: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----[\s\S]{0,16384}?-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g,
+    re: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,524288}?-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY(?: BLOCK)?-----/g,
     valueGroup: 0,
     quoted: true,
     kind: "secret:private-key",
   },
   {
-    re: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g,
+    re: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY(?: BLOCK)?-----/g,
     valueGroup: 0,
     quoted: true,
     kind: "secret:private-key",
   },
-  // Учётные данные в URI подключения: `postgres://user:pass@host/db`.
+  // Учётные данные в URI подключения: `postgres://user:pass@host/db` и
+  // `redis://:pass@host` (пустой логин).
   {
-    re: /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/@]{1,64}:([^\s/@]{1,128})@/gi,
-    valueGroup: 1,
+    re: /\b[a-z][a-z0-9+.-]{1,20}:\/\/([^\s:/@]{0,64}):([^\s/@]{1,128})@/gi,
+    valueGroup: 2,
     quoted: false,
     kind: "secret:connection",
     validate: (v) => v.length >= 3 && !isMaskLike(v),
