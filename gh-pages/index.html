@@ -651,8 +651,10 @@ POST /v1/tasks/:jobId/cancel   POST /v1/tasks/:jobId/answer</pre>
             <ul class="feat">
               <li class="mutate" data-i18n="safety.f4">
                 Egress policy (DLP): before a call leaves for an external provider, absolute paths,
-                machine and user names, environment values, secrets and PII are replaced with stable
-                tokens. Loopback keeps the real values.
+                machine and user names, environment values, secrets, PII and Active Directory
+                identifiers (SID, DN, UPN, DOMAIN\user) are replaced with stable tokens; secrets
+                cover private keys, URI credentials, hashes and popular token formats. Loopback
+                keeps the real values, while Trace highlights the masks in request snapshots.
               </li>
               <li data-i18n="safety.f5">
                 Session files can be encrypted with AES-256-GCM, logs are scrubbed of secrets, and

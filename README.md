@@ -43,6 +43,7 @@ Most agents (Devin, Cursor, Copilot) are glued to cloud models or pricey APIs �
 
 - **6-phase agent loop** (`INIT → THINK → OBSERVE → VERIFY → OUTPUT → ERROR`) — one path, predictable, debuggable
 - **Context budget management** — per-model budgets with sliding-window compaction that preserves facts, decisions, and errors, keeps a `[Tool ledger]` of what was already read, and calibrates its token estimate against the provider's real `prompt_tokens`
+- **Quiet narration** — intermediate text before a tool batch is kept in the session log and model context but hidden in `quiet` CLI/web output; the final answer, errors and statuses stay visible
 - **Honest-stop guards** — failed tool batches and duplicate-tool loops stop the loop with a truthful status instead of letting a small model grind (honest stop, duplicate-tool budget, forced tool-less final answer)
 - **Hallucination detection** — fact checks (file paths), consistency checks (decision rollbacks), confidence checks, plus claim verification: "created file X" / "output says Y" / "the price is Z" are checked against real tool output
 - **Execution guarantees** — LLM-driven auto-planning (no keyword heuristics), validated plan/step contracts, stuck detection, off-track warnings, automatic plan advancement, and pending plans that survive a soft tool budget
@@ -63,7 +64,7 @@ Most agents (Devin, Cursor, Copilot) are glued to cloud models or pricey APIs �
 
 **Experience**
 
-- **Web mode `mma web`** — a browser chat (SSE + REST) on the same core and sessions, no TTY needed; first run opens the setup wizard right in the browser. Sidebar tabs: Session, Files (tree + search + chat-style file preview), Changes (A/B and unified diff, preview, `@path` attach, git actions), Subagents, Processes (live output), LSP, Trace (live per-session event stream), Plugins, Map. Parallel turns per session, tab persistence, activity rail, manual skill toggle in Settings → Skills, compact subagent cards with expandable details, running-session marker in history, MMART the loader face
+- **Web mode `mma web`** — a browser chat (SSE + REST) on the same core and sessions, no TTY needed; first run opens the setup wizard right in the browser. Sidebar tabs: Session, Files (tree + search + chat-style file preview), Changes (canonical git list with staged/unstaged sections and bulk actions, A/B and unified diff, preview, `@path` attach, git actions), Subagents, Processes (live output), LSP, Trace (filterable/searchable live event stream with full-width details and provider request snapshots), Plugins, Map. Parallel turns per session, tab persistence, activity rail, manual skill toggle in Settings → Skills, compact subagent cards with expandable details, running-session marker in history, quiet narration hidden from the feed, MMART the loader face
 - **REPL** — compact banner and grouped tool cards, `Ctrl+R` history search, `Ctrl+K` session picker, interactive `/resume`, single-`Esc` run interrupt, robust `Ctrl+C`, reasoning hidden by default (show with `/reasoning show`)
 - **Service mode `mma serve`** — the same agent as a headless HTTP service with a versioned contract (Agent Service API v1): sessions, tasks, SSE, webhooks, and a live OpenAPI 3.1 spec at `/v1/openapi.json`
 - **Onboarding** — `mma setup` (provider wizard), `mma meet` ("Let's get acquainted": an interview written to global memory), `mma agents init` (generate/improve `AGENTS.md`)
@@ -79,7 +80,7 @@ Most agents (Devin, Cursor, Copilot) are glued to cloud models or pricey APIs �
 
 **Safety**
 
-- **Security module** — on by default (balanced policy): bash validation, path/network policies (SSRF), content scanning, session encryption, audit log, plus always-on protected paths (`.git/`, `.env*`, keys); egress DLP adds field-aware detection (`sensitiveFields`/`secretFields`), custom regex rules and exact terms, response-side scanning with hold-back, audit mode and per-class actions (`allow|audit|redact|block`)
+- **Security module** — on by default (balanced policy): bash validation, path/network policies (SSRF), content scanning, session encryption, audit log, plus always-on protected paths (`.git/`, `.env*`, keys); egress DLP adds field-aware detection (`sensitiveFields`/`secretFields`), custom regex rules and exact terms, Active Directory identifiers (SID, distinguishedName, UPN, `DOMAIN\user`, GUID after markers), expanded secret formats (private keys, URI credentials, NTLM/LM hashes, AD attributes), response-side scanning with hold-back, audit mode and per-class actions (`allow|audit|redact|block`). In the web UI, masks in provider request snapshots are highlighted with a hover card and DLP details open from Trace egress rows
 
 ---
 

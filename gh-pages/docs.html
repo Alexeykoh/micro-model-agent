@@ -646,8 +646,9 @@ mma web --token auto    # то же на loopback: токен + форма вх�
               <tr>
                 <td>Changes</td>
                 <td>
-                  A/B side-by-side и unified diff, превью файла, прикрепление пути в чат
-                  (<code>@path</code>) и git-действия с подтверждением
+                  канонический git-список со сворачиваемыми staged/unstaged, массовыми действиями,
+                  бейджами статусов и разделением пути; unified diff по умолчанию (и Split/Unified),
+                  stage в diff, панель коммита, превью файла и прикрепление <code>@path</code> в чат
                 </td>
               </tr>
               <tr>
@@ -664,7 +665,11 @@ mma web --token auto    # то же на loopback: токен + форма вх�
               </tr>
               <tr>
                 <td>Trace</td>
-                <td>живой поток событий сессии, детали тулов, логи</td>
+                <td>
+                  живой поток событий сессии: поиск, фильтры, бейджи и подробности полной шириной;
+                  снимки запросов провайдеру — фильтры по ролям, поиск, детали, подсветка масок DLP
+                  и диалог DLP из egress/запроса
+                </td>
               </tr>
               <tr>
                 <td>Plugins</td>
@@ -697,9 +702,14 @@ mma web --token auto    # то же на loopback: токен + форма вх�
               по умолчанию reasoning скрыт (включить — <code>/reasoning show</code>).
             </li>
             <li>
+              <b>Тихий чат</b>: промежуточная narration перед пакетом тулов скрыта в quiet-выводе
+              (в <code>session.jsonl</code>, контексте и history API она сохраняется); финальный
+              ответ, ошибки и статусы остаются видны.
+            </li>
+            <li>
               <b>Превью и diff</b>: файлы из ленты и вкладки Files открываются в чат-стиле поверх
-              диалога; во вкладке Changes — unified и A/B diff, кнопка «к чату» добавляет
-              <code>@path</code> в композер.
+              диалога; во вкладке Changes — unified и Split/Unified diff, кнопка «к чату»
+              добавляет <code>@path</code> в композер.
             </li>
             <li>
               <b>Скиллы</b>: в <b>Settings → Skills</b> каждый скилл можно загрузить или выгрузить
@@ -1163,12 +1173,26 @@ mma security enable-audit</code></pre>
                 </td>
               </tr>
               <tr>
+                <td>AD-идентификаторы</td>
+                <td>
+                  Active Directory: SID, <code>distinguishedName</code> (<code>CN=…,OU=…,DC=…</code>),
+                  UPN без TLD (<code>jdoe@corp</code>), down-level logon <code>DOMAIN\user</code>,
+                  GUID только после маркера <code>objectGUID</code>/<code>GUID</code>; атрибуты AD
+                  (<code>sAMAccountName</code>, <code>userPrincipalName</code>,
+                  <code>objectGUID</code>, <code>memberOf</code>, <code>ms-Mcs-AdmPwd</code>)
+                  классифицируются field-aware; форматы LDIF/YAML/PowerShell распознаются.
+                </td>
+              </tr>
+              <tr>
                 <td><code>secret</code></td>
                 <td>
                   Ключи и токены: <code>api_key</code>, <code>token</code>, <code>password</code>,
                   <code>secret</code> в <code>key=value</code>/<code>key: value</code>,
                   <code>Bearer …</code>, JWT, префиксы <code>sk-…</code>, <code>ghp_…</code>,
-                  <code>github_pat_…</code>, <code>AKIA…</code>, <code>xox…</code> и др.
+                  <code>github_pat_…</code>, <code>AKIA…</code>, <code>xox…</code>; PEM/PGP/PPK-ключи,
+                  учётные данные в URI (<code>redis://:pass@host</code>), вывод <code>secretsdump</code>,
+                  NTLM/LM-хэши, <code>userPassword</code> и другие популярные форматы; benign-контроль
+                  снижает ложные срабатывания.
                 </td>
               </tr>
               <tr>
@@ -1348,8 +1372,10 @@ mma config set security.dataPolicy.providerBlockGlobs "settings/**,**/settings/*
             <li>
               <b>Видимость:</b> бейдж DLP под ответом показывает <em>где именно</em> вычищено
               (сообщение/тул, поле, диапазон), Trace — поп-ап «Запрос провайдеру» (system → messages
-              → tools, после редакции и до сети), вкладка «Безопасность» — живой журнал
-              block/DLP/approval/SSRF.
+              → tools, после редакции и до сети) с поиском/фильтрами по ролям и деталями (модель,
+              хост, параметры, размеры, SHA system); маски в снимке подсвечиваются с hover-карточкой
+              и симметричным переходом к совпадению, диалог DLP открывается из строк egress и
+              попапа запроса; вкладка «Безопасность» — живой журнал block/DLP/approval/SSRF.
             </li>
             <li>
               <b>Taint:</b> текст, произведённый локальной моделью по защищённым файлам,
