@@ -1,0 +1,266 @@
+{
+  "runId": "p1-opencode",
+  "harness": "opencode",
+  "promptId": "p1",
+  "prompt": "Сделай лендинг для магазина велосипедов на React. Хочу стильно и современно, с несколькими секциями — чтобы можно было показать клиенту. Проект должен собираться.",
+  "model": "deepseek-v4.1-flash",
+  "provider": "opencode-go",
+  "exitCode": 1,
+  "signal": null,
+  "timedOut": true,
+  "durationMs": 1200342,
+  "workspace": "workspaces\\p1-opencode",
+  "metrics": {
+    "sessionIDs": [
+      "ses_d68a6efbdffe7osPoZ36ufCckB"
+    ],
+    "eventTypes": {
+      "step_start": 70,
+      "tool_use": 122,
+      "step_finish": 69
+    },
+    "llmSteps": 70,
+    "llmRequestCount": 69,
+    "requestsByPurpose": {
+      "agent": 69
+    },
+    "tokens": {
+      "input": 146162,
+      "output": 77728,
+      "reasoning": 65432,
+      "cacheRead": 5821654,
+      "cacheWrite": 0,
+      "total": 223890
+    },
+    "toolCalls": 122,
+    "toolResults": 122,
+    "toolNames": {
+      "read": 31,
+      "shell": 34,
+      "write": 27,
+      "edit": 29,
+      "grep": 1
+    },
+    "assistantEvents": 0,
+    "assistantTextParts": 0,
+    "visibleTextChars": 0,
+    "visibleTextWords": 0,
+    "finalText": "",
+    "finalChars": 0,
+    "finalWords": 0,
+    "badLines": 0,
+    "stderrTail": "",
+    "rawStdoutTail": "ult__info h3').textContent()\\\\nawait m.page.locator('.quiz-card').screenshot({ path: `${outDir}/34-mobile-quiz-result.png` })\\\\nawait m.ctx.close()\\\\n\\\\nconsole.log(JSON.stringify(report, null, 2))\\\\nawait browser.close()\\\\n\\\", \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\Alexe\\\\\\\\AppData\\\\\\\\Local\\\\\\\\Temp\\\\\\\\opencode\\\\\\\\qa-final.mjs\\\"}\"},\"time\":{\"start\":1797836694562,\"end\":1797836709360}}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1797836709362,\"sessionID\":\"ses_d68a6efbdffe7osPoZ36ufCckB\",\"part\":{\"id\":\"prt_2976b1df2001hU6yLeNcCrwD6K\",\"sessionID\":\"ses_d68a6efbdffe7osPoZ36ufCckB\",\"messageID\":\"msg_2976ac394001J80vBzr4aoq1CC\",\"type\":\"step-finish\",\"reason\":\"tool-calls\",\"cost\":0,\"tokens\":{\"input\":2903,\"output\":3617,\"reasoning\":644,\"cache\":{\"read\":171217,\"write\":0}}}}\r\n{\"type\":\"step_start\",\"timestamp\":1797836713094,\"sessionID\":\"ses_d68a6efbdffe7osPoZ36ufCckB\",\"part\":{\"id\":\"prt_2976b2c860012rCPv5260JzpcV\",\"sessionID\":\"ses_d68a6efbdffe7osPoZ36ufCckB\",\"messageID\":\"msg_2976b1e33001xCVRSbg8R4RCEF\",\"type\":\"step-start\"}}\r\n"
+  },
+  "scan": {
+    "fileCount": 35,
+    "loc": 8475,
+    "files": [
+      {
+        "path": ".gitignore",
+        "size": 51,
+        "lines": 0
+      },
+      {
+        "path": "index.html",
+        "size": 751,
+        "lines": 19
+      },
+      {
+        "path": "package-lock.json",
+        "size": 29840,
+        "lines": 937
+      },
+      {
+        "path": "package.json",
+        "size": 477,
+        "lines": 23
+      },
+      {
+        "path": "public\\favicon.svg",
+        "size": 403,
+        "lines": 7
+      },
+      {
+        "path": "public\\images\\bike-gravel.webp",
+        "size": 174994,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\bike-metro.webp",
+        "size": 121986,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\bike-peak.webp",
+        "size": 191604,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\bike-ridge.webp",
+        "size": 39996,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\bike-strada.webp",
+        "size": 120022,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\bike-urban.webp",
+        "size": 82540,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\community.webp",
+        "size": 167248,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\hero.webp",
+        "size": 336300,
+        "lines": 0
+      },
+      {
+        "path": "public\\images\\testride.webp",
+        "size": 468926,
+        "lines": 0
+      },
+      {
+        "path": "src\\App.jsx",
+        "size": 4696,
+        "lines": 172
+      },
+      {
+        "path": "src\\components\\Benefits.jsx",
+        "size": 6528,
+        "lines": 169
+      },
+      {
+        "path": "src\\components\\CartDrawer.jsx",
+        "size": 6827,
+        "lines": 184
+      },
+      {
+        "path": "src\\components\\Catalog.jsx",
+        "size": 7433,
+        "lines": 200
+      },
+      {
+        "path": "src\\components\\Contact.jsx",
+        "size": 14398,
+        "lines": 366
+      },
+      {
+        "path": "src\\components\\Faq.jsx",
+        "size": 3577,
+        "lines": 93
+      },
+      {
+        "path": "src\\components\\Footer.jsx",
+        "size": 3341,
+        "lines": 96
+      },
+      {
+        "path": "src\\components\\Header.jsx",
+        "size": 3976,
+        "lines": 120
+      },
+      {
+        "path": "src\\components\\Hero.jsx",
+        "size": 4454,
+        "lines": 129
+      },
+      {
+        "path": "src\\components\\Logo.jsx",
+        "size": 1058,
+        "lines": 35
+      },
+      {
+        "path": "src\\components\\Marquee.jsx",
+        "size": 1219,
+        "lines": 53
+      },
+      {
+        "path": "src\\components\\Quiz.jsx",
+        "size": 9164,
+        "lines": 273
+      },
+      {
+        "path": "src\\components\\Reviews.jsx",
+        "size": 3950,
+        "lines": 107
+      },
+      {
+        "path": "src\\components\\TestRide.jsx",
+        "size": 2815,
+        "lines": 70
+      },
+      {
+        "path": "src\\data.js",
+        "size": 15697,
+        "lines": 341
+      },
+      {
+        "path": "src\\index.css",
+        "size": 97,
+        "lines": 4
+      },
+      {
+        "path": "src\\main.jsx",
+        "size": 479,
+        "lines": 20
+      },
+      {
+        "path": "src\\styles\\base.css",
+        "size": 19387,
+        "lines": 1122
+      },
+      {
+        "path": "src\\styles\\responsive.css",
+        "size": 14565,
+        "lines": 990
+      },
+      {
+        "path": "src\\styles\\sections.css",
+        "size": 52783,
+        "lines": 2938
+      },
+      {
+        "path": "vite.config.js",
+        "size": 133,
+        "lines": 7
+      }
+    ],
+    "packageJson": {
+      "name": "obod-bike-store",
+      "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview"
+      },
+      "dependencies": {
+        "@fontsource-variable/manrope": "^5.3.2",
+        "@fontsource-variable/unbounded": "^5.3.1",
+        "lucide-react": "^1.94.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+      },
+      "devDependencies": {
+        "@vitejs/plugin-react": "^6.3.1",
+        "vite": "^8.4.4"
+      }
+    },
+    "hasReact": true,
+    "sourceFileCount": 17,
+    "hasNodeModules": true
+  },
+  "build": {
+    "attempted": true,
+    "install": null,
+    "buildScript": "vite build",
+    "buildStatus": 0,
+    "buildStdoutTail": "ming...\n✓ 2245 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                                                0.84 kB │ gzip:  0.50 kB\ndist/assets/manrope-vietnamese-wght-normal-CYN2vEce.woff2      8.38 kB\ndist/assets/manrope-greek-wght-normal-DYTlBpHj.woff2           9.26 kB\ndist/assets/unbounded-vietnamese-wght-normal-rat7GD3o.woff2   13.88 kB\ndist/assets/manrope-cyrillic-wght-normal-DfGDO6bq.woff2       14.35 kB\ndist/assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2      15.16 kB\ndist/assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2          24.53 kB\ndist/assets/unbounded-cyrillic-wght-normal-C627f1f8.woff2     31.42 kB\ndist/assets/unbounded-latin-wght-normal-D5afBTBx.woff2        50.90 kB\ndist/assets/unbounded-latin-ext-wght-normal-D6H-S6MW.woff2   118.34 kB\ndist/assets/index-BY-TkP4t.css                                74.20 kB │ gzip: 18.83 kB\ndist/assets/index-O5GkLoip.js                                294.00 kB │ gzip: 90.04 kB\n\n✓ built in 631ms\n",
+    "buildStderrTail": "$ vite build\n"
+  }
+}

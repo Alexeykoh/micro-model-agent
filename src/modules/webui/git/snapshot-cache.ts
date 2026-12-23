@@ -55,9 +55,14 @@ async function withBase(
  * вызов ждёт сборку: без снимка чипам рисовать нечего.
  */
 export async function gitSnapshotCached(cache: GitCacheState, cwd: string, rev: number): Promise<GitSnapshot | null> {
+  // `builtAt === 0` — явная инвалидация после действия (stage/commit/…):
+  // следующий читатель обязан дождаться свежего снимка, иначе список и diff
+  // ещё раз покажут состояние до действия.
+  const invalidated = cache.builtAt === 0;
   const stale =
     cache.snapshot === null ||
     rev !== cache.rev ||
+    invalidated ||
     Date.now() - cache.builtAt > GIT_SNAPSHOT_TTL_MS;
   if (!stale) return cache.snapshot;
   if (!cache.inflight) {
@@ -73,8 +78,9 @@ export async function gitSnapshotCached(cache: GitCacheState, cwd: string, rev: 
         cache.inflight = null;
       });
   }
-  // Первый снимок — ждём; инвалидация — отдаём прежний, пусть добирает фон.
-  if (cache.snapshot === null) return await cache.inflight;
+  // Первый снимок и явная инвалидация — ждём; обычный TTL — отдаём прежний,
+  // пусть добирает фон.
+  if (cache.snapshot === null || invalidated) return await cache.inflight;
   void cache.inflight;
   return cache.snapshot;
 }

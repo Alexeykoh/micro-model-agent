@@ -1,8 +1,17 @@
 // Шифрование секретов конфига: AES-256-CBC + HMAC, ключ в ~/.mma/.encryption-key.
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
 import { join } from "path";
 import { readFileSync, writeFileSync, existsSync, copyFileSync } from "fs";
 import { globalMmaDir } from "../../config/paths";
+import { errMsg } from "../../utils";
+import { hkdfSha256Sync } from "../../utils/hkdf";
 
 /** Конфиг шифрования. */
 export interface EncryptionConfig {
@@ -75,84 +84,94 @@ export function getOrCreateEncryptionKey(config?: EncryptionConfig): Buffer {
   }
 }
 
+const V2_PREFIX = "v2:";
+
+function v2Keys(key: Buffer, salt: Buffer): { encKey: Buffer; hmacKey: Buffer } {
+  const material = hkdfSha256Sync(
+    key,
+    salt,
+    Buffer.from("mma-config-encryption-v2"),
+    KEY_LENGTH * 2,
+  );
+  return { encKey: material.subarray(0, KEY_LENGTH), hmacKey: material.subarray(KEY_LENGTH) };
+}
+
+function computeTag(iv: Buffer, encrypted: string, hmacKey: Buffer): Buffer {
+  const hmac = createHmac("sha256", hmacKey);
+  hmac.update(iv);
+  hmac.update(Buffer.from(encrypted, "base64"));
+  return hmac.digest();
+}
+
+function decryptParts(parts: string[], encKey: Buffer, hmacKey: Buffer): string {
+  const iv = Buffer.from(parts[1], "base64");
+  const authTag = Buffer.from(parts[2], "base64");
+  const encrypted = parts[3];
+  const computedTag = computeTag(iv, encrypted, hmacKey);
+  if (computedTag.length !== authTag.length || !timingSafeEqual(computedTag, authTag)) {
+    throw new Error("Authentication failed: invalid tag");
+  }
+  const decipher = createDecipheriv("aes-256-cbc", encKey, iv);
+  let decrypted = decipher.update(encrypted, "base64", "utf8");
+  decrypted += decipher.final("utf8");
+  return decrypted;
+}
+
+function legacyKeys(key: Buffer, salt: Buffer): { encKey: Buffer; hmacKey: Buffer } {
+  const encKey = scryptSync(key, salt, KEY_LENGTH);
+  const hmacSalt = Buffer.concat([salt, Buffer.from([1, 2, 3, 4])]);
+  const hmacKey = scryptSync(key, hmacSalt, KEY_LENGTH);
+  return { encKey, hmacKey };
+}
+
 /**
- * Зашифровать строку (AES-256-GCM).
- * В crypto Bun нет getAuthTag/setAuthTag напрямую, поэтому проще:
- * AES-256-CBC + HMAC для аутентификации.
+ * Шифрует строку (AES-256-CBC + HMAC) в формате v2:
+ * `v2:salt:iv:authTag:encrypted`. Ключ файла — 32 случайных байта, поэтому
+ * HKDF-SHA256 даёт независимые enc/hmac-ключи без дорогого scryptSync.
  */
 export function encryptString(plaintext: string, key: Buffer): string {
   const iv = randomBytes(IV_LENGTH);
   const salt = randomBytes(SALT_LENGTH);
-
-  // Ключ шифрования и HMAC-ключ выводятся из главного ключа
-  const encKey = scryptSync(key, salt, KEY_LENGTH);
-  const hmacSalt = Buffer.concat([salt, Buffer.from([1, 2, 3, 4])]);
-  const hmacKey = scryptSync(key, hmacSalt, KEY_LENGTH);
-
-  // Шифрование AES-256-CBC
+  const { encKey, hmacKey } = v2Keys(key, salt);
   const cipher = createCipheriv("aes-256-cbc", encKey, iv);
   let encrypted = cipher.update(plaintext, "utf8", "base64");
   encrypted += cipher.final("base64");
-
-  // HMAC для аутентификации
-  const hmac = createHmac("sha256", hmacKey);
-  hmac.update(iv);
-  hmac.update(Buffer.from(encrypted, "base64"));
-  const authTag = hmac.digest();
-
-  // Формат: salt:iv:authTag:encrypted
-  return `${salt.toString("base64")}:${iv.toString("base64")}:${authTag.toString("base64")}:${encrypted}`;
+  const authTag = computeTag(iv, encrypted, hmacKey);
+  return `${V2_PREFIX}${salt.toString("base64")}:${iv.toString("base64")}:${authTag.toString("base64")}:${encrypted}`;
 }
 
-/** Расшифровать строку (AES-256-CBC + HMAC). */
+/** Расшифровывает v2; legacy `salt:iv:authTag:encrypted` (scrypt) читается для миграции. */
 export function decryptString(encryptedText: string, key: Buffer): string {
+  if (encryptedText.startsWith(V2_PREFIX)) {
+    const parts = encryptedText.slice(V2_PREFIX.length).split(":");
+    if (parts.length !== 4) throw new Error("Invalid encrypted format");
+    const salt = Buffer.from(parts[0], "base64");
+    const { encKey, hmacKey } = v2Keys(key, salt);
+    return decryptParts(parts, encKey, hmacKey);
+  }
   const parts = encryptedText.split(":");
-  if (parts.length !== 4) {
-    throw new Error("Invalid encrypted format");
-  }
-
+  if (parts.length !== 4) throw new Error("Invalid encrypted format");
   const salt = Buffer.from(parts[0], "base64");
-  const iv = Buffer.from(parts[1], "base64");
-  const authTag = Buffer.from(parts[2], "base64");
-  const encrypted = parts[3];
-
-  // Ключ шифрования и HMAC-ключ выводятся из главного ключа
-  const encKey = scryptSync(key, salt, KEY_LENGTH);
-  const hmacSalt = Buffer.concat([salt, Buffer.from([1, 2, 3, 4])]);
-  const hmacKey = scryptSync(key, hmacSalt, KEY_LENGTH);
-
-  // Проверка HMAC
-  const hmac = createHmac("sha256", hmacKey);
-  hmac.update(iv);
-  hmac.update(Buffer.from(encrypted, "base64"));
-  const computedTag = hmac.digest();
-
-  if (computedTag.length !== authTag.length || !timingSafeEqual(computedTag, authTag)) {
-    throw new Error("Authentication failed: invalid tag");
-  }
-
-  // Расшифровка AES-256-CBC
-  const decipher = createDecipheriv("aes-256-cbc", encKey, iv);
-  let decrypted = decipher.update(encrypted, "base64", "utf8");
-  decrypted += decipher.final("utf8");
-
-  return decrypted;
+  const { encKey, hmacKey } = legacyKeys(key, salt);
+  return decryptParts(parts, encKey, hmacKey);
 }
 
-import { createHmac } from "node:crypto";
-import { errMsg } from "../../utils";
-
-/** Похоже ли значение на зашифрованное (формат salt:iv:authTag:encrypted). */
+/** Похоже ли значение на зашифрованное (v2 `v2:salt:iv:tag:enc` или legacy). */
 export function isEncryptedString(value: string): boolean {
-  // Формат: salt:iv:authTag:encrypted, каждая часть — base64 через двоеточие
-  const parts = value.split(":");
-  if (parts.length !== 4) return false;
-
-  // Строгая проверка формы base64: Buffer.from(value, "base64") НИКОГДА не бросает
-  // (ленивое декодирование), так что plaintext от base64 он не отличит.
   const isB64 = (s: string) =>
     s.length > 0 && s.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(s);
-  return parts.every(isB64);
+  if (value.startsWith(V2_PREFIX)) {
+    const parts = value.slice(V2_PREFIX.length).split(":");
+    return parts.length === 4 && parts.every(isB64);
+  }
+  // Формат: salt:iv:authTag:encrypted, каждая часть — base64 через двоеточие.
+  const parts = value.split(":");
+  return parts.length === 4 && parts.every(isB64);
+}
+
+/** Legacy-формат без префикса v2 (нужен для одноразовой миграции доменов). */
+export function isLegacyEncryptedString(value: string): boolean {
+  return !value.startsWith(V2_PREFIX) && isEncryptedString(value);
 }
 
 /** Имена чувствительных полей для шифрования. */

@@ -109,6 +109,40 @@ describe("webui forwarder", () => {
     expect(seen.map((e) => e.chunk)).toEqual(["red", "thinking"]);
   });
 
+  it("keeps final text unlabelled and splits narration when the flag changes", () => {
+    vi.useFakeTimers();
+    const s = createWebUiState();
+    const seen: SseEvent[] = [];
+    const fwd = makeForwarder(s, (ev) => seen.push(ev));
+    fwd.onNarration("\u001b[2mplan\u001b[0m");
+    fwd.onNarration(" step");
+    vi.advanceTimersByTime(350);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ type: "text", chunk: "plan step", narration: true });
+
+    fwd.onNarration("more");
+    fwd.onText("final");
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toMatchObject({ type: "text", chunk: "more", narration: true });
+    vi.advanceTimersByTime(350);
+    expect(seen).toHaveLength(3);
+    expect(seen[2]).toMatchObject({ type: "text", chunk: "final" });
+    expect("narration" in seen[2]).toBe(false);
+  });
+
+  it("closes a pending answer as a separate event before narration", () => {
+    vi.useFakeTimers();
+    const s = createWebUiState();
+    const seen: SseEvent[] = [];
+    const fwd = makeForwarder(s, (ev) => seen.push(ev));
+    fwd.onText("answer");
+    fwd.onNarration("next step");
+    expect(seen.map((e) => [e.chunk, e.narration])).toEqual([["answer", undefined]]);
+    expect("narration" in seen[0]).toBe(false);
+    vi.advanceTimersByTime(350);
+    expect(seen[1]).toMatchObject({ type: "text", chunk: "next step", narration: true });
+  });
+
   it("flushes buffered text before a phase and never duplicates it", () => {
     vi.useFakeTimers();
     const s = createWebUiState();

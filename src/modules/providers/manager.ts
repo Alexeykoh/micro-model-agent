@@ -208,14 +208,23 @@ export class ProviderManager {
     return this.entries.find((e) => e.label === name || e.type === name);
   }
 
-  private build(name: string): LLMProvider {
+  /**
+   * Собирает провайдера по имени/лейблу для указанной модели, не меняя active
+   * и не строя active-провайдера (health-probe, refreshModelCache).
+   */
+  providerFor(name: string, model: string = this.model): LLMProvider {
+    if (!this.entryByName(name)) throw new Error(t("provider.unknown", { name }));
+    return this.build(name, model);
+  }
+
+  private build(name: string, model: string = this.model): LLMProvider {
     const entry = this.entryByName(name);
     if (!entry) throw new Error(t("provider.unknown", { name }));
-    const key = `${name}|${this.model}`;
+    const key = `${name}|${model}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     let provider = createProvider(entry.type, {
-      model: this.model,
+      model,
       baseUrl: entry.baseUrl,
       apiKey: entry.apiKey,
       contextWindow: entry.contextWindow ?? this.opts.contextWindow,
@@ -224,7 +233,7 @@ export class ProviderManager {
       rateLimiter: this.opts.sharedLimiter,
       maxCompletionTokens: entry.maxCompletionTokens,
       getSessionId: this.opts.getSessionId,
-      capabilities: this.resolveCapabilities(entry),
+      capabilities: this.resolveCapabilities(entry, model),
       logger: this.opts.logger,
     }, this.registry);
     // E1: единственная точка сборки — обёртка DLP здесь закрывает обе фабрики
@@ -241,7 +250,7 @@ export class ProviderManager {
   }
 
   /** Возможности пресета с наложенным переопределением кеша из записи. */
-  private resolveCapabilities(entry: ProviderEntry): Partial<ProviderCapabilities> {
+  private resolveCapabilities(entry: ProviderEntry, model: string = this.model): Partial<ProviderCapabilities> {
     const spec = this.registry.get(entry.type);
     if (!spec) return { cache: resolveCacheCapability(undefined, entry.cache) };
     // Механизм reasoning — трёхслойно (INV-R2), как vision/tools: оверрайд
@@ -252,7 +261,7 @@ export class ProviderManager {
     const caps = resolveModelCapabilities(
       spec.capabilities,
       isActive ? this.opts.probeCapabilities?.() : undefined,
-      this.opts.modelCapabilities?.[this.model],
+      this.opts.modelCapabilities?.[model],
     );
     return {
       ...spec.capabilities,

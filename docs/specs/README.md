@@ -7,6 +7,8 @@
 
 Ядро и архитектура:
 
+- [Тише чат, плотнее шаги, стабильнее кэш и серия надёжности](./2026-12-21-agent-efficiency-quiet-design.md) — `M3FBYK`, 0.27.2: UI-скрытие narration в `quiet`, стабильная схема тулов и идемпотентные директивы, reliability-серия с порогами
+
 - [architecture v2](./2026-10-12-architecture-v2-design.md) — целевой каркас, инварианты `INV-1…23`
 - [architecture v2 — схемы](./2026-10-12-architecture-v2-schematics.md)
 - [remove-moe](./2026-10-12-remove-moe-design.md) — почему MoE удалён
@@ -19,7 +21,9 @@
 - [outbound policy](./2026-10-15-outbound-policy-design.md)
 - [corporate data policy](./2026-10-19-corporate-data-policy-design.md)
 - [DLP hardening: field-aware, response-side, custom rules и policy actions](./2026-12-16-dlp-hardening-design.md) — `SIHN2M`
-- [enterprise auth](./2026-11-12-enterprise-auth-design.md) — домен → сервер: identity, policy, actor
+- [DLP: подсветка масок в запросе и карточка при наведении](./2026-12-21-dlp-mask-highlight-design.md) — `VP46G2`: `EgressHit.outText`, общий компонент маски, симметричный переход запрос ↔ DLP
+- [config encryption v2 (HKDF вместо scrypt)](./2026-12-18-config-encryption-v2-design.md) — legacy-чтение + авто-миграция доменов
+- [MMA Enterprise: единое решение и контракт v1](./2026-12-19-mma-enterprise-design.md) — позиционирование, границы доверия, identity/policy/audit, волны
 
 Провайдеры и LLM:
 

@@ -104,7 +104,7 @@ export function connectSSE(deps: SseDeps): void {
   // SSE event → feed handler table. `command`/`state`/`error` need envelope
   // checks and stay bespoke below; everything else is `parse → null-guard → call`.
   const handlers: Array<[string, (d: Dict) => void]> = [
-    ["text", (d) => onText(d.chunk || "", d.sessionId)],
+    ["text", (d) => onText(d.chunk || "", d.sessionId, d.narration === true)],
     ["meta", (d) => onMeta(d.chunk || "", d.sessionId, d.kind)],
     [
       "reasoning",

@@ -87,6 +87,7 @@ function projectString(
       start: red.start,
       end: red.end,
       replacement: red.replacement,
+      ...(red.outText ? { outText: red.outText } : {}),
       ...(red.preview ? { preview: red.preview } : {}),
     });
   }

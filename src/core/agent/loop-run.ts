@@ -6,7 +6,7 @@
  * Вынесено из `core/agent.ts`; получает хосты фаз через `LoopRunCtx`.
  */
 import type { AgentDeps } from "../agent";
-import type { AgentResult, OnMeta, OnPhase, ToolEvent } from "../types";
+import type { AgentResult, OnChunk, OnMeta, OnPhase, ToolEvent } from "../types";
 import type { ToolDefinition } from "../../tools/types";
 import type { SessionLogger } from "../session-logger";
 import type { LoopState } from "./loop-state";
@@ -24,6 +24,7 @@ import { getOtelAdapter } from "../../modules/otel/adapter";
 import { costBudgetExceeded } from "./cost-budget";
 import { accumulateToolTargets } from "./loop-nudges";
 import { beginDestructiveScope } from "../../tools/destructive-scope";
+import { beginQuestionTurn } from "../../tools/question-format";
 
 /** Хосты фаз и доступ к мутабельному состоянию агента. */
 export interface LoopRunCtx {
@@ -53,7 +54,7 @@ export async function executeAgentLoop(
   ctx: LoopRunCtx,
   input: string,
   slog: SessionLogger,
-  onChunk?: (chunk: string) => void,
+  onChunk?: OnChunk,
   onMeta?: OnMeta,
   onTool?: (ev: ToolEvent) => void,
   onPhase?: OnPhase,
@@ -64,6 +65,9 @@ export async function executeAgentLoop(
   // Destructive-скоуп — per-turn: named-path берём из сообщения пользователя,
   // touched-пути агент накопит сам по ходу.
   beginDestructiveScope(ctx.deps.toolCtx, input);
+  // Ответы на question — тоже per-turn: повтор вопроса в том же ходе не
+  // переспрашивает пользователя, а новый ход начинает с чистого листа.
+  beginQuestionTurn(ctx.deps.toolCtx);
 
   // Новый ход: условия директив харнесса обнулены (стрики — per-turn), поэтому
   // стоящие директивы прошлого хода снимаются. Внутри хода они переживают
@@ -173,7 +177,7 @@ export async function executeAgentLoop(
       }
       // Tool-call iteration: text is narration, not a final candidate, so show
       // it before the (potentially long) tool batch runs.
-      if (llm.sawToolCall) draft.flush();
+      if (llm.sawToolCall) draft.flush("narration");
 
       // Cost/LLM-gateway MVP: per-run бюджет. Превышение — форс-финал
       // (`stopReason=cost_budget` + critic), как для max_iters.

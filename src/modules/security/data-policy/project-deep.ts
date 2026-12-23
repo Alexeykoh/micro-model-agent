@@ -72,6 +72,7 @@ export function projectDeep<T>(value: T, policy: ProjectPolicy, opts?: ProjectDe
             start: red.start,
             end: red.end,
             replacement: red.replacement,
+            ...(red.outText ? { outText: red.outText } : {}),
             ...(red.preview ? { preview: red.preview } : {}),
             ...(field ? { field } : {}),
           });

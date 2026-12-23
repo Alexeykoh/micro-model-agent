@@ -13,7 +13,12 @@ export function mapHostEvent(ev: HostEvent): SseEvent | null {
   const base = { ts: ev.ts, ...(ev.sessionId ? { sessionId: ev.sessionId } : {}) };
   switch (ev.type) {
     case "text.delta":
-      return { ...base, type: "text", chunk: String(data.chunk ?? "") };
+      return {
+        ...base,
+        type: "text",
+        chunk: String(data.chunk ?? ""),
+        ...(data.narration === true ? { narration: true } : {}),
+      };
     case "reasoning.delta":
       return { ...base, type: "reasoning", chunk: String(data.chunk ?? "") };
     case "phase":

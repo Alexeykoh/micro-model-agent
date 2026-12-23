@@ -90,7 +90,7 @@ export async function runAgent(host: ReplRunHost, input: string): Promise<void> 
     renderer.showLoader();
     const result = await host.agent.run(
       input,
-      (c) => renderer.text(c),
+      (c, kind) => (kind === "narration" ? renderer.narration(c) : renderer.text(c)),
       (m) => renderer.meta(m),
       (ev) => {
         if (ev.type === "start") {

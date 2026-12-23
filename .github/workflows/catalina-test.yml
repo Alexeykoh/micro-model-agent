@@ -1,0 +1,80 @@
+name: catalina-test
+
+# Отдельная ТЕСТОВАЯ сборка для macOS Catalina (10.15, Intel x64).
+# Официальный релиз несёт Bun 1.3.x (требует macOS 13+). Bun 1.0.30 на
+# Catalina не годится: обычный падает по AVX2 (Illegal instruction), даже
+# baseline — по отсутствующему символу libSystem (_pwritev$NOCANCEL).
+# Поэтому сборка кладёт в архив Node 20.19.5 darwin-x64 (Mach-O minos 10.15),
+# а приложение собирается текущим Bun 1.3.14. Артефакт не попадает в
+# latest.json и не заменяет официальный mma-mac-x64.tar.gz.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac-x64-catalina:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build (bundle + assets)
+        run: bun run build:prod
+
+      - name: Prune to production dependencies
+        shell: bash
+        run: |
+          rm -rf node_modules
+          bun install --frozen-lockfile --production
+
+      - name: Fetch legacy Node 20.19.5 for Catalina
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARBALL="$RUNNER_TEMP/node-catalina.tar.gz"
+          DIR="$RUNNER_TEMP/node-catalina"
+          curl -fsSL -o "$TARBALL" \
+            https://nodejs.org/dist/v20.19.5/node-v20.19.5-darwin-x64.tar.gz
+          echo "f9cff058f2766d4d0631dc69b5f7f27664b3a42ff186e25ac7e1ac269af7e696  $TARBALL" \
+            | shasum -a 256 -c -
+          rm -rf "$DIR"
+          mkdir -p "$DIR"
+          tar -xzf "$TARBALL" -C "$DIR"
+          chmod +x "$DIR/node-v20.19.5-darwin-x64/bin/node"
+          "$DIR/node-v20.19.5-darwin-x64/bin/node" --version
+
+      - name: Stage catalina test tarball
+        shell: bash
+        env:
+          RELEASE_KEY: mac-x64
+          RELEASE_RUNTIME_BUN: ${{ runner.temp }}/node-catalina/node-v20.19.5-darwin-x64/bin/node
+          RELEASE_ARTIFACT_SUFFIX: -catalina-test
+          RELEASE_SKIP_FRAGMENT: "1"
+        run: bun run scripts/stage-release.ts
+
+      - name: Smoke test under legacy Node
+        shell: bash
+        env:
+          MMA_CONFIG_DIR: ${{ runner.temp }}/mma-catalina-config
+        run: |
+          set -euo pipefail
+          NODE="$RUNNER_TEMP/node-catalina/node-v20.19.5-darwin-x64/bin/node"
+          "$NODE" dist/main.js --version
+          mkdir -p "$RUNNER_TEMP/mma-catalina-ws"
+          cd "$RUNNER_TEMP/mma-catalina-ws"
+          "$NODE" "$GITHUB_WORKSPACE/dist/main.js" harness validate
+
+      - name: Upload catalina test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mma-mac-x64-catalina-test
+          path: release/mma-mac-x64-catalina-test.tar.gz
+          if-no-files-found: error

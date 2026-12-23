@@ -56,7 +56,7 @@ export const EVENT_TYPES = [
   "task.detached",
   "task.attached",
   "task.detached_timeout",
-  "text.delta",
+  "text.delta", // data: chunk; narration: true — аддитивно для промежуточной нарации
   "reasoning.delta",
   "phase",
   "tool.start",

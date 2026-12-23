@@ -1,8 +1,15 @@
 // Trace row labels and severity — shared by the live list (`trace.ts`) and the
 // detail pane (`trace-detail.ts`). Split out to keep both files ≤300 lines.
-import { t } from "../i18n.js";
+import { pluralCount, t } from "../i18n.js";
 import { labelOf } from "../format.js";
 import type { TraceEntry } from "./state.js";
+
+/** Plural через `pluralCount`, с откатом на базовый ключ в неполных словарях. */
+export function tracePlural(baseKey: string, count: number): string {
+  const p = pluralCount(baseKey, count);
+  if (p !== baseKey && !p.startsWith(baseKey + "_")) return p;
+  return t(baseKey, { count });
+}
 
 export function phaseLabel(phase: unknown): string {
   if (phase === "composing") return t("web.rail.composing");
@@ -80,6 +87,8 @@ export function rowLabel(entry: TraceEntry): string {
       return t("web.sidebar.trace_probe");
     case "usage":
       return t("web.sidebar.trace_usage");
+    case "error":
+      return t("web.sidebar.trace_error");
     case "audit":
       return t("web.sidebar.trace_audit");
     case "claim":
@@ -90,6 +99,8 @@ export function rowLabel(entry: TraceEntry): string {
       return gateLabel(entry);
     case "request":
       return t("web.request.row");
+    case "dlp":
+      return t("web.dlp.title");
     default:
       return labelOf(entry.name);
   }

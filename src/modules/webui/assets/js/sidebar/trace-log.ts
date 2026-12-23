@@ -104,6 +104,11 @@ export function appendLogEntry(e: Dict, sink: TraceLogSink): void {
         sink.pushRow(sink.append({ kind: "request", request: e.llmRequest, iteration: e.iteration }));
       }
       break;
+    case "egress_turn":
+      if (e.egress && typeof e.egress === "object") {
+        sink.pushRow(sink.append({ kind: "dlp", egress: e.egress, iteration: e.iteration }));
+      }
+      break;
     default:
       break;
   }

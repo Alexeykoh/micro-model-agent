@@ -90,10 +90,12 @@ export async function runIterationPrologue(
   const { contextManager, pluginManager, logger, toolExecutor, config } = deps;
 
   // Перечитываем мутабельный набор тегов — вдруг вызывали enable_tools.
-  // Отключённые за ход тулы исключаются из видимого набора.
+  // Схема фильтруется снимком на старте хода (пусто), а не live disabledTools:
+  // runtime-disable не должен менять prompt-префикс и сбрасывать кэш; вызов
+  // отключённого тула всё равно блокируется при исполнении.
   const allToolsForBudget = filterDisabledTools(
     toolExecutor.getToolDefinitions(deps.toolTags),
-    state.disabledTools,
+    state.schemaDisabledTools,
   );
   const boundedToolNames = new Set(
     allToolsForBudget.filter((t) => t.boundedOutput).map((t) => t.name),

@@ -8,6 +8,10 @@ export type { MetaKind, RetractInfo, RetractSource } from "./types-meta";
 
 /** Колбэк UI-статуса; `kind` по умолчанию `"status"`. */
 export type OnMeta = (meta: string, kind?: MetaKind, info?: RetractInfo) => void;
+/** Вид текстового чанка модели: промежуточная нарация или финальный ответ. */
+export type ChunkKind = "answer" | "narration";
+/** Колбэк текста модели; `kind` — `"narration"` для текста перед tool batch. */
+export type OnChunk = (chunk: string, kind?: ChunkKind) => void;
 
 /**
  * Семантический класс блока промпта — резолвер переполнения обрабатывает

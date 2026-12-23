@@ -66,6 +66,7 @@ export function createLoopState(
     succeededToolsThisTurn: new Set(),
     memoryRuleRecorded: new Set(),
     disabledTools: new Set(),
+    schemaDisabledTools: new Set(),
     toolDisabledNudged: new Set(),
     toolTargetCounts: new Map(),
     toolTargetFailures: new Map(),

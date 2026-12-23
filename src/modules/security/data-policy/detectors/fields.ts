@@ -5,7 +5,7 @@
  */
 import type { DataPolicyConfig, Finding } from "../types";
 import { fieldClassFor, isPolicyMask, normalizeFieldName } from "../field-rules";
-import { looksSecret } from "./secrets";
+import { looksSecret, looksStrongSecretLiteral } from "./secrets";
 
 const CODE_WORDS = new Set([
   "string",
@@ -57,6 +57,94 @@ function findingFor(cls: "secret" | "pii", field: string, start: number, end: nu
   };
 }
 
+/** Строки YAML/LDIF/PowerShell/env: `key: value`, `key:: base64`, `KEY=value`. */
+const LINE_RE = /^[ \t]*(?:-\s+)?([A-Za-z_$][\w$.-]*)\s*(::|:|=)[ \t]*(\S[^\r\n]*)$/gmd;
+const TYPE_WORDS = /^(?:string|number|boolean|bigint|object|symbol|unknown|any|never|void|null|undefined)\b/i;
+const PROPERTY_ACCESS = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+$/;
+const ENV_KEY = /^[A-Z][A-Z0-9_]*$/;
+const PLAIN_IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+/** AD-поля, для которых `Key=value` без кавычек — обычный формат выгрузки. */
+const AD_LINE_FIELDS = new Set([
+  "samaccountname",
+  "userprincipalname",
+  "distinguishedname",
+  "objectguid",
+  "objectsid",
+  "displayname",
+  "mailnickname",
+  "memberof",
+  "employeenumber",
+  "cn",
+]);
+
+function cleanLineValue(raw: string): string {
+  return raw.trim().replace(/[,;]+$/, "");
+}
+
+/** Значение-выражение кода (`getPass()`, `this.x`, `string;`) — не литерал. */
+function looksCodeValue(v: string): boolean {
+  if (/^["'`[(|>!&*]/.test(v)) return true;
+  if (/[()]|=>|\$\{|&&|\|\||===|!==/.test(v)) return true;
+  if (TYPE_WORDS.test(v)) return true;
+  if (PROPERTY_ACCESS.test(v)) return true;
+  return /^(?:process\.env|import|require|function|new|await|this)\b/.test(v);
+}
+
+/** Литерал секрета после имени поля: один токен, не выражение. */
+function labeledSecretValue(raw: string): string | undefined {
+  const v = cleanLineValue(raw);
+  if (!v || isPolicyMask(v)) return undefined;
+  if (/\s/.test(v) || !/^[A-Za-z0-9_./+={}@:~$-]+$/.test(v)) return undefined;
+  if (v.includes("${") || v.startsWith("$") || v.startsWith(".")) return undefined;
+  if (CODE_WORDS.has(v.toLowerCase()) || /^(?:process|import|require|function|new|await|this)\./.test(v)) {
+    return undefined;
+  }
+  return looksStrongSecretLiteral(v) ? v : undefined;
+}
+
+/** Пары `key: value` / `key=value` без кавычек (YAML, LDIF, PowerShell, env). */
+function detectLineFields(
+  text: string,
+  config: DataPolicyConfig,
+  covered: ReadonlyArray<[number, number]>,
+): Finding[] {
+  const out: Finding[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = LINE_RE.exec(text)) !== null) {
+    const key = m[1];
+    const sep = m[2];
+    const raw = m[3];
+    // `password === confirmPassword`, `a == b`: это оператор сравнения, не литерал.
+    if (sep === "=" && raw.startsWith("=")) continue;
+    const cls = fieldClassFor(key, config, key);
+    if (!cls) continue;
+    const span = m.indices?.[3];
+    if (!span) continue;
+    const value = cls === "secret" ? labeledSecretValue(raw) : cleanLineValue(raw);
+    if (!value) continue;
+    if (cls === "pii") {
+      if (!looksPiiFieldValue(value) || looksCodeValue(value)) continue;
+      // `userName = alice` в коде — ссылка на переменную, не литерал. Для env
+      // (`USER_NAME=alice`) и AD-полей (`sAMAccountName=jdoe`) формат штатный.
+      const normKey = normalizeFieldName(key);
+      if (
+        sep === "=" &&
+        PLAIN_IDENTIFIER.test(value) &&
+        !ENV_KEY.test(key) &&
+        !AD_LINE_FIELDS.has(normKey)
+      ) {
+        continue;
+      }
+    }
+    const lead = raw.length - raw.trimStart().length;
+    const start = span[0] + lead;
+    const end = start + value.length;
+    if (covered.some(([s, e]) => start < e && s < end)) continue;
+    out.push(findingFor(cls, key, start, end));
+  }
+  return out;
+}
+
 /** Находки по именам полей в тексте (JSON/код с литералами). */
 export function detectFieldText(text: string, config: DataPolicyConfig): Finding[] {
   if (!text) return [];
@@ -93,5 +181,6 @@ export function detectFieldText(text: string, config: DataPolicyConfig): Finding
     if (covered.some(([s, e]) => span[0] >= s && span[1] <= e)) continue;
     out.push(findingFor(cls, key, span[0], span[1]));
   }
+  out.push(...detectLineFields(text, config, covered));
   return out;
 }

@@ -204,6 +204,34 @@ SVG/заглушку внутрь проекта — тогда проверка
    существующий — он попадает в `entries[0]` и остаётся активным.
 3. Имя нового/переименованного провайдера уникально (коллизия → `409 name-conflict`).
 
+## Серия надёжности (reliability eval)
+
+Повторяемая серия прогонов `mma` на промптах `bench/landing-bench` с явными порогами и
+воспроизводимым вердиктом. Спека — `docs/specs/2026-12-21-agent-efficiency-quiet-design.md` §2.3.
+
+- **Оффлайн-тесты (в сюите):** `bun test tests/evals-reliability.test.ts` — нормализация
+  mma/opencode-прогонов, таймаут → `success=false`, cache hit, агрегаты (медиана/p95),
+  пороги, пустая серия = fail, текущий `p1-mma` (`exit=1`) валит `requireExitZero`. Без сети
+  и модели.
+- **Живая серия (только явная команда, не в `quality`/CI):**
+
+  ```bash
+  bun run evals:reliability --prompts p1,p2 --reps 2 --timeout-min 15
+  bun run evals:reliability --prompts p1,p2 --reps 2 --dry-run   # только план
+  ```
+
+  Флаги: `--prompts`, `--reps`, `--timeout-min`, `--out`, `--thresholds`, `--force`,
+  `--dry-run`. Команда последовательно запускает `bench/landing-bench/run-bench.mjs` для
+  `mma` со свежим stamp на каждый повтор, пишет `<out>/summary.json`, `<out>/verdict.json`
+  (детерминированный, без timestamp) и `<out>/summary.md`, возвращает exit code `1` при
+  провале любого порога.
+- **Пороги:** `bench/landing-bench/thresholds.json` (`minRuns`, `successRate`,
+  `requireExitZero`, `requireBuildOk`, `requireMinFinalAnswer`, `maxP95WallMin`,
+  `maxMedianTokens`, `minCacheHitRate`, `maxP95ToolCalls`, `maxVisibleWords`). Подробности —
+  [bench/landing-bench/README.md](../../bench/landing-bench/README.md).
+- **Ядро:** `src/modules/evals/reliability.ts` (чистые функции: `normalizeRun`,
+  `aggregateSeries`, `evaluateThresholds`).
+
 ## Наблюдения за маленькими моделями
 
 > **Журнал:** [docs/small-model-observations.md](./docs/small-model-observations.md)

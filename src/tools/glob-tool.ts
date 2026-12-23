@@ -1,6 +1,6 @@
 /** Тул поиска файлов по glob-паттерну (кешируемый, jail в baseDir). */
-import { globSync } from "fs";
 import { resolve } from "path";
+import { globSync } from "../utils/glob-sync";
 import { t } from "../i18n/index";
 import type { ToolDefinition } from "./types";
 import { MAX_PREVIEW_LINES } from "./preview";
@@ -16,6 +16,7 @@ export const globTool: ToolDefinition = {
   description: `Search for files matching a glob pattern. Shows up to ${MAX_PREVIEW_LINES} results by default. Uses standard glob syntax (e.g., **/*.ts, src/**/*.test.ts).`,
   tags: ["file", "code", "research"],
   cacheable: true,
+  parallelizable: true,
   parameters: {
     type: "object",
     properties: {

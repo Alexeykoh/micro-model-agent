@@ -1,6 +1,6 @@
 # Enterprise Auth: домен → сервер — Design Spec
 
-**Status:** Draft (2026-11-12)
+**Status:** Superseded (2026-12-19) — поглощена [MMA Enterprise: единое решение](./2026-12-19-mma-enterprise-design.md) §5
 **Ветка:** `docs/enterprise-auth-simple`
 **Тип:** контракт auth/identity для enterprise-надстройки, additive к service API v1
 **References:**

@@ -184,7 +184,10 @@ data: { "v":1, "seq", "ts", "type", "sessionId", "taskId", "data" }
 `plan`, `meta`, `retract`, `critic`, `log`, `subagent`, `lsp`, `setup_done`,
 `update`. `seq` монотонный на сессию; resume —
 `Last-Event-ID` или `?since=<seq>` из in-memory буфера (best-effort между
-рестартами; статус всегда доступен pull'ом). Keep-alive `: ping` каждые 20 с;
+рестартами; статус всегда доступен pull'ом). `text.delta` несёт `data.chunk`;
+промежуточная нарация модели (текст вместе с tool call) помечена аддитивным
+`data.narration: true` — клиент, не читающий поле, получает текст как раньше.
+Keep-alive `: ping` каждые 20 с;
 `X-Accel-Buffering: no`. Список событий задачи ограничен 2000 (старые
 вытесняются). Не больше 32 конкурентных потоков на процесс (иначе `503`),
 backpressure разрывает соединение, поток без событий 120 с закрывается сам.

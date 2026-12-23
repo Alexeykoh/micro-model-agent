@@ -150,7 +150,7 @@ export async function runOneShot(params: OneShotParams): Promise<never> {
   try {
     result = await agent.run(
       prompt,
-      (chunk) => renderer.text(chunk),
+      (chunk, kind) => (kind === "narration" ? renderer.narration(chunk) : renderer.text(chunk)),
       (meta) => renderer.meta(meta),
       (ev) => {
         if (ev.type === "start") {

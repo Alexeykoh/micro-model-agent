@@ -173,11 +173,13 @@ Renaming **with a working deprecation alias** is **MINOR**, not MAJOR.
 3. At most one MAJOR per package of breaking changes; do not bump MAJOR without an explicit request.
 4. Versions are **milestones, not per-PR counters** — batch unrelated changes into one release instead of chaining MINOR/MAJOR bumps.
 
-### Current Version: 0.10.1 (beta)
+### Current Version: 0.27.2 (beta) — "@corp vibes"
 
 > **Beta:** public releases stay in `0.x.y`; `1.0.0` is reserved for the explicit decision to
 > leave beta. The `2.x`/`1.x` numbers in the history below are legacy/internal milestone labels
 > from before the beta reset — the shipped version is the one in `package.json`.
+
+- **0.27.2** = тихий чат (narration скрыта в `quiet`), стабильный prompt-кэш и плотнее шаги, серия надёжности (`evals:reliability`), переработка Trace и запросов провайдеру в Web UI, DLP: AD-идентификаторы и расширенные секретные форматы, переработка вкладки Changes, ленивый старт CLI, надёжное исполнение плана и подавление повторных `question`.
 
 - **2.17.2** = docs refresh (README/AGENTS/`docs/agents/*`) for the TypeScript frontend and optimized build. No code changes.
 

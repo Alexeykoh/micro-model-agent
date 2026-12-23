@@ -43,7 +43,7 @@
         "name": "MMA — Micro Models Agent",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Windows, macOS, Linux",
-        "softwareVersion": "0.27.1",
+        "softwareVersion": "0.27.2",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://github.com/Alexeykoh/micro-model-agent",
@@ -79,7 +79,7 @@
   </head>
   <body>
     <script>
-      window.MMA_VERSION = "0.27.1";
+      window.MMA_VERSION = "0.27.2";
     </script>
 
     <a class="skip" href="#top" data-i18n="a11y.skip">Skip to content</a>
@@ -651,8 +651,10 @@ POST /v1/tasks/:jobId/cancel   POST /v1/tasks/:jobId/answer</pre>
             <ul class="feat">
               <li class="mutate" data-i18n="safety.f4">
                 Egress policy (DLP): before a call leaves for an external provider, absolute paths,
-                machine and user names, environment values, secrets and PII are replaced with stable
-                tokens. Loopback keeps the real values.
+                machine and user names, environment values, secrets, PII and Active Directory
+                identifiers (SID, DN, UPN, DOMAIN\user) are replaced with stable tokens; secrets
+                cover private keys, URI credentials, hashes and popular token formats. Loopback
+                keeps the real values, while Trace highlights the masks in request snapshots.
               </li>
               <li data-i18n="safety.f5">
                 Session files can be encrypted with AES-256-GCM, logs are scrubbed of secrets, and
@@ -765,7 +767,7 @@ POST /v1/tasks/:jobId/cancel   POST /v1/tasks/:jobId/answer</pre>
               >
             </p>
             <p class="foot-meta">
-              <span id="verChip">v0.27.1</span> · <span class="beta" data-i18n="beta">beta</span> ·
+              <span id="verChip">v0.27.2</span> · <span class="beta" data-i18n="beta">beta</span> ·
               <span data-i18n="footer.license">MIT License</span>
             </p>
           </div>

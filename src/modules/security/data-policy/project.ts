@@ -55,7 +55,14 @@ export interface TextRedaction {
   start: number;
   end: number;
   replacement: string;
+  /** Видимый в выходящем тексте заменяющий фрагмент без token id. */
+  outText?: string;
   preview?: string;
+}
+
+/** Нормализовать token id (`<PATH:hex>`) в короткую метку (`‹PATH›`). */
+function visibleReplacement(text: string): string {
+  return text.replace(/<\s*([A-Za-z][A-Za-z-]*)\s*:[^>]*>/g, "‹$1›");
 }
 
 export interface ProjectPolicy {
@@ -135,6 +142,7 @@ function computeProjection(
           start: 0,
           end: text.length,
           replacement: MASK["file-content"],
+          outText: MASK["file-content"],
         },
       ],
     };
@@ -192,6 +200,7 @@ function computeProjection(
     let replacementText = "";
     let tokenRef = "";
     let redactionLabel = "";
+    let outText = "";
 
     if (f.dataClass === "path") {
       // Классификатор отдаёт префикс корня; решение (hidden/full/relative)
@@ -239,6 +248,7 @@ function computeProjection(
     }
 
     const preview = f.dataClass === "secret" ? secretPreview(text.slice(f.start, end)) : undefined;
+    if (action !== "audit" && replacementText) outText = visibleReplacement(replacementText);
     tokens.push({
       dataClass: f.dataClass,
       kind: f.kind,
@@ -251,6 +261,7 @@ function computeProjection(
       start: f.start,
       end,
       replacement: redactionLabel,
+      ...(outText ? { outText } : {}),
       ...(preview ? { preview } : {}),
     });
     stats[f.dataClass] = (stats[f.dataClass] ?? 0) + 1;

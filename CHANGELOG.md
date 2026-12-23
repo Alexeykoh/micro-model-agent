@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.27.2] - 2026-12-23
+
+### Added
+
+- **Серия надёжности агента.** Новый чистый модуль `src/modules/evals/reliability.ts`, CLI `bun run evals:reliability` (`scripts/reliability-eval.ts`), пороги `bench/landing-bench/thresholds.json` и оффлайн-тесты `tests/evals-reliability.test.ts`: нормализация метрик, success rate, медиана/p95 времени/токенов/шагов, cache hit, build pass rate, вердикт с exit code 1 при провале порога. Обновлены `docs/agents/testing.md` и `bench/landing-bench/README.md`.
+- **Web UI: Trace и запросы провайдеру.** Сайдбар Trace переработан: поиск, фильтры по категориям, бейджи типов событий, подробности полной шириной, копирование; у снимков запроса провайдеру — фильтры по ролям, поиск, бейджи и детали (модель, хост, параметры, размеры, SHA system). Маски DLP в снимке подсвечиваются с hover-карточкой и симметричным переходом к совпадению; из строк egress и попапа запроса открывается диалог DLP.
+- **DLP: AD-идентификаторы и расширенные секреты.** Field-aware классификация и детекторы для Active Directory: SID, distinguishedName, UPN без TLD, down-level logon `DOMAIN\user`, GUID только после маркера `objectGUID`/`GUID`, атрибуты AD (`sAMAccountName`, `userPrincipalName`, `objectGUID`, `memberOf`, `ms-Mcs-AdmPwd`); форматы LDIF/YAML/PowerShell. Расширены секретные форматы: PEM/PGP/PPK-ключи, учётные данные в URI (`redis://…`), вывод secretsdump, NTLM/LM-хэши, `userPassword` и популярные префиксы токенов; benign-контроль снижает ложные срабатывания.
+
+### Changed
+
+- **Тихий чат: промежуточная narration скрыта в `quiet`.** Текст перед tool batch получает `kind: "narration"`; CLI и веб-лента (live и история) не показывают его в quiet, сохраняя финальный ответ, ошибки и статусы. `session.jsonl`, контекст и history API narration сохраняют; service SSE `text.delta` получает аддитивное поле `narration: true`; `draftMode: "live"` остаётся opt-out.
+- **Стабильный prompt-кэш и плотнее шаги.** Схема тулов не меняется посреди хода из-за runtime-disable (вызов отключённого тула всё равно блокируется), структурные тулы (`plan`, `plan_step`, `question`, `approve`, `enable_tools` и др.) не авто-отключаются, повторная `issueDirective` с тем же текстом — no-op, `parseEvidence` авто-ремонтирует длину, в промпт добавлена строка про батчинг независимых вызовов (бюджет compact-core ≤910 токенов сохранён), read-only `read_file/glob/grep/list_dir` помечены `parallelizable`.
+- **Web UI: переработка вкладки Changes (git).** Канонический список с веткой/счётчиками/обновлением, сворачиваемые секции staged/unstaged, массовые stage/unstage, всегда видимые иконки действий, бейджи статусов и разделение пути; unified diff по умолчанию с горизонтальной прокруткой, мета-статистика, переключатель Split/Unified, stage прямо в diff, панель коммита и пустые/ошибочные/загрузочные состояния.
+- **CLI: ленивый старт.** Тяжёлые `js-tiktoken`, `playwright`, `pdfjs-dist`, media и encryption инициализируются по требованию — сокращён старт `mma` и `mma --help`.
+
+### Fixed
+
+- **Ложный `exit=1` финального typecheck-гейта.** При устаревшей карте `typecheckFailures` (ошибка lint-on-write, устранённая позже другим файлом/сборкой) финальный аудит без плана перепроверяет проект реальным `tsc`: зелёный typecheck снимает ложный провал, реальная ошибка отдаётся с фактическим текстом; успешный bash-прогон `tsc`/`typecheck` очищает карту.
+- **Счётчик метрик при ротации `session.jsonl`.** `bench/landing-bench/run-bench.mjs` читает и ротированные `session.jsonl.N`, не занижая токены/шаги на длинных прогонах.
+- **Question: повторные вопросы.** `question` подавляет повторный запрос на уже отвеченный вопрос в пределах хода и возвращает сохранённый ответ вместо дубля.
+- **Web UI: детали Trace и i18n.** Детали открываются на полную ширину (не split), кнопка «назад» локализована, события считаются с корректными формами множественного числа; буфер обмена не роняет UI при отказе.
+
+
 ## [0.27.1] - 2026-12-18
 
 ### Fixed

@@ -112,4 +112,37 @@ describe("service forwarder meta channel (W9)", () => {
 
     expect(events[0]?.data.chunk).toBe("dim");
   });
+
+  it("marks narration text.delta additively and leaves final text unchanged", () => {
+    const { events, fwd } = bridge();
+    fwd.onNarration("думаю");
+    fwd.flush();
+    fwd.onText("ответ");
+    fwd.flush();
+
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({ type: "text.delta", data: { chunk: "думаю", narration: true } });
+    expect(events[1]).toMatchObject({ type: "text.delta", data: { chunk: "ответ" } });
+    expect("narration" in events[1].data).toBe(false);
+  });
+
+  it("flushes narration and final text as separate events on flag change", () => {
+    const { events, fwd } = bridge();
+    fwd.onNarration("шаг");
+    fwd.onText("финал");
+    expect(events.map((e) => [e.type, e.data.chunk, e.data.narration])).toEqual([
+      ["text.delta", "шаг", true],
+    ]);
+    fwd.flush();
+    expect(events[1]).toMatchObject({ type: "text.delta", data: { chunk: "финал" } });
+    expect("narration" in events[1].data).toBe(false);
+  });
+
+  it("discard drops buffered narration", () => {
+    const { events, fwd } = bridge();
+    fwd.onNarration("скрыто");
+    fwd.discard();
+    fwd.flush();
+    expect(events).toEqual([]);
+  });
 });

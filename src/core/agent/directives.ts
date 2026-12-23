@@ -34,6 +34,9 @@ export type DirectiveId =
 export interface DirectiveSink {
   addMessage(message: { role: "user"; content: string }): void;
   setStandingDirective?: (id: string, text: string) => void;
+  getStandingDirective?: (id: string) => string | undefined;
+  /** Прямой доступ к реестру (ContextManager), чтобы не добавлять метод-дубль. */
+  standingDirectives?: ReadonlyMap<string, string>;
   clearStandingDirective?: (id: string) => void;
   /**
    * Вычёркивает сообщение снятой директивы из активной истории (S4). Пока
@@ -49,6 +52,10 @@ export interface DirectiveSink {
  * добавляет второе сообщение.
  */
 export function issueDirective(sink: DirectiveSink, id: DirectiveId, text: string): void {
+  // Тот же текст уже стоит — no-op: не режем и не добавляем сообщение в
+  // историю, иначе повторный сигнал ломает prompt-cache префикс.
+  const standing = sink.getStandingDirective?.(id) ?? sink.standingDirectives?.get(id);
+  if (standing === text) return;
   // Повторная выдача — supersede: вычёркиваем прошлое сообщение директивы
   // (пока в реестре ещё старый текст), затем ставим новое. Иначе каждый
   // повторный сигнал (`repeated_call`) добавлял ещё одну копию в историю.

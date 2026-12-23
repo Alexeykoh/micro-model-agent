@@ -105,7 +105,8 @@ export async function runTask(opts: RunTaskOptions): Promise<RunTaskResult> {
   const callAgent = (text: string): Promise<AgentResult> =>
     runner.agent.run(
       text,
-      (chunk) => forwarder.onText(chunk),
+      (chunk, kind) =>
+        kind === "narration" ? forwarder.onNarration(chunk) : forwarder.onText(chunk),
       (meta, kind, info) => forwarder.onMeta(meta, kind, info),
       (ev: ToolEvent) => {
         if (ev.type === "start") {

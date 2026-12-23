@@ -47,20 +47,38 @@ export function parseKinds(
 export function parseEvidence(
   args: Record<string, unknown>,
   steps: string[],
-): { evidence: StepEvidence[] | null; error: string | null } {
-  if (args.evidence === undefined) return { evidence: null, error: null };
+): { evidence: StepEvidence[] | null; error: string | null; warnings: string[] } {
+  if (args.evidence === undefined) return { evidence: null, error: null, warnings: [] };
   if (!Array.isArray(args.evidence)) {
-    return { evidence: null, error: t("plan.evidence_not_array") };
-  }
-  if (args.evidence.length !== steps.length) {
-    return { evidence: null, error: t("plan.evidence_mismatch") };
+    return { evidence: null, error: t("plan.evidence_not_array"), warnings: [] };
   }
   const raw = args.evidence.map(String);
-  const invalid = raw.filter((e) => e !== "static" && e !== "behavioral");
-  if (invalid.length > 0) {
-    return { evidence: null, error: t("plan.evidence_invalid", { values: invalid.join(", ") }) };
+  const warnings: string[] = [];
+  let repaired = raw;
+  if (raw.length !== steps.length) {
+    for (const extra of raw.slice(steps.length)) {
+      warnings.push(t("plan.evidence_extra_dropped", {
+        value: extra,
+        steps: String(steps.length),
+      }));
+    }
+    repaired = steps.map((_s, i) => {
+      if (raw[i] === undefined) {
+        warnings.push(t("plan.evidence_padded", { step: String(i + 1) }));
+        return "behavioral";
+      }
+      return raw[i];
+    });
   }
-  return { evidence: raw as StepEvidence[], error: null };
+  const invalid = repaired.filter((e) => e !== "static" && e !== "behavioral");
+  if (invalid.length > 0) {
+    return {
+      evidence: null,
+      error: t("plan.evidence_invalid", { values: invalid.join(", ") }),
+      warnings: [],
+    };
+  }
+  return { evidence: repaired as StepEvidence[], error: null, warnings };
 }
 
 /**

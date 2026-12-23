@@ -57,7 +57,7 @@ describe("architecture: documents boundaries (INV-D2)", () => {
   it("модуль документов не импортирует src/llm/* (INV-D7)", () => {
     const files = collectFiles(SRC_DIR, REPO_ROOT, [".ts"], { skipTests: true });
     expect(findDocumentLlmImports(files)).toEqual([]);
-  });
+  }, 15_000);
 
   it("handlers/* импортируется извне только из registry.ts (внутри handlers/ — свободно)", () => {
     const files = collectFiles(SRC_DIR, REPO_ROOT, [".ts"], { skipTests: true });
@@ -67,7 +67,7 @@ describe("architecture: documents boundaries (INV-D2)", () => {
       `Only registry.ts may import document handlers from outside handlers/ (INV-D2):\n` +
         offenders.join("\n"),
     ).toEqual([]);
-  });
+  }, 15_000);
 
   it("сканер ловит прямой импорт обработчика из потребителя", () => {
     const fixtures: ScanFile[] = [

@@ -54,7 +54,7 @@ function makeAgent(overrides?: Record<string, unknown>) {
   } as never;
 }
 
-function makeConfig() {
+function makeConfig(ui: Record<string, unknown> = {}) {
   return {
     model: "test",
     provider: { type: "test", baseUrl: "test", apiKey: "test" },
@@ -66,7 +66,7 @@ function makeConfig() {
     stuckThreshold: 8,
     autoPlan: true,
     showReasoning: false,
-    ui: {},
+    ui,
     session: { autoSave: false, maxSessions: 50, isolateMemory: false },
   } as never;
 }
@@ -95,12 +95,15 @@ describe("REPL terminal ownership", () => {
     delete process.env.MMA_DSR;
   });
 
-  function makeRepl(agent = makeAgent()): { repl: Repl; capture: CaptureChannel } {
+  function makeRepl(
+    agent = makeAgent(),
+    config = makeConfig(),
+  ): { repl: Repl; capture: CaptureChannel } {
     const capture = makeCaptureChannel();
     captures.push(capture);
     const repl = new Repl(
       agent as never,
-      makeConfig(),
+      config,
       undefined,
       undefined,
       undefined,
@@ -158,6 +161,28 @@ describe("REPL terminal ownership", () => {
     const label = t("repl.agent");
     expect(capture.out.data).toContain(`${label}\n`);
     expect(capture.out.data).not.toContain(`${label}\n\n`);
+  });
+
+  it("routes narration chunks through Renderer and hides them in quiet", async () => {
+    const run = async (
+      _input: string,
+      onChunk: (s: string, kind?: "answer" | "narration") => void,
+    ) => {
+      onChunk("промежуточная нарация", "narration");
+      onChunk("финальный ответ");
+      return { success: true, text: "финальный ответ" };
+    };
+    const quiet = makeRepl(makeAgent({ run }), makeConfig({ verbosity: "quiet" }));
+    attachEditor(quiet.repl);
+    await quiet.repl.runAgent("hi");
+    expect(quiet.capture.out.data).not.toContain("промежуточная нарация");
+    expect(quiet.capture.out.data).toContain("финальный ответ");
+
+    const normal = makeRepl(makeAgent({ run }), makeConfig({ verbosity: "normal" }));
+    attachEditor(normal.repl);
+    await normal.repl.runAgent("hi");
+    expect(normal.capture.out.data).toContain("промежуточная нарация");
+    expect(normal.capture.out.data).toContain("финальный ответ");
   });
 
   it("swallows printable keypresses while a run is in flight", async () => {

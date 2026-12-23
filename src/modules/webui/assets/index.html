@@ -216,10 +216,18 @@
     <div class="sb-pane" id="pane-trace" role="tabpanel" data-pane="trace" hidden>
       <div class="trace-main">
         <div class="trace-head"><button class="linkbtn trace-top" type="button" id="traceTopBtn" hidden></button><button class="linkbtn" type="button" id="tracePromptBtn"></button></div>
+        <div class="trace-toolbar">
+          <div class="trace-search-wrap">
+            <input class="trace-search" id="traceSearch" type="search" autocomplete="off" />
+            <button class="linkbtn trace-search-clear" type="button" id="traceClear" hidden>✕</button>
+          </div>
+          <div class="trace-filters" id="traceFilters"></div>
+          <span class="trace-count" id="traceCount"></span>
+        </div>
         <div class="trace-list" id="traceList"></div>
       </div>
       <div class="trc-detail" id="traceDetail" hidden>
-        <div class="detail-h"><span class="g" id="detailGlyph">◇</span><span id="detailTitle"></span><button class="x linkbtn" type="button" id="detailClose">✕</button></div>
+        <div class="detail-h"><span class="g" id="detailGlyph">◇</span><span id="detailTitle"></span><button class="linkbtn detail-back" type="button" id="detailClose">←</button></div>
         <div class="detail-b" id="detailBody"></div>
       </div>
     </div>

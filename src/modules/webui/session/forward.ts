@@ -62,6 +62,8 @@ export interface ReasoningInfo {
 /** Форвардер чанков петли в SSE-синк с буферизацией и сбросом busy. */
 export interface Forwarder {
   onText(chunk: string): void;
+  /** Промежуточная нарация (текст вместе с tool call) — тот же `text` с `narration`. */
+  onNarration(chunk: string): void;
   onMeta(chunk: string, kind?: MetaKind, info?: RetractInfo): void;
   onReasoning(chunk: string, info?: ReasoningInfo): void;
   onPhase(phase: string): void;
@@ -101,6 +103,7 @@ export function makeForwarder(
   const flushMs = opts.flushMs ?? DEFAULT_FLUSH_MS;
   const buf = {
     text: "",
+    narration: "",
     meta: "",
     reasoning: "",
     metaKind: undefined as MetaKind | undefined,
@@ -127,6 +130,15 @@ export function makeForwarder(
       buf.reasoning = "";
       buf.reasoningInfo = undefined;
     }
+    if (buf.narration) {
+      sink({
+        type: "text",
+        ts: Date.now(),
+        chunk: sanitizeOutputPlain(buf.narration),
+        narration: true,
+      });
+      buf.narration = "";
+    }
     if (buf.text) {
       sink({ type: "text", ts: Date.now(), chunk: sanitizeOutputPlain(buf.text) });
       buf.text = "";
@@ -148,7 +160,13 @@ export function makeForwarder(
 
   return {
     onText(chunk) {
+      if (buf.narration) flush();
       buf.text += chunk;
+      schedule();
+    },
+    onNarration(chunk) {
+      if (buf.text) flush();
+      buf.narration += chunk;
       schedule();
     },
     onMeta(chunk, kind, info) {

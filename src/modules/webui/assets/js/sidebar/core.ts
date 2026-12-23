@@ -15,7 +15,7 @@ import {
   storeTab,
   type TraceEntry,
 } from "./state.js";
-import { collapseDetail, renderList, renderDetail } from "./trace.js";
+import { collapseDetail, initTraceToolbarUi, renderList, renderDetail } from "./trace.js";
 import { initTraceScroll, traceScrollI18n } from "./trace-scroll.js";
 import { sidebarDrawerOpen, setSidebarDrawer } from "./drawer.js";
 import { sidebarMapState, sidebarMapIndicator } from "./map.js";
@@ -198,6 +198,7 @@ export function initSidebar(): void {
   sb.detailClose = document.getElementById("detailClose");
   if (sb.detailClose) sb.detailClose.addEventListener("click", collapseDetail);
   initTraceScroll();
+  initTraceToolbarUi();
   initPromptPopup();
   initRequestPopup();
   initSecurityPanel();

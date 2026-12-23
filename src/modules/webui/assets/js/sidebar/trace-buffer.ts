@@ -4,6 +4,7 @@ import { el } from "../dom.js";
 import { sb, TRACE_CAP, type TraceEntry } from "./state.js";
 import { scheduleTrace, traceAtFreshEdge, traceFollow } from "./trace-scroll.js";
 import { paintStreamRow, renderRow, turnTitle } from "./trace-rows.js";
+import { matchesTrace, syncTraceToolbar } from "./trace-filter.js";
 
 export function append(entry: TraceEntry): TraceEntry {
   entry.id = ++sb.seq;
@@ -32,9 +33,29 @@ export function append(entry: TraceEntry): TraceEntry {
   return entry;
 }
 
+function visibleInTurn(turn: number): TraceEntry[] {
+  return sb.trace.filter((e) => e.turn === turn && matchesTrace(e));
+}
+
+function refreshTurnHeader(turn: number): void {
+  const items = visibleInTurn(turn);
+  const h = sb.headerByTurn.get(turn);
+  if (!items.length) {
+    if (h) {
+      h.remove();
+      sb.headerByTurn.delete(turn);
+    }
+    return;
+  }
+  if (!h) return;
+  h.textContent = turnTitle(turn, items[0]?.ts, items.length);
+}
+
 function turnHeader(turn: number): HTMLElement {
-  const first = sb.trace.find((e) => e.turn === turn);
-  const h = el("div", "trace-turn", turnTitle(turn, first?.ts));
+  const items = visibleInTurn(turn);
+  const first = items[0] ?? sb.trace.find((e) => e.turn === turn);
+  const h = el("div", "trace-turn", turnTitle(turn, first?.ts, items.length));
+  h.dataset.turn = String(turn);
   sb.headerByTurn.set(turn, h);
   return h;
 }
@@ -47,6 +68,16 @@ function turnHeader(turn: number): HTMLElement {
 export function pushRow(entry: TraceEntry): void {
   const list = sb.listEl;
   if (!list) return;
+  if (!matchesTrace(entry)) {
+    const old = sb.nodeById.get(entry.id);
+    if (old) {
+      old.remove();
+      sb.nodeById.delete(entry.id);
+    }
+    refreshTurnHeader(entry.turn);
+    syncTraceToolbar(sb.trace);
+    return;
+  }
   const pinned = traceAtFreshEdge();
   // Пустая лента показывает заглушку; первая настоящая строка её вытесняет —
   // иначе «no events yet» остаётся в самом низу перевёрнутого списка.
@@ -60,11 +91,22 @@ export function pushRow(entry: TraceEntry): void {
     list.insertBefore(row, list.firstChild);
     list.insertBefore(turnHeader(entry.turn), row);
   }
+  refreshTurnHeader(entry.turn);
+  syncTraceToolbar(sb.trace);
   traceFollow(pinned);
 }
 
 export function replaceRow(entry: TraceEntry): void {
   const old = sb.nodeById.get(entry.id);
+  if (!matchesTrace(entry)) {
+    if (old) {
+      old.remove();
+      sb.nodeById.delete(entry.id);
+    }
+    refreshTurnHeader(entry.turn);
+    syncTraceToolbar(sb.trace);
+    return;
+  }
   if (!old || !old.parentNode) {
     pushRow(entry);
     return;
@@ -73,6 +115,8 @@ export function replaceRow(entry: TraceEntry): void {
   const next = renderRow(entry);
   sb.nodeById.set(entry.id, next);
   old.replaceWith(next);
+  refreshTurnHeader(entry.turn);
+  syncTraceToolbar(sb.trace);
   traceFollow(pinned);
 }
 

@@ -49,6 +49,15 @@ describe("daemon events mapping (W10)", () => {
     expect(mapped?.ts).toBe(1);
   });
 
+  it("preserves the additive narration flag on text.delta", () => {
+    expect(
+      mapHostEvent({ ...base, type: "text.delta", data: { chunk: "думаю", narration: true } }),
+    ).toMatchObject({ type: "text", chunk: "думаю", narration: true });
+    const final = mapHostEvent({ ...base, type: "text.delta", data: { chunk: "ответ" } });
+    expect(final).toMatchObject({ type: "text", chunk: "ответ" });
+    expect(final && "narration" in final).toBe(false);
+  });
+
   it("builds image URLs from saved refs, else passes inline data URLs", () => {
     expect(
       mapHostEvent({

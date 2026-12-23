@@ -3,13 +3,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalJson } from "../../src/modules/build/revision";
 
 const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+const REPO_VERSION = (JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version: string }).version;
 const DEFAULT_MODEL = "qwen/qwen3.5-9b";
 const dirs: string[] = [];
 
@@ -32,7 +33,7 @@ function makeProject(): { dir: string; publicKeyPem: string } {
     join(dir, ".mma", "build.yaml"),
     [
       "edition: smoke",
-      "version: 0.26.3",
+      `version: ${REPO_VERSION}`,
       "base: core-v1",
       "modules: {include: [session, execution], exclude: []}",
       "tools: {tags: [], deny: []}",
