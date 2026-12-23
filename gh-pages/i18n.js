@@ -133,7 +133,7 @@ window.LP_I18N = {
     "safety.step5": "plugins",
     "safety.step6": "result",
     "safety.f4":
-      "Egress policy (DLP): before a call leaves for an external provider, absolute paths, machine and user names, environment values, secrets and PII are replaced with stable tokens. Loopback keeps the real values.",
+      "Egress policy (DLP): before a call leaves for an external provider, absolute paths, machine and user names, environment values, secrets, PII and Active Directory identifiers (SID, DN, UPN, DOMAIN\\user) are replaced with stable tokens; secrets cover private keys, URI credentials, hashes and popular token formats. Loopback keeps the real values, while Trace highlights the masks in request snapshots.",
     "safety.f5":
       "Session files can be encrypted with AES-256-GCM, logs are scrubbed of secrets, and an audit notifier can ship events to a file or a webhook.",
     "safety.more":
@@ -327,7 +327,7 @@ window.LP_I18N = {
     "safety.step5": "плагины",
     "safety.step6": "результат",
     "safety.f4":
-      "Политика egress (DLP): перед отправкой внешнему провайдеру абсолютные пути, имена машины и пользователя, переменные окружения, секреты и ПДн заменяются стабильными токенами. Loopback видит реальные значения.",
+      "Политика egress (DLP): перед отправкой внешнему провайдеру абсолютные пути, имена машины и пользователя, переменные окружения, секреты, ПДн и идентификаторы Active Directory (SID, DN, UPN, DOMAIN\\user) заменяются стабильными токенами; секреты покрывают приватные ключи, учётные данные в URI, хэши и популярные форматы токенов. Loopback видит реальные значения, а Trace подсвечивает маски в снимках запросов.",
     "safety.f5":
       "Файлы сессий можно шифровать AES-256-GCM, логи очищаются от секретов, а аудит-нотификатор умеет отдавать события в файл или вебхук.",
     "safety.more":
