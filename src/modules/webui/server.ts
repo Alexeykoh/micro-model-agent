@@ -23,6 +23,7 @@ import {
 import { handleAuthRoute } from "./auth-route";
 import { isDocumentNavigation, sendLoginPage, sendLoginScript } from "./login-page";
 import { handleMessagePost } from "./session/turn-post";
+import { handleDlpPreviewPost } from "./session/dlp-preview-api";
 import { handleQueueCancel, handleQueueStart, handleQueueEdit, handleQueueGet } from "./session/queue-api";
 import { handleSteerGet } from "./session/steer-events";
 import { handleUiActionRoute } from "./ui-action-api";
@@ -70,6 +71,7 @@ const API_ROUTES: Record<string, (req: IncomingMessage, res: ServerResponse, s: 
     });
   },
   "POST /api/message": (req, res, s) => handleMessagePost(req, res, s),
+  "POST /api/dlp/preview": (req, res, s) => handleDlpPreviewPost(req, res, s),
   "POST /api/queue/cancel": (req, res, s) => handleQueueCancel(req, res, s),
   "POST /api/queue/start": (req, res, s) => handleQueueStart(req, res, s),
   "POST /api/queue/edit": (req, res, s) => handleQueueEdit(req, res, s),

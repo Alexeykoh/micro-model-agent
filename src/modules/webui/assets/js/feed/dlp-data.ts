@@ -19,6 +19,8 @@ export interface MaskHit {
   /** Видимый в снимке текст замены (без token id); старые записи не имеют. */
   outText?: string;
   preview?: string;
+  /** Человеческая подпись места, если её нельзя собрать из surface/role. */
+  where?: string;
 }
 
 /** Найденный в тексте диапазон маски. */
@@ -77,6 +79,7 @@ export function hitsOf(summary: Dict): MaskHit[] {
       replacement: str(x.replacement),
       outText: typeof x.outText === "string" && x.outText ? x.outText : undefined,
       preview: typeof x.preview === "string" && x.preview ? x.preview : undefined,
+      where: typeof x.where === "string" && x.where ? x.where : undefined,
     }))
     .filter((x) => x.dataClass && x.replacement);
 }
@@ -103,6 +106,12 @@ export function secretKindLabel(kind: string): string {
 }
 
 export function classLabel(dataClass: string): string {
+  // Значение ключа `….secret` само маскируется E2 (имя поля = secret-поле),
+  // поэтому для класса секретов есть алиас с безопасным именем.
+  if (dataClass === "secret") {
+    const alias = t("web.dlp.class.hiddenSecret");
+    if (alias !== "web.dlp.class.hiddenSecret") return alias;
+  }
   const key = "web.dlp.class." + dataClass;
   const label = t(key);
   return label === key ? dataClass : label;
@@ -110,6 +119,7 @@ export function classLabel(dataClass: string): string {
 
 /** Подпись места: «сообщение 3 · user» / «тул write_file». */
 export function hitWhere(hit: MaskHit): string {
+  if (hit.where) return hit.where;
   if (hit.surface === "tool") {
     return t("web.dlp.hit_tool", { tool: hit.tool ?? t("web.dlp.hit_tool_unknown") });
   }
