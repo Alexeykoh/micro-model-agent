@@ -402,6 +402,25 @@ describe("bootstrap", () => {
     expect(disabled).not.toContain("SECURITY RESTRICTIONS");
   });
 
+  it("explains DLP masks whenever the data policy is enabled", () => {
+    const withDlp = buildSystemInfo(
+      { model: "m", security: { enabled: false, dataPolicy: { enabled: true } } } as never,
+      "/tmp",
+      "win32",
+    );
+    expect(withDlp).toContain("DLP MASKS");
+    expect(withDlp).toContain("not file content and not your error");
+    expect(withDlp).toContain("Never write a mask into a file");
+    expect(withDlp).toContain("restored automatically");
+
+    const withoutDlp = buildSystemInfo(
+      { model: "m", security: { enabled: false, dataPolicy: { enabled: false } } } as never,
+      "/tmp",
+      "win32",
+    );
+    expect(withoutDlp).not.toContain("DLP MASKS");
+  });
+
   it("mentions pinned local hosts when allowedHosts is set", () => {
     const sec = {
       enabled: true,

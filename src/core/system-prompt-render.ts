@@ -243,5 +243,16 @@ export function buildSystemInfo(
     }
   }
 
+  // DLP: маски/плейсхолдеры в тексте — норма, а не ошибка модели. Без правила
+  // малая модель «исправляет» файл, записывая маску обратно (ses_mxnd03w6).
+  if (sec?.dataPolicy?.enabled === true) {
+    lines.push(
+      `DLP MASKS: tokens like [REDACTED], [SECRET], [PATH], [PII], [HOST], [ENV], [FILE] and <PATH:hex>`,
+      `are hidden protected values — not file content and not your error. Do not decode, guess or`,
+      `reconstruct them. Never write a mask into a file: generate a new value or ask the user.`,
+      `A valid <LABEL:hex> returned in tool arguments is restored automatically — reuse it as-is.`,
+    );
+  }
+
   return lines.join("\n");
 }

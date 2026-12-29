@@ -7,7 +7,11 @@ import { estimateTokens } from "../../src/llm/token-counter";
 /** Детерминированный промпт для snapshot/бюджета: без security и с фиксированной датой. */
 function fixedPrompt(): string {
   const config = structuredClone(DEFAULTS);
-  config.security = { ...config.security, enabled: false };
+  config.security = {
+    ...config.security,
+    enabled: false,
+    dataPolicy: { ...config.security.dataPolicy, enabled: false },
+  };
   const facts = {
     ...fallbackPromptFacts(config, "/tmp/proj", "linux"),
     now: { iso: "2026-10-31 12:00:00 +00:00", timeZone: "UTC", utcOffset: "+00:00" },
