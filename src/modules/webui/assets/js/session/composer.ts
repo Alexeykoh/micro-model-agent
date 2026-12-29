@@ -23,6 +23,7 @@ import { clientTimeZone } from "./client-tz.js";
 import { cmdkKeydown, initCmdk } from "./cmdk.js";
 import { initMentions, mentionKeydown } from "./mentions.js";
 import { initAttachments, renderAttachments } from "./attachments.js";
+import { initPromptDlp } from "./prompt-dlp.js";
 export { renderAttachments };
 import { renderQueueStrip, initQueueHooks } from "./queue.js";
 import { applyQueued } from "./composer-queue.js";
@@ -49,9 +50,7 @@ import {
   submitPrompt,
 } from "./composer-draft.js";
 export { insertIntoDraft, restoreComposer, saveComposer, submitPrompt };
-
 export { renderSessBar } from "./sess-bar.js";
-
 interface ComposerDeps {
   activeTab: () => Dict | null;
   setTabStatus: (id: string, status: string) => void;
@@ -78,6 +77,7 @@ export function initComposer(d: Partial<ComposerDeps>): void {
   initComposerDraft({ activeTab: deps.activeTab });
   initSessBar(d);
   initAttachments({ activeTab: deps.activeTab, insertPath: insertIntoDraft });
+  initPromptDlp();
   initSendMode(() => reflectBusy());
   const stopBtn = document.getElementById("stopBtn");
   if (stopBtn && !stopBtn.dataset.bound) {

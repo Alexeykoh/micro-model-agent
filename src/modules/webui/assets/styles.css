@@ -920,6 +920,7 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 .composer .inp:focus,
 .composer .inp:focus-visible { box-shadow: none; border: none; outline: none; }
 .composer .attach-btn,
+.composer .dlp-prompt-btn,
 .composer .send-btn,
 .composer .stop-btn {
   flex: 0 0 auto; width: 32px; height: 32px; padding: 0;
@@ -928,8 +929,12 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
   color: var(--muted);
 }
 .composer .attach-btn:hover,
+.composer .dlp-prompt-btn:hover,
 .composer .send-btn:hover,
 .composer .stop-btn:hover { background: var(--hover-bg); color: var(--fg); }
+.composer .dlp-prompt-btn { color: var(--dim-a); }
+.composer .dlp-prompt-btn:hover { color: var(--accent); }
+.composer .dlp-prompt-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .composer .send-btn { color: var(--accent); }
 .composer .stop-btn { color: var(--yellow); }
 .composer .send-btn.busy { color: var(--yellow); }
@@ -4229,6 +4234,60 @@ body.light .act.srun-card[data-variant="soft"] {
    режет текст в узкой форме на 560px (провайдер/MCP-формы остаются узкими). */
 #subOverlay:has(.req-view) .modal-sub { width: min(980px, 94vw); height: min(820px, 92vh); }
 #subOverlay:has(.req-view) .provider-body { padding: 14px 18px 18px; }
+
+/* DLP-предпросмотр промпта из композера: широкое окно с разбором. */
+#subOverlay:has(.dlp-preview) .modal-sub { width: min(980px, 94vw); height: min(820px, 92vh); }
+#subOverlay:has(.dlp-preview) .provider-body { padding: 14px 18px 18px; }
+.dlp-preview { display: flex; flex-direction: column; gap: 12px; min-width: 0; width: 100%; }
+.dlp-preview-loading { color: var(--dim-a); padding: 12px 0; }
+.dlp-prev-banner {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 12px;
+  border: 1px solid var(--line, var(--border-2)); border-radius: 6px;
+}
+.dlp-prev-banner.blocked { border-color: var(--red-strong); color: var(--red-strong); }
+.dlp-prev-banner.filtered { border-color: var(--yellow); color: var(--yellow); }
+.dlp-prev-banner.off, .dlp-prev-banner.clean { color: var(--dim-a); }
+.dlp-prev-status { font-weight: 600; }
+.dlp-prev-note { color: var(--dim-a); font-size: 12px; line-height: 1.4; }
+.dlp-prev-note.danger { color: var(--red-strong); }
+.dlp-prev-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.dlp-prev-chip {
+  border: 1px solid var(--line, var(--border-2)); border-radius: 10px;
+  padding: 1px 8px; font-size: 11.5px; color: var(--dim-a);
+}
+.dlp-prev-sec { border-top: 1px solid var(--line, var(--border-2)); padding-top: 10px; }
+.dlp-prev-h { margin: 0 0 6px; font-size: 12px; color: var(--dim-a); font-weight: 600; }
+.dlp-prev-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dlp-prev-text {
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45;
+  padding: 10px 12px; border: 1px solid var(--line, var(--border-2)); border-radius: 6px;
+  background: var(--inp-bg, var(--surface)); font-size: 13px;
+  max-height: 260px; overflow: auto;
+}
+.dlp-prev-hit, .dlp-prev-classrow {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
+  padding: 3px 0; font-size: 12.5px; min-width: 0;
+}
+.dlp-prev-hit + .dlp-prev-hit { border-top: 1px solid var(--line, var(--border-2)); }
+.dlp-prev-act {
+  flex: 0 0 auto; font-size: 11px; padding: 1px 7px; border-radius: 9px;
+  border: 1px solid currentColor; white-space: nowrap;
+}
+.act-redact .dlp-prev-act { color: var(--accent); }
+.act-block .dlp-prev-act { color: var(--red-strong); }
+.act-audit .dlp-prev-act { color: var(--yellow); }
+.act-allow .dlp-prev-act { color: var(--dim-a); }
+.dlp-prev-class { color: var(--fg); min-width: 140px; }
+.dlp-prev-kind, .dlp-prev-state, .dlp-prev-count, .dlp-prev-threshold { color: var(--dim-a); }
+.dlp-prev-range { color: var(--dim-a); font-family: var(--mono, monospace); font-size: 11px; }
+.dlp-prev-repl {
+  color: var(--accent); font-family: var(--mono, monospace); font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.dlp-prev-preview { color: var(--dim-a); font-family: var(--mono, monospace); font-size: 11px; }
+.dlp-prev-classrow .dlp-prev-count { margin-left: auto; }
+.dlp-prev-empty { color: var(--dim-a); }
+.dlp-mask-preview { cursor: help; }
 
 /* Просмотр файла из чата: почти фуллскрин-поддиалог на общем `#subOverlay`.
    Размер, заголовок и заметная кнопка переопределяются только для этого

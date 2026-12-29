@@ -61,7 +61,7 @@ export interface TextRedaction {
 }
 
 /** Нормализовать token id (`<PATH:hex>`) в короткую метку (`‹PATH›`). */
-function visibleReplacement(text: string): string {
+export function visibleReplacement(text: string): string {
   return text.replace(/<\s*([A-Za-z][A-Za-z-]*)\s*:[^>]*>/g, "‹$1›");
 }
 
