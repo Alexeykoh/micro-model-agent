@@ -106,6 +106,12 @@ export function secretKindLabel(kind: string): string {
 }
 
 export function classLabel(dataClass: string): string {
+  // Значение ключа `….secret` само маскируется E2 (имя поля = secret-поле),
+  // поэтому для класса секретов есть алиас с безопасным именем.
+  if (dataClass === "secret") {
+    const alias = t("web.dlp.class.hiddenSecret");
+    if (alias !== "web.dlp.class.hiddenSecret") return alias;
+  }
   const key = "web.dlp.class." + dataClass;
   const label = t(key);
   return label === key ? dataClass : label;

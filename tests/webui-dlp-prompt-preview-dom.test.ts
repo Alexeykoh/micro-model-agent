@@ -60,6 +60,7 @@ i18n.I18N.dicts = {
     "web.dlp.card_preview": "masked: {preview}",
     "web.dlp.class.pii": "Personal data",
     "web.dlp.class.secret": "Secrets",
+    "web.dlp.class.hiddenSecret": "Hidden secrets",
     "web.dlp.kind.email": "e-mail",
     "web.dlp.kind.key": "API key",
   },
@@ -160,6 +161,7 @@ describe("DLP prompt preview UI", () => {
     expect(root.querySelector(".dlp-prev-hit .dlp-prev-act")?.textContent).toBe("masked");
     expect(root.textContent).toContain("chars 6–22");
     expect(root.querySelectorAll(".dlp-prev-classrow")).toHaveLength(2);
+    expect(root.textContent).toContain("Hidden secrets");
     expect(root.textContent).toContain("not filtered");
   });
 

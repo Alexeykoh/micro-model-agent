@@ -2972,6 +2972,7 @@
   "web.dlp.class.machine": "Hidden machine identifiers",
   "web.dlp.class.env": "Hidden environment variables",
   "web.dlp.class.secret": "Hidden secrets",
+  "web.dlp.class.hiddenSecret": "Hidden secrets",
   "web.dlp.class.pii": "Hidden personal data",
   "web.dlp.class.file-content": "Blocked file contents",
   "web.dlp.kind.windows-abs": "absolute Windows path",

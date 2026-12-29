@@ -2938,6 +2938,7 @@
   "web.dlp.class.machine": "Скрытые идентификаторы машины",
   "web.dlp.class.env": "Скрытые переменные окружения",
   "web.dlp.class.secret": "Скрытые секреты",
+  "web.dlp.class.hiddenSecret": "Скрытые секреты",
   "web.dlp.class.pii": "Скрытые персональные данные",
   "web.dlp.class.file-content": "Скрытое содержимое файлов",
   "web.dlp.kind.windows-abs": "абсолютный путь Windows",
