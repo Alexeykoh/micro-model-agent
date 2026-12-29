@@ -10,10 +10,13 @@ import { isTrustedHost, providerHost } from "../../security/data-policy/egress-p
 import { previewPromptText } from "../../security/data-policy/preview";
 import type { DataPolicyConfig, EgressTarget } from "../../security/data-policy/types";
 import { readJsonBody } from "../http/body";
-import type { WebUiState } from "../state";
 import { MAX_MESSAGE_CHARS, requestError, sendJson } from "../util";
 
-type PreviewStore = Pick<WebUiState, "config" | "workspace" | "maxBodyBytes">;
+type PreviewStore = {
+  config?: AppConfig;
+  workspace?: string;
+  maxBodyBytes: number;
+};
 
 function activeTarget(config: AppConfig | undefined, policy: DataPolicyConfig): EgressTarget {
   const endpoint = activeProviderEndpoint(config?.provider);
