@@ -42,6 +42,7 @@ export function applyStaticI18n(): void {
     toggleSidebar: ["panel", t("web.topbar.sidebar")],
     openSettings: ["settings", t("web.topbar.settings")],
     attachBtn: ["image", t("web.attach.title")],
+    promptDlpBtn: ["shield", t("web.dlp.prompt.btn")],
     closeSettings: ["x", t("web.topbar.close")],
     sessNew: ["plus", t("web.sessions.new")],
     sessRefresh: ["refresh", t("web.sessions.refresh")],
