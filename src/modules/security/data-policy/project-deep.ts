@@ -43,6 +43,42 @@ function fieldOf(path: ReadonlyArray<string | number>): string | undefined {
   return rest || undefined;
 }
 
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+
+/**
+ * OpenAI-совместимый tool call: `{type:"function", function:{name, arguments}}`,
+ * где `arguments` — JSON-строка. Редактировать её как свободный текст нельзя:
+ * JSON-экранирование (`C:\\Users\\X`) попадает в карту токенов, и ре-гидратация
+ * удваивает слэши на каждом ходу (INV-D5/INV-D8).
+ */
+function isFunctionToolCall(obj: Record<string, unknown>): boolean {
+  const fn = obj.function;
+  return obj.type === "function" && isRecord(fn) && typeof fn.arguments === "string";
+}
+
+/** Спроецировать JSON-аргументы по значениям; битый/не-JSON — как текст. */
+function projectJsonArguments(
+  raw: string,
+  path: Array<string | number>,
+  hint: FieldHint | undefined,
+  walk: (v: unknown, path: Array<string | number>, hint?: FieldHint) => unknown,
+): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    const text = walk(raw, path, hint);
+    return typeof text === "string" ? text : raw;
+  }
+  const before = JSON.stringify(parsed);
+  const projected = walk(parsed, path, hint);
+  const after = JSON.stringify(projected);
+  // Ничего не найдено — не переформатируем исходную JSON-строку.
+  return after === before ? raw : after;
+}
+
 /** Рекурсивно спроецировать структуру (строки внутри объектов/массивов). */
 export function projectDeep<T>(value: T, policy: ProjectPolicy, opts?: ProjectDeepOptions): Projected<T> {
   const stats: Partial<Record<DataClass, number>> = {};
@@ -52,6 +88,22 @@ export function projectDeep<T>(value: T, policy: ProjectPolicy, opts?: ProjectDe
   const dotted = [...(policy.config.sensitiveFields ?? []), ...(policy.config.secretFields ?? [])].some((f) =>
     f.includes("."),
   );
+  const hintFor = (
+    key: string,
+    parentPath: Array<string | number>,
+    inherited?: FieldHint,
+  ): FieldHint | undefined => {
+    const fullPath = dotted
+      ? [...parentPath, key].filter((x) => typeof x === "string").join(".")
+      : key;
+    const cls = fieldClassFor(key, policy.config, fullPath);
+    if (!cls) return inherited;
+    return {
+      name: key,
+      cls,
+      kind: cls === "secret" ? "secret:field" : `field:${normalizeFieldName(key)}`,
+    };
+  };
   const walk = (v: unknown, path: Array<string | number>, hint?: FieldHint): unknown => {
     if (typeof v === "string") {
       const r = projectText(v, policy, hint);
@@ -84,16 +136,22 @@ export function projectDeep<T>(value: T, policy: ProjectPolicy, opts?: ProjectDe
     if (v && typeof v === "object") {
       const obj = v as Record<string, unknown>;
       const out: Record<string, unknown> = {};
+      const fnCall = isFunctionToolCall(obj);
       for (const [k, val] of Object.entries(obj)) {
-        const fullPath = dotted ? [...path, k].filter((x) => typeof x === "string").join(".") : k;
-        const cls = fieldClassFor(k, policy.config, fullPath);
-        const nextHint: FieldHint | undefined = cls
-          ? {
-              name: k,
-              cls,
-              kind: cls === "secret" ? "secret:field" : `field:${normalizeFieldName(k)}`,
-            }
-          : hint;
+        const nextHint = hintFor(k, path, hint);
+        if (fnCall && k === "function" && isRecord(val)) {
+          // `arguments` — JSON-строка: проект по значениям, не по экранированному тексту.
+          const fnOut: Record<string, unknown> = {};
+          for (const [fk, fv] of Object.entries(val)) {
+            const fnHint = hintFor(fk, [...path, k], nextHint);
+            fnOut[fk] =
+              fk === "arguments" && typeof fv === "string"
+                ? projectJsonArguments(fv, [...path, k, fk], fnHint, walk)
+                : walk(fv, [...path, k, fk], fnHint);
+          }
+          out[k] = fnOut;
+          continue;
+        }
         out[k] = walk(val, [...path, k], nextHint);
       }
       return out;
