@@ -33,7 +33,7 @@ const KEY_ID =
 
 /** Известные префиксы секретов: форма однозначна, значение маскируется целиком. */
 export const KNOWN_PREFIX =
-  /^(?:sk-|(?:sk|rk)_(?:live|test)_|gh[pousr]_|github_pat_|glpat-|npm_|pypi-|hf_|AIza|SG\.|dop_v1_|doo_v1_|hvs\.|lin_api_|shp(?:at|ca|ss)_|sq0(?:atp|csp)-|xapp-|xox[baprs]-|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)|ctx7sk-|whsec_|xai-|gsk_|pplx-|dapi[0-9a-f]{32}|ya29\.|AGE-SECRET-KEY-1)/;
+  /^(?:oc_sk_|sk-|(?:sk|rk)_(?:live|test)_|gh[pousr]_|github_pat_|glpat-|npm_|pypi-|hf_|AIza|SG\.|dop_v1_|doo_v1_|hvs\.|lin_api_|shp(?:at|ca|ss)_|sq0(?:atp|csp)-|xapp-|xox[baprs]-|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)|ctx7sk-|whsec_|xai-|gsk_|pplx-|dapi[0-9a-f]{32}|ya29\.|AGE-SECRET-KEY-1)/;
 
 /** Один паттерн детектора: диапазон значения и признак «значение в кавычках». */
 export interface SecretPattern {
@@ -256,7 +256,7 @@ export const PATTERNS: SecretPattern[] = [
   },
   // Известные префиксы (однозначная форма).
   {
-    re: /\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}|dop_v1_[a-f0-9]{64}|doo_v1_[a-f0-9]{64}|hvs\.[A-Za-z0-9_-]{20,}|lin_api_[A-Za-z0-9]{20,}|shp(?:at|ca|ss)_[A-Fa-f0-9]{32}|sq0(?:atp|csp)-[A-Za-z0-9_-]{20,}|xapp-[A-Za-z0-9-]{10,}|xox[baprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)[A-Z0-9]{16}|ctx7sk-[A-Za-z0-9_-]{10,}|whsec_[A-Za-z0-9+/=_-]{20,}|xai-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9_-]{20,}|pplx-[A-Za-z0-9_-]{20,}|dapi[0-9a-f]{32}|ya29\.[A-Za-z0-9_-]{20,}|AGE-SECRET-KEY-1[A-Z0-9]{20,})/g,
+    re: /\b(?:oc_sk_[A-Za-z0-9_-]{16,}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}|dop_v1_[a-f0-9]{64}|doo_v1_[a-f0-9]{64}|hvs\.[A-Za-z0-9_-]{20,}|lin_api_[A-Za-z0-9]{20,}|shp(?:at|ca|ss)_[A-Fa-f0-9]{32}|sq0(?:atp|csp)-[A-Za-z0-9_-]{20,}|xapp-[A-Za-z0-9-]{10,}|xox[baprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)[A-Z0-9]{16}|ctx7sk-[A-Za-z0-9_-]{10,}|whsec_[A-Za-z0-9+/=_-]{20,}|xai-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9_-]{20,}|pplx-[A-Za-z0-9_-]{20,}|dapi[0-9a-f]{32}|ya29\.[A-Za-z0-9_-]{20,}|AGE-SECRET-KEY-1[A-Z0-9]{20,})/g,
     valueGroup: 0,
     quoted: false,
     kind: "secret:prefix",
