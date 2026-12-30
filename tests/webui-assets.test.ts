@@ -466,6 +466,7 @@ describe("webui assets", () => {
     expect(a.css).toContain(".rl-scan");
     expect(js(a)).toContain("initRail(");
     expect(js(a)).toContain("railEvent(");
+    expect(js(a)).toContain("railEvent(ev, d, d.sessionId)");
     expect(js(a)).toContain('["tool_start", "tool_end", "text", "plan"]');
     expect(js(a)).toContain('"ui.activityRail"');
     // Рельс — оконный хром одной вкладки: видимость по ЕЁ ходу, а счётчики
@@ -742,10 +743,11 @@ describe("webui assets", () => {
     expect(scroll).toContain("traceAtFreshEdge");
   });
 
-  it("keeps the activity rail on one compact line", () => {
+  it("keeps the activity rail compact without squeezing two rows into one", () => {
     const a = loadAssets();
-    expect(a.css).toContain(".rail-wrap.l-line { flex-wrap: nowrap; }");
-    expect(a.css).toContain(".rail-wrap.l-line .rail-l1, .rail-wrap.l-line .rail-l2 {");
+    expect(a.css).toContain(".rail-wrap.l-line { flex-wrap: wrap; row-gap: 4px; }");
+    expect(a.css).toContain(".rail-wrap.l-line .rail-l2 {");
+    expect(a.css).toContain("flex: 1 1 100%; min-width: 0;");
     expect(a.css).toContain("flex-wrap: nowrap; white-space: nowrap;");
     // An empty `last:` must not leave a dangling separator or em dash.
     expect(a.jsModules?.["js/rail.js"] || "").toContain("lastSepEl.hidden = !st.lastTool");

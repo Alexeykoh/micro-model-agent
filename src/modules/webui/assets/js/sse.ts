@@ -171,7 +171,7 @@ export function connectSSE(deps: SseDeps): void {
         renderLiveSpeed(d.sessionId);
       }
       if (ev === "plan") railPlan(d, d.sessionId);
-      else railEvent(ev, d.name, d.sessionId);
+      else railEvent(ev, d, d.sessionId);
     });
   }
   // Live tok/s в чипе футера: reasoning — тоже генерация, иначе во время фазы

@@ -2,8 +2,9 @@
 //
 // The in-feed `.busy` line clears on the first `text` event; the rail lives
 // until the turn ends and shows only what we actually know: phase, elapsed,
-// plan progress when a plan exists, tool/event counters. Without a plan
-// the rail is an indeterminate scanner — no invented percentages.
+// current tool with its target and live time, recent finished actions, plan
+// progress when a plan exists, tool/event counters. Without a plan the rail
+// is an indeterminate scanner — no invented percentages.
 // Layouts: off | line (default) | meta | full — see docs/specs/2026-09-27-activity-rail-design.md.
 
 import { t, pluralCount } from "./i18n.js";
@@ -19,6 +20,12 @@ import {
   activityTimeText,
 } from "./core/activity.js";
 import type { Dict } from "./core/store/types.js";
+import {
+  actionEnd,
+  actionStart,
+  paintActions,
+  resetActions,
+} from "./rail-actions.js";
 
 const LAYOUTS = ["off", "line", "meta", "full"];
 
@@ -34,6 +41,9 @@ let toolsEl: HTMLElement | null = null;
 let eventsEl: HTMLElement | null = null;
 let lastEl: HTMLElement | null = null;
 let lastSepEl: HTMLElement | null = null;
+let nowEl: HTMLElement | null = null;
+let nowSepEl: HTMLElement | null = null;
+let recentEl: HTMLElement | null = null;
 let layout = "line";
 let busy = false;
 
@@ -119,16 +129,23 @@ function render(): void {
   timeEl.textContent = activityTimeText(key);
   // Live tok/s живёт только в чипе футера (без дубля в рельсе).
   renderLiveSpeed(key);
-  const steps = st.plan && Array.isArray(st.plan.steps) ? st.plan.steps : [];
+  // What the agent is doing right now + what it just finished.
+  paintActions({ now: nowEl, sep: nowSepEl, recent: recentEl }, key);
+  const plan = st.plan;
+  const steps = plan && Array.isArray(plan.steps) ? plan.steps : [];
   if (steps.length > 0) {
     const done = steps.filter((s: Dict) => s && s.status === "done").length;
     trackEl.dataset.mode = "plan";
     renderNotches(steps.length);
     fillEl.style.setProperty("--prog", String((done / steps.length) * 100));
-    stepsEl.textContent = t("web.rail.step_of", {
-      cur: Math.min(done + 1, steps.length),
-      total: steps.length,
-    });
+    const idx = plan && typeof plan.currentIndex === "number" ? plan.currentIndex : done;
+    const cur = steps[idx] || steps.find((s: Dict) => s && s.status !== "done" && s.status !== "failed");
+    const tail = cur && typeof cur.text === "string" && cur.text ? " · " + cur.text : "";
+    stepsEl.textContent =
+      t("web.rail.step_of", {
+        cur: Math.min(done + 1, steps.length),
+        total: steps.length,
+      }) + tail;
   } else {
     trackEl.dataset.mode = "scan";
     stepsEl.textContent = t("web.rail.no_plan");
@@ -139,6 +156,11 @@ function render(): void {
   if (lastSepEl) lastSepEl.hidden = !st.lastTool;
   lastEl.hidden = !st.lastTool;
   lastEl.textContent = st.lastTool ? t("web.rail.last") + " " + st.lastTool : "";
+  // The detailed current/recent trail supersedes the bare "last:" fallback.
+  if ((nowEl && !nowEl.hidden) || (recentEl && !recentEl.hidden)) {
+    lastEl.hidden = true;
+    if (lastSepEl) lastSepEl.hidden = true;
+  }
   escEl.textContent = t("web.input.esc");
 }
 
@@ -164,6 +186,9 @@ export function initRail(cfgLayout?: unknown): void {
   eventsEl = root.querySelector<HTMLElement>(".events");
   lastEl = root.querySelector<HTMLElement>(".last");
   lastSepEl = root.querySelector<HTMLElement>(".last-sep");
+  nowEl = root.querySelector<HTMLElement>(".now");
+  nowSepEl = root.querySelector<HTMLElement>(".now-sep");
+  recentEl = root.querySelector<HTMLElement>(".recent");
   setLayout(cfgLayout);
   render();
   // Смена фазы перерисовывает рельс сразу, а не через такт таймера.
@@ -233,6 +258,7 @@ export function railTurnEnd(sessionId?: string | null): void {
   st.events = 0;
   st.lastTool = "";
   st.plan = null;
+  resetActions(key);
   render();
 }
 
@@ -240,16 +266,20 @@ export function railTurnEnd(sessionId?: string | null): void {
 // хода живут в `core/activity.ts`, чтобы лента и рельс не расходились.
 // Фоновые события копятся в своей сессии, но рельс не рисуют: он — хром
 // вкладки на экране.
-export function railEvent(kind: string, name: string, sessionId?: string | null): void {
+export function railEvent(kind: string, data: Dict | string, sessionId?: string | null): void {
+  const payload: Dict = typeof data === "string" ? { name: data } : data || {};
+  const name = typeof payload.name === "string" ? payload.name : "";
   const key = sessionId ? String(sessionId) : railKey();
   if (!key) return;
   const st = railSession(key);
   st.events += 1;
   if (kind === "tool_start") {
     st.lastTool = labelOf(name);
+    actionStart(key, payload);
   } else if (kind === "tool_end") {
     st.tools += 1;
     st.lastTool = labelOf(name);
+    actionEnd(key, payload);
   }
   if (key !== railKey()) return;
   flash();
