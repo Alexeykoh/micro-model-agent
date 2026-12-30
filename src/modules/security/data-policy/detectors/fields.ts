@@ -59,6 +59,8 @@ function findingFor(cls: "secret" | "pii", field: string, start: number, end: nu
 
 /** Строки YAML/LDIF/PowerShell/env: `key: value`, `key:: base64`, `KEY=value`. */
 const LINE_RE = /^[ \t]*(?:-\s+)?([\p{L}_$][\p{L}\p{N}_$.-]*)\s*(::|:|=)[ \t]*(\S[^\r\n]*)$/gmdu;
+/** Метка на отдельной строке, значение — на следующей (формат «Логин:/Пароль:» в чате). */
+const BLOCK_LINE_RE = /^[ \t]*(?:-\s+)?([\p{L}_$][\p{L}\p{N}_$.-]*)\s*(::|:|=)[ \t]*\r?\n[ \t]*(\S[^\r\n]*)$/gmdu;
 const TYPE_WORDS = /^(?:string|number|boolean|bigint|object|symbol|unknown|any|never|void|null|undefined)\b/i;
 const PROPERTY_ACCESS = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+$/;
 const ENV_KEY = /^[A-Z][A-Z0-9_]*$/;
@@ -102,15 +104,15 @@ function labeledSecretValue(raw: string): string | undefined {
   return looksStrongSecretLiteral(v) ? v : undefined;
 }
 
-/** Пары `key: value` / `key=value` без кавычек (YAML, LDIF, PowerShell, env). */
-function detectLineFields(
+function collectLineFindings(
+  re: RegExp,
   text: string,
   config: DataPolicyConfig,
   covered: ReadonlyArray<[number, number]>,
-): Finding[] {
-  const out: Finding[] = [];
+  out: Finding[],
+): void {
   let m: RegExpExecArray | null;
-  while ((m = LINE_RE.exec(text)) !== null) {
+  while ((m = re.exec(text)) !== null) {
     const key = m[1];
     const sep = m[2];
     const raw = m[3];
@@ -142,6 +144,17 @@ function detectLineFields(
     if (covered.some(([s, e]) => start < e && s < end)) continue;
     out.push(findingFor(cls, key, start, end));
   }
+}
+
+/** Пары `key: value` / `key=value` без кавычек (YAML, LDIF, PowerShell, env). */
+function detectLineFields(
+  text: string,
+  config: DataPolicyConfig,
+  covered: ReadonlyArray<[number, number]>,
+): Finding[] {
+  const out: Finding[] = [];
+  collectLineFindings(LINE_RE, text, config, covered, out);
+  collectLineFindings(BLOCK_LINE_RE, text, config, covered, out);
   return out;
 }
 
