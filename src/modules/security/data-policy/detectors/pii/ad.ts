@@ -17,7 +17,7 @@ import { overlapsAny, type Range } from "../../normalize";
 import { runRules, type PiiRule } from "./util";
 
 /** SID: S-1-<authority>-<subauthority>…; каждый компонент — 32-битное число. */
-const SID_RE = /(?<![A-Za-z0-9-])S-1-\d{1,10}(?:-\d{1,10}){1,14}(?![A-Za-z0-9-])/g;
+const SID_RE = /(?<![A-Za-z0-9-])S-1-\d{1,10}(?:-\d{1,10}){1,14}(?![A-Za-z0-9-])/gi;
 
 function sidValid(raw: string): boolean {
   const parts = raw.slice(2).split("-").map(Number);
@@ -28,7 +28,7 @@ function sidValid(raw: string): boolean {
 }
 
 const DN_ATTR = "(?:CN|OU|DC|O|L|ST|C|UID)";
-const DN_RDN = `${DN_ATTR}=[^,=\\n]{1,64}`;
+const DN_RDN = `${DN_ATTR}=(?:\\\\,|[^,=\\n]){1,64}`;
 
 /** Каталоги/модули, которые не могут быть NETBIOS-доменом. */
 const PATH_DOMAINS = new Set([
