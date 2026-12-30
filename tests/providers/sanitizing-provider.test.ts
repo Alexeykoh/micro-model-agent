@@ -159,6 +159,8 @@ describe("SanitizingProvider (E1)", () => {
     expect(json).not.toContain("image_url");
     expect(json).not.toContain("secret.png");
     expect(json).toContain("see this");
+    expect(json).toContain("image omitted by DLP");
+    expect(json).toContain("allowImagesToExternal=false");
   });
 
   it("image-части остаются доверенному провайдеру", async () => {
