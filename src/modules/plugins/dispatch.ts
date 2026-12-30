@@ -18,7 +18,8 @@ import type {
 import type { ToolCall, ToolResult } from "../../tools/types";
 import type { AgentPhase, LLMResponse } from "../../core/types";
 import type { PluginLog } from "./log";
-import { withScheduler, type SchedulerProvider } from "./dispatch-scheduler";
+import { enrichPluginContext } from "./context-enrich";
+import type { SchedulerProvider } from "./dispatch-scheduler";
 import { runBeforeFinal } from "./dispatch-final";
 
 /** Откуда диспетчер берёт текущий активный набор. */
@@ -110,37 +111,24 @@ export class PluginDispatcher {
     return this.bridgeWebUi;
   }
 
+  /** Публичная точка обогащения ctx для tool-хуков и тулов плагинов. */
+  enrich<T extends object>(ctx: T, plugin?: string): T {
+    return this.withExtras(ctx, plugin);
+  }
+
   /**
    * Подмешивает host-мост, UI-мост и доступ к настройкам (значение вызывающего
-   * побеждает). Контекст копируется: мутации плагина не видны вызывающему.
-   * UI-мост привязывается к имени плагина и сессии хука, чтобы `emit` не
-   * требовал служебных полей от самого плагина.
+   * побеждает). Контекст копируется по дескрипторам: мутации плагина не видны
+   * вызывающему, а живые геттеры `ToolContext` не теряются.
    */
   private withExtras<T extends object>(ctx: T, plugin?: string): T {
-    if (!ctx || typeof ctx !== "object") return ctx;
-    const raw = ctx as Record<string, unknown>;
-    let out = ctx;
-    if (this.bridgeHost && raw.hostBridge === undefined) {
-      out = { ...(out as object), hostBridge: this.bridgeHost } as T;
-    }
-    const binder = this.bridgeWebUi ?? bridgeBox()[WEBUI_BRIDGE_KEY];
-    if (binder && plugin && raw.webUi === undefined) {
-      const sm = raw.sessionManager as
-        | { id?: unknown; getActive?: () => string | null }
-        | undefined;
-      const sessionId =
-        typeof sm?.id === "string"
-          ? sm.id
-          : typeof sm?.getActive === "function"
-            ? sm.getActive() ?? undefined
-            : undefined;
-      // Без явной сессии не подмешиваем: иначе блок ушёл бы не в ту вкладку.
-      if (sessionId) out = { ...(out as object), webUi: binder.bind(plugin, sessionId) } as T;
-    }
-    if (this.settingsProvider && raw.settings === undefined) {
-      out = { ...(out as object), settings: this.settingsProvider() } as T;
-    }
-    return withScheduler(out, raw, plugin, this.schedulerProvider);
+    return enrichPluginContext(ctx, {
+      plugin,
+      hostBridge: this.bridgeHost,
+      webUiBinder: this.bridgeWebUi ?? bridgeBox()[WEBUI_BRIDGE_KEY] ?? null,
+      settings: this.settingsProvider?.(),
+      schedulerProvider: this.schedulerProvider,
+    });
   }
 
   /**

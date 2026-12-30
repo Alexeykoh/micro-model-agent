@@ -19,4 +19,6 @@ export interface PluginHook {
 /** Менеджер плагинов: доступ к зарегистрированным хукам. */
 export interface PluginManager {
   getAllPlugins(): PluginHook[];
+  /** Обогатить ctx плагина (settings/webUi/hostBridge/scheduler); опционально для тестовых заглушек. */
+  enrichPluginContext?(ctx: object, pluginName: string): Record<string, unknown>;
 }

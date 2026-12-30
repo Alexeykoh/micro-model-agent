@@ -100,6 +100,8 @@ export function createLoopState(
     softToolBudget,
     softToolBudgetCeiling,
     softBudgetNudged: false,
+    planBudgetExtended: false,
+    postBudgetPlanGraceUsed: false,
     reasoningDegradationLogged: false,
     toolcallHintLogged: false,
     mutationsSinceCritic: 0,

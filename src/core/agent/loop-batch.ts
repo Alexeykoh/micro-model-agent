@@ -12,6 +12,7 @@ import type { LoopState } from "./loop-state";
 import type { ToolBatchExecutor } from "./tool-batch";
 import type { SessionLogger } from "../session-logger";
 import { applyBatchNudges } from "./loop-nudges";
+export { extendBudgetForPendingPlan } from "./tool-batch-budget";
 
 /** Мутабельный вид `Agent`, которым владеет фаза батча. */
 export interface BatchHost {

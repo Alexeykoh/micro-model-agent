@@ -11,6 +11,7 @@ import {
   createPathGuard,
 } from "./executor-security";
 import { runBeforeToolPlugins, runAfterToolPlugins } from "./executor-hooks";
+import { pluginHandlerContext } from "./executor-plugin-ctx";
 import { managedPolicyRejection } from "./executor-policy";
 import { runToolWithTimeout } from "./executor-call";
 import { toolDefinitionsForLLM, visibleToolTags } from "./tool-selection";
@@ -174,7 +175,7 @@ export class ToolExecutor {
       const plugins = this.pluginManager.getAllPlugins();
       const beforePlugins = plugins.some((p) => p.onBeforeTool);
       const blocked = beforePlugins
-        ? await this.hookLock.run(() => runBeforeToolPlugins(this.ctx, call, plugins))
+        ? await this.hookLock.run(() => runBeforeToolPlugins(this.ctx, call, plugins, this.pluginManager))
         : null;
       if (blocked) return blocked;
 
@@ -186,11 +187,12 @@ export class ToolExecutor {
       try {
         this.ctx.activeCallId = call.id;
         this.ctx.abortSignal = signal;
+        const handlerCtx = pluginHandlerContext(this.ctx, tool, this.pluginManager);
         if (tool.interactive) {
           // Интерактивные тулы ждут ввода — без таймаута.
-          result = memoHit ?? (await tool.handler(this.ctx, call.arguments));
+          result = memoHit ?? (await tool.handler(handlerCtx, call.arguments));
         } else {
-          result = await runToolWithTimeout(this.ctx, tool, call, signal, memoHit);
+          result = await runToolWithTimeout(this.ctx, tool, call, signal, memoHit, handlerCtx);
         }
         result.toolCallId = call.id;
       } catch (e: unknown) {
@@ -223,7 +225,7 @@ export class ToolExecutor {
       if (signal?.aborted) {
         this.ctx.logger.debug(`Tool ${call.name}: abort, skipping onAfterTool plugins`);
       } else if (afterPlugins) {
-        await this.hookLock.run(() => runAfterToolPlugins(this.ctx, call, result, signal, plugins));
+        await this.hookLock.run(() => runAfterToolPlugins(this.ctx, call, result, signal, plugins, this.pluginManager));
       }
 
       logToolResult(this.ctx, call, result);

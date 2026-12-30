@@ -4,8 +4,10 @@ import type { Logger } from "../../logger/app-logger";
 import type { LoopState } from "./loop-state";
 import { issueDirective, type DirectiveSink } from "./directives";
 import {
+  SOFT_BUDGET_BOOKKEEPING_GRACE,
   SOFT_BUDGET_CEILING_ABSOLUTE_MAX,
   SOFT_BUDGET_CEILING_RATIO,
+  SOFT_BUDGET_EXTENSION,
   SOFT_TOOL_BUDGET,
   SOFT_TOOL_BUDGET_MAX_CONFIG,
   SOFT_TOOL_BUDGET_RATIO,
@@ -35,6 +37,28 @@ export function softToolBudgetCeiling(maxToolIterations: number): number {
   return Math.max(budget, Math.min(scaled, SOFT_BUDGET_CEILING_ABSOLUTE_MAX));
 }
 
+/**
+ * После исчерпания мягкого бюджета при незакрытом плане дать одну короткую
+ * фору (+8 вызовов), чтобы модель могла вызвать plan_step/re-plan, а не
+ * упереться в tool-less финал и аудит с требованием закрыть шаг.
+ */
+export function extendBudgetForPendingPlan(state: LoopState, pendingSteps: number): boolean {
+  if (
+    state.finalizeReason !== "soft_tool_budget" ||
+    state.postBudgetPlanGraceUsed ||
+    pendingSteps <= 0
+  ) {
+    return false;
+  }
+  state.postBudgetPlanGraceUsed = true;
+  state.finalizeReason = null;
+  state.softToolBudget = Math.min(
+    state.softToolBudgetCeiling,
+    state.toolCallsThisTurn + SOFT_BUDGET_BOOKKEEPING_GRACE,
+  );
+  return true;
+}
+
 export function softBudgetDue(state: LoopState): boolean {
   return state.toolCallsThisTurn >= state.softToolBudget;
 }
@@ -52,29 +76,50 @@ export function softBudgetGate(
   planIncomplete: boolean,
   sink: DirectiveSink,
   logger: Logger,
+  bookkeepingOnly = false,
 ): boolean {
   if (!softBudgetDue(state)) return false;
   if (progressed && state.softToolBudget < state.softToolBudgetCeiling) {
-    state.softToolBudget = Math.min(state.softToolBudgetCeiling, state.toolCallsThisTurn);
+    const next = Math.min(
+      state.softToolBudgetCeiling,
+      Math.max(state.toolCallsThisTurn, state.softToolBudget) + SOFT_BUDGET_EXTENSION,
+    );
+    const grew = next > state.softToolBudget;
+    state.softToolBudget = next;
     if (!state.softBudgetNudged) {
       state.softBudgetNudged = true;
       issueDirective(sink, "soft_budget", t("exec.soft_budget_converge"));
     }
+    if (grew) {
+      logger.diagnostic(
+        "info",
+        `Soft tool budget extended to ${state.softToolBudget} on progress`,
+      );
+      return false;
+    }
+  }
+  // Служебные тулы плана — дешёвый способ честно закрыть шаг или
+  // перепланировать. Ограниченная фора сверх бюджета, иначе модель не может
+  // ни закрыть шаг, ни объяснить его статус.
+  if (
+    bookkeepingOnly &&
+    state.toolCallsThisTurn <= state.softToolBudget + SOFT_BUDGET_BOOKKEEPING_GRACE
+  ) {
     logger.diagnostic(
       "info",
-      `Soft tool budget extended to ${state.softToolBudget} on progress`,
+      `Soft tool budget: bookkeeping grace (${state.toolCallsThisTurn}/${state.softToolBudget + SOFT_BUDGET_BOOKKEEPING_GRACE})`,
     );
     return false;
   }
-  // Незавершённый план — это не топтание: один неудачный/заблокированный батч
-  // (упавший тест, LSP-лаг) не должен обрывать длинную задачу на середине.
-  // Даём ещё 8 вызовов, но только пока фейлы не серийные и есть куда расти.
+  // Незавершённый план — отдельная страховка: после расширения на прогрессе
+  // она должна работать, а не блокироваться тем же softBudgetNudged.
   if (
     planIncomplete &&
-    !state.softBudgetNudged &&
+    !state.planBudgetExtended &&
     state.consecutiveFailedBatches < 3 &&
     state.softToolBudget < state.softToolBudgetCeiling
   ) {
+    state.planBudgetExtended = true;
     state.softToolBudget = Math.min(
       state.softToolBudgetCeiling,
       state.toolCallsThisTurn + 8,

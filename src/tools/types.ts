@@ -231,6 +231,12 @@ export interface ToolContext {
    * в тестах и headless без blackboard — undefined, и тул честно отвечает, что
    * недоступен. Узкий интерфейс: контекст тулов не знает про загрузчик плагинов.
    */
+  /** Настройки плагинов; подмешивает PluginManager в хуки/тулы плагинов. */
+  settings?: import("../modules/types").PluginSettingsAccess;
+  /** UI-мост, доступный плагину в хуке/туле. */
+  webUi?: import("../modules/types").WebUiBridge;
+  /** Host-мост (REPL/сервис), доступный плагину. */
+  hostBridge?: import("../modules/types").HostBridge;
   pluginDrafts?: import("../modules/plugins/drafts").DraftHost;
   /**
    * Приёмник событий прогонов субагентов (ставит веб-поверхность). Позволяет

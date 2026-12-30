@@ -71,9 +71,19 @@ export function activateSession(
   store: SessionStore,
   setActive: (id: string | null) => void,
   id: string,
+  effective?: { contextWindow: number; model?: string },
 ): void {
   if (!store.sessionExists(id)) {
     throw new Error(t("session.not_found", { id }));
   }
   setActive(id);
+  if (!effective) return;
+  const meta = store.loadMeta(id);
+  if (!meta) return;
+  const modelChanged = effective.model !== undefined && meta.model !== effective.model;
+  if (meta.contextWindow === effective.contextWindow && !modelChanged) return;
+  meta.contextWindow = effective.contextWindow;
+  if (effective.model !== undefined) meta.model = effective.model;
+  meta.updatedAt = new Date().toISOString();
+  store.saveMeta(id, meta);
 }
