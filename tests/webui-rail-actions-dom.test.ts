@@ -34,6 +34,7 @@ i18n.I18N.dicts = {
     "web.rail.step_of": "step {cur}/{total}",
     "web.rail.last": "last:",
     "web.rail.now": "{action} · {time}",
+    "web.rail.plus": "+{count}",
     "web.rail.tools_one": "{count} tool",
     "web.rail.tools_many": "{count} tools",
     "web.rail.tools_few": "{count} tools",
