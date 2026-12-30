@@ -466,6 +466,7 @@ describe("webui assets", () => {
     expect(a.css).toContain(".rl-scan");
     expect(js(a)).toContain("initRail(");
     expect(js(a)).toContain("railEvent(");
+    expect(js(a)).toContain("railEvent(ev, d, d.sessionId)");
     expect(js(a)).toContain('["tool_start", "tool_end", "text", "plan"]');
     expect(js(a)).toContain('"ui.activityRail"');
     // Рельс — оконный хром одной вкладки: видимость по ЕЁ ходу, а счётчики

@@ -1323,8 +1323,8 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 }
 .rail-wrap.l-line .rail-l1 .right { display: none; }   /* Esc уже есть в .inp-meta */
 .rail-wrap.l-line .rail-l2::before { content: '·'; color: var(--dim-a); margin-right: -2px; }
-.rail-wrap.l-meta { margin-bottom: 0; }
-.rail-wrap.l-meta .rail-l1 { font-size: 11.5px; }
+.rail-wrap.l-meta { margin-bottom: 0; min-width: 0; max-width: 100%; }
+.rail-wrap.l-meta .rail-l1 { font-size: 11.5px; min-width: 0; }
 .rail-wrap.l-meta .rail-l1 .st, .rail-wrap.l-meta .rail-l1 .s, .rail-wrap.l-meta .rail-l1 .right { display: none; }
 .rail-wrap.l-meta .rail-l2 { display: none; }          /* в строке подсказок только самое важное */
 .rail-wrap.l-full .rl-track { flex: 1 1 auto; }
@@ -1334,8 +1334,15 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 }
 .rail-l1 .s, .rail-l1 .right { color: var(--dim-a); }
 .rail-l1 .right { margin-left: auto; font-size: 11.5px; }
+.rail-l1 .now { color: var(--args); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-l1 .now[hidden], .rail-l1 .now-sep[hidden] { display: none; }
 .rail-l2 { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; color: var(--dim-a); flex-wrap: wrap; min-width: 0; }
 .rail-l2 .last { color: var(--args); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* Recent finished actions: one compact trail, newest first; each item ellipsizes. */
+.rail-l2 .recent { display: inline-flex; gap: 8px; align-items: baseline; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.rail-l2 .recent[hidden] { display: none; }
+.rail-l2 .recent .ra { color: var(--dim-a); min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-l2 .recent .ra.fail { color: var(--err); }
 
 .rl-track {
   position: relative; height: 12px; border-radius: 6px;
