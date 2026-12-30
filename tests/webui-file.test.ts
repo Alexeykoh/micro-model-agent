@@ -178,6 +178,17 @@ describe("webui file viewer", () => {
     });
   });
 
+  it("downloads a text file with DLP-masked secrets", async () => {
+    const secret = "sk-abcdefghij0123456789";
+    await withFileApi({ name: "config.txt", data: `api_key=${secret}` }, async (get) => {
+      const res = await get("config.txt&download=1");
+      expect(res.status).toBe(200);
+      const body = await res.text();
+      expect(body).not.toContain(secret);
+      expect(body).toContain("[SECRET]");
+    });
+  });
+
   it("previews safe raster images with their native MIME type", async () => {
     // Minimal 1x1 PNG; binary on purpose — the viewer must not decode it.
     const png = Buffer.from([

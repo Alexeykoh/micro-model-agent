@@ -54,11 +54,14 @@ function messageRole(container: unknown, idx: number): string | undefined {
 /** Кап позиционных находок на один вызов: журнал хода капнет их ещё раз. */
 const MAX_HITS_PER_CALL = 64;
 
+const IMAGE_OMITTED_NOTE =
+  "[image omitted by DLP: external provider images disabled (security.dataPolicy.allowImagesToExternal=false)]";
+
 /**
  * Вырезать image_url-части (E1, только для внешнего egress без явного
- * разрешения `allowImagesToExternal`). Массив, от которого остались только
- * изображения, заменяется текстовой заглушкой — пустой content ломает
- * OpenAI-совместимых провайдеров.
+ * разрешения `allowImagesToExternal`). Вместо картинки оставляем видимую
+ * пометку в тексте: иначе модель не знает, что вложение было, и начинает
+ * искать картинку по диску вместо честного ответа/вопроса.
  */
 function stripImageParts<T>(value: T): { value: T; removed: boolean } {
   let removed = false;
@@ -74,8 +77,8 @@ function stripImageParts<T>(value: T): { value: T; removed: boolean } {
         }
         out.push(walk(item));
       }
-      if (localRemoved && out.length === 0 && v.length > 0) {
-        return { type: "text", text: "[image removed]" };
+      if (localRemoved) {
+        out.push({ type: "text", text: IMAGE_OMITTED_NOTE });
       }
       return out;
     }

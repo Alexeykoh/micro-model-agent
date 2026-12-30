@@ -33,7 +33,7 @@ const KEY_ID =
 
 /** Известные префиксы секретов: форма однозначна, значение маскируется целиком. */
 export const KNOWN_PREFIX =
-  /^(?:sk-|(?:sk|rk)_(?:live|test)_|gh[pousr]_|github_pat_|glpat-|npm_|pypi-|hf_|AIza|SG\.|dop_v1_|doo_v1_|hvs\.|lin_api_|shp(?:at|ca|ss)_|sq0(?:atp|csp)-|xapp-|xox[baprs]-|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)|ctx7sk-)/;
+  /^(?:oc_sk_|sk-|(?:sk|rk)_(?:live|test)_|gh[pousr]_|github_pat_|glpat-|npm_|pypi-|hf_|AIza|SG\.|dop_v1_|doo_v1_|hvs\.|lin_api_|shp(?:at|ca|ss)_|sq0(?:atp|csp)-|xapp-|xox[baprs]-|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)|ctx7sk-|whsec_|xai-|gsk_|pplx-|dapi[0-9a-f]{32}|ya29\.|AGE-SECRET-KEY-1)/;
 
 /** Один паттерн детектора: диапазон значения и признак «значение в кавычках». */
 export interface SecretPattern {
@@ -102,8 +102,9 @@ export function looksStrongSecretLiteral(value: string): boolean {
     if (!hasDigit && !hasSpecial && /[a-z]/.test(v) && /[A-Z]/.test(v)) return false;
     return true;
   }
-  // Парольная фраза из букв: только строчные или только прописные, от 8 знаков.
-  return v.length >= 8 && (v === v.toLowerCase() || v === v.toUpperCase());
+  // Парольная фраза из букв: нижний/верхний регистр или смешанный с заглавной
+  // (`MySecretPassword`), от 8 знаков. `confirmPassword`/`getPassword` — строчные.
+  return v.length >= 8 && (v === v.toLowerCase() || v === v.toUpperCase() || /^[A-Z]/.test(v));
 }
 
 /**
@@ -160,10 +161,11 @@ export const PATTERNS: SecretPattern[] = [
   },
   // `Authorization: Bearer <token>` — маскируется только токен.
   {
-    re: /\bBearer\s+([A-Za-z0-9_\-.=+/]{20,})/g,
+    re: /\bBearer\s+([A-Za-z0-9_\-.=+/]{12,})/gi,
     valueGroup: 1,
     quoted: false,
     kind: "secret:bearer",
+    validate: (v) => v.length >= 12 && (/[0-9._\-+/=]/.test(v) || v.length >= 20),
   },
   // JWT.
   {
@@ -214,6 +216,15 @@ export const PATTERNS: SecretPattern[] = [
     quoted: true,
     kind: "secret:webhook",
   },
+  // Подписанные URL: Azure SAS `?sig=`, AWS `X-Amz-Signature=`, GCS.
+  // Значение с percent-encoding — режем только по разделителям.
+  {
+    re: /[?&](?:sig|signature|x-amz-signature|x-goog-signature)=([^&\s#"']{16,})/gi,
+    valueGroup: 1,
+    quoted: false,
+    kind: "secret:key",
+    validate: (v) => !isMaskLike(v),
+  },
   // Telegram Bot API token: `<bot-id>:AA…`.
   {
     re: /\b\d{8,10}:AA[A-Za-z0-9_-]{30,}\b/g,
@@ -236,9 +247,16 @@ export const PATTERNS: SecretPattern[] = [
     quoted: false,
     kind: "secret:ntlm",
   },
+  // Пароль приложений Apple/iCloud: 4×4 строчные буквы без цифр (сигнал — форма).
+  {
+    re: /(?<![A-Za-z0-9_-])[a-z]{4}(?:-[a-z]{4}){3}(?![A-Za-z0-9_-])/g,
+    valueGroup: 0,
+    quoted: false,
+    kind: "secret:app-password",
+  },
   // Известные префиксы (однозначная форма).
   {
-    re: /\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}|dop_v1_[a-f0-9]{64}|doo_v1_[a-f0-9]{64}|hvs\.[A-Za-z0-9_-]{20,}|lin_api_[A-Za-z0-9]{20,}|shp(?:at|ca|ss)_[A-Fa-f0-9]{32}|sq0(?:atp|csp)-[A-Za-z0-9_-]{20,}|xapp-[A-Za-z0-9-]{10,}|xox[baprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)[A-Z0-9]{16}|ctx7sk-[A-Za-z0-9_-]{10,})/g,
+    re: /\b(?:oc_sk_[A-Za-z0-9_-]{16,}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}|dop_v1_[a-f0-9]{64}|doo_v1_[a-f0-9]{64}|hvs\.[A-Za-z0-9_-]{20,}|lin_api_[A-Za-z0-9]{20,}|shp(?:at|ca|ss)_[A-Fa-f0-9]{32}|sq0(?:atp|csp)-[A-Za-z0-9_-]{20,}|xapp-[A-Za-z0-9-]{10,}|xox[baprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)[A-Z0-9]{16}|ctx7sk-[A-Za-z0-9_-]{10,}|whsec_[A-Za-z0-9+/=_-]{20,}|xai-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9_-]{20,}|pplx-[A-Za-z0-9_-]{20,}|dapi[0-9a-f]{32}|ya29\.[A-Za-z0-9_-]{20,}|AGE-SECRET-KEY-1[A-Z0-9]{20,})/g,
     valueGroup: 0,
     quoted: false,
     kind: "secret:prefix",
@@ -246,22 +264,26 @@ export const PATTERNS: SecretPattern[] = [
 ];
 
 /**
- * Похоже ли значение на секрет (INV-S1).
- *
- * - известный префикс — всегда;
- * - иначе нужны цифра и буква, плюс длина (длинное непрозрачное значение) либо
- *   разделитель в значении, либо кавычки (короткий литерал вроде `'hunter2'`).
- *
- * Отсюда: `confirmPassword` (без цифры) и `process.env.X` — не секреты;
- * `hunter2` в кавычках и `sk-proj-…` — секреты.
+ * Похоже ли значение на секрет (INV-S1): известный префикс — всегда; иначе
+ * кавычки (литерал ≥6 без code-слов), либо цифра+буква и длина/разделитель.
+ * `confirmPassword` и `process.env.X` — не секреты; `'hunter2'` и `sk-proj-…` — да.
  */
 export function looksSecret(value: string, quoted: boolean): boolean {
   if (!value) return false;
   if (KNOWN_PREFIX.test(value)) return true;
   const hasDigit = /\d/.test(value);
   const hasLetter = /[A-Za-z]/.test(value);
+  if (quoted) {
+    if (value.length < 6 || (!hasLetter && !hasDigit)) return false;
+    if (CODE_WORDS.has(value.toLowerCase())) return false;
+    if (PROPERTY_ACCESS_RE.test(value)) return false;
+    if (/^(?:process|import|require|function|new|await|this|self|window|config|env)\./.test(value)) {
+      return false;
+    }
+    if (/=>|===|!==|&&|\|\||\$\{/.test(value)) return false;
+    return true;
+  }
   if (!hasDigit || !hasLetter) return false;
-  if (quoted) return value.length >= 6;
   if (value.length >= 16) return true;
   return value.length >= 8 && /[._\-+/~]/.test(value);
 }

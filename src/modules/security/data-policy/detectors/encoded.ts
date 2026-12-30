@@ -12,6 +12,7 @@
  */
 import type { PolicyContext } from "../context";
 import type { Finding } from "../types";
+import { detectSecrets } from "./secrets";
 
 /** base64/base64url блок: минимум 16 символов, выравнивание `=` допускается. */
 const B64_RE = /[A-Za-z0-9+/\-_]{16,}={0,2}/g;
@@ -32,7 +33,7 @@ const SECRET_RE = /(sk-[A-Za-z0-9]{16,}|(?:api[_-]?key|token|password|secret)\s*
 
 /** Секрет, спрятанный в base64/hex/percent. */
 function asSecret(decoded: string): boolean {
-  return SECRET_RE.test(decoded);
+  return SECRET_RE.test(decoded) || detectSecrets(decoded).length > 0;
 }
 
 /** Доля печатных символов: бинарь после декодирования — не утечка. */

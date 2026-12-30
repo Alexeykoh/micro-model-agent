@@ -42,6 +42,15 @@ describe("checkpoint snapshot/restore", () => {
     expect(fresh.finalAnswerAccepted).toBe(true);
   });
 
+  it("not persists per-process DLP token hashes into checkpoint keys", () => {
+    const state = createLoopState();
+    state.seenToolCalls.add('bash::{"workdir":"<PATH:70c8a9174fb6>"}');
+    state.toolTargetFailures.set("bash::<PATH:deadbeef1234>", 2);
+    const snap = snapshotLoopState(state);
+    expect(snap.seenToolCalls).toEqual(['bash::{"workdir":"<PATH>"}']);
+    expect(Object.keys(snap.toolTargetFailures)).toEqual(["bash::<PATH>"]);
+  });
+
   it("rejects wrong version and unparseable input (fail-open)", () => {
     expect(parseTurnCheckpoint("not json")).toBeNull();
     expect(parseTurnCheckpoint(JSON.stringify({ v: 99, iteration: 3 }))).toBeNull();

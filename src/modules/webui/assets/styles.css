@@ -341,6 +341,7 @@ body[data-font="large"] { font-size: 17px; }
   font-size: 12.5px; overflow-wrap: anywhere;
 }
 .metaln.warn { color: var(--yellow); }
+.metaln.notice { color: var(--cyan); }
 /* Отзыв черновика — штатная перепроверка, не ошибка: спокойный dim, глиф
    действия остаётся акцентным. Не наследует `.warn`. */
 .metaln.retract { color: var(--dim-b); }
@@ -1311,19 +1312,22 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
   flex-direction: row; align-items: center; gap: 6px 8px; margin-bottom: 8px;
   flex-wrap: wrap;
 }
-/* Compact one-liner: phase/time/plan and the counters share a single row with
-   the scanner instead of each taking a full flex line (the wrap made the rail
-   twice as tall as its information). */
-.rail-wrap.l-line { flex-wrap: nowrap; }
-.rail-wrap.l-line .rl-track { order: -1; flex: 1 1 120px; min-width: 80px; max-width: 180px; }
+/* Compact two-row layout: row 1 — scanner + phase/time/plan (ellipsized),
+   row 2 — current action and recent trail across the full width. Keeping the
+   rich action trail in the same row as phase/plan made both unreadable. */
+.rail-wrap.l-line { flex-wrap: wrap; row-gap: 4px; }
+.rail-wrap.l-line .rl-track { order: -1; flex: 0 0 140px; min-width: 80px; max-width: 180px; }
 .rail-wrap.l-meta .rl-track { order: -1; flex: 1 1 90px; min-width: 64px; max-width: 110px; }
-.rail-wrap.l-line .rail-l1, .rail-wrap.l-line .rail-l2 {
-  flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; white-space: nowrap;
+.rail-wrap.l-line .rail-l1 {
+  flex: 1 1 0; min-width: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden;
+}
+.rail-wrap.l-line .rail-l2 {
+  flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden;
+  gap: 6px;
 }
 .rail-wrap.l-line .rail-l1 .right { display: none; }   /* Esc уже есть в .inp-meta */
-.rail-wrap.l-line .rail-l2::before { content: '·'; color: var(--dim-a); margin-right: -2px; }
-.rail-wrap.l-meta { margin-bottom: 0; }
-.rail-wrap.l-meta .rail-l1 { font-size: 11.5px; }
+.rail-wrap.l-meta { margin-bottom: 0; min-width: 0; max-width: 100%; }
+.rail-wrap.l-meta .rail-l1 { font-size: 11.5px; min-width: 0; }
 .rail-wrap.l-meta .rail-l1 .st, .rail-wrap.l-meta .rail-l1 .s, .rail-wrap.l-meta .rail-l1 .right { display: none; }
 .rail-wrap.l-meta .rail-l2 { display: none; }          /* в строке подсказок только самое важное */
 .rail-wrap.l-full .rl-track { flex: 1 1 auto; }
@@ -1333,8 +1337,17 @@ body.groovebox .inp-mark .mmark { box-shadow: 0 0 0 1px var(--border-2); }
 }
 .rail-l1 .s, .rail-l1 .right { color: var(--dim-a); }
 .rail-l1 .right { margin-left: auto; font-size: 11.5px; }
+.rail-l1 .st { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-l2 { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; color: var(--dim-a); flex-wrap: wrap; min-width: 0; }
+.rail-l2 .now { color: var(--args); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-l2 .now[hidden] { display: none; }
 .rail-l2 .last { color: var(--args); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* Recent finished actions: newest one inline, the rest behind +N (full list in title). */
+.rail-l2 .recent { display: inline-flex; gap: 6px; align-items: baseline; min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; }
+.rail-l2 .recent[hidden] { display: none; }
+.rail-l2 .recent .ra { color: var(--dim-a); min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-l2 .recent .ra.fail { color: var(--err); }
+.rail-l2 .recent .ra-more { color: var(--dim-a); flex: 0 0 auto; }
 
 .rl-track {
   position: relative; height: 12px; border-radius: 6px;
@@ -4946,10 +4959,11 @@ body.light .act.srun-card[data-variant="soft"] {
   animation: ublockCardIn 260ms ease-out both; animation-delay: calc(var(--i, 0) * 55ms);
 }
 .ublock-card .ico { grid-row: 1 / span 3; align-self: center; color: var(--accent); display: flex; }
+.ublock-card:not(:has(.ico)) { grid-template-columns: minmax(0, 1fr); }
 .ublock-card .ico svg { width: 22px; height: 22px; }
-.ublock-card .ttl { color: var(--dim-b); font-size: 11.5px; }
-.ublock-card .val { color: var(--fg); font-size: 20px; line-height: 1.15; font-weight: 600; letter-spacing: 0.2px; }
-.ublock-card .det { color: var(--dim-b); font-size: 11.5px; }
+.ublock-card .ttl { color: var(--dim-b); font-size: 11.5px; overflow-wrap: anywhere; }
+.ublock-card .val { color: var(--fg); font-size: 20px; line-height: 1.15; font-weight: 600; letter-spacing: 0.2px; overflow-wrap: anywhere; }
+.ublock-card .det { color: var(--dim-b); font-size: 11.5px; overflow-wrap: anywhere; }
 .ublock-card.warn .val, .ublock-card.warn .ico { color: var(--yellow); }
 .ublock-card.error .val, .ublock-card.error .ico { color: var(--err); }
 .ublock-more {

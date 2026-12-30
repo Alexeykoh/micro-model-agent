@@ -20,7 +20,7 @@ const BY_PASSPORT_SERIES = [
 const BY_RULES: readonly PiiRule[] = [
   {
     kind: "by-phone",
-    re: /(?:\+375|375|80)[\s(-]?\d{2}[\s)-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/g,
+    re: /(?<!\d)(?:\+375|375|80)[\s(-]?\d{2}[\s)-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/g,
     confidence: 0.8,
   },
   { kind: "unp", re: /(?<!\d)\d{9}(?!\d)/g, confidence: 0.4 },

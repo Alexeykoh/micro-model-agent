@@ -18,6 +18,7 @@ import { stopTurnProcesses } from "./turn-process-cleanup";
 import { getModule } from "./surface";
 import { preloadRemoteInstructions } from "../bootstrap/remote-instructions";
 import { installTurnRequestLog } from "./request-log";
+import { recordUserInput } from "./turn-user-input";
 
 /** Мутабельный вид `Agent`, которым владеет координатор хода. */
 export interface TurnRunHost {
@@ -163,23 +164,8 @@ export async function runTurn(
   if (typeof contextManager.resetUserTurn === "function") {
     contextManager.resetUserTurn();
   }
-  // Пользовательские картинки (web/one-shot) персистим до аттача к сообщению,
-  // чтобы `/resume`/reload восстановил их в ленте.
-  const pendingImages =
-    typeof contextManager.getPendingImages === "function" ? contextManager.getPendingImages() : [];
-  contextManager.addMessage({ role: "user", content: input });
-  const userImageRefs = pendingImages.length
-    ? slog.persistUserImages(
-        pendingImages.flatMap((p) =>
-          p.type === "image_url" && p.image_url.url ? [p.image_url.url] : [],
-        ),
-        {
-          maxCount: config.images?.maxCount ?? 30,
-          maxBytes: config.images?.maxBytes ?? 104_857_600,
-        },
-      )
-    : undefined;
-  slog.logUser(input, userImageRefs);
+  // Сообщение пользователя + pending-картинки + явное напоминание в чате.
+  recordUserInput({ contextManager, config, slog, input, onMeta });
 
   if (isFirstMessage && activeMeta && sessionManager) {
     const meta = sessionManager.getActiveMeta();

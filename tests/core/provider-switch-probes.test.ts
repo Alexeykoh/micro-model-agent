@@ -5,7 +5,7 @@
 // LM Studio-стаб — настоящий локальный HTTP-сервер + нативный Bun.fetch, а не
 // мок global.fetch: `bun test` гоняет файлы конкурентно в одном процессе.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync } from "fs";
+import { existsSync, mkdtempSync, readFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { Agent } from "../../src/core/agent";
@@ -248,11 +248,13 @@ describe("provider switch re-probes capabilities (INV-R2)", () => {
 
   it("publishes the new context probe for the web sidebar after a provider switch", async () => {
     const base = startLmStub();
+    const dir = mkdtempSync(join(tmpdir(), "mma-probe-persist-"));
     const config = testConfig([
       { type: "lmstudio", label: "oldprov", baseUrl: "http://127.0.0.1:1/v1" },
       { type: "lmstudio", label: "newprov", baseUrl: base },
     ]);
     const deps = stubDeps(config, {
+      configDir: dir,
       capabilitiesProbeRef: {},
       contextProbeRef: { current: { model: "old-model", actual: 8192 } },
     });
@@ -263,6 +265,9 @@ describe("provider switch re-probes capabilities (INV-R2)", () => {
     expect(agent.contextProbeSnapshot()).toEqual({ model: "new-model", actual: 65536 });
     expect(deps.contextProbeRef?.current).toEqual({ model: "new-model", actual: 65536 });
     expect(config.contextWindow).toBe(65536);
+    const coreFile = join(dir, "config", "core.json");
+    expect(existsSync(coreFile)).toBe(true);
+    expect(JSON.parse(readFileSync(coreFile, "utf8")).contextWindow).toBe(65536);
   });
 
   it("probe:false path does not touch the network and invalidates the stale verdict", async () => {    const base = startLmStub();

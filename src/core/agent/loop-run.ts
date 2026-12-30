@@ -14,7 +14,7 @@ import type { TokenTracker } from "./token-tracker";
 import { createLoopModules, type LoopSetupHost } from "./loop-setup";
 import { runIterationPrologue, type IterationPrologueHost } from "./iteration-prologue";
 import { runLlmPhase, type LlmPhaseHost } from "./loop-llm";
-import { runToolBatchPhase, type BatchHost } from "./loop-batch";
+import { runToolBatchPhase, extendBudgetForPendingPlan, type BatchHost } from "./loop-batch";
 import { runFinalGates, type GateTimings } from "./loop-gates";
 import { buildLoopResult, type LoopResultHost } from "./loop-result";
 import { createDraftSink } from "./draft-buffer";
@@ -204,7 +204,7 @@ export async function executeAgentLoop(
           cycleNudges,
           toolBatch,
         });
-        if (outcome === "break") break;
+        if (outcome === "break" && !extendBudgetForPendingPlan(state, ctx.deps.planPendingSteps?.().length ?? 0)) break;
         // Durable checkpoint (2/4): снимок на границе батча — краш между ходами
         // продолжает с того же состояния. Синхронная запись, fail-open.
         const activeMeta = ctx.deps.sessionManager?.getActiveMeta?.() ?? null;

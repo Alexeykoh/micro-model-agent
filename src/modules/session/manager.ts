@@ -180,7 +180,7 @@ export class SessionManager {
 
   /** Сделать сессию активной (нет такой — ошибка). */
   setActive(id: string): void {
-    activateSession(this.store, (next) => { this.activeId = next; }, id);
+    activateSession(this.store, (next) => { this.activeId = next; }, id, { contextWindow: this.options.contextWindow, model: this.options.model });
   }
 
   /**

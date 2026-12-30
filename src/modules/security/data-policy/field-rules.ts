@@ -21,6 +21,9 @@ export function normalizeFieldPath(path: string): string {
 
 const SECRET_FIELDS = new Set([
   "password",
+  "пароль",
+  "секрет",
+  "токен",
   "passwd",
   "pwd",
   "secret",
@@ -81,6 +84,7 @@ const PII_FIELDS = new Set([
   "familyname",
   "username",
   "login",
+  "логин",
   "userlogin",
   "email",
   "mail",

@@ -18,6 +18,7 @@ import { buildActiveProvider } from "../../modules/providers/factory";
 import { activeProviderEndpoint, reasoningStrategyForProvider } from "../../modules/providers/manager";
 import { syncProviderModelMemory } from "../../modules/providers/memory";
 import { setProviderMemoryApplier } from "../../config/registry";
+import { persistConfigChange } from "../../config/persist";
 /** Эндпоинт активной записи (резолв из entries, фолбэк — легаси-плоские поля). */
 export type ProbeEndpoint = ReturnType<typeof activeProviderEndpoint>;
 import type { ProviderManager } from "../../modules/providers/manager";
@@ -189,6 +190,10 @@ export async function setupProviderPhase(
           `Context probe: auto-set contextWindow from provider — model "${detected.model}" serves ${detected.actual} tokens (configured was ${config.contextWindow}).`,
         );
         config.contextWindow = detected.actual;
+        // Авто-значение должно пережить рестарт: иначе каждый запуск снова
+        // стартует с DEFAULTS.contextWindow, а сессия до резолва пробы
+        // фиксирует 32K в meta.json.
+        persistConfigChange(config, "contextWindow", joinDir(dir, "config.json"), dir);
       }
       publishContextProbe(contextProbeRef, detected);
       return detected;

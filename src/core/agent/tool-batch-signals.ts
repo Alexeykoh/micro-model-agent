@@ -8,6 +8,7 @@ import type { MemoryStore } from "../../modules/memory/store";
 import type { LoopState } from "./loop-state";
 import { recordBatchProgress } from "./loop-state";
 import {
+  BOOKKEEPING_TOOLS,
   HARD_STOP_DUPLICATE_BATCHES,
   HARD_STOP_FAILED_BATCHES,
   MAX_CONSECUTIVE_FAILED_BATCHES,
@@ -257,7 +258,18 @@ export function applyBatchSignals(inp: BatchSignalsInput): BatchSignalsResult {
   if (batchHasSuccess && toolCalls.some((c) => isFileMutationTool(c.name))) {
     resetSemanticLoop(state);
   }
-  if (softBudgetGate(state, progressed, (inp.planPendingSteps?.length ?? 0) > 0, contextManager, logger)) {
+  const bookkeepingOnly =
+    toolCalls.length > 0 && toolCalls.every((c) => BOOKKEEPING_TOOLS.has(c.name));
+  if (
+    softBudgetGate(
+      state,
+      progressed,
+      (inp.planPendingSteps?.length ?? 0) > 0,
+      contextManager,
+      logger,
+      bookkeepingOnly,
+    )
+  ) {
     return { finalize: "soft_tool_budget" };
   }
 

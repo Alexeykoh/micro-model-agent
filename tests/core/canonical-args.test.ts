@@ -42,4 +42,13 @@ describe("canonicalArgsKey", () => {
       'x::{"file":{"content":"a\\\\b"}}',
     );
   });
+
+  it("strips per-process DLP token hashes so keys survive restart", () => {
+    expect(canonicalArgsKey("bash", { workdir: "<PATH:70c8a9174fb6>", command: "dir" })).toBe(
+      canonicalArgsKey("bash", { workdir: "<PATH:deadbeef1234>", command: "dir" }),
+    );
+    expect(canonicalArgsKey("bash", { workdir: "<PATH:70c8a9174fb6>" })).not.toContain(
+      "70c8a9174fb6",
+    );
+  });
 });

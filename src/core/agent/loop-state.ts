@@ -212,7 +212,7 @@ export interface LoopState {
   toolCallsThisTurn: number; // BCP-3: всего вызовов тулов в текущем ходе.
   softToolBudget: number; // Эффективный бюджет хода, выведенный из maxToolIterations.
   softToolBudgetCeiling: number; // KE5QXH: потолок вызовов, который не расширяет прогресс.
-  softBudgetNudged: boolean; // KE5QXH: директива «завершайся» уже отправлена.
+  softBudgetNudged: boolean; planBudgetExtended: boolean; postBudgetPlanGraceUsed: boolean; // KE5QXH: директива «завершайся»; +8-форы плана.
   /** LM-2: деградация reasoning-переговоров уже записана в этом ходе. */
   reasoningDegradationLogged: boolean;
   /** LM-4: совет по tool-call parser уже записан в этом ходе. */

@@ -8,6 +8,8 @@ import type { AppConfig } from "../../config/types";
 import type { Logger } from "../../logger/app-logger";
 import type { ContextProbeResult } from "../../llm/provider-context";
 import { activeProviderEndpoint } from "../../modules/providers/manager";
+import { persistConfigChange } from "../../config/persist";
+import { join } from "node:path";
 import { errMsg } from "../../utils/error";
 import { probeIdentityOf, publishContextProbe, type ProbeIdentity } from "./provider-probes";
 import type { ProviderPhaseHost } from "./provider-phase";
@@ -87,6 +89,11 @@ export async function reprobeActiveProvider(
       // `diagnostic`, и исключение раньше съедало присваивание).
       const configured = config.contextWindow;
       config.contextWindow = detected.actual;
+      // Персистим авто-значение (как и на стартовой пробе), чтобы UI/сессии
+      // после рестарта не откатывались к 32K.
+      if (host.deps.configDir) {
+        persistConfigChange(config, "contextWindow", join(host.deps.configDir, "config.json"), host.deps.configDir);
+      }
       // Окно из кеша не логируем: это не новое измерение с провайдера.
       logContextProbeAutoSet(loggerOf(host), detected.model, detected.actual, configured);
     }

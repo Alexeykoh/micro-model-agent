@@ -133,6 +133,12 @@ export interface TurnCheckpoint {
   suppressRepetitionRetry: boolean;
 }
 
+const TOKEN_HASH_RE = /<([A-Za-z]+):[0-9a-f]{8,}>/gi;
+const cleanKey = (key: string): string => key.replace(TOKEN_HASH_RE, "<$1>");
+const cleanKeys = (keys: Iterable<string>): string[] => [...keys].map(cleanKey);
+const cleanEntries = <T>(map: Map<string, T>): Array<[string, T]> =>
+  [...map.entries()].map(([key, value]) => [cleanKey(key), value]);
+
 /** Снимок счётчиков цикла (чистая функция, без IO). */
 export function snapshotLoopState(state: CheckpointCounters, threadId?: string): TurnCheckpoint {
   return {
@@ -174,21 +180,21 @@ export function snapshotLoopState(state: CheckpointCounters, threadId?: string):
     consecutiveFailedBatches: state.consecutiveFailedBatches,
     honestStopNudged: state.honestStopNudged,
     consecutiveToolSuccesses: state.consecutiveToolSuccesses,
-    seenToolCalls: [...state.seenToolCalls].slice(-CHECKPOINT_KEY_CAP),
-    novelToolKeys: [...state.novelToolKeys].slice(-CHECKPOINT_KEY_CAP),
+    seenToolCalls: cleanKeys(state.seenToolCalls).slice(-CHECKPOINT_KEY_CAP),
+    novelToolKeys: cleanKeys(state.novelToolKeys).slice(-CHECKPOINT_KEY_CAP),
     disabledTools: [...state.disabledTools],
     toolFailureCounts: Object.fromEntries(
-      [...state.toolFailureCounts.entries()].slice(-CHECKPOINT_FAILURE_CAP),
+      cleanEntries(state.toolFailureCounts).slice(-CHECKPOINT_FAILURE_CAP),
     ),
     memoryRuleRecorded: [...state.memoryRuleRecorded],
     toolTargetCounts: Object.fromEntries(
-      [...state.toolTargetCounts.entries()].slice(-CHECKPOINT_TARGET_CAP),
+      cleanEntries(state.toolTargetCounts).slice(-CHECKPOINT_TARGET_CAP),
     ),
     toolTargetFailures: Object.fromEntries(
-      [...state.toolTargetFailures.entries()].slice(-CHECKPOINT_TARGET_CAP),
+      cleanEntries(state.toolTargetFailures).slice(-CHECKPOINT_TARGET_CAP),
     ),
-    targetFailureNudged: [...state.targetFailureNudged],
-    cycleNudgedKeys: [...state.cycleNudgedKeys],
+    targetFailureNudged: cleanKeys(state.targetFailureNudged),
+    cycleNudgedKeys: cleanKeys(state.cycleNudgedKeys),
     consecutiveSingleQuestions: state.consecutiveSingleQuestions,
     questionBatchNudged: state.questionBatchNudged,
     sawSecurityBlock: state.sawSecurityBlock,

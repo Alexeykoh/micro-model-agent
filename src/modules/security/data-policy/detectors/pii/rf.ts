@@ -14,7 +14,7 @@ const BIRTH_CONTEXT =
 
 const RF_RULES: readonly PiiRule[] = [
   { kind: "email", re: /[\w.%+-]+@[\w-]+\.[A-Za-z]{2,}/g, confidence: 0.9 },
-  { kind: "ru-phone", re: /(?:\+7|8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}/g, confidence: 0.8 },
+  { kind: "ru-phone", re: /(?<!\d)(?:\+7|8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?!\d)/g, confidence: 0.8 },
   {
     kind: "snils",
     re: /\d{3}[-\s]?\d{3}[-\s]?\d{3}[-\s]?\d{2}/g,
@@ -43,7 +43,7 @@ const RF_RULES: readonly PiiRule[] = [
   },
   {
     kind: "iban",
-    re: /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g,
+    re: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g,
     confidence: 0.85,
     validate: (m) => ibanValid(m),
   },

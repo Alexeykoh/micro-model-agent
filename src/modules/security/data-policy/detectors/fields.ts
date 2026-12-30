@@ -58,7 +58,9 @@ function findingFor(cls: "secret" | "pii", field: string, start: number, end: nu
 }
 
 /** Строки YAML/LDIF/PowerShell/env: `key: value`, `key:: base64`, `KEY=value`. */
-const LINE_RE = /^[ \t]*(?:-\s+)?([A-Za-z_$][\w$.-]*)\s*(::|:|=)[ \t]*(\S[^\r\n]*)$/gmd;
+const LINE_RE = /^[ \t]*(?:-\s+)?([\p{L}_$][\p{L}\p{N}_$.-]*)\s*(::|:|=)[ \t]*(\S[^\r\n]*)$/gmdu;
+/** Метка на отдельной строке, значение — на следующей (формат «Логин:/Пароль:» в чате). */
+const BLOCK_LINE_RE = /^[ \t]*(?:-\s+)?([\p{L}_$][\p{L}\p{N}_$.-]*)\s*(::|:|=)[ \t]*\r?\n[ \t]*(\S[^\r\n]*)$/gmdu;
 const TYPE_WORDS = /^(?:string|number|boolean|bigint|object|symbol|unknown|any|never|void|null|undefined)\b/i;
 const PROPERTY_ACCESS = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+$/;
 const ENV_KEY = /^[A-Z][A-Z0-9_]*$/;
@@ -102,15 +104,15 @@ function labeledSecretValue(raw: string): string | undefined {
   return looksStrongSecretLiteral(v) ? v : undefined;
 }
 
-/** Пары `key: value` / `key=value` без кавычек (YAML, LDIF, PowerShell, env). */
-function detectLineFields(
+function collectLineFindings(
+  re: RegExp,
   text: string,
   config: DataPolicyConfig,
   covered: ReadonlyArray<[number, number]>,
-): Finding[] {
-  const out: Finding[] = [];
+  out: Finding[],
+): void {
   let m: RegExpExecArray | null;
-  while ((m = LINE_RE.exec(text)) !== null) {
+  while ((m = re.exec(text)) !== null) {
     const key = m[1];
     const sep = m[2];
     const raw = m[3];
@@ -142,6 +144,17 @@ function detectLineFields(
     if (covered.some(([s, e]) => start < e && s < end)) continue;
     out.push(findingFor(cls, key, start, end));
   }
+}
+
+/** Пары `key: value` / `key=value` без кавычек (YAML, LDIF, PowerShell, env). */
+function detectLineFields(
+  text: string,
+  config: DataPolicyConfig,
+  covered: ReadonlyArray<[number, number]>,
+): Finding[] {
+  const out: Finding[] = [];
+  collectLineFindings(LINE_RE, text, config, covered, out);
+  collectLineFindings(BLOCK_LINE_RE, text, config, covered, out);
   return out;
 }
 
@@ -150,8 +163,8 @@ export function detectFieldText(text: string, config: DataPolicyConfig): Finding
   if (!text) return [];
   const out: Finding[] = [];
   const covered: Array<[number, number]> = [];
-  // JSON: `"key": "value"` / `'key': 'value'`.
-  const jsonRe = /(["'])([A-Za-z_$][\w$.-]*)\1\s*:\s*(["'])([^"'\n]{1,400})\3/gd;
+  // JSON: `"key": "value"` / `'key': 'value'`; значение может содержать другой вид кавычек.
+  const jsonRe = /(["'])([\p{L}_$][\p{L}\p{N}_$.-]*)\1\s*:\s*(["'])((?:(?!\3)[^\n]){1,400})\3/gdu;
   let m: RegExpExecArray | null;
   while ((m = jsonRe.exec(text)) !== null) {
     const key = m[2];
@@ -165,8 +178,31 @@ export function detectFieldText(text: string, config: DataPolicyConfig): Finding
     out.push(findingFor(cls, key, span[0], span[1]));
     covered.push([span[0], span[1]]);
   }
+  // JSON-массив строк: `"key": ["v1", "v2"]` — маскируем строковые элементы.
+  const arrayRe = /(["'])([\p{L}_$][\p{L}\p{N}_$.-]*)\1\s*:\s*\[([^\]\n]{0,2000})\]/gdu;
+  while ((m = arrayRe.exec(text)) !== null) {
+    const key = m[2];
+    const cls = fieldClassFor(key, config, key);
+    const body = m[3];
+    const bodyOffset = m.indices?.[3]?.[0];
+    if (!cls || bodyOffset === undefined) continue;
+    const itemRe = /(["'])((?:(?!\1)[^\n]){1,400})\1/gd;
+    let im: RegExpExecArray | null;
+    while ((im = itemRe.exec(body)) !== null) {
+      const value = im[2];
+      if (cls === "secret" && !secretFieldValue(value)) continue;
+      if (cls === "pii" && !looksPiiFieldValue(value)) continue;
+      const span = im.indices?.[2];
+      if (!span) continue;
+      const start = bodyOffset + span[0];
+      const end = bodyOffset + span[1];
+      if (covered.some(([s, e]) => start < e && s < end)) continue;
+      out.push(findingFor(cls, key, start, end));
+      covered.push([start, end]);
+    }
+  }
   // Присваивания/литералы в коде: `key = "value"`, `key: "value"`.
-  const assignRe = /(?<![\w$.])([A-Za-z_$][\w$]*)\s*(===|!==|==|!=|=>|=|:)\s*(["'])([^"'\n]{1,400})\3/gd;
+  const assignRe = /(?<![\p{L}\p{N}_$.])([\p{L}_$][\p{L}\p{N}_$]*)\s*(===|!==|==|!=|=>|=|:)\s*(["'])((?:(?!\3)[^\n]){1,400})\3/gdu;
   while ((m = assignRe.exec(text)) !== null) {
     const op = m[2];
     if (op !== "=" && op !== ":") continue;

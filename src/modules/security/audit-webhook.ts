@@ -86,7 +86,7 @@ export class WebhookRetryQueue<T> {
           defaultOutputBus.log(
             "error",
             "module:audit",
-            `[AuditNotifier] Max retries exceeded for notification: ${JSON.stringify(item.entry)}`,
+            "[AuditNotifier] Max retries exceeded for notification",
             { persist: true },
           );
           this.queue.shift();

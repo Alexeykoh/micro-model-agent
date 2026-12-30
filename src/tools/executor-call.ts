@@ -19,10 +19,11 @@ export async function runToolWithTimeout(
   call: ToolCall,
   signal: AbortSignal | undefined,
   memoHit: ToolResult | undefined,
+  handlerCtx: ToolContext = ctx,
 ): Promise<ToolResult> {
   const timeoutMs =
     typeof tool.timeoutMs === "function"
-      ? tool.timeoutMs(ctx)
+      ? tool.timeoutMs(handlerCtx)
       : (tool.timeoutMs ?? TOOL_EXECUTION_TIMEOUT_MS);
   const failFast = (message: string) => {
     // Убить долгоживущий дочерний процесс этого вызова.
@@ -52,7 +53,7 @@ export async function runToolWithTimeout(
     }, timeoutMs);
   });
   const racePromises: Promise<ToolResult>[] = [
-    memoHit ? Promise.resolve(memoHit) : tool.handler(ctx, call.arguments),
+    memoHit ? Promise.resolve(memoHit) : tool.handler(handlerCtx, call.arguments),
     timeoutPromise,
   ];
   if (signal) {
