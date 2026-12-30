@@ -183,7 +183,7 @@ export function onMeta(chunk: string, sid?: string, kind?: string): void {
   const warn = text.indexOf("⚠") !== -1 || text.indexOf("✗") !== -1;
   const cls = [
     "metaln",
-    warn ? "warn" : "",
+    warn ? "warn" : "", kind === "notice" ? "notice" : "",
     kind === "status" || kind === "progress" ? "status" : "",
   ]
     .filter(Boolean)

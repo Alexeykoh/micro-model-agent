@@ -10,7 +10,7 @@ import type { CriticReport } from "./types-critic";
  * черновик из ленты (иначе финал встанет дублем следом). `critic` — свёрнутый
  * итог проверки (детали по умолчанию скрыты).
  */
-export type MetaKind = "tool" | "status" | "retract" | "progress" | "critic";
+export type MetaKind = "tool" | "status" | "notice" | "retract" | "progress" | "critic";
 
 /** Кто отозвал уже отстримленный черновик (штатная перепроверка, не сбой). */
 export type RetractSource = "critic" | "hallucination" | "audit";
