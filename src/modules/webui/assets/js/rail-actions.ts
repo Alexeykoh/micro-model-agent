@@ -124,7 +124,7 @@ export function railNow(key: string, now = Date.now()): string {
   const base = action.target ? action.label + " · " + action.target : action.label;
   const more = st.active.length > 1 ? ` +${st.active.length - 1}` : "";
   const elapsed = formatDuration(Math.max(0, now - action.startedAt));
-  return t("web.rail.now", { action: base + more, time: elapsed });
+  return "◇ " + t("web.rail.now", { action: base + more, time: elapsed });
 }
 
 /** Recent finished tools, newest first, ready for the rail's compact trail. */
@@ -140,9 +140,13 @@ export function railRecent(key: string): RailActionView[] {
       const duration = formatDuration(action.durationMs);
       if (duration) parts.push(duration);
     }
-    if (!ok && action.error) parts.push(action.error);
-    const title = parts.join(" · ");
-    return { cls: ok ? "ok" : "fail", glyph, text: parts.join(" · "), title };
+    const titleParts = [...parts];
+    if (!ok && action.error) {
+      titleParts.push(action.error);
+      const short = action.error.length > 70 ? action.error.slice(0, 67) + "…" : action.error;
+      parts.push(short);
+    }
+    return { cls: ok ? "ok" : "fail", glyph, text: parts.join(" · "), title: titleParts.join(" · ") };
   });
 }
 
@@ -165,15 +169,25 @@ export function paintActions(
   if (!nodes.recent) return;
   const items = railRecent(key);
   nodes.recent.hidden = items.length === 0;
-  const sig = items.map((i) => i.cls + i.text).join("|");
+  const sig = JSON.stringify(items.map((i) => [i.cls, i.text]));
   if (nodes.recent.dataset.sig === sig) return;
   nodes.recent.dataset.sig = sig;
   nodes.recent.replaceChildren();
-  for (const item of items) {
-    const row = document.createElement("span");
-    row.className = "ra " + item.cls;
-    row.title = item.title;
-    row.textContent = item.glyph + item.text;
-    nodes.recent.appendChild(row);
+  if (!items.length) {
+    nodes.recent.removeAttribute("title");
+    return;
+  }
+  const latest = items[0];
+  const row = document.createElement("span");
+  row.className = "ra " + latest.cls;
+  row.title = latest.title;
+  row.textContent = latest.glyph + latest.text;
+  nodes.recent.appendChild(row);
+  if (items.length > 1) {
+    const more = document.createElement("span");
+    more.className = "ra-more";
+    more.title = items.map((i) => i.glyph + i.text).join("\n");
+    more.textContent = `+${items.length - 1}`;
+    nodes.recent.appendChild(more);
   }
 }

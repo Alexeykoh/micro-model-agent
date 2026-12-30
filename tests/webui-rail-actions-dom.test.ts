@@ -9,14 +9,14 @@ const win = setupHappyDom(`
     <div class="rail-wrap l-line" id="railWrap">
       <div class="rail-l1">
         <span class="lab"></span><span class="time"></span>
-        <span class="s now-sep" hidden>·</span><span class="now" hidden></span>
         <span class="st"></span><span class="right"></span>
       </div>
       <div class="rl-track"><div class="rl-fill"></div><div class="rl-notches"></div></div>
       <div class="rail-l2">
+        <span class="now" hidden></span>
+        <span class="recent" hidden></span>
         <span class="tools"></span><span class="events"></span>
         <span class="last-sep">·</span><span class="last" hidden></span>
-        <span class="recent" hidden></span>
       </div>
     </div>
     <div class="selectors"></div>
@@ -88,8 +88,7 @@ describe("рельс: текущее действие и недавние шаг
       "act-1",
     );
     expect(q(".now").hidden).toBe(false);
-    expect(q(".now").textContent).toContain("Reading file · src/rail.ts");
-    expect(q(".now-sep").hidden).toBe(false);
+    expect(q(".now").textContent).toContain("◇ Reading file · src/rail.ts");
     // Recent trail is empty while the tool is still running.
     expect(q(".recent").hidden).toBe(true);
     expect(q(".last").hidden).toBe(true);
@@ -139,7 +138,7 @@ describe("рельс: текущее действие и недавние шаг
     expect(item.title).toContain("npm test");
   });
 
-  it("новые шаги сверху, старые ограничены хвостом", () => {
+  it("новый шаг сверху, остальные свёрнуты в +N с полным списком в подсказке", () => {
     setup("act-4");
     for (let i = 0; i < 6; i++) {
       rail.railEvent(
@@ -154,9 +153,11 @@ describe("рельс: текущее действие и недавние шаг
       );
     }
     const items = q(".recent").querySelectorAll(".ra");
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(1);
     expect(items[0].textContent).toContain("q5");
-    expect(items[3].textContent).toContain("q2");
+    expect(q(".recent .ra-more").textContent).toBe("+3");
+    expect(q(".recent .ra-more").title).toContain("q2");
+    expect(q(".recent .ra-more").title).not.toContain("q1");
   });
 
   it("параллельные тулы: показывает последний и счётчик остальных", () => {
