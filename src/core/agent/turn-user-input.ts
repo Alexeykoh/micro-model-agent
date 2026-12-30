@@ -35,7 +35,7 @@ export function recordUserInput(opts: {
     const notice = t(allowed ? "image.external_notice" : "image.external_notice_off", {
       provider: config.provider.active || config.provider.type,
     });
-    onMeta?.(notice);
+    onMeta?.(notice, "notice");
     slog.logDirective("image_egress", notice);
   }
 }

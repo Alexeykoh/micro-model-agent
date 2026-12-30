@@ -265,4 +265,23 @@ describe("ProviderManager.build wraps both factories (R17)", () => {
     } as never);
     expect(provider).not.toBeInstanceOf(SanitizingProvider);
   });
+
+  it("image-часть с allowImagesToExternal уходит без DLP-порчи base64", async () => {
+    const allowed = createGuard({
+      config: { ...DEFAULT_DATA_POLICY, allowImagesToExternal: true },
+      target: { kind: "provider", trusted: false, host: "api.openai.com" },
+      ctx,
+    });
+    const inner = new FakeProvider();
+    const provider = new SanitizingProvider(inner, allowed);
+    const url = "data:image/png;base64,QUJDx64xOTIuMTY4LjEuMQ==x64";
+    await collect(
+      provider.chat([
+        { role: "user", content: [{ type: "text", text: "what is it" }, { type: "image_url", image_url: { url } }] },
+      ]),
+    );
+    const seen = JSON.stringify(inner.seen);
+    expect(seen).toContain(url);
+    expect(seen).not.toContain("‹MACHINE›");
+  });
 });

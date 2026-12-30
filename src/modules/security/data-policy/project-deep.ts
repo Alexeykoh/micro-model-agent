@@ -135,6 +135,9 @@ export function projectDeep<T>(value: T, policy: ProjectPolicy, opts?: ProjectDe
     if (Array.isArray(v)) return v.map((item, i) => walk(item, [...path, i], hint));
     if (v && typeof v === "object") {
       const obj = v as Record<string, unknown>;
+      // image_url-часть уже разрешена политикой (иначе её вырезал guard):
+      // data URL/URL — бинарный канал, DLP-проекция base64 портит картинку.
+      if (obj.type === "image_url" && isRecord(obj.image_url)) return v;
       const out: Record<string, unknown> = {};
       const fnCall = isFunctionToolCall(obj);
       for (const [k, val] of Object.entries(obj)) {
