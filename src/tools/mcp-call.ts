@@ -3,6 +3,8 @@ import { t } from "../i18n/index";
 import type { ToolDefinition, ToolContext } from "./types";
 import { MCPClient } from "../modules/mcp/client";
 import { MCPRegistry } from "../modules/mcp/registry";
+import { machinePolicyContext } from "../modules/security/data-policy/context";
+import { isExternalServiceUrl, projectOutboundDeep } from "../modules/security/data-policy/outbound";
 import { mcpCircuitBlocked, recordMcpFailure, recordMcpSuccess } from "./mcp-circuit";
 
 const registry = new MCPRegistry();
@@ -93,8 +95,19 @@ export const mcpCallTool: ToolDefinition = {
     }
 
     try {
+      // Внешний MCP: аргументы проецируются до сети (как у discovered-тулов).
+      const dp = ctx.config?.security?.dataPolicy;
+      const callArgs =
+        dp?.enabled && isExternalServiceUrl(serverConfig.url, dp.trustedHosts)
+          ? projectOutboundDeep(
+              toolArgs,
+              dp,
+              { kind: "api", trusted: false },
+              machinePolicyContext(ctx.baseDir),
+            ).value
+          : toolArgs;
       await client.connect();
-      const result = await client.callTool(toolName, toolArgs);
+      const result = await client.callTool(toolName, callArgs);
       recordMcpSuccess(serverName);
       return {
         success: true,

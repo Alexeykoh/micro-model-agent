@@ -214,7 +214,10 @@ function serveDownload(res: ServerResponse, absReal: string, buf: Buffer): void 
     "Content-Disposition": `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`,
     "Cache-Control": "no-store",
   });
-  res.end(buf);
+  // Текст отдаём строкой, чтобы E2-DLP (`filterResponse`) мог его отредактировать;
+  // бинарь — сырыми байтами, как и раньше.
+  const { text, binary } = decodeText(buf);
+  res.end(binary ? buf : text);
 }
 
 /** Предпросмотр во вкладке: картинки/PDF/медиа — родным типом, остальное — декодированным текстом. */

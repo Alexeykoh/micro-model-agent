@@ -102,7 +102,7 @@ export function assistantEntries(
           tool_calls: toolCalls.map((tc) => ({
             id: tc.id,
             name: tc.name,
-            arguments: tc.arguments,
+            arguments: sanitizeToolArgs(tc.arguments),
           })),
         }
       : {}),

@@ -9,6 +9,7 @@ import { isSearchableError, buildSearchQuery } from "./stuck-detector";
 import type { PlanTracker } from "./tracker";
 import type { NetworkSecurityConfig } from "../../config/types";
 import type { SearchResult } from "../../tools/web-search";
+import { projectSearchQuery } from "../../tools/web-search";
 import type { WebSearchProviderOptions } from "../../tools/search-providers";
 import { getSessionSecurityConfig } from "../security/session-isolation";
 import { t } from "../../i18n/index";
@@ -60,13 +61,16 @@ export function maybeSearchError(host: ErrorSearchHost, ctx: ToolContext, call: 
   const now = Date.now();
   if (now - host.lastErrorSearchAt < host.errorSearchCooldownMs) return;
   const stepDesc = host.tracker?.getCurrentStep()?.description ?? "";
-  const query = buildSearchQuery(
+  const rawQuery = buildSearchQuery(
     stepDesc,
     host.stuckDetector.getLastBashCommand(),
     lastError,
     call.name,
     cfg.maxQueryChars ?? 200,
   );
+  // Автопоиск ошибки — тоже внешний egress: путь/секрет/ПДн в тексте ошибки
+  // не должны уходить поисковику сырыми.
+  const query = projectSearchQuery(rawQuery, ctx);
   const count = host.stuckDetector.getErrorSignatureCount(sig);
   host.stuckDetector.markErrorSearched(sig);
   host.setSearchesThisSession(host.searchesThisSession + 1);

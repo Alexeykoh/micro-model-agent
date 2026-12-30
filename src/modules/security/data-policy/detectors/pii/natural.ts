@@ -33,7 +33,13 @@ const RULES: readonly PiiRule[] = [
   {
     // Адрес: маркер улицы + номер дома/квартиры в пределах строки.
     kind: "address",
-    re: new RegExp(`${STREET}[^\\n,;]{0,60}?\\d+[а-я]?`, "gi"),
+    re: new RegExp(`(?<![\\p{L}])${STREET}[^\\n,;]{0,60}?\\d+[а-я]?`, "giu"),
+    confidence: 0.85,
+  },
+  {
+    // Английский порядок: «221B Baker street 12» — маска с номером дома.
+    kind: "address",
+    re: /(?<![\p{L}\d])\d+[A-Za-zа-яё]?(?:\s+[\p{L}][\p{L}-]*){1,4}\s+(?:street|st\.|avenue|ave\.|road|rd\.)(?:\s+\d+[A-Za-z]?)?(?![\p{L}])/giu,
     confidence: 0.85,
   },
   {
