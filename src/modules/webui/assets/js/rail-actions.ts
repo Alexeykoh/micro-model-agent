@@ -122,7 +122,7 @@ export function railNow(key: string, now = Date.now()): string {
   if (!st || !st.active.length) return "";
   const action = st.active[st.active.length - 1];
   const base = action.target ? action.label + " · " + action.target : action.label;
-  const more = st.active.length > 1 ? ` +${st.active.length - 1}` : "";
+  const more = st.active.length > 1 ? " " + t("web.rail.plus", { count: st.active.length - 1 }) : "";
   const elapsed = formatDuration(Math.max(0, now - action.startedAt));
   return "◇ " + t("web.rail.now", { action: base + more, time: elapsed });
 }
@@ -187,7 +187,7 @@ export function paintActions(
     const more = document.createElement("span");
     more.className = "ra-more";
     more.title = items.map((i) => i.glyph + i.text).join("\n");
-    more.textContent = `+${items.length - 1}`;
+    more.textContent = t("web.rail.plus", { count: items.length - 1 });
     nodes.recent.appendChild(more);
   }
 }
