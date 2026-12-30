@@ -42,7 +42,13 @@ export const SOFT_BUDGET_CEILING_RATIO = 3;
  * этого потолка не расширяет мягкий бюджет.
  */
 export const SOFT_TOOL_BUDGET_MAX_CONFIG = 200;
-/** Абсолютный потолок мягкого бюджета за ход (даже при прогрессе). */
+/** Максимум расширения мягкого бюджета на реальном прогрессе. */
+export const SOFT_BUDGET_EXTENSION = 16;
+/** Сколько служебных вызовов плана можно сделать сверх бюджета, чтобы закрыть/перепланировать ход. */
+export const SOFT_BUDGET_BOOKKEEPING_GRACE = 8;
+/** Тулы учёта плана: не считаются «исчерпанными» сверх grace, чтобы модель могла закрыть шаг. */
+export const BOOKKEEPING_TOOLS: ReadonlySet<string> = new Set(["plan", "plan_step", "todo", "verify"]);
+/** Самый большой допустимый бюджет вызовов инструментов за ход (без учёта прогресса). */
 export const SOFT_BUDGET_CEILING_ABSOLUTE_MAX = 200;
 /**
  * AQC-5: ранняя компакция для маленьких моделей (≤64K). В сессии ses_mwor4q49

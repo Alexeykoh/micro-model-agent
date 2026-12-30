@@ -86,7 +86,8 @@ export function echoWriteHint(echoWrite: string | null | undefined): string | un
 }
 
 /** Метка неразрешённого DLP-плейсхолдера в значении (`<PATH:hash>`). */
-const PLACEHOLDER_RE = /<([A-Za-z]+):[0-9a-f]{8,}>/i;
+const PLACEHOLDER_RE =
+  /(?:<([A-Za-z]{2,})(?::[0-9a-f]*)?>|‹([A-Za-z]{2,})(?::[0-9a-f]*)?›|\[(PATH|FILE|SECRET|REDACTED)\])/i;
 
 /**
  * Неразрешённый плейсхолдер DLP в аргументе тула. Модель может скопировать
@@ -95,7 +96,8 @@ const PLACEHOLDER_RE = /<([A-Za-z]+):[0-9a-f]{8,}>/i;
  */
 export function unresolvedPlaceholder(value: string): string | null {
   const m = value.match(PLACEHOLDER_RE);
-  return m ? `<${m[1].toUpperCase()}>` : null;
+  const label = m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+  return label ? `<${label.toUpperCase()}>` : null;
 }
 
 /**

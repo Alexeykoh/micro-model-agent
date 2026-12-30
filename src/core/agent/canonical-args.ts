@@ -14,9 +14,19 @@ function normalizePathString(value: string): string {
   return v;
 }
 
+/** Placeholder-токены DLP (`<PATH:hex>`, `<FILE:hex>`…) зависят от процесса. */
+const PLACEHOLDER_TOKEN_RE = /<([A-Za-z]+):[0-9a-f]{8,}>/gi;
+
+function stableString(value: string): string {
+  return value.replace(PLACEHOLDER_TOKEN_RE, "<$1>");
+}
+
 function stableStringify(value: unknown, pathValue: boolean): string {
   if (value === null || typeof value !== "object") {
-    if (pathValue && typeof value === "string") return JSON.stringify(normalizePathString(value));
+    if (typeof value === "string") {
+      const cleaned = stableString(value);
+      return pathValue ? JSON.stringify(normalizePathString(cleaned)) : JSON.stringify(cleaned);
+    }
     return JSON.stringify(value) ?? "null";
   }
   if (Array.isArray(value)) {

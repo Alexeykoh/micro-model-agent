@@ -134,7 +134,7 @@ export async function runIterationPrologue(
   host.refreshSystemPrompt();
   // Taint (T2/T3): доверие текущей цели решает, наследует ли ответ taint, а
   // на внешней цели tainted-записи маскируются до `repairToolCallPairing`.
-  const egressGuard = contextLogGuard(config, deps.sessionManager?.getActiveMeta()?.id);
+  const egressGuard = contextLogGuard(config, () => deps.sessionManager?.getActiveMeta()?.id);
   const egressTrusted = egressGuard?.target.trusted ?? false;
   // Моки контекста в тестах могут не знать про taint — деградируем безопасно.
   if (typeof contextManager.setEgressTrusted === "function") {
@@ -158,7 +158,7 @@ export async function runIterationPrologue(
     try {
       // DLP (E1): снимок показывает то, что уйдёт провайдеру (токены вместо
       // путей/PII). Карта токенов общая с провайдером (INV-D11).
-      const guard = contextLogGuard(config, deps.sessionManager?.getActiveMeta()?.id);
+      const guard = contextLogGuard(config, () => deps.sessionManager?.getActiveMeta()?.id);
       const projected = guard?.sanitizeChat(history, allToolsForBudget);      deps.contextLogger.record(
         (projected?.messages ?? history) as typeof history,
         (projected?.tools ?? allToolsForBudget) as typeof allToolsForBudget,

@@ -25,7 +25,7 @@ import { startServer, stopServer } from "./server";
 import { buildHostState } from "./host-state";
 import { attachIndexWatcher } from "./index-watcher";
 import { createGitCache, gitPeek } from "./git/snapshot-cache";
-import { trackContextProbe, type ProbeValue } from "./context-probe";
+import { trackContextProbeLive, type ProbeValue } from "./context-probe";
 import { cancelPendingQuestions } from "./session/prompt-io";
 import {
   activeUsage,
@@ -213,8 +213,8 @@ export async function startWebUi(deps: WebUiDeps): Promise<WebUiHandle> {
   // Context probe: резолвится в фоне; `undefined`, пока не устоялся, чтобы
   // сайдбар рисовал прочерк "pending", не стопая старт.
   let probe: ProbeValue | null | undefined;
-  trackContextProbe(deps.contextProbe, (p) => {
-    probe = p;
+  trackContextProbeLive(deps.contextProbe, () => probe, (p) => { probe = p; }, () => {
+    broadcast({ type: "config", ts: Date.now() }, state); pushState(state);
   });
   // Live provider switches update the shared context-probe box. The old
   // bootstrap promise only carries the initial value; the web host must not

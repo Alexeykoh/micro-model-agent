@@ -83,6 +83,11 @@ export abstract class PluginHooks {
     this.dispatcher.setWebUiBridge(other.dispatcher.getWebUiBridge());
   }
 
+  /** Обогатить ctx для tool-хука/тула плагина (settings, webUi, hostBridge, scheduler). */
+  enrichPluginContext(ctx: PluginHookContext, pluginName: string): PluginHookContext {
+    return this.dispatcher.enrich(ctx, pluginName);
+  }
+
   /** Вызвать `onWebAction` у плагина-владельца блока (веб-модуль). */
   runOnWebAction(
     rawCtx: PluginHookContext,
