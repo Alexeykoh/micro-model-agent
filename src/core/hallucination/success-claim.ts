@@ -65,6 +65,14 @@ const SNIPPET_MAX_CHARS = 160;
 const BOOKKEEPING_TOOLS = new Set(["plan", "plan_step", "todo"]);
 
 /**
+ * Механические подсказки (не исход задачи): «git — это инструмент MMA, а не
+ * команда оболочки», «enable_tools ...». Они не должны отменять честное
+ * «готово» после реально выполненного действия (ses_my1oapxs).
+ */
+const MECHANICAL_HINT_RE =
+  /инструмент MMA|не является командой оболочки|is not a shell command|is a tool\b|enable_tools|скрыт[а-яё]* тул|hidden tool/i;
+
+/**
  * Возвращает противоречащее доказательство, или null если ответ в порядке:
  * нет заявления об успехе, есть хеджирование, или нет сигналов ошибок в свежих тулах.
  */
@@ -81,6 +89,7 @@ export function checkSuccessClaim(
   for (let i = recent.length - 1; i >= 0; i--) {
     const entry = recent[i];
     const text = entry.text.slice(0, EVIDENCE_TEXT_CAP);
+    if (MECHANICAL_HINT_RE.test(text)) continue;
     if (entry.ok === false || FAILURE_SIGNAL_RE.test(text)) {
       const firstLine = text
         .split("\n")
