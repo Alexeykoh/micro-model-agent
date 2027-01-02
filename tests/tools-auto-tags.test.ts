@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { inferExtraToolTags, seedToolTags } from "../src/tools/auto-tags";
+import { inferExtraToolTags, seedImageToolTags, seedToolTags } from "../src/tools/auto-tags";
 import { filterToolsByTags } from "../src/tools/filter-tools";
 import { questionTool } from "../src/tools/question";
 import { approveTool } from "../src/tools/approve";
@@ -102,5 +102,19 @@ describe("interactive tools survive narrowing (P5)", () => {
   it("question/approve are alwaysOn", () => {
     expect(questionTool.alwaysOn).toBe(true);
     expect(approveTool.alwaysOn).toBe(true);
+  });
+});
+
+describe("seedImageToolTags", () => {
+  it("opens vision and image for a pending attachment", () => {
+    const active = ["file", "code"];
+    expect(seedImageToolTags(active)).toEqual(["vision", "image"]);
+    expect(active).toEqual(["file", "code", "vision", "image"]);
+    expect(seedImageToolTags(active)).toEqual([]);
+  });
+
+  it("does not narrow the wide set or act without tags", () => {
+    expect(seedImageToolTags([])).toEqual([]);
+    expect(seedImageToolTags(undefined)).toEqual([]);
   });
 });
