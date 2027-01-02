@@ -170,7 +170,7 @@ export function buildSystemInfo(
     lines.push(`Platform: ${env.platform} (shell: ${env.shell}).`);
     if (env.mcp.configured.length > 0) {
       lines.push(
-        `MCP servers: ${env.mcp.configured.slice(0, 8).join(", ")} — call their tools when relevant.`,
+        `MCP servers: ${env.mcp.configured.slice(0, 8).join(", ")} — tools locked; enable_tools mcp.`,
       );
     }
     if (env.project.languages.length > 0) {

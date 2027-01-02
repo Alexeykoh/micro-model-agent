@@ -85,16 +85,15 @@ export function buildMcpPromptBlock(
   }
 
   for (const serverName of serverNames) {
-    lines.push(`  [${serverName}]`);
     const tools = byServer.get(serverName);
     if (tools && tools.length > 0) {
-      for (const t of tools) {
-        const toolRef = sanitizeToolName(serverName, t.toolName);
-        lines.push(`    - ${toolRef}: ${t.description}`);
-      }
+      // Только имена: описания дублируют JSON-схемы и раздувают системный
+      // промпт (Playwright = 30+ строк). Схемы появятся после enable_tools mcp.
+      const names = tools.map((t) => sanitizeToolName(serverName, t.toolName)).join(", ");
+      lines.push(`  [${serverName}] ${tools.length} locked tools (enable_tools mcp): ${names}`);
     } else {
       lines.push(
-        `    (not yet connected — use ${sanitizeToolName(serverName, "connect")} to discover tools)`,
+        `  [${serverName}] (not yet connected — use ${sanitizeToolName(serverName, "connect")})`,
       );
     }
   }
@@ -105,6 +104,6 @@ export function buildMcpPromptBlock(
     content: lines.join("\n"),
     priority: "high",
     essential: false,
-    estimatedTokens: discovered.length * 20 + 20,
+    estimatedTokens: discovered.length * 6 + 20,
   };
 }
