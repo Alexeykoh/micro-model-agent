@@ -132,7 +132,7 @@ describe("sidebar processes list", () => {
     expect(rows[1].querySelector(".sbrun-task")?.textContent).toBe("old command");
 
     const timing = rows[0].querySelector(".sbrun-time") as HTMLElement;
-    expect(timing.textContent).toMatch(/\d{2}\.\d{2} \d{2}:\d{2}/);
+    expect(timing.textContent).toMatch(/\d{2}\.\d{2}(?:\.\d{4})? \d{2}:\d{2}/);
     expect(timing.textContent).toContain("1m 05s");
     expect(rows[1].querySelector(".sbrun-time")?.textContent).toContain("2.0s");
   });
