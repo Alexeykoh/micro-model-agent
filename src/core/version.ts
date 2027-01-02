@@ -9,9 +9,10 @@ import { createHash } from "crypto";
  * бандлеры инлайнят устаревшее значение на этапе сборки, см. правило №12).
  * @returns версия из package.json либо "0.0.0", если файл не найден/бит.
  */
-export function readMmaVersion(): string {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [join(here, "..", "..", "package.json"), join(here, "..", "package.json")];
+export function readMmaVersionFrom(here: string): string {
+  // Ближайший package.json первым: в dist/parent package.json соседа
+  // (например, E:\projects\package.json) не должен подменять версию сборки.
+  const candidates = [join(here, "..", "package.json"), join(here, "..", "..", "package.json")];
   for (const p of candidates) {
     if (existsSync(p)) {
       try {
@@ -23,6 +24,10 @@ export function readMmaVersion(): string {
     }
   }
   return "0.0.0";
+}
+
+export function readMmaVersion(): string {
+  return readMmaVersionFrom(dirname(fileURLToPath(import.meta.url)));
 }
 
 /**
