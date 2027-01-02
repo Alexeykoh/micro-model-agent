@@ -18,6 +18,12 @@ describe("bash wide-scan guard", () => {
     expect(isWideFilesystemScan('findstr /s /m "token" C:\\*.*', project, project)).toBe(true);
     expect(isWideFilesystemScan("tree /f C:\\", project, project)).toBe(true);
     expect(isWideFilesystemScan("robocopy C:\\ out /L /S", project, project)).toBe(true);
+    expect(isWideFilesystemScan("Get-ChildItem -Path $env:USERPROFILE -Recurse", project, project)).toBe(true);
+    expect(isWideFilesystemScan("Get-ChildItem -Path $env:APPDATA -Recurse", project, project)).toBe(true);
+    expect(isWideFilesystemScan("Get-ChildItem -Path $env:LOCALAPPDATA -Recurse", project, project)).toBe(true);
+    expect(isWideFilesystemScan("Get-ChildItem -Path $env:USERPROFILE\\* -Recurse", project, project)).toBe(true);
+    expect(isWideFilesystemScan("grep -r token ~", project, project)).toBe(true);
+    expect(isWideFilesystemScan("grep -r token ~/", project, project)).toBe(true);
   });
 
   it("blocks recursive '.' scans from a home/container workdir", () => {
@@ -34,6 +40,21 @@ describe("bash wide-scan guard", () => {
     expect(isWideFilesystemScan("grep -r foo src", project, project)).toBe(false);
     expect(isWideFilesystemScan('where /r "C:\\Users\\Alexe\\projects\\app" *.ts', project, project)).toBe(false);
     expect(isWideFilesystemScan("echo hi", project, project)).toBe(false);
+    // Узкие подкаталоги под домашними переменными — не «весь дом» (ses_myeteja8).
+    expect(
+      isWideFilesystemScan(
+        'Get-ChildItem -Path "$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\" -Recurse -Depth 2',
+        project,
+        project,
+      ),
+    ).toBe(false);
+    expect(
+      isWideFilesystemScan('Get-ChildItem -Path "$env:USERPROFILE\\Desktop\\" -Recurse -Depth 2', project, project),
+    ).toBe(false);
+    expect(
+      isWideFilesystemScan("Get-ChildItem -Path $env:LOCALAPPDATA\\tequila-n -Recurse -Depth 2", project, project),
+    ).toBe(false);
+    expect(isWideFilesystemScan("grep -r foo ~/project", project, project)).toBe(false);
   });
 
   it("bash handler rejects a wide scan before spawning a process", async () => {
