@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.27.5] - 2027-01-02
+
+### Fixed
+
+- **Агент: устойчивость и экономия ходов.** Read-only `bash`-пробы без совпадений (`findstr`/`dir`/`reg query`) возвращают `success` с пометкой no-match и не копят failed batches; `BASH_GRACE_MS` поднят до 15 с, явный `background=true` переживает конец хода; рекурсивные сканы корней диска и домашней папки блокируются guard'ом с подсказкой (`where /r`, `findstr /s`, `tree /f`, `robocopy`), но узкие подкаталоги под `$env:APPDATA`/`$env:USERPROFILE` разрешены; policy-блоки guard'а не считаются ошибками тула в stuck/error-loop и памяти ошибок. Тесты: `tests/tools/bash-no-match.test.ts`, `tests/processes/turn-cleanup.test.ts`, `tests/tools/bash-wide-scan-guard.test.ts`, `tests/core/policy-block.test.ts`.
+- **DLP: неразрешённые плейсхолдеры и секреты плагинов.** Preflight-проверка аргументов блокирует неразрешённые DLP-плейсхолдеры до хендлера и `approve` (`UNRESOLVED_PLACEHOLDER`); `plugins/*/settings.json` и `plugin-settings/*` закрыты от чтения агентом. Тесты: `tests/tools/executor-unresolved-placeholder.test.ts`, `tests/security/sensitive-paths.test.ts`.
+- **Аудит тестов.** `resolveTestProject` не запускает тесты в контейнерах home/drive-root и не подхватывает чужой вложенный проект, если файлы задачи вне него; runner без распознанной сводки считается `inconclusive`, а не `failed`. Тесты: `tests/modules/execution/audit-test-project.test.ts`, `tests/modules/execution/audit-test-budget.test.ts`.
+- **Промпт и видимость инструментов.** Убран конфликтный запрет навигации, добавлены workspace-first, уточнение при неоднозначности через `question`, переиспользование идентификаторов и запрет рекурсивного скана; `plan`/`plan_step` всегда доступны с первой итерации, MCP-блок в промпте — только имена инструментов. Тесты: `tests/core/system-prompt-compact.test.ts`, `tests/core/system-prompt-knowledge-guidance.test.ts`, `tests/tools/plan-always-on.test.ts`, `tests/mcp-tool-tags.test.ts`.
+- **Вложения.** При прикреплённой картинке в контекст добавляется `<attachments>` с путём сохранённого файла и подсказкой `attach_image`, а теги `vision`/`image` открываются сразу. Тесты: `tests/core/turn-user-input.test.ts`, `tests/tools-auto-tags.test.ts`.
+- **Гейты: forced-final, grounding и success-claim.** На форс-финале критик не ретраит и не ретрактит ответ; цифры из любого успешного tool-вывода (bash/API/плагин) считаются обоснованием наравне с `web_fetch`; механические подсказки тулов не отменяют success-claim; файлы из свежих tool-выводов вне workspace не считаются выдуманными. Тесты: `tests/critic-gate.test.ts`, `tests/critic-evidence.test.ts`, `tests/hallucination-success-claim.test.ts`, `tests/core/agent-claim-check.test.ts`.
+- **Grep: PCRE inline-флаги.** JS-движок `grep` поддерживает ведущие `(?i)`/`(?m)`/`(?s)` (и комбинации). Тест: `tests/tools/grep-js.test.ts`.
+
 ## [0.27.4] - 2026-12-30
 
 ### Added

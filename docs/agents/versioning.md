@@ -173,11 +173,13 @@ Renaming **with a working deprecation alias** is **MINOR**, not MAJOR.
 3. At most one MAJOR per package of breaking changes; do not bump MAJOR without an explicit request.
 4. Versions are **milestones, not per-PR counters** — batch unrelated changes into one release instead of chaining MINOR/MAJOR bumps.
 
-### Current Version: 0.27.4 (beta)
+### Current Version: 0.27.5 (beta)
 
 > **Beta:** public releases stay in `0.x.y`; `1.0.0` is reserved for the explicit decision to
 > leave beta. The `2.x`/`1.x` numbers in the history below are legacy/internal milestone labels
 > from before the beta reset — the shipped version is the one in `package.json`.
+
+- **0.27.5** = устойчивость и экономия ходов агента: no-match bash-пробы, фон и guard широких сканов, DLP-плейсхолдеры и секреты плагинов, аудит чужих тестовых проектов, промпт и видимость `plan`, вложения, калибровка critic/hallucination-гейтов, inline-флаги `grep`.
 
 - **0.27.4** = действия инструментов в activity rail Web UI, явные уведомления об изображениях на egress, закрытие пробелов DLP (Apple app-specific пароли, `oc_sk_…`, русские метки паролей, tool_call JSON, MCP/encoded), надёжность плана и настроек плагинов, мелкие исправления Web UI.
 
