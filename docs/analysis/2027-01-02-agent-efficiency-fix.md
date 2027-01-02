@@ -76,11 +76,18 @@
 `1ec8226b`): guard расширен на `where /r`, `findstr /s`, `tree /f`,
 `robocopy /s|/e`, цель `C:\*.*`; `bun run quality` после фикса зелёный.
 
-## Что осталось замерить
+## Живая проверка: закрытие остатка (2027-01-02)
 
-Живой повторный прогон исходного сценария «проверь обновление текила
-лаунчер» на исправленном `dev` (без реального обновления) и контрольные
-сценарии для T4 (DLP-плейсхолдер), T5 (аудит чужого проекта), T6 (плагин
-cloud-suite на реальных данных), T10 (forced-final/grounding). Для этих
-задач в PFT пункт «Проверено в браузере» остаётся открытым; T1–T3, T7–T9
-проверены живым прогоном и переведены в «Проверку».
+| Сессия | Сценарий | Результат |
+| --- | --- | --- |
+| `ses_myeuehst` | T4: read_file `plugins/cloud-suite/settings.json` | `[SECURITY BLOCKED]` — plugin secret settings |
+| `ses_myeueybk` | T4: delete_file с `<PATH:5524362c9d5b>` из файла | вызов не выполнен: неразрешённый DLP-плейсхолдер `<PATH>` |
+| `ses_myeuflnh` | T6: `calendar_list {provider:'icloud', listCalendars:true}` | реальный iCloud: 8 календарей (названия и href), без событий |
+| `ses_myeug5x6`, `ses_myeuhkx6` | T5: вложенный проект `app` + план + правки | финальный аудит выбрал `app` через `resolveTestRun(touchedFiles)` и выполнил его test-скрипт (`audit-runs.txt` создан аудитом, `audit=218ms`) |
+| `ses_myeuiady` | T10 grounding: `web_fetch example.com` + `bash metrics.json` | critic-запрос: `WEB GROUNDING attempted=1, verified=true`, `unverifiedClaims` нет |
+| `ses_myeujx5p` | T10 forced-final: `maxToolIterations=2` на невыполненном плане | `critic_verdict=critical` принят без повторного finalize/retry (один forced-final ответ) |
+| `ses_myeul8qz` | Исходный сценарий: «проверь обновление Tequila Launcher» (без обновления), workspace `E:\games\Grand Theft Auto VI` | установлена 2.0.3, последний релиз v2.0.3; обновление не нужно; `where /r %USERPROFILE%` заблокирован; `web_fetch` GitHub таймаут → `bash curl` дал данные; grounding `verified=true`, `unverifiedClaims` нет; ничего не менял |
+
+Пункт «Проверено в браузере» закрыт у T4, T5, T6, T10; T4, T5, T10
+переведены в «Проверку». T6 — внешний плагин вне git: пункты «Смержено» и
+«Удалена ветка» к нему не применимы, оставлен в работе с комментарием.
