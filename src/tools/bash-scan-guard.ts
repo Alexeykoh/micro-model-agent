@@ -18,9 +18,17 @@ const RECURSIVE_RE =
 /** Цель — корень диска: C:\ / E:/ (в кавычках или как отдельный токен). */
 const DRIVE_ROOT_RE = /(?:^|[\s"'=,(])[A-Za-z]:[\\/](?=$|[\s"',;)&|*])/;
 
-/** Цель — домашний каталог или системный профиль (переменные/тильда). */
-const HOME_TARGET_RE =
-  /(?:%USERPROFILE%|%APPDATA%|%PROGRAMDATA%|\$env:USERPROFILE|\$HOME|(?:^|[\s"'=,(])~(?=$|[\s"',;)&|\\/]))/i;
+/**
+ * Домашняя переменная/тильда как КОРЕНЬ цели, а не явный узкий подкаталог:
+ * `$env:APPDATA -Recurse` и `$env:APPDATA\*` — корень, а
+ * `$env:APPDATA\Microsoft\...\Start Menu` — конкретная папка (ses_myeteja8).
+ */
+const HOME_VAR = String.raw`(?:%USERPROFILE%|%APPDATA%|%PROGRAMDATA%|%LOCALAPPDATA%|\$env:(?:USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMDATA)|\$HOME)`;
+const HOME_ROOT_TAIL = String.raw`[\\/]?(?=$|[\s"',;)&|*])`;
+const HOME_TARGET_RE = new RegExp(
+  String.raw`${HOME_VAR}${HOME_ROOT_TAIL}|(?:^|[\s"'=,(])~${HOME_ROOT_TAIL}`,
+  "i",
+);
 
 /** Простая команда-поиск/листинг без явного узкого подкаталога. */
 const DOT_TARGET_RE = /(?:^|[\s"'=,(])(?:\.|\..)(?=$|[\s"',;)&|\\/])/;
