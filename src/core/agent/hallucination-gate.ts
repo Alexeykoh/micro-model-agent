@@ -14,6 +14,7 @@ import { MAX_HALLUCINATION_RETRIES } from "./constants";
 import type { LoopState } from "./loop-state";
 import type { OnMeta } from "../types";
 import { checkClaims, retractDraft } from "./hallucination-claims";
+import { extractFileLikeTokens } from "../../core/hallucination/js-identifiers";
 
 /** Вердикт вентиля: блокировать, предупредить, переспросить, выйти или принять. */
 export type HallucinationVerdict =
@@ -87,6 +88,7 @@ export class HallucinationGate {
     // ПРЕДЫДУЩУЮ итерацию, иначе текст пересекался бы сам с собой.
     this.detector.getConfidenceCheck().setPreviousResponse(state.lastModelText);
     if (textContent) state.lastModelText = textContent;
+    this.groundToolFiles(deps);
 
     const result = await this.detector.validate(textContent);
 
@@ -115,6 +117,29 @@ export class HallucinationGate {
     if (claimRetry) return claimRetry;
 
     return { action: "accept" };
+  }
+
+  /**
+   * Имена файлов, уже показанные в свежих tool-выводах/аргументах (включая
+   * пути вне workspace, напр. `%LOCALAPPDATA%\tequila-n\CHANGELOG.md`), —
+   * доказанная улика, а не выдумка (ses_myeteja8).
+   */
+  private groundToolFiles(deps: HallucinationGateDeps): void {
+    if (typeof this.detector.addKnownFiles !== "function") return;
+    let history: Array<{ role?: string; content?: unknown; arguments?: unknown }>;
+    try {
+      history = deps.contextManager.getActiveHistory() ?? [];
+    } catch {
+      return;
+    }
+    const files = new Set<string>();
+    for (const msg of history.slice(-40)) {
+      if (msg.role !== "tool") continue;
+      const raw = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content ?? "");
+      const args = msg.arguments ? JSON.stringify(msg.arguments) : "";
+      for (const token of extractFileLikeTokens(`${raw}\n${args}`.slice(0, 8000))) files.add(token);
+    }
+    if (files.size > 0) this.detector.addKnownFiles([...files].slice(0, 200));
   }
 
   /**
