@@ -20,6 +20,8 @@ export interface AuditOptions {
    * проверяем (обратная совместимость).
    */
   mutated?: boolean;
+  /** Абсолютные пути файлов задачи — ограничивают выбор вложенного тест-проекта. */
+  touchedFiles?: string[];
 }
 
 /** Имя для сверки «создан/удалён»: basename без ведущих `_`/`.`. */
@@ -138,7 +140,10 @@ export class Auditor {
     // словам шага (правило #10). Бюджет (спека 2026-10-30): без файловых
     // мутаций за ход прогон не нужен, неизменное дерево — из кэша, таймаут —
     // inconclusive (не «прошло»).
-    const testRun = await resolveTestRun(this.baseDir, { mutated: opts.mutated });
+    const testRun = await resolveTestRun(this.baseDir, {
+      mutated: opts.mutated,
+      touchedFiles: [...existingFiles, ...(opts.touchedFiles ?? [])],
+    });
     const testNote = testRunNote(testRun);
 
     // Реальный typecheck: аудит ловит "сборка сломана", даже если все файлы на
