@@ -13,10 +13,10 @@ import { t } from "../i18n/index";
 import type { ToolContext, ToolResult } from "./types";
 
 const RECURSIVE_RE =
-  /\b(?:get-childitem|gci)\b[^\n]*(?:-recurse\b|--recurse\b)|\bdir\b[^\n]*\s\/s\b|\bls\b[^\n]*\s-r\b|\bfind\b[^\n]*\s(?:\.|-name)\b|\b(?:grep|rg)\b[^\n]*\s(?:-r|-R|--recursive)\b/i;
+  /\b(?:get-childitem|gci)\b[^\n]*(?:-recurse\b|--recurse\b)|\bdir\b[^\n]*\s\/s\b|\bls\b[^\n]*\s-r\b|\bfind\b[^\n]*\s(?:\.|-name)\b|\b(?:grep|rg)\b[^\n]*\s(?:-r|-R|--recursive)\b|\bwhere\b[^\n]*\s\/r\b|\bfindstr\b[^\n]*\s\/s\b|\btree\b[^\n]*\s\/f\b|\brobocopy\b[^\n]*\s\/(?:s|e)\b/i;
 
 /** Цель — корень диска: C:\ / E:/ (в кавычках или как отдельный токен). */
-const DRIVE_ROOT_RE = /(?:^|[\s"'=,(])[A-Za-z]:[\\/](?=$|[\s"',;)&|])/;
+const DRIVE_ROOT_RE = /(?:^|[\s"'=,(])[A-Za-z]:[\\/](?=$|[\s"',;)&|*])/;
 
 /** Цель — домашний каталог или системный профиль (переменные/тильда). */
 const HOME_TARGET_RE =

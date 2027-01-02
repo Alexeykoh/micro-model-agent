@@ -13,6 +13,11 @@ describe("bash wide-scan guard", () => {
     expect(isWideFilesystemScan('dir /b /s "C:\\"', project, project)).toBe(true);
     expect(isWideFilesystemScan("dir /b /s %USERPROFILE% 2>nul", project, project)).toBe(true);
     expect(isWideFilesystemScan("Get-ChildItem -Path ~ -Recurse", project, project)).toBe(true);
+    expect(isWideFilesystemScan("where /r C:\\ *.pem", project, project)).toBe(true);
+    expect(isWideFilesystemScan("where /r C:\\ *.pem 2>&1 | find /c /v \"\"", project, project)).toBe(true);
+    expect(isWideFilesystemScan('findstr /s /m "token" C:\\*.*', project, project)).toBe(true);
+    expect(isWideFilesystemScan("tree /f C:\\", project, project)).toBe(true);
+    expect(isWideFilesystemScan("robocopy C:\\ out /L /S", project, project)).toBe(true);
   });
 
   it("blocks recursive '.' scans from a home/container workdir", () => {
@@ -27,6 +32,7 @@ describe("bash wide-scan guard", () => {
     expect(isWideFilesystemScan("Get-ChildItem -Recurse -Filter *.ts src", project, project)).toBe(false);
     expect(isWideFilesystemScan('dir /b /s "C:\\Users\\Alexe\\projects\\app"', project, project)).toBe(false);
     expect(isWideFilesystemScan("grep -r foo src", project, project)).toBe(false);
+    expect(isWideFilesystemScan('where /r "C:\\Users\\Alexe\\projects\\app" *.ts', project, project)).toBe(false);
     expect(isWideFilesystemScan("echo hi", project, project)).toBe(false);
   });
 
