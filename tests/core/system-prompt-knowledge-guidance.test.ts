@@ -21,11 +21,11 @@ describe("system prompt: знаниевый вопрос без обхода р�
     const text = prompt();
     expect(text).toContain("GENERAL KNOWLEDGE");
     expect(text).toContain("answer directly");
-    // Именно инструменты рабочей области, которые модель жгла вживую.
-    expect(text).toMatch(/glob\/grep\/read_file\/bash/);
-    // И условие, при котором они всё же нужны.
-    expect(text).toContain("WORKSPACE TOOLS need a named path");
-    expect(text).toContain("list_dir only to locate it");
+    // Инструменты рабочей области для файлов; bash — для команд, не для листинга.
+    expect(text).toMatch(/glob\/grep\/read_file/);
+    expect(text).toContain("use list_dir to locate a named path");
+    expect(text).toContain("bash is for real commands");
+    expect(text).not.toContain("never browse with glob/grep/read_file/bash");
   });
 
   it("правило не дублируется", () => {
