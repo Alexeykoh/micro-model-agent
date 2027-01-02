@@ -18,6 +18,7 @@ import { autoMarkDeletedStep, recordPlanMutation, recordTypecheckOutcome } from 
 import { bashMutatesFiles } from "./bash-mutation";
 import { READ_ONLY_STREAK_THRESHOLD, READ_ONLY_TOOLS } from "./stuck-tracker";
 import { hasEmbeddedExitFailure, isBashNonProgress } from "./tool-progress";
+import { isPolicyBlock } from "../../core/api";
 
 /**
  * Меняет ли вызов файлы на диске — сигнал финального аудита (нужен ли тест-прогон).
@@ -77,6 +78,9 @@ export function runToolCall(deps: ExecutionPluginDeps, ctx: ExecutionToolContext
 }
 
 export function runAfterTool(deps: ExecutionPluginDeps, ctx: ToolContext & { onMeta?: (text: string) => void }, call: ToolCall, result: ToolResult): void {
+  // Policy-блок guard'а (широкий скан) — редирект, а не ошибка тула:
+  // не копит consecutiveFailures/bash-flailing и не уходит в память ошибок.
+  if (isPolicyBlock(result)) return;
   // Файловая мутация хода → финальному аудиту есть что ломать тестами.
   // bash судим по команде, а не по успеху: read-only диагностика (netstat,
   // nvidia-smi, curl) не должна запускать тестовый прогон проекта.

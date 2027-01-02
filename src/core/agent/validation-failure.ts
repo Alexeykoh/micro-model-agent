@@ -6,6 +6,7 @@
  * Они уже несут actionable-подсказку и не должны отключать тул или питать
  * stall-терминал — иначе модель теряет способ выполнить задачу.
  */
+import { WIDE_SCAN_BLOCKED_CODE } from "../../tools/tool-result";
 import type { ToolResult } from "../../tools/types";
 
 const VALIDATION_MARKERS = [
@@ -18,6 +19,14 @@ export function isValidationFailure(result: ToolResult): boolean {
   if (result.blocked || result.errorMeta?.retryable === false) return true;
   const output = String(result.output ?? "");
   return VALIDATION_MARKERS.some((marker) => output.includes(marker));
+}
+
+/**
+ * Policy-блок guard'а (широкий скан): редирект с подсказкой, а не ошибка
+ * тула — не копит consecutive failures, stuck/error_loop и память ошибок.
+ */
+export function isPolicyBlock(result: ToolResult): boolean {
+  return result.errorMeta?.code === WIDE_SCAN_BLOCKED_CODE;
 }
 
 /** Hard read-only guard — порядковый nudge, а не проваленное действие. */

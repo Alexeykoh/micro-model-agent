@@ -10,6 +10,7 @@
 import { homedir } from "os";
 import { parse, resolve } from "path";
 import { t } from "../i18n/index";
+import { WIDE_SCAN_BLOCKED_CODE } from "./tool-result";
 import type { ToolContext, ToolResult } from "./types";
 
 const RECURSIVE_RE =
@@ -60,5 +61,9 @@ export function wideFilesystemScanBlock(
   workdir: string,
 ): ToolResult | undefined {
   if (!isWideFilesystemScan(command, workdir, ctx.baseDir)) return undefined;
-  return { success: false, output: t("bash.wide_scan_hint") };
+  return {
+    success: false,
+    output: t("bash.wide_scan_hint"),
+    errorMeta: { code: WIDE_SCAN_BLOCKED_CODE },
+  };
 }
