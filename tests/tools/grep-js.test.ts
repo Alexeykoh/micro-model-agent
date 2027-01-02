@@ -55,6 +55,12 @@ describe("searchWithJs", () => {
     write("src/a.ts", "hello\n");
     expect(searchWithJs("ZZZ", dir, dir)).toBe("");
   });
+
+  it("supports leading PCRE inline flags like (?i)", () => {
+    write("src/a.ts", "hello Tequila\nno match\n");
+    expect(searchWithJs("(?i)tequila|tekil", dir, dir)).toContain("a.ts:1:hello Tequila");
+    expect(searchWithJs("(?im)^NO MATCH$", dir, dir)).toContain("a.ts:2:no match");
+  });
 });
 
 describe("globToRegExp", () => {

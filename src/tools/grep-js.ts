@@ -67,6 +67,22 @@ function scanFile(full: string, re: RegExp, out: string[], maxBytes: number): vo
 }
 
 /**
+ * Совместимость с ведущими PCRE-флагами `(?i)`/`(?m)`/`(?s)`:
+ * JS RegExp их не принимает, модель же пишет их регулярно (ses_myeteja8).
+ * Переносим флаги из начала паттерна в аргумент flags.
+ */
+export function parseJsPattern(pattern: string): { source: string; flags: string } {
+  const flags = new Set<string>();
+  let source = pattern;
+  const leading = /^\(\?([ims]+)\)/;
+  for (let m = source.match(leading); m; m = source.match(leading)) {
+    for (const flag of m[1]) flags.add(flag);
+    source = source.slice(m[0].length);
+  }
+  return { source, flags: [...flags].join("") };
+}
+
+/**
  * Ищет `pattern` (regex) в дереве `searchPath` без внешних бинарей.
  * @returns строки в формате `path:line:text` (как `rg -n --with-filename`).
  */
@@ -77,7 +93,8 @@ export function searchWithJs(
   baseDir: string,
   opts: JsGrepOptions = {},
 ): string {
-  const re = new RegExp(pattern);
+  const { source, flags } = parseJsPattern(pattern);
+  const re = new RegExp(source, flags);
   const includeRe = opts.include ? globToRegExp(String(opts.include)) : null;
   const maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES;
   const maxBytes = opts.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
