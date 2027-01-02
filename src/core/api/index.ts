@@ -15,7 +15,7 @@ export { summarizeToolArgs } from "../agent/tool-output";
 // Структурный ключ аргументов тула (execution/stuck-detector).
 export { canonicalArgsKey } from "../agent/canonical-args";
 // RCV-1: классификация ошибок валидации для recovery-модуля.
-export { isValidationFailure } from "../agent/validation-failure";
+export { isPolicyBlock, isValidationFailure } from "../agent/validation-failure";
 // RCV-9: тип состояния цикла для recovery-модуля (только тип, рантайм-цикла нет).
 export type { LoopState } from "../agent/loop-state";
 // Калибровка контекста (context-модуль).
