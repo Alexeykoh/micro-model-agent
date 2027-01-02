@@ -180,6 +180,7 @@
   "bash.alt_dangerous_flag": "Remove the dangerous flag and run a plain command.",
   "bash.alt_whitelist": "This command is not whitelisted — use a dedicated tool or ask the user to widen the whitelist.",
   "bash.block_hint_base": "Hint: run one plain command per tool call. Do NOT write a wrapper script (.bat/.cmd/.sh/.ps1) to bypass this — the same rule applies when that script runs.",
+  "bash.wide_scan_hint": "Blocked: recursive scan of a drive root, home directory, or the whole workspace container. Start with list_dir on the named workspace; search a specific subfolder with glob/grep or pass workdir=<project folder>. Do not scan C:\\/E:\\ or the home directory recursively.",
   "git.truncated": "output truncated: showing {shown} of {total} lines — raise `lines` or narrow with `file`/`stat`",
   "git.approve_required": "[SECURITY] `{command}` is destructive. Ask the user first: call approve with action=\"{command}\", then retry the exact command.",
   "git.not_a_repo": "Not a git repository ({path}). The workspace has no git repo — do not retry git commands here.",
