@@ -1,3 +1,6 @@
+/** Код policy-блока guard'а широких сканов: не ошибка тула, а редирект. */
+export const WIDE_SCAN_BLOCKED_CODE = "WIDE_SCAN_BLOCKED";
+
 /** Результат тула: успех, вывод, вложения, артефакты. */
 export interface ToolResult {
   success: boolean;

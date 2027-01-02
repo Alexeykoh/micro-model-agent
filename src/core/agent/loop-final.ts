@@ -70,6 +70,7 @@ export async function runForcedFinal(inp: ForcedFinalInput): Promise<boolean> {
       deps.sessionManager?.getActiveMeta()?.id,
     ),
     beforeFinish: true,
+    forcedFinal: true,
     answerText: finalText,
     // Срез памяти хода: критик сверяет restate с заметками, а не с вебом.
     memoryExcerpt: buildMemoryExcerpt(deps.memoryStore),

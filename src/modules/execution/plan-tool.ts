@@ -72,8 +72,9 @@ export function createPlanToolDefinitions(deps: PlanToolDeps): ToolDefinition[] 
       security: { caps: [] },
       icon: "📋",
       tags: ["core"],
+      alwaysOn: true,
       description:
-        'Create, update, show, abort, list, switch, delete, purge, or re-plan multi-step plans.\n\nActions:\n- create: Start a new plan. Previous active plan is auto-preserved: incomplete → draft, complete → archive.\n- update: Mark step status (done/failed/skipped). To change the plan\'s steps use "re-plan" (keeps completed steps) or "create".\n- show: Print current plan checklist.\n- abort: Archive the current plan (or the plan given by id) and clear the active slot.\n- list: Show all plans (active, drafts, archived) with progress.\n- switch: Make a different plan active (by plan id).\n- re-plan: Iterative replanning: keep completed steps, replace remaining with new steps.\n- delete: Permanently delete a plan by id (plan delete id=plan_xxx).\n- purge: Delete ALL plans (active, drafts, archived).\n\nFor a new project, install dependencies before writing source and initialize the framework before app code.\n\nWrite CONCRETE steps with exact file paths and commands:\n- Specify WHICH files to create with exact paths (e.g. "create src/components/Header.tsx with navigation and logo")\n- Specify WHICH packages to install (e.g. "run npm install react react-dom")\n- Specify WHICH CLI commands to run with exact arguments\n- Each step should include at least one file extension (.ts, .tsx, .json, etc.) or a command verb (install, create, build, run, add, init)\n- Good: "Создать src/components/Header.tsx с навигацией и логотипом"\n- Bad: "Настройка проекта" (too vague — what exactly needs to be configured?)\n- Steps that REMOVE files need no extra flag: create/delete intent is detected automatically from what the agent actually does.\n- Every step may carry a verification contract: pass "checks" aligned 1:1 with "steps". Also pass "evidence" aligned 1:1: "behavioral" for steps that change observable behavior/UI (static proof is rejected on done), "static" otherwise. Decide from what the step does, not from words in its description. Each check is "file-exists:<path>" (verified automatically on done), "file-modified:<path>" (verified automatically on done: content must differ from the snapshot at plan creation — use when editing an existing file), "command:<exact command>" (run it before done; exit 0 alone is not evidence — the output must show the effect), "http:<url>[~marker]" or "browser:<url>[~marker]" (probe on done), "web-build:<dir>" (built CSS + non-empty index.html verified on done), or "manual:<what to check by eye>". Checks are RECOMMENDED, not required: omit them and each step self-certifies; a length mismatch is auto-repaired (missing steps get "manual:", extras are dropped). Example: steps ["Create src/a.ts with X"] + checks ["file-exists:src/a.ts"].',
+        'Multi-step plans: create/update/show/abort/list/switch/re-plan/delete/purge. Steps: concrete file paths/commands. Checks (1:1): "file-exists:<path>", "file-modified:<path>", "command:<cmd>" (output proves effect), "http:<url>", "browser:<url>", "web-build:<dir>", "manual:<text>"; omit to self-certify. Evidence (1:1): "behavioral" (default) or "static" (compile/file only).',
       parameters: {
         type: "object",
         properties: {
@@ -97,13 +98,13 @@ export function createPlanToolDefinitions(deps: PlanToolDeps): ToolDefinition[] 
             type: "array",
             items: { type: "string" },
             description:
-              'Optional on create/re-plan, aligned 1:1 with steps. One contract per step: "file-exists:<path>", "file-modified:<path>" (content must differ from the snapshot at plan creation — use when editing an existing file), "command:<cmd>" (self-certified: the output must prove the effect, a silent exit 0 is not evidence), "http:<url>[~marker]", "browser:<url>[~marker]", "web-build:<dir>" or "manual:<text>". Omit entirely to let each step self-certify; a length mismatch is auto-repaired.',
+              '1:1 with steps: "file-exists:<path>", "file-modified:<path>", "command:<cmd>", "http:<url>", "browser:<url>", "web-build:<dir>", "manual:<text>".',
           },
           evidence: {
             type: "array",
             items: { type: "string", enum: ["static", "behavioral"] },
             description:
-              'Optional on create/re-plan, aligned 1:1 with steps. Declare "static" explicitly ONLY for a step whose result is fully proven by compilation/file contents. Missing value means "behavioral": static checks (file-exists/file-modified/build) are rejected on done. The model decides from the step itself, not from wording. Do not downgrade behavioral to static on re-plan.',
+              '1:1: "behavioral" (default) or "static" (compile/file only).',
           },
           step: { type: "number" },
           status: { type: "string", enum: ["done", "failed", "skipped"] },
@@ -128,8 +129,9 @@ export function createPlanToolDefinitions(deps: PlanToolDeps): ToolDefinition[] 
       security: { caps: [] },
       icon: "📋",
       tags: ["core"],
+      alwaysOn: true,
       description:
-        'Mark ONE plan step done/failed/skipped: plan_step step=N status=done|failed|skipped (note="..." optional). Prefer this over "plan update" — no action parameter to confuse. The step\'s check contract is verified automatically on done ("file-exists:"/"file-modified:" hard-verified, "web-build:" reads the built CSS/HTML, "command:"/"manual:" self-certified — make command output prove the effect, a silent exit 0 is not evidence).',
+        'Mark ONE plan step done/failed/skipped: step=N status=done|failed|skipped (optional note). Prefer over plan update. Verifies the step check on done.',
       parameters: {
         type: "object",
         properties: {

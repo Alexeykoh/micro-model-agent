@@ -110,3 +110,16 @@ export function seedToolTags(activeTags: string[] | undefined, input: string): s
   }
   return added;
 }
+
+/** Вложение в сообщении — сразу открыть vision+image, даже если текст без «картинка». */
+export function seedImageToolTags(activeTags: string[] | undefined): string[] {
+  if (!activeTags || activeTags.length === 0) return [];
+  const added: string[] = [];
+  for (const tag of ["vision", "image"]) {
+    if (!activeTags.includes(tag)) {
+      activeTags.push(tag);
+      added.push(tag);
+    }
+  }
+  return added;
+}

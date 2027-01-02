@@ -19,6 +19,8 @@ export interface ResolveTestRunOptions {
    * нечем, прогон не нужен; `undefined` — вызывающий не знает, проверяем.
    */
   mutated?: boolean;
+  /** Файлы задачи (абсолютные) — ограничивают выбор вложенного тест-проекта. */
+  touchedFiles?: string[];
 }
 
 /** Результат «прогон не нужен»: виден в сводке/логе как `skipped: …`. */
@@ -57,7 +59,7 @@ export async function resolveTestRun(
   baseDir: string,
   opts: ResolveTestRunOptions = {},
 ): Promise<TestRunCheck | null> {
-  const project = resolveTestProject(baseDir);
+  const project = resolveTestProject(baseDir, opts.touchedFiles);
   if (!project) return null;
   if (opts.mutated === false) return skippedRun(project);
 

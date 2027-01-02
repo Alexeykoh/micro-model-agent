@@ -129,6 +129,19 @@ describe("CriticGate", () => {
     expect(d.state.criticRepairCycles).toBe(0);
   });
 
+  it("forced final accepts a concern without retry/retract (tools are already off)", async () => {
+    const gate = new CriticGate({
+      enabled: true,
+      maxCalls: 4,
+      maxRepairCycles: 1,
+      verify: async () => concern,
+      buildPack: (d: any) => d,
+    });
+    const d = deps({ forcedFinal: true });
+    expect(await gate.evaluate(d)).toBe("pass");
+    expect(d.contextManager.addMessage).not.toHaveBeenCalled();
+  });
+
   it("nudges to act once on critical without new evidence, then passes", async () => {
     const second = {
       status: "critical" as const,

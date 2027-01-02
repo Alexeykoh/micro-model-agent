@@ -8,6 +8,13 @@ import { createLineSink } from "./output";
 /** Статус управляемого процесса. */
 export type ProcessStatus = "running" | "exited" | "killed";
 
+/**
+ * Происхождение процесса: `explicit` — модель осознанно попросила фон
+ * (`background:true`, сервер/загрузка), переживает границу хода; `auto` —
+ * автопромоут после grace-окна (скан/сон), убирается в конце хода.
+ */
+export type ProcessOrigin = "explicit" | "auto";
+
 /** Управляемый процесс: метаданные, статус и буфер лога. */
 export interface ManagedProcess {
   id: string;
@@ -15,6 +22,7 @@ export interface ManagedProcess {
   command: string;
   cwd: string;
   sessionId?: string;
+  origin: ProcessOrigin;
   status: ProcessStatus;
   exitCode: number | null;
   startedAt: string;
@@ -69,11 +77,16 @@ class ProcessRegistry {
     command: string,
     cwd: string,
     sessionId?: string,
-    opts?: { force?: boolean },
+    opts?: { force?: boolean; origin?: ProcessOrigin },
   ): ManagedProcess {
+    const origin: ProcessOrigin = opts?.origin ?? "auto";
     if (!opts?.force) {
       const existing = findRunning(this.procs.values(), command, cwd, sessionId);
-      if (existing) return existing;
+      if (existing) {
+        // Явный фон, совпавший с уже бегущим auto-процессом, должен пережить ход.
+        if (origin === "explicit") existing.origin = "explicit";
+        return existing;
+      }
     }
     const id = newProcessId();
     const entry: ManagedProcess = {
@@ -82,6 +95,7 @@ class ProcessRegistry {
       command,
       cwd,
       sessionId,
+      origin,
       status: "running",
       exitCode: null,
       startedAt: new Date().toISOString(),

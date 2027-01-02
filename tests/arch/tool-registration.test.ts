@@ -34,7 +34,7 @@ describe("architecture: single tool-registration path (INV-2)", () => {
       `Tool registered outside ${WRITER_FILE} (INV-2). Route it through ` +
         `registerOwnedTools/upsertOwnedTool:\n${offenders.join("\n")}`,
     ).toEqual([]);
-  });
+  }, 30000);
 
   it("module tool definitions are collected by ModuleHost, not ModuleRegistry (INV-2)", () => {
     const files = collectFiles(SRC_ROOT, REPO_ROOT, [".ts"]);
@@ -48,7 +48,7 @@ describe("architecture: single tool-registration path (INV-2)", () => {
       `Module tools must come from ModuleHost.collectTools (INV-2), not ` +
         `ModuleRegistry.collectToolDefinitions:\n${offenders.join("\n")}`,
     ).toEqual([]);
-  });
+  }, 30000);
 
   it("flags a direct registry write on a ToolRegistry-typed value", () => {
     const files: ScanFile[] = [

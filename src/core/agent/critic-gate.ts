@@ -110,18 +110,18 @@ export class CriticGate {
       return deps.planPendingSteps && deps.planPendingSteps.length > 0 ? "degraded" : "pass";
     }
     // `critical` без улики в жалобах → `concern` (A6): repair не тратим.
-    const provenance = withProvenance(outcome.verdict);
-    const verdict = provenance.verdict;
+    const provenance = withProvenance(outcome.verdict), verdict = provenance.verdict;
     // Отчёт эмитим ДО решения о repair: «проверил и сказал ок» тоже должен
     // оставлять раскрываемый след (что смотрел и сколько это заняло). Статус —
     // уже после понижения, чтобы блок и `critic_verdict` не расходились.
-    emitCriticReport(
-      deps,
-      buildCriticReport(verdict, outcome.stages, outcome.durationMs, outcome.timedOut),
-    );
+    emitCriticReport(deps, buildCriticReport(verdict, outcome.stages, outcome.durationMs, outcome.timedOut));
     this.lastVerdict = verdict;
     if (verdict.status === "ok") {
       this.lastVerdictNonOk = false;
+      return "pass";
+    }
+    if (deps.forcedFinal) {
+      logVerdict(deps, verdict, verdict.issues.length, outcome.durationMs, provenance.downgraded);
       return "pass";
     }
 

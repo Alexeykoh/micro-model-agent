@@ -80,6 +80,15 @@ export function sensitivePathReason(target: string, baseDir: string): string | u
       const rel = relative(root, candidate).replace(/\\/g, "/");
       const parts = rel.split("/");
       if (parts[0] && PRIVATE_DIRS.has(parts[0])) return `private config directory "${parts[0]}"`;
+      // Плагинные настройки хранят секреты (app-password, API-ключи) и
+      // читаются только через UI/API настроек; тулу и модели сырой файл не
+      // отдаём даже в session.jsonl (ses_my9whsn3: icloudAppPassword).
+      if (
+        (parts[0] === "plugins" && (leaf === "settings.json" || leaf.endsWith(".settings.json"))) ||
+        parts[0] === "plugin-settings"
+      ) {
+        return "plugin secret settings";
+      }
     }
   }
 

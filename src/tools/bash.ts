@@ -6,6 +6,7 @@ import { sensitiveCommandReason } from "../modules/security/sensitive-paths";
 import { logBashCommand, logSecurityBlock } from "../modules/security/audit-log";
 import { getSessionSecurityConfig } from "../modules/security/session-isolation";
 import { assertShellNotDestructive, assertWorkdirAllowed, echoWriteHint, posixWorkdirHint } from "./path-guards";
+import { wideFilesystemScanBlock } from "./bash-scan-guard";
 import { DEFAULT_SECURITY_CONFIG } from "../config/security";
 import type { BashSecurityConfig } from "../config/types";
 import { t } from "../i18n/index";
@@ -188,9 +189,11 @@ export const bashTool: ToolDefinition = {
     const workdirBlocked = assertWorkdirAllowed(ctx, workdir);
     if (workdirBlocked) return workdirBlocked;
 
-    // Destructive-команды блокируются always-on, даже при security.bash.enabled=false.
-    const destructiveBlock = assertShellNotDestructive(ctx, originalCommand);
-    if (destructiveBlock) return destructiveBlock;
+    // Destructive-команды и широкий рекурсивный скан — always-on preflight.
+    const preflight =
+      assertShellNotDestructive(ctx, originalCommand) ??
+      wideFilesystemScanBlock(ctx, originalCommand, workdir);
+    if (preflight) return preflight;
 
     // Session-specific security config (мастер-выключатель учтён внутри).
     const securityConfig = resolveBashSecurityConfig(ctx);

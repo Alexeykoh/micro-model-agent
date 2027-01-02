@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HallucinationGate } from "../../src/core/agent/hallucination-gate";
+import { HallucinationDetector } from "../../src/core/hallucination/detector";
 import { createLoopState } from "../../src/core/agent/loop-state";
 import { ToolCallRunner } from "../../src/core/agent/tool-batch-calls";
 import { ContextManager } from "../../src/core/context/manager";
@@ -74,6 +75,28 @@ describe("HallucinationGate success-claim check", () => {
 
     const second = await gate.evaluate(deps);
     expect(second.action).toBe("accept");
+  });
+
+  it("accepts file names observed in tool output outside the workspace (ses_myeteja8)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mma-hall-ground-"));
+    try {
+      const detector = new HallucinationDetector(dir);
+      const gate = new HallucinationGate(detector);
+      const { deps } = gateDeps(
+        [
+          {
+            role: "tool",
+            name: "bash",
+            content: "CHANGELOG.md 173283\nREADME.md 23523",
+            success: true,
+          },
+        ],
+        "Локально рядом лежат CHANGELOG.md и README.md.",
+      );
+      expect(await gate.evaluate(deps)).toEqual({ action: "accept" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("accepts immediately when evidence is clean", async () => {

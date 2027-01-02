@@ -9,12 +9,13 @@ import type { AgentDeps } from "../agent";
 import type { AgentResult, OnChunk, OnMeta, OnPhase, PromptBlock, ToolEvent } from "../types";
 import type { SessionManager } from "../../modules/session/manager";
 import { SessionLogger as SessionLoggerCtor, type SessionLogger } from "../session-logger";
-import { seedToolTags } from "../../tools/auto-tags";
+import { seedImageToolTags, seedToolTags } from "../../tools/auto-tags";
 import { deriveSessionName, generateSessionTitle, TITLE_MAX_TOKENS, type TitleChat } from "../../modules/session/auto-name";
 import { ensureSessionStart } from "./session-start";
 import type { SystemPromptBuild } from "./prompt-phase";
 import { refreshInstructionBlocks } from "../prompt-instructions";
 import { stopTurnProcesses } from "./turn-process-cleanup";
+import { join } from "path";
 import { getModule } from "./surface";
 import { preloadRemoteInstructions } from "../bootstrap/remote-instructions";
 import { installTurnRequestLog } from "./request-log";
@@ -88,6 +89,7 @@ export async function runTurn(
     }
   }
   const { config, llmProvider, pluginManager, contextManager, logger, sessionManager } = deps;
+  if (deps.toolTags && contextManager.hasPendingImages?.()) seedImageToolTags(deps.toolTags);
 
   const slog = new SessionLoggerCtor(sessionManager, logger, () => host.callerProvenance());
   const stopRequestLog = installTurnRequestLog(slog, sessionManager);
@@ -165,7 +167,10 @@ export async function runTurn(
     contextManager.resetUserTurn();
   }
   // Сообщение пользователя + pending-картинки + явное напоминание в чате.
-  recordUserInput({ contextManager, config, slog, input, onMeta });
+  const attachmentDir = activeMeta && deps.configDir
+    ? join(deps.configDir, "sessions", activeMeta.id, "images")
+    : undefined;
+  recordUserInput({ contextManager, config, slog, input, onMeta, attachmentDir });
 
   if (isFirstMessage && activeMeta && sessionManager) {
     const meta = sessionManager.getActiveMeta();

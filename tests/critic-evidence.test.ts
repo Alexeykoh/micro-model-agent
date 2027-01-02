@@ -334,6 +334,29 @@ describe("critic evidence web grounding", () => {
     });
     expect(pack.webGrounding).toBeUndefined();
   });
+
+  it("treats figures from successful bash/API output as grounded (not only web_fetch)", () => {
+    const pack = buildEvidencePack({
+      task: "check release",
+      answerText: "Релиз v3.7.5, ассет 72.5 MB, опубликован сегодня.",
+      toolEvents: [
+        { tool: "web_fetch", args: { url: "https://api.github.com/x" }, ok: false, output: "timeout" },
+        {
+          tool: "bash",
+          args: { command: "curl api.github.com/repos/x/releases/latest" },
+          ok: true,
+          output: JSON.stringify({
+            tag_name: "v3.7.5",
+            size: "72.5 MB",
+            published_at: "2027-01-02",
+            body: "release notes ".repeat(30),
+          }),
+        },
+      ],
+    });
+    expect(pack.webGrounding?.verified).toBe(true);
+    expect(pack.webGrounding?.unverifiedClaims).toBeUndefined();
+  });
 });
 
 describe("claimWindow", () => {

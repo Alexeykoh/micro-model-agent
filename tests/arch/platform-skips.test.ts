@@ -147,6 +147,11 @@ export const SKIP_MANIFEST: Array<{ file: string; key: string; reason: string }>
     reason: "POSIX-workdir на Windows — поведение существует только на win32",
   },
   {
+    file: "tests/tools/bash-no-match.test.ts",
+    key: "winOnly",
+    reason: "findstr/dir с cmd-выводом «не найдено» — поведение существует только на win32; классификатор покрыт кроссплатформенно",
+  },
+  {
     file: "tests/bash.test.ts",
     key: "hard-blocks a command after repeated consecutive failures (win32 only)",
     reason: "`head` блокируется только на win32 (на POSIX он работает)",

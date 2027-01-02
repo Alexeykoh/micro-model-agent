@@ -130,12 +130,14 @@ function computeWebGrounding(
   // содержательным ТЕЛОМ (≥200 символов без рамки): суммы из реально загруженных
   // страниц не помечаются выдуманными, а пустой шелл не даёт ложный verified
   // (ses_mxc96pcl). Claim-aware логика ниже сохраняется.
-  const fetchedText = normalizeDigits(
+  const webText = normalizeDigits(
     collectWebExcerpts(events)
       .filter((e) => e.body.trim().length >= MIN_GROUNDING_BODY_CHARS)
       .map((e) => e.full)
       .join("\n"),
   );
+  const toolText = normalizeDigits(events.filter((ev) => ev.ok !== false && !GROUNDING_TOOLS.has(ev.tool) && typeof ev.output === "string" && ev.output.trim().length >= MIN_GROUNDING_BODY_CHARS).map((ev) => ev.output ?? "").join("\n"));
+  const fetchedText = [webText, toolText].filter(Boolean).join("\n");
   const hadContent = fetchedText.length > 0;
   // Claim-aware: суммы из ответа, которых нет в прочитанном тексте, помечаем
   // явно — критик должен считать это concern (выдуманные числа после веба).

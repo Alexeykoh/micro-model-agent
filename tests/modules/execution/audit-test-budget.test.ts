@@ -118,6 +118,29 @@ describe("final audit test-run budget", () => {
     expect(run.durationMs).toBeGreaterThanOrEqual(0);
   });
 
+  it("a runner that exits non-zero without a test summary is inconclusive, not failed", async () => {
+    const entry: ManagedProcess = {
+      id: "proc_audit_env_error",
+      pid: 0,
+      command: "bun test",
+      cwd: tmpDir,
+      status: "exited",
+      exitCode: 1,
+      startedAt: new Date().toISOString(),
+      log: ["fallow: FALLOW_SKIP_BINARY_VERIFY is set; binary verification is skipped"],
+    };
+    vi.spyOn(processRegistry, "start").mockReturnValue(entry);
+    vi.spyOn(processRegistry, "waitForExit").mockResolvedValue(true);
+    vi.spyOn(processRegistry, "remove").mockReturnValue(true);
+
+    const run = await auditRunners.runTests(tmpDir);
+
+    expect(run.status).toBe("inconclusive");
+    expect(run.passed).toBe(false);
+    expect(run.failed).toBe(0);
+    expect(run.detail).toContain("without a recognized test summary");
+  });
+
   it("keeps an inconclusive run non-blocking but visible and uncached", async () => {
     const plan = projectWithTests();
     const spy = vi.spyOn(auditRunners, "runTests").mockResolvedValue(

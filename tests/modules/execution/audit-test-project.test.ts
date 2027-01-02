@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
-import { join } from "path";
+import { join, parse } from "path";
 import {
   detectTestCommand,
   resolveTestProject,
@@ -77,5 +77,24 @@ describe("audit test project resolution", () => {
     writeFileSync(join(fixture, "acceptance.test.ts"), "test('x', () => {})");
 
     expect(resolveTestProject(root)).toBeNull();
+  });
+
+  it("не сканирует корень диска как контейнер (home/drive-root guard)", () => {
+    expect(resolveTestProject(parse(process.cwd()).root)).toBeNull();
+  });
+
+  it("не запускает вложенный чужой проект, если файлы задачи вне него", () => {
+    const root = tmp();
+    mkdirSync(join(root, "other", "tests"), { recursive: true });
+    writeFileSync(join(root, "other", "package.json"), JSON.stringify({ scripts: { test: "bun test" } }));
+    writeFileSync(join(root, "other", "tests", "a.test.ts"), "test('a', () => {})");
+    const taskFile = join(root, "task", "notes.md");
+    mkdirSync(join(root, "task"), { recursive: true });
+    writeFileSync(taskFile, "hello");
+
+    expect(resolveTestProject(root, [taskFile])).toBeNull();
+    expect(resolveTestProject(root, [join(root, "other", "tests", "a.test.ts")])?.dir).toBe(
+      join(root, "other"),
+    );
   });
 });
