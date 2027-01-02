@@ -57,6 +57,24 @@ describe("sensitive paths: config secrets and agent source", () => {
     expect(sensitivePathReason(join(cfg, "config", "core.json"), workspace)).toBeUndefined();
   });
 
+  it("blocks plugin settings files with secrets but allows plugin source", () => {
+    const cfg = tempDir("mma-cfg-");
+    const workspace = tempDir("mma-ws-");
+    process.env.MMA_CONFIG_DIR = cfg;
+    expect(
+      sensitivePathReason(join(cfg, "plugins", "cloud-suite", "settings.json"), workspace),
+    ).toContain("plugin secret");
+    expect(
+      sensitivePathReason(join(cfg, "plugin-settings", "telegram-notify.settings.json"), workspace),
+    ).toContain("plugin secret");
+    expect(
+      sensitivePathReason(join(cfg, "plugins", "cloud-suite", "settings.ts"), workspace),
+    ).toBeUndefined();
+    expect(
+      sensitiveCommandReason(`type "${join(cfg, "plugins", "cloud-suite", "settings.json")}"`, workspace),
+    ).toContain("plugin secret");
+  });
+
   it("blocks the agent source tree outside its own workspace", () => {
     const cfg = tempDir("mma-cfg-");
     const workspace = tempDir("mma-ws-");
