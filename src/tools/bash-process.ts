@@ -17,6 +17,7 @@ import { sanitizeCommandForLog } from "../modules/security/command-validator";
 import { logBashCommand } from "../modules/security/audit-log";
 import type { BashSecurityConfig } from "../config/types";
 import { decorateCommandOutput, detectTestResults } from "./bash-output";
+import { classifyNoMatch } from "./bash-no-match";
 import { memoWrite } from "./bash-memo";
 import {
   SHELL_UNAVAILABLE_ERROR_CODE,
@@ -109,6 +110,10 @@ export async function runBashCommand(opts: RunBashCommandOptions): Promise<ToolR
       let output = entry.log.join("\n");
       processRegistry.remove(entry.id);
 
+      // Отрицательный результат read-only пробы («ничего не найдено») —
+      // нормальный ответ разведки, а не провал тула (иначе failed batch → stalled).
+      const noMatch = classifyNoMatch(originalCommand, code, output);
+
       // Шелл снова работает — снимаем серию «шелл недоступен».
       if (code === 0) {
         resetShellUnavailable(ctx);
@@ -120,18 +125,21 @@ export async function runBashCommand(opts: RunBashCommandOptions): Promise<ToolR
         ctx,
         command,
         originalCommand,
-        code,
+        code: noMatch ? 0 : code,
         output,
         testRun,
         workdir,
         securityConfig,
       });
+      if (noMatch) {
+        output = `${output ? `${output}\n\n` : ""}${t("bash.no_match_note")}`;
+      }
 
       // Успешные read-only прогоны — в мемо (падения могут быть транзиентны).
       if (memoizable && code === 0) {
         memoWrite(ctx, memoKey, { success: true, output });
       }
-      return { success: code === 0, output };
+      return { success: code === 0 || noMatch, output };
     }
 
     // Всё ещё жива — в фоновые процессы. Процесс стартовал, значит шелл работает.
