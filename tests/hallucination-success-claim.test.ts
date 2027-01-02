@@ -66,4 +66,12 @@ describe("checkSuccessClaim", () => {
     expect(hit).not.toBeNull();
     expect(hit!.snippet).toContain("404");
   });
+
+  it("ignores mechanical tool-usage hints against a verified success (ses_my1oapxs)", () => {
+    const hit = checkSuccessClaim("Проверил заново — факты подтверждены: готово", [
+      { name: "bash", ok: false, text: '"git" — это инструмент MMA, а не команда оболочки. Вызови его как тул.' },
+      { name: "git", ok: true, text: "M .gitignore" },
+    ]);
+    expect(hit).toBeNull();
+  });
 });
