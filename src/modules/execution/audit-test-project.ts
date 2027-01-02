@@ -6,7 +6,8 @@
 // files» и ложный failed (сессия GYM-RAT).
 import { existsSync, readdirSync, readFileSync } from "fs";
 import type { Dirent } from "fs";
-import { dirname, isAbsolute, join, relative, resolve } from "path";
+import { homedir } from "os";
+import { dirname, isAbsolute, join, parse, relative, resolve } from "path";
 
 /** Каталоги, где тестовые файлы не ищем. */
 export const SKIP_DIRS = new Set([
@@ -99,18 +100,38 @@ export function findTestFile(dir: string, depth = 0): string | null {
   return null;
 }
 
+function isContainerDir(dir: string): boolean {
+  const root = resolve(dir);
+  if (root.toLowerCase() === resolve(homedir()).toLowerCase()) return true;
+  return root.toLowerCase() === resolve(parse(root).root).toLowerCase();
+}
+
+function isInside(file: string, dir: string): boolean {
+  const rel = relative(resolve(dir), resolve(file));
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+}
+
 /**
  * Ближайший к найденному тесту корень проекта (ограничен baseDir).
  * Поднимается от каталога теста вверх, пока не найдёт манифест; иначе — baseDir.
+ * `touchedFiles` (если дан) ограничивает выбор проекта файлами самой задачи:
+ * вложенный чужой проект без пересечения с ними не запускается.
  */
-export function resolveTestProject(baseDir: string): TestProject | null {
+export function resolveTestProject(baseDir: string, touchedFiles: string[] = []): TestProject | null {
+  // Домашняя папка/корень диска — контейнеры, а не проект: рекурсивный поиск
+  // тестов внутри подхватывает чужой репозиторий (ses_my5wh79m: fallow из
+  // вложенного проекта отклонил выполненную задачу Factorio).
+  if (isContainerDir(baseDir)) return null;
   const testFile = findTestFile(baseDir);
   if (!testFile) return null;
   const root = resolve(baseDir);
   let dir = dirname(resolve(testFile));
   for (;;) {
     const command = detectTestCommand(dir);
-    if (command) return { dir, command };
+    if (command) {
+      if (touchedFiles.length > 0 && !touchedFiles.some((f) => isInside(f, dir))) return null;
+      return { dir, command };
+    }
     if (dir === root) break;
     const parent = dirname(dir);
     if (parent === dir) break;
@@ -122,5 +143,6 @@ export function resolveTestProject(baseDir: string): TestProject | null {
   // Корень без маркеров — не проект, а workspace-контейнер (E:\LLM): запуск
   // `bun test` там подбирает fixture-тесты чужих проектов (ses_mx75dslb).
   if (!fallback) return null;
+  if (touchedFiles.length > 0 && !touchedFiles.some((f) => isInside(f, root))) return null;
   return { dir: root, command: fallback };
 }

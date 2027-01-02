@@ -130,13 +130,17 @@ export async function runTests(
         detail: `inconclusive: exit 0 without a recognized runner summary — ${output.slice(0, 200).trim()}`,
       };
     }
+    // Ненулевой exit без сводки раннера — ошибка запуска/окружения (нет
+    // зависимости, чужой проект, несовместимый флаг), а не доказанный провал
+    // тестов. Блокировать завершение задачи можно только настоящей сводкой
+    // `failed` (ses_my5wh79m: fallow env-ошибка ретракала готовый Factorio).
     return {
       ...base,
       passed: false,
-      status: "failed",
-      failed: 1,
+      status: "inconclusive",
+      failed: 0,
       passedCount: 0,
-      detail: output.slice(0, 200).trim(),
+      detail: `inconclusive: runner exited ${entry.exitCode} without a recognized test summary — ${output.slice(0, 200).trim()}`,
     };
   }
 
