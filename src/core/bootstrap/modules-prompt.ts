@@ -73,7 +73,7 @@ export function buildStaticPromptBlocks(
       label: "plan reminder",
       content:
         "[Plan Reminder] Check <system-summary> for an active plan before creating a new one; " +
-        "continue it if present. Plan tools are hidden by default — enable_tools core when needed.",
+        "continue it if present. Plan tools are available now.",
       priority: "high",
       essential: false,
       estimatedTokens: 50,
