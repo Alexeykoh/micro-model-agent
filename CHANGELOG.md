@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - **Вложения.** При прикреплённой картинке в контекст добавляется `<attachments>` с путём сохранённого файла и подсказкой `attach_image`, а теги `vision`/`image` открываются сразу. Тесты: `tests/core/turn-user-input.test.ts`, `tests/tools-auto-tags.test.ts`.
 - **Гейты: forced-final, grounding и success-claim.** На форс-финале критик не ретраит и не ретрактит ответ; цифры из любого успешного tool-вывода (bash/API/плагин) считаются обоснованием наравне с `web_fetch`; механические подсказки тулов не отменяют success-claim; файлы из свежих tool-выводов вне workspace не считаются выдуманными. Тесты: `tests/critic-gate.test.ts`, `tests/critic-evidence.test.ts`, `tests/hallucination-success-claim.test.ts`, `tests/core/agent-claim-check.test.ts`.
 - **Grep: PCRE inline-флаги.** JS-движок `grep` поддерживает ведущие `(?i)`/`(?m)`/`(?s)` (и комбинации). Тест: `tests/tools/grep-js.test.ts`.
+- **Версия CLI в собранной сборке.** `readMmaVersion` сначала проверяет ближайший `package.json`, поэтому соседний родительский `package.json` больше не подменяет `--version` у `dist/main.js`. Тест: `tests/core/version.test.ts`.
 
 ## [0.27.4] - 2026-12-30
 
