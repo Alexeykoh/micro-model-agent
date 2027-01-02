@@ -51,4 +51,21 @@ describe("recordUserInput: image egress reminder in chat", () => {
     const notice = String(h.onMeta.mock.calls[0]?.[0]);
     expect(notice).toContain("allowImagesToExternal=false");
   });
+
+  it("adds the saved attachment path to context when attachmentDir is known", () => {
+    const h = harness(true);
+    recordUserInput({
+      contextManager: h.contextManager as never,
+      config: h.config,
+      slog: h.slog as never,
+      input: "изучи картинку",
+      onMeta: h.onMeta,
+      attachmentDir: "C:\\cfg\\sessions\\s1\\images",
+    });
+    const calls = h.contextManager.addMessage.mock.calls;
+    const attachment = calls.map((c: any[]) => c[0]).find((m: any) => String(m.content).includes("<attachments>"));
+    expect(attachment).toBeTruthy();
+    expect(String(attachment.content)).toContain("C:\\cfg\\sessions\\s1\\images\\x.png");
+    expect(String(attachment.content)).toContain("attach_image");
+  });
 });

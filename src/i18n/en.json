@@ -1559,6 +1559,7 @@
   "image.not_found": "Image file not found: {path}",
   "image.no_context": "No context manager available. Image can only be attached during an active session.",
   "image.attached": "Image attached from {source} ({size}). It will be included in the next message.",
+  "image.attached_path_hint": "Attached image saved in this session: {paths}. If you need it again, call attach_image with that path.",
   "image.error": "Failed to load image: {message}",
   "image.unsupported": "The model does not accept \"{format}\" images: send PNG, JPEG, WebP, GIF or BMP. Convert the image (for example to PNG) and attach it again.",
   "image.external_notice": "An image is attached — it is sent to the active provider ({provider}) as-is; DLP masks text only (security.dataPolicy.allowImagesToExternal=true).",
