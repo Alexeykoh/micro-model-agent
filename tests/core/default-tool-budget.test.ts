@@ -53,14 +53,14 @@ describe("default tool visibility budget", () => {
       "question",
       "approve",
       "enable_tools",
+      "plan",
+      "plan_step",
     ]) {
       expect(names, kept).toContain(kept);
     }
     for (const hidden of [
       "append_file",
       "restore_file",
-      "plan",
-      "plan_step",
       "todo",
       "verify",
       "set_thinking",

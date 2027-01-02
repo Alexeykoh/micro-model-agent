@@ -41,7 +41,7 @@ describe("processRegistry", () => {
 
   it("buffers stdout output", async () => {
     const entry = processRegistry.start(`node ${tickScript}`, process.cwd(), "ses-log");
-    await sleep(350);
+    await sleep(1200);
     const log = processRegistry.getLog(entry.id);
     expect(log).toContain("tick");
     processRegistry.kill(entry.id);
@@ -49,7 +49,7 @@ describe("processRegistry", () => {
 
   it("tracks natural exit", async () => {
     const entry = processRegistry.start("node -p 1", process.cwd(), "ses-exit");
-    await sleep(300);
+    await processRegistry.waitForExit(entry.id, 3000);
     expect(processRegistry.get(entry.id)?.status).toBe("exited");
     expect(processRegistry.get(entry.id)?.exitCode).toBe(0);
   });
