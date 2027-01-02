@@ -35,4 +35,32 @@ describe("AQC-8: cleanup процессов в конце хода", () => {
       // тест не обязан его удалять, временная папка уйдёт вместе с ОС.
     }
   });
+
+  it("не убивает явный background:true, даже если он из текущего хода", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mma-turn-proc-explicit-"));
+    const sessionId = `aqc8-explicit-${Date.now()}`;
+    const turnStartedAt = Date.now() - 60_000;
+    const auto = processRegistry.start("node -e \"setTimeout(()=>{},30000)\"", dir, sessionId, {
+      force: true,
+      origin: "auto",
+    });
+    const explicit = processRegistry.start("node -e \"setTimeout(()=>{},30000)\"", dir, sessionId, {
+      force: true,
+      origin: "explicit",
+    });
+    try {
+      const diagnostics: string[] = [];
+      stopTurnProcesses(
+        { getActiveMeta: () => ({ id: sessionId }) } as never,
+        { onDiagnostic: (e: { cause: string }) => diagnostics.push(e.cause) } as never,
+        turnStartedAt,
+      );
+      expect(auto.status).toBe("killed");
+      expect(explicit.status).toBe("running");
+      expect(diagnostics.join(" ")).toContain("stopped 1");
+      expect(diagnostics.join(" ")).toContain("kept 1 explicit");
+    } finally {
+      processRegistry.killAll(sessionId);
+    }
+  });
 });

@@ -77,6 +77,7 @@ export async function runBashCommand(opts: RunBashCommandOptions): Promise<ToolR
 
   const entry = processRegistry.start(command, workdir, ctx.sessionId, {
     force: opts.force,
+    origin: opts.explicitBackground ? "explicit" : "auto",
   });
   if (ctx.activeCallId) {
     // Исполнителю — убить дочерний процесс в grace-окне при аборте.

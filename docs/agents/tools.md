@@ -387,7 +387,7 @@ Long-running commands (dev servers, watchers) no longer block the agent.
 ### Bash behavior
 
 - The `bash` tool uses **async spawn** (non-blocking event loop); the old `execSync` blocking behavior is gone.
-- Any command still running after the grace window (5s, `BASH_GRACE_MS` in `src/tools/bash.ts`) is **auto-promoted to the background** — it returns a process id and partial output instead of hanging. Detection is behavioral (process still alive), never text matching, so a command mentioning "vite"/"dev" runs normally while a genuinely long-running command is always caught.
+- Any command still running after the grace window (15s, `BASH_GRACE_MS` in `src/config/timeouts.ts`) is **auto-promoted to the background** — it returns a process id and partial output instead of hanging. Explicit `background:true` processes are marked `origin:"explicit"` and survive the turn boundary; auto-promoted ones are stopped at turn end. Detection is behavioral (process still alive), never text matching, so a command mentioning "vite"/"dev" runs normally while a genuinely long-running command is always caught.
 - Force background immediately with `background: true` (short settle window to surface spawn failures), force foreground with `background: false`.
 - A command that fails to spawn (bad `workdir`, missing shell) returns `[process error] ...` with `success: false` instead of a fake "Started" line.
 - Foreground commands are killed on the executor timeout (60s) via kill-by-call-id (`registerKillable` in `src/modules/processes/runner.ts`).

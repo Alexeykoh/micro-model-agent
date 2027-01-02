@@ -129,6 +129,7 @@ describe("bash", () => {
     const entry = processRegistry.get(idMatch![0]);
     expect(entry).toBeDefined();
     expect(entry!.sessionId).toBe("bash-ses");
+    expect(entry!.origin).toBe("explicit");
 
     processRegistry.kill(entry!.id);
     await sleep(200);
@@ -145,6 +146,7 @@ describe("bash", () => {
 
     const idMatch = result.output.match(/proc_[0-9a-z]+_[0-9a-z]+/);
     expect(idMatch).not.toBeNull();
+    expect(processRegistry.get(idMatch![0])?.origin).toBe("auto");
     processRegistry.kill(idMatch![0]);
   });
 
